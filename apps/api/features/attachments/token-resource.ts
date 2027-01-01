@@ -49,9 +49,10 @@ import {
   type TokenApiResource,
 } from "../../routes/token-api.ts"
 import {
-  codeForStatus,
   DemoResetError,
   errorResponse,
+  IDEMPOTENCY_ERROR_DEFINITIONS,
+  idempotencyReason,
   UNEXPECTED_ERROR_MESSAGE,
   unhandledErrorResponse,
 } from "../../services/error-response.ts"
@@ -83,13 +84,6 @@ const parse = <S extends Parameters<typeof parseAttachmentRequest>[0]>(
 export const NOTE_ATTACHMENTS_TOKEN_RESOURCE: TokenApiResource = {
   messages: ATTACHMENT_TOKEN_MESSAGES,
   errorResponse: (c, error) => {
-    if (error instanceof IdempotencyError && error.code === `KEY_REUSED`) {
-      return errorResponse(c, codeForStatus(422), {
-        message: error.message,
-        reason: `IDEMPOTENCY_KEY_REUSED`,
-        status: 422,
-      })
-    }
     const typed = toRequestError(error)
     if (!typed) {
       if (error instanceof DemoResetError || error instanceof HTTPException) {
@@ -100,13 +94,19 @@ export const NOTE_ATTACHMENTS_TOKEN_RESOURCE: TokenApiResource = {
         reason: `INTERNAL_ERROR`,
       })
     }
+    const reason = error instanceof IdempotencyError ? idempotencyReason(error) : null
+    const status = error instanceof PlanError
+      // A plan refusal is 402 on every token route, as a note's (`features/notes/errors.ts`).
+      ? 402
+      : reason
+      ? IDEMPOTENCY_ERROR_DEFINITIONS[reason].status
+      : undefined
     return errorResponse(c, typed.code, {
       message: typed.message,
       reason: typed.reason as ErrorReason | undefined,
       fields: typed.fields,
       details: typed.details,
-      // A plan refusal is 402 on every token route, as a note's (`features/notes/errors.ts`).
-      status: error instanceof PlanError ? 402 : undefined,
+      status,
     })
   },
   routes: ({ commandBus, queryBus }) =>
