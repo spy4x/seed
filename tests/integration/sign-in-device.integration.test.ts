@@ -4,7 +4,7 @@ import { Hono } from "hono"
 import postgres from "postgres"
 import { BOT_CHECK_OFF } from "../../apps/api/_testing/bot-check.ts"
 import { MailTransport } from "@server/mail/mail.ts"
-import { AppDbBase } from "../../apps/api/services/db-base.ts"
+import { AppDbBase } from "@server/db/db-base.ts"
 import { createSignIn } from "../../apps/api/services/sign-in.ts"
 import {
   createPasswordFailures,

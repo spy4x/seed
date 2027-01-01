@@ -8,7 +8,7 @@ import type {
   AppCredentialsCreateResponse,
 } from "@domain/api-tokens"
 import type { AppCredentialsRows } from "@server/api-tokens/app-credentials.ts"
-import type { AppDbBase } from "./db-base.ts"
+import type { AppDbBase } from "@server/db/db-base.ts"
 import { type PasswordCheckedWrite, requestOf } from "./api-tokens.ts"
 
 /** The operations on a person's own app credentials that the routes call. */

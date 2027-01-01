@@ -32,7 +32,7 @@ import {
 } from "@server/subscribers/admin-newsletter.ts"
 import type { SubscribersSetup } from "@server/subscribers/subscribers.ts"
 import { auditRow } from "@api/services/sign-in.ts"
-import type { AppDbBase } from "@api/services/db-base.ts"
+import type { AppDbBase } from "@server/db/db-base.ts"
 import type { APIContext } from "../../_types.ts"
 import type { AdminApiModule } from "./module.ts"
 import { errorResponse } from "../../services/error-response.ts"

@@ -29,7 +29,7 @@ import {
   TelegramLinkOutcome,
 } from "@server/auth/telegram.ts"
 import { TelegramReceive, type TelegramSetup } from "@server/telegram/setup.ts"
-import type { AppDbBase } from "./db-base.ts"
+import type { AppDbBase } from "@server/db/db-base.ts"
 import { auditRow } from "./sign-in.ts"
 import {
   createSeedBot,

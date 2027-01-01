@@ -18,7 +18,7 @@ import {
 } from "@server/jobs/subscriber-mail.ts"
 import { createListCrypto, type SubscribersSetup } from "@server/subscribers/subscribers.ts"
 import { allAdminSubscribers, listAdminSubscribers } from "@server/subscribers/admin-newsletter.ts"
-import { AppDbBase } from "../../apps/api/services/db-base.ts"
+import { AppDbBase } from "@server/db/db-base.ts"
 import type { APIContext } from "../../apps/api/_types.ts"
 import { buildAuthData } from "../../apps/api/_testing/fake-auth.ts"
 import {

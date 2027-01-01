@@ -12,8 +12,9 @@ import {
   UserMFAStatus,
   UserRole,
 } from "@domain/identity"
+import { operatorIdentifier } from "@server/auth/admin-audit.ts"
 import { roleChangeIdentifier } from "@server/auth/admin-users.ts"
-import type { AppDbBase } from "./db-base.ts"
+import type { AppDbBase } from "@server/db/db-base.ts"
 import { type AppAuthState, auditRow } from "./sign-in.ts"
 import { telegramIdentifier } from "./telegram.ts"
 
@@ -140,11 +141,6 @@ export async function lockOperatorAndTarget(
     target: locked.get(targetId) ?? null,
     operatorRole: self && !self.blocked ? self.role : UserRole.VIEWER,
   }
-}
-
-/** The `identifier` of an operator action's audit row: who did it. */
-export function operatorIdentifier(operatorId: number): string {
-  return `operator:${operatorId}`
 }
 
 /**

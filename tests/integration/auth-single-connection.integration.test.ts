@@ -37,7 +37,7 @@ import { createAuthRateLimits } from "../../apps/api/middlewares/auth-rate-limit
 import { createMutationGuards } from "../../apps/api/middlewares/mutation-guards.ts"
 import { createOAuthRoute } from "../../apps/api/routes/auth-oauth.ts"
 import { createAuthRoute } from "../../apps/api/routes/auth.ts"
-import { AppDbBase } from "../../apps/api/services/db-base.ts"
+import { AppDbBase } from "@server/db/db-base.ts"
 import { apiPoolOptions } from "../../apps/api/services/db-pool.ts"
 import { enabledOAuthProviders } from "../../apps/api/services/oauth-providers.ts"
 import { createPasswordFailures } from "../../apps/api/services/password-failures.ts"

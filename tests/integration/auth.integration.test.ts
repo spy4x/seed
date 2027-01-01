@@ -12,7 +12,7 @@ import {
   SessionStatus,
 } from "@spy4x/server/sign-in"
 import { AuthAuditEventType, UserMFAStatus } from "@domain/identity"
-import { AppDbBase } from "../../apps/api/services/db-base.ts"
+import { AppDbBase } from "@server/db/db-base.ts"
 import { createSignIn, type SignIn } from "../../apps/api/services/sign-in.ts"
 import { createUserProfileUpdateHandler } from "../../apps/api/features/profile/handlers.ts"
 import { UserProfileUpdateCommand } from "../../apps/api/cqrs/commands.ts"

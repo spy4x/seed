@@ -14,7 +14,7 @@ import {
 import { readAdminUserParts } from "@server/auth/admin-users.ts"
 import { ADMIN_NO_FILTER, type AdminUserFilter } from "@domain/identity"
 import { apiTokenRows } from "@server/api-tokens/api-tokens.ts"
-import { AppDbBase } from "../../apps/api/services/db-base.ts"
+import { AppDbBase } from "@server/db/db-base.ts"
 import { createSignIn, type SignIn } from "../../apps/api/services/sign-in.ts"
 import { AdminActionKind, AdminActOutcome, createAdmin } from "../../apps/api/services/admin.ts"
 import type { APIContext } from "../../apps/api/_types.ts"

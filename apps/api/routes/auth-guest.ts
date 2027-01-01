@@ -12,7 +12,7 @@ import {
 import { readApiJson } from "@api/services/json-body.ts"
 import type { SignIn } from "@api/services/sign-in.ts"
 import { GuestStartOutcome, GuestSwitchOutcome } from "@api/services/guest-sign-in.ts"
-import { PasswordLockedError, passwordLockedMessage } from "@api/services/password-locked.ts"
+import { PasswordLockedError, passwordLockedMessage } from "@server/auth/password-locked.ts"
 import type { APIContext } from "../_types.ts"
 import type { MutationGuards } from "../middlewares/mutation-guards.ts"
 import type { AuthRateLimits } from "../middlewares/auth-rate-limits.ts"

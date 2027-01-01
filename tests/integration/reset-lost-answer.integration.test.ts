@@ -13,7 +13,7 @@ import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { HONEYPOT_FIELD_NAME } from "@spy4x/platform/universal/honeypot"
 import { BOT_CHECK_OFF } from "../../apps/api/_testing/bot-check.ts"
 import { openLimits, openLockout } from "../../apps/api/_testing/open-limits.ts"
-import { AppDbBase } from "../../apps/api/services/db-base.ts"
+import { AppDbBase } from "@server/db/db-base.ts"
 import { createSignIn } from "../../apps/api/services/sign-in.ts"
 import {
   EMAIL_CODE_REFUSED,

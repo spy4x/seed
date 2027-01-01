@@ -11,7 +11,7 @@ import { insertNoteRows } from "@server/notes/note-rows.ts"
 import { PostgresNoteRepository } from "@server/notes/postgres-note-repository.ts"
 import { PostgresTagRepository } from "@server/tags/postgres-tag-repository.ts"
 import { tagChanges } from "@server/tags/tag-changes.ts"
-import { CHANGES_AGGREGATES } from "../../apps/api/services/db-base.ts"
+import { CHANGES_AGGREGATES } from "@server/db/db-base.ts"
 import { team, withSchema } from "./group-team.ts"
 import { applyMigrations } from "./migrations.ts"
 

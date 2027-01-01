@@ -2,16 +2,15 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { Hono } from "hono"
 import { contextStorage } from "hono/context-storage"
-import { requestId } from "hono/request-id"
+import { requestId, type RequestIdVariables } from "hono/request-id"
 import type { EmailMessage } from "@spy4x/email/message"
-import type { APIContext } from "../_types.ts"
 import { requestTrace, requestTraced } from "./request-trace.ts"
 
 const ENV = { remoteAddr: { transport: "tcp", hostname: "172.18.0.2", port: 40000 } }
 
 /** An app whose one route answers what `read` returns inside the request. */
 function appReading(read: () => Promise<unknown> | unknown) {
-  return new Hono<APIContext>()
+  return new Hono<{ Variables: RequestIdVariables }>()
     .use(contextStorage(), requestId({ generator: () => "req-abc" }))
     .get("/", async (c) => c.json((await read()) ?? null))
 }

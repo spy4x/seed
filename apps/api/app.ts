@@ -10,7 +10,7 @@ import { type IsProxyPeer, requireProxyForForwardedHeaders } from "@spy4x/server
 import { serveRemoteAddr } from "@spy4x/platform/rate-limit/hono"
 import { getContext } from "hono/context-storage"
 import type { APIContext } from "./_types.ts"
-import { requestClientIp } from "./services/client-ip.ts"
+import { requestClientIp } from "@server/http/client-ip.ts"
 import {
   errorResponse,
   libraryRefusals,

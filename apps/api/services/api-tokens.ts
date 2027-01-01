@@ -17,8 +17,8 @@ import {
   type LiveApiToken,
   mintApiToken,
 } from "@server/api-tokens/api-tokens.ts"
-import { visitorRequestInfo } from "./client-ip.ts"
-import type { AppDbBase } from "./db-base.ts"
+import { visitorRequestInfo } from "@server/http/client-ip.ts"
+import type { AppDbBase } from "@server/db/db-base.ts"
 import { isUuid, uuidV7 } from "@spy4x/platform/universal/uuid"
 
 /** Options for {@link createApiTokens}. */

@@ -14,7 +14,7 @@ import {
   testMutationGuards,
   testSessionGuards,
 } from "../../_testing/mutation-requests.ts"
-import { PasswordLockedError } from "../../services/password-locked.ts"
+import { PasswordLockedError } from "@server/auth/password-locked.ts"
 import type { BlogUploadTokens } from "../../services/blog-upload-tokens.ts"
 import { createAdminRoute } from "./+routes.ts"
 import { createAdminBlogUploadTokensRoute } from "./blog-upload-tokens.ts"

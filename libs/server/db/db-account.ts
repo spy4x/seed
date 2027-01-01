@@ -40,7 +40,7 @@ import { enqueueSignInCodeMail } from "@server/jobs/sign-in-code-mail.ts"
 import { passwordResetRequests } from "@server/auth/password-reset.ts"
 import { enqueueSignUpCodeMail } from "@server/jobs/sign-up-code-mail.ts"
 import { enqueuePasswordResetCodeMail } from "@server/jobs/password-reset-mail.ts"
-import { requestTrace } from "./request-trace.ts"
+import { requestTrace } from "@server/http/request-trace.ts"
 import {
   accountDeletionBlockers,
   cancelAccountDeletion,

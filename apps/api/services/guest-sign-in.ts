@@ -29,7 +29,7 @@ import {
 } from "@domain/identity"
 import type { RateLimitDecision } from "@spy4x/platform/rate-limit"
 import { firstGroupName } from "@server/groups/group-store.ts"
-import type { AppDbBase } from "./db-base.ts"
+import type { AppDbBase } from "@server/db/db-base.ts"
 import { checkCounted } from "./totp-failures.ts"
 import { signUpLanguage } from "./sign-up-language.ts"
 import type { AppAuthState, SignedIn } from "./sign-in.ts"

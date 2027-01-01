@@ -1,7 +1,6 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { type Context, Hono } from "hono"
-import type { APIContext } from "../_types.ts"
 import { requestClientIp, userThenVisitor, visitorIp, visitorRequestInfo } from "./client-ip.ts"
 
 const TRAEFIK = `172.18.0.2`
@@ -9,12 +8,12 @@ const CLOUDFLARE = `104.16.0.1`
 
 /** What `read` answers inside a request with these headers, opened by `peer`. */
 async function inRequest<T>(
-  read: (c: Context<APIContext>) => T,
+  read: (c: Context) => T,
   headers: Record<string, string>,
   peer?: string,
 ): Promise<T> {
   const answers: T[] = []
-  const app = new Hono<APIContext>().get(`/`, (c) => {
+  const app = new Hono().get(`/`, (c) => {
     answers.push(read(c))
     return c.body(null)
   })

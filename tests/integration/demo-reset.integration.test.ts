@@ -14,7 +14,7 @@ import { SAMPLE_CATALOG_ITEMS, seedSampleCatalog } from "@server/catalog/sample-
 import { seedCatalogPhotos } from "../../apps/worker/demo/catalog-photos.ts"
 import { createListCrypto } from "@server/subscribers/subscribers.ts"
 import { createPostgresSubscriberStore } from "@spy4x/server/subscribers/postgres"
-import { AppDbBase } from "../../apps/api/services/db-base.ts"
+import { AppDbBase } from "@server/db/db-base.ts"
 import { FAKE_COUNTS } from "../../apps/worker/demo/fake-data.ts"
 import { createAdmin, seedDemo } from "../../apps/worker/demo/seed.ts"
 import { KEPT_TABLES, wipeDatabase } from "../../apps/worker/demo/wipe.ts"

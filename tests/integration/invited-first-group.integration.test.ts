@@ -18,7 +18,7 @@ import {
   PostgresInvitationRepository,
 } from "@server/groups/postgres-invitation-repository.ts"
 import { referralCodeOf } from "@server/billing/referrals.ts"
-import { AppDbBase } from "../../apps/api/services/db-base.ts"
+import { AppDbBase } from "@server/db/db-base.ts"
 import { createSignIn } from "../../apps/api/services/sign-in.ts"
 import { enabledOAuthProviders } from "../../apps/api/services/oauth-providers.ts"
 import { createOAuthRoute } from "../../apps/api/routes/auth-oauth.ts"

@@ -25,7 +25,7 @@ import { SecondFactorStatus } from "@spy4x/server/sign-in"
 import { UserProfileGetQuery } from "../../apps/api/cqrs/queries.ts"
 import { createUserProfileGetHandler } from "../../apps/api/cqrs/query-handlers/user-profile-get.ts"
 import { createCacheService } from "../../apps/api/services/cache-service.ts"
-import { AppDbBase } from "../../apps/api/services/db-base.ts"
+import { AppDbBase } from "@server/db/db-base.ts"
 import { insertUser, team, withSchema } from "./group-team.ts"
 
 /**

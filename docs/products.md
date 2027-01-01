@@ -327,7 +327,7 @@ its own files and moves its own screens into feature folders.
 
 The sync that brings the visitor's address behind Cloudflare changes how the API must read it. A
 product's own API code that calls `requestInfoFromContext` or `userThenIp` switches to
-`visitorRequestInfo`, `userThenVisitor` or `requestClientIp` from `apps/api/services/client-ip.ts`;
+`visitorRequestInfo`, `userThenVisitor` or `requestClientIp` from `libs/server/http/client-ip.ts`;
 `git grep -nE "requestInfoFromContext|userThenIp" apps/api` lists them. A product that changed
 Traefik's labels removes its `strip-cf-ip` middleware from every router too.
 

@@ -21,10 +21,10 @@ import { createMcpOAuth } from "../../apps/api/routes/mcp-oauth.ts"
 import { createTokenApiRoute } from "../../apps/api/routes/token-api.ts"
 import { createApiTokens, passwordCheckedWrite } from "../../apps/api/services/api-tokens.ts"
 import { createAppCredentials } from "../../apps/api/services/app-credentials.ts"
-import { AppDbBase } from "../../apps/api/services/db-base.ts"
+import { AppDbBase } from "@server/db/db-base.ts"
 import { createMcpGrants } from "../../apps/api/services/mcp-grants.ts"
 import { createSignIn } from "../../apps/api/services/sign-in.ts"
-import { createTotpFailures } from "../../apps/api/services/totp-failures.ts"
+import { createTotpFailures } from "@server/auth/totp-failures.ts"
 import { COOKIE_SECRET, inRequest, PASSWORD, PEPPER } from "./demo.ts"
 
 /**

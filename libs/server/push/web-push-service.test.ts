@@ -9,6 +9,7 @@ import {
   createWebPushService,
   type PushSenderOptions,
   readWebPushService,
+  vapidKeysPath,
 } from "./web-push-service.ts"
 
 const NOW = new Date("2026-09-30T10:00:00.000Z")
@@ -250,5 +251,13 @@ describe("readWebPushService", () => {
     const options = fakePushService().options
     await expect(readWebPushService(files({}), "/app/vapid.json", options, memoryStore()))
       .rejects.toThrow("The VAPID keys file is missing: /app/vapid.json")
+  })
+})
+
+describe("vapidKeysPath", () => {
+  it("reads web push keys from ./vapid.json unless VAPID_KEYS_PATH names a file", () => {
+    expect(vapidKeysPath({})).toBe(`./vapid.json`)
+    expect(vapidKeysPath({ VAPID_KEYS_PATH: `` })).toBe(`./vapid.json`)
+    expect(vapidKeysPath({ VAPID_KEYS_PATH: `/tmp/run/vapid.json` })).toBe(`/tmp/run/vapid.json`)
   })
 })

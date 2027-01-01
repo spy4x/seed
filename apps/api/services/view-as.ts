@@ -12,7 +12,8 @@
 import type { Context } from "hono"
 import { SecondFactorStatus } from "@spy4x/server/sign-in"
 import { AuthAuditEventType, UserRole } from "@domain/identity"
-import { lockOperatorAndTarget, operatorIdentifier } from "./admin.ts"
+import { operatorIdentifier } from "@server/auth/admin-audit.ts"
+import { lockOperatorAndTarget } from "./admin.ts"
 import type { SignInParts } from "./sign-in-parts.ts"
 
 /** How long a view lasts, in minutes. Use never extends it. */

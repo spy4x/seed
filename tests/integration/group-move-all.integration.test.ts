@@ -12,11 +12,7 @@ import { PostgresNoteRepository } from "@server/notes/postgres-note-repository.t
 import { noteAttachmentKind } from "@server/notes/attachment-kind.ts"
 import { PostgresAttachmentRepository } from "@server/attachments/postgres-attachment-repository.ts"
 import { TAG_MAX_PER_GROUP } from "@domain/tags"
-import {
-  AppDbBase,
-  CHANGES_AGGREGATES,
-  MOVABLE_AGGREGATES,
-} from "../../apps/api/services/db-base.ts"
+import { AppDbBase, CHANGES_AGGREGATES, MOVABLE_AGGREGATES } from "@server/db/db-base.ts"
 import { readGroupChanges } from "@server/groups/group-changes.ts"
 import { NOTES_OFF } from "@server/notes/setup.ts"
 import { insertUser, runBlockedOnLock, withSchema } from "./group-team.ts"
