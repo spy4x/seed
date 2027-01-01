@@ -9,7 +9,7 @@ import { Stack } from "@spy4x/preact-ui/layout"
 import { canTransfer, type GroupRole } from "@domain/groups"
 import { type GroupMemberRow, memberLabel } from "./group-members.tsx"
 import { ScreenForm } from "../shell/progressive.tsx"
-import { type ProviderProof, ProviderProofNotice } from "../auth/provider-proof.tsx"
+import { type ProviderProof, ProviderProofNotice } from "../auth/+lib.ts"
 import { useAppText } from "../shell/i18n.ts"
 import { type Message, messageText } from "../shell/message.ts"
 

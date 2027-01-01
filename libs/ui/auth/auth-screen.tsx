@@ -8,7 +8,7 @@ import {
 } from "@spy4x/preact-system/auth-form"
 import { IconChevronDown } from "@spy4x/preact-icons"
 import { Button } from "@spy4x/preact-ui/button"
-import { AuthCard } from "./auth-card.tsx"
+import { AuthCard } from "../shell/auth-card.tsx"
 import { Field } from "@spy4x/preact-ui/field"
 import { Input } from "@spy4x/preact-ui/input"
 import { Stack } from "@spy4x/preact-ui/layout"
