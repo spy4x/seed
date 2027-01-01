@@ -202,6 +202,7 @@ describe(`The page that connects an app`, () => {
     )
     expect(count(`[data-e2e=app-error-list]`)).toBe(0)
     await mount(<AppNewScreen {...pageProps(calls, refused(APP_CREDENTIALS_MESSAGES.limit))} />)
+    expect(find(`[data-e2e=app-error-list]`).hasAttribute(`data-unsaved-ok`)).toBe(true)
     await click(`[data-e2e=app-error-list]`)
     expect(calls).toEqual([[`navigate`, `/profile/api-tokens`]])
   })
