@@ -148,7 +148,10 @@ Deno.test(`i18n: the admin says a trial in the product's own word`, async () => 
       const label = admin[language]?.[key]
       if (label === undefined && language !== `en`) continue
       if (label !== word) {
-        differing.push(`${language}: set ${key} to "${word}" in i18n/admin/${language}.ts`)
+        const folder = key.startsWith(`AdminGroup.`) ? `groups` : `billing`
+        differing.push(
+          `${language}: set ${key} to "${word}" in i18n/admin/${folder}/${language}.ts`,
+        )
       }
     }
   }
@@ -185,7 +188,10 @@ Deno.test(`i18n admin: every confirm-only dialog's title is a question`, async (
       if (!(key in (admin[language] ?? {})) && language !== `en`) continue
       const title = admin[language]?.[key]
       if (typeof title !== `string` || !title.endsWith(mark)) {
-        statements.push(`${language}: end ${key} with "${mark}" in i18n/admin/${language}.ts`)
+        const folder = key.startsWith(`AdminGroup.`) ? `groups` : `people`
+        statements.push(
+          `${language}: end ${key} with "${mark}" in i18n/admin/${folder}/${language}.ts`,
+        )
       }
     }
   }
