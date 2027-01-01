@@ -14,7 +14,7 @@ import { searchEntries } from "@spy4x/platform/universal/text"
 import { type GroupRole } from "@domain/groups"
 import type { ThemePreference } from "@domain/identity"
 import type { SearchEvent } from "@domain/search-insights"
-import { roleName } from "../groups/groups-screen.tsx"
+import { roleName } from "../groups/+lib.ts"
 import type { ShortcutRow } from "./shortcuts.tsx"
 import {
   groupRow,

@@ -48,7 +48,7 @@ import {
   groupRoleLabel,
   planLabel,
 } from "./groups-list.tsx"
-import { GroupMark } from "../groups/group-appearance.tsx"
+import { GroupMark } from "../groups/+lib.ts"
 import { type Navigate, ScreenForm } from "../shell/progressive.tsx"
 import { useFormat, When } from "@spy4x/preact-ui/format"
 import { Rich } from "@spy4x/preact-ui/i18n"
