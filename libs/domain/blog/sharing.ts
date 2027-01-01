@@ -65,6 +65,9 @@ export const BLOG_AUTOMATIC_KINDS: ReadonlySet<BlogChannelKind> = new Set([
   `linkedin`,
 ])
 
+/** Full-copy channel kinds that support a delay in days (at most {@link BLOG_COPY_DELAY_MAX_DAYS}). */
+export const BLOG_FULL_COPY_KINDS: ReadonlySet<BlogChannelKind> = new Set([`devto`, `hashnode`])
+export const BLOG_COPY_DELAY_MAX_DAYS = 365
 /** The env keys an automatic kind's poster needs, besides `MPA_DOMAIN`, which every kind needs. */
 export const BLOG_AUTO_POST_KEYS: Readonly<Partial<Record<BlogChannelKind, readonly string[]>>> = {
   devto: [`DEVTO_API_KEY`],
@@ -581,7 +584,7 @@ const channelFields = {
   startsAt: `string | null`,
   /** Left out, a channel of a kind that can post does. */
   "autoPost?": `boolean`,
-  "copyDelayDays?": `0 <= number.integer <= 365`,
+  "copyDelayDays?": `0 <= number.integer <= ${BLOG_COPY_DELAY_MAX_DAYS}` as const,
 } as const
 
 /** `POST /api/admin/blog/channels`: a new channel, with the id the admin app made for it. */
@@ -681,7 +684,7 @@ export function parseBlogChannelFields(
   const tooLong = (rule: number): FieldError => ({ code: `maxLength`, values: { rule } })
   if (!isKind(input.kind)) fail(`kind`, `Pick one of the types.`, { code: `unit` })
   const kind = input.kind as BlogChannelKind
-  const copies = kind === `devto` || kind === `hashnode`
+  const copies = BLOG_FULL_COPY_KINDS.has(kind)
   if (!copies && input.copyDelayDays) {
     fail(`copyDelayDays`, `Only full article copies can have a delay.`, { code: `unit` })
   }

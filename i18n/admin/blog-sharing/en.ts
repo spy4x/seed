@@ -79,6 +79,13 @@ export default {
   "AdminBlogChannels.autoPost": "Post automatically",
   "AdminBlogChannels.autoPostOn": "Each post goes here by itself once it's live.",
   "AdminBlogChannels.autoPostOff": "Each post shows here as a to-do, and you post it yourself.",
+  "AdminBlogChannels.copyDelay": "Wait before posting (days)",
+  "AdminBlogChannels.copyDelayHint":
+    "0 posts right away. Enter 1 to 365 whole days to wait after a post goes live, such as 3 to give the original a head start in search. Search engines index on their own schedule, so the original may not appear first.",
+  "AdminBlogChannels.copyDelayDays": {
+    "one": "waits {count} day",
+    "other": "waits {count} days",
+  },
   "AdminBlogChannels.languages": "Languages",
   "AdminBlogChannels.languagesHint": "Posts in these languages list this channel.",
   "AdminBlogChannels.which": "Which posts",
@@ -169,6 +176,7 @@ export default {
   "AdminBlogSharing.autoIdle":
     "Nothing is queued to post here. Post it now, or post it yourself and mark it posted.",
   "AdminBlogSharing.postNow": "Post now",
+  "AdminBlogSharing.scheduledFor": "Scheduled for <date></date>",
   "AdminBlogSharing.posting": "Posting…",
   "AdminBlogSharing.postingAgain": "Posting again",
   "AdminBlogSharing.readNow": "Read numbers now",

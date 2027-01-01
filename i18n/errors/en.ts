@@ -14,6 +14,7 @@ export default {
   "Field.botCheck": "Confirm you are a person, then try again.",
   "Field.categorySlugTaken": "Another category uses this address. Pick a different one.",
   "Field.channelAddress": "Add an address.",
+  "Field.channelCopyDelay": "Enter a whole number from 0 to 365.",
   "Field.channelHttps": "Start the link with https://.",
   "Field.channelLanguages": "Pick at least one language.",
   "Field.channelName": "Add a name.",
