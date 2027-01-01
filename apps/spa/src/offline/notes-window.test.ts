@@ -170,6 +170,16 @@ describe("notes past a windowed device copy", () => {
     expect(store.windowState.value).toBe("saved")
   })
 
+  it(`does not mistake a queued note for a saved window`, async () => {
+    const layer = { ...layerWith({ socket: false }), window: 1 }
+    const deps = offlineNotes(network([[]]).online, () => layer)
+    await deps.create({ groupId, id: `mine`, title: `Offline note`, body: ``, tagIds: [] })
+    const store = createNotesStore(deps)
+    await store.open(groupId, null)
+    expect(store.notes.value.map((n) => n.id)).toEqual([`mine`])
+    expect(store.windowState.value).toBeUndefined()
+  })
+
   it(`shows the offline limit even after the last saved note is deleted`, async () => {
     const layer = { ...layerWith({ socket: false }), window: 1 }
     await layer.seed([note("a")])
