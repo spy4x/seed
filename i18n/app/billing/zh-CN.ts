@@ -90,7 +90,8 @@ export default {
   "GroupBillingPanel.unitMemberMonth": "每位成员每月",
   "GroupBillingPanel.unitMemberYear": "每位成员每年",
   "FoundingPrice.offer": "创始价：{places} 个名额还剩 {count} 个。",
-  "FoundingPrice.offerKept": "只要保持当前付款周期，价格不变。",
+  "FoundingPrice.offerKept":
+    "只要保持订阅且不更改付款周期，价格不变。如果取消订阅且套餐到期，或更改付款周期，将永久失去此价格。",
   "FoundingPrice.regular": "原价",
   "FoundingPrice.month": "每月 {price}",
   "FoundingPrice.year": "每年 {price}",
@@ -126,6 +127,10 @@ export default {
   "GroupBillingPanel.renewsYear": "今天支付 {amount}，之后每年支付 {amount}，直到你取消。",
   "GroupBillingPanel.renewsYearTrial": {
     "other": "免费试用 {count} 天，之后每年支付 {amount}，直到你取消。",
+  },
+  "GroupBillingPanel.renewsMonth": "今天支付 {amount}，之后每月支付 {amount}，直到你取消。",
+  "GroupBillingPanel.renewsMonthTrial": {
+    "other": "免费试用 {count} 天，之后每月支付 {amount}，直到你取消。",
   },
   "GroupBillingPanel.joinInstead": "想加入别人的群组？请向该群组的所有者索取邀请链接，无需付款。",
   "ReferralLink.title": "邀请好友",

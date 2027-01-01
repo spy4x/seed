@@ -106,7 +106,8 @@ export default {
   "GroupBillingPanel.unitMemberMonth": "メンバー1人あたり/月",
   "GroupBillingPanel.unitMemberYear": "メンバー1人あたり/年",
   "FoundingPrice.offer": "創業メンバー価格：残り{count}枠（全{places}枠）。",
-  "FoundingPrice.offerKept": "この支払い周期を続ける限り適用されます。",
+  "FoundingPrice.offerKept":
+    "この支払い周期で契約を続ける限り適用されます。解約してプランが終了した場合や、支払い周期を変更した場合、この価格は二度と使えなくなります。",
   "FoundingPrice.regular": "通常価格",
   "FoundingPrice.month": "月額{price}",
   "FoundingPrice.year": "年額{price}",
@@ -145,6 +146,10 @@ export default {
   "GroupBillingPanel.renewsYear": "本日{amount}、その後は解約するまで毎年{amount}が請求されます。",
   "GroupBillingPanel.renewsYearTrial": {
     "other": "{count}日間無料、その後は解約するまで毎年{amount}が請求されます。",
+  },
+  "GroupBillingPanel.renewsMonth": "本日{amount}、その後は解約するまで毎月{amount}が請求されます。",
+  "GroupBillingPanel.renewsMonthTrial": {
+    "other": "{count}日間無料、その後は解約するまで毎月{amount}が請求されます。",
   },
   "GroupBillingPanel.joinInstead":
     "ほかの人のグループに参加する場合は、支払いはせずに、そのグループのオーナーから招待リンクをもらってください。",

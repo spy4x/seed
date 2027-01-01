@@ -426,7 +426,7 @@ function PlanSummary(props: GroupBillingPanelProps & { billing: GroupBilling }):
           class="flex flex-col gap-1"
         >
           <div class={`h-9 w-32 ${BAR}`} />
-          {["w-64", "w-48", "w-72", "w-56"].map((width) => (
+          {["w-64", "w-48", "w-72", "w-56", "w-64 sm:hidden", "w-48 sm:hidden"].map((width) => (
             <div key={width} class={`h-4 max-w-full ${width} ${BAR}`} />
           ))}
         </div>
@@ -475,9 +475,20 @@ function PlanSummary(props: GroupBillingPanelProps & { billing: GroupBilling }):
           {offer}
         </p>
       )
-    body = sellsYearly
-      ? (
-        <div class="flex flex-col gap-3">
+    // The card's heading names the plan the group is on, so the offer names the plan it sells. It
+    // shows while the offer is read too, so nothing moves when it lands.
+    const offered = (holding || founding) && !start && (
+      <h4 class="text-sm font-medium text-foreground" data-e2e="billing-offer-plan">
+        <Rich
+          parts={t.parts(`GroupBillingPanel.planHeading`, { plan: pro })}
+          tags={{ plan: (text) => <>{text}</> }}
+        />
+      </h4>
+    )
+    body = (
+      <div class="flex flex-col gap-3">
+        {offered}
+        {sellsYearly && (
           <SegmentedControl
             class="w-full sm:w-auto [&>button]:flex-1 sm:[&>button]:flex-none"
             ariaLabel={t.t(`GroupBillingPanel.periodTitle`)}
@@ -489,10 +500,10 @@ function PlanSummary(props: GroupBillingPanelProps & { billing: GroupBilling }):
               { value: `year`, label: t.t(`GroupBillingPanel.yearly`) },
             ]}
           />
-          {prices}
-        </div>
-      )
-      : prices
+        )}
+        {prices}
+      </div>
+    )
     // Back from the checkout, the payment is on its way: a second checkout could be paid twice.
     action = !billing.subscribed && !confirming && !purchaseConfirming && (
       <Button
@@ -521,19 +532,21 @@ function PlanSummary(props: GroupBillingPanelProps & { billing: GroupBilling }):
         <IconArrowUpRight class="size-4" aria-hidden="true" />
       </Button>
     )
-    // What a yearly checkout takes and renews at, the amount named twice; a per-member plan whose
-    // members are not read yet has no total to name.
-    const yearTotal = yearly && !holding && quantity !== null ? price * quantity : null
+    // What a yearly or a founding checkout takes and renews at, the amount named twice; a per-member
+    // plan whose members are not read yet has no total to name.
+    const renewal = (yearly || founding) && !holding && quantity !== null ? price * quantity : null
     fine = !billing.subscribed && !confirming && (
       <>
-        {yearTotal !== null && (
+        {renewal !== null && (
           <span class="block" data-e2e="billing-renewal">
             {withTrial
-              ? t.t(`GroupBillingPanel.renewsYearTrial`, {
-                count: paid.trialDays,
-                amount: money(yearTotal),
-              })
-              : t.t(`GroupBillingPanel.renewsYear`, { amount: money(yearTotal) })}
+              ? t.t(
+                yearly ? `GroupBillingPanel.renewsYearTrial` : `GroupBillingPanel.renewsMonthTrial`,
+                { count: paid.trialDays, amount: money(renewal) },
+              )
+              : t.t(yearly ? `GroupBillingPanel.renewsYear` : `GroupBillingPanel.renewsMonth`, {
+                amount: money(renewal),
+              })}
           </span>
         )}
         {trialUsed && (
