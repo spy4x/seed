@@ -210,6 +210,12 @@ export enum AuthAuditEventType {
   APP_CREDENTIALS_DELETED = 54,
   /** The person kept every sign-in method reviewed after a password reset. */
   SIGN_IN_METHODS_KEPT = 57,
+  /**
+   * The person changed the address they sign in with. `identifier` is
+   * `from=<masked old> to=<masked new>`, or `to=<masked new>` when the account had no prior
+   * address (`status.email === null`).
+   */
+  EMAIL_CHANGED = 58,
 }
 
 export const authAuditBaseSchema = type({
@@ -262,6 +268,7 @@ export const authAuditBaseSchema = type({
     AuthAuditEventType.APP_CREDENTIALS_CREATED,
     AuthAuditEventType.APP_CREDENTIALS_DELETED,
     AuthAuditEventType.SIGN_IN_METHODS_KEPT,
+    AuthAuditEventType.EMAIL_CHANGED,
   ),
   identifier: "string <= 320 | null = null",
   ip: "string <= 45 | null = null",
