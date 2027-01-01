@@ -18,6 +18,8 @@ case $0 in
           '[{headSha:$sha,headBranch:"v0.0.1",conclusion:$status}]' ;;
       */deno\ "run --allow-read --allow-write --allow-run=git $HOME/sync/code/dotfiles/tools/env-key-copy.ts")
         touch copied ;;
+      */deno\ "task i18n:pending --strict")
+        [[ $fault != translations ]] ;;
       */deno\ *" infra/scripts/linked.ts release")
         [[ ! -e linked.txt ]] ;;
       */deno\ "task env:decrypt")
@@ -119,6 +121,8 @@ fault=stale attempt "expired at recheck" "$first" 1 0 0
 fault=wrong attempt "wrong recheck" "$first" 1 0 0
 fault=proof attempt "invalid proof" "$first" 4 0 0
 fault=product attempt "not a demo" "$first" 1 0 0
+fault=translations attempt "pending translations" "$first" 1 0 0
+grep -q 'deno task i18n:pending' "$HOME/log"
 attempt "linked library" "$linked" 1 0 0
 mv "$HOME/remote" "$HOME/offline"
 attempt "fetch failed" "$first" 128 0 0
