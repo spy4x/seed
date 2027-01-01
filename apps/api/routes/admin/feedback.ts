@@ -1,6 +1,5 @@
 import { type Context, Hono } from "hono"
 import type { MiddlewareHandler } from "hono"
-import type { ContentfulStatusCode } from "hono/utils/http-status"
 import { type } from "arktype"
 import type postgres from "postgres"
 import { isUuid } from "@spy4x/platform/universal/uuid"
@@ -8,7 +7,6 @@ import {
   type AdminFeedbackListResponse,
   adminFeedbackQuerySchema,
   FeedbackError,
-  type FeedbackErrorCode,
   type FeedbackFilter,
   type FeedbackReplyRequest,
   feedbackReplySchema,
@@ -25,6 +23,7 @@ import {
   validationResponse,
 } from "../../services/error-response.ts"
 import { readFeatureJson } from "../../services/json-body.ts"
+import { FEEDBACK_ERROR_DEFINITIONS } from "../../features/feedback/errors.ts"
 
 /** What the feedback routes call. Who may call it is the route's business. */
 export interface AdminFeedbackService {
@@ -49,13 +48,6 @@ export interface AdminFeedbackRouteDependencies {
   feedback: AdminFeedbackService
   /** Whether this is a demo, which mails nobody: a reply is refused. */
   demo: boolean
-}
-
-/** The status of each refusal; any other is a 400. */
-const STATUSES: Partial<Record<FeedbackErrorCode, ContentfulStatusCode>> = {
-  FEEDBACK_NOT_FOUND: 404,
-  FEEDBACK_NO_ADDRESS: 409,
-  FEEDBACK_REPLY_ID_TAKEN: 409,
 }
 
 /** The operator behind the request, for the audit row. */
@@ -97,7 +89,7 @@ export function createAdminFeedbackRoutes(
   const route = new Hono<APIContext>()
   route.onError((error, c) => {
     if (!(error instanceof FeedbackError)) throw error
-    const status = STATUSES[error.code] ?? 400
+    const { status } = FEEDBACK_ERROR_DEFINITIONS[error.code]
     return errorResponse(c, codeForStatus(status), {
       message: error.message,
       reason: error.code,
