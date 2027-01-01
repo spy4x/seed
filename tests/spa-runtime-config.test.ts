@@ -94,6 +94,12 @@ Deno.test("SPA_OFFLINE_WINDOW reaches config.json as offlineWindow", async () =>
   expect(config).toEqual({ env: "prod", offlineWindow: "500" })
 })
 
+Deno.test("SPA_SEARCH_INSIGHTS reaches config.json as searchInsights", async () => {
+  const config = await runScript({ SPA_ENV: "prod", SPA_SEARCH_INSIGHTS: "false" })
+
+  expect(config).toEqual({ env: "prod", searchInsights: "false" })
+})
+
 Deno.test("two environments give one image two different config files", async () => {
   const prod = await runScript({ SPA_ENV: "prod", SPA_ERROR_REPORT_DSN: "https://k@a.example/1" })
   const stag = await runScript({ SPA_ENV: "stag" })
