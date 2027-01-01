@@ -40,12 +40,11 @@ steps:
       KV_PASSWORD: ci-throwaway
       E2E_SERVICES: environment
       E2E_BUILT: nginx
-      # The deadline of the first Playwright pass, in seconds. The repository's Woodpecker timeout,
-      # set on the CI server and not in this file, is 90 minutes for each workflow; a product that
-      # takes this value needs the same. The first pass gets 70. The offline pass has its own
-      # deadline (`E2E_OFFLINE_TIMEOUT`, 5 minutes by default), which leaves 15 for setup and to
-      # spare. One worker: in one local trial with two, 13 tests failed that pass on one.
+      # Set the workflow timeout on the Woodpecker server to 90 minutes. Allow 70 minutes for
+      # the first pass, 10 for the offline pass and 10 for setup and shutdown.
+      # Keep one worker. In a local trial with two, 13 tests failed that pass on one.
       E2E_LOCAL_TIMEOUT: "4200"
+      E2E_OFFLINE_TIMEOUT: "600"
     commands:
       - deno --version
       # A cold deno task can download packages before e2e-local.sh gets to its install retries.
