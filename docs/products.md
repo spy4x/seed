@@ -98,8 +98,7 @@ Choose what happens to `.github/workflows/browser.yml`:
 - **Woodpecker only:** delete it, `infra/scripts/browser-plan.ts`,
   `infra/scripts/browser-plan.test.ts`, `tests/github-browser-workflow.test.ts` and
   `infra/scripts/shell-tests.sh`, and list the five in `.seed/skip`. In `infra/scripts/test.ts`,
-  delete the group that holds `browser-plan.test.ts` and the workflow's test, and the
-  `browser-plan.test.ts` line in the `ignore` list above it. Nothing then runs a
+  delete the group that holds `browser-plan.test.ts` and the workflow's test. Nothing then runs a
   `infra/scripts/*.test.sh`, though the test guard still accepts one, and the file store suite
   runs only by hand. Left in place with GitHub Actions enabled, the workflow runs the other six
   steps a second time, and a private repository pays for the minutes.
