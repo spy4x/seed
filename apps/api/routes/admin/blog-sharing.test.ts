@@ -111,6 +111,7 @@ function sharing(fields: Partial<PostSharing> = {}): PostSharing {
     results: new Map(),
     posting: new Set(),
     reading: new Set(),
+    shortUrls: new Map(),
     ...fields,
   }
 }
@@ -681,6 +682,25 @@ describe(`operator area: the blog list's sharing summary`, () => {
     const body: AdminBlogListResponse = await response.json()
 
     expect(body.posts.map((post) => post.id)).toEqual([POST_ID])
+  })
+})
+
+describe(`operator area: sharing checklist shortUrl`, () => {
+  it(`includes shortUrl from postSharing on the matching channel row`, async () => {
+    const shortUrl = `https://www.youtube.com/watch?v=shortClip99`
+    const yt = channel(`0195f0b4-3c1e-7a00-8000-000000000077`, {
+      name: `YouTube`,
+      kind: `youtube`,
+      address: `https://www.youtube.com/@seed`,
+      utmSource: `youtube`,
+    })
+    const read = sharing({
+      channels: [yt],
+      shortUrls: new Map([[yt.id, shortUrl]]),
+    })
+    const { app } = buildApp(operator(), { read })
+    const body = await (await request(app, `GET`, `/posts/${POST_ID}/sharing`)).json()
+    expect(body.rows[0].shortUrl).toBe(shortUrl)
   })
 })
 

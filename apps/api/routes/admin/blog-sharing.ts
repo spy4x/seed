@@ -157,6 +157,7 @@ export function sharingRows(
       visits: bySource === null || source === null ? null : bySource[source] ?? 0,
       posting: read.posting.has(channel.id),
       reading: read.reading.has(channel.id),
+      shortUrl: read.shortUrls.get(channel.id) ?? null,
     })
   }
   return {
