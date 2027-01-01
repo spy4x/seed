@@ -12,7 +12,9 @@ import type { JobHandler } from "../jobs/jobs.ts"
 import { postVideoSendRows, type VideoSendRow } from "./post-video-sends.ts"
 
 /** What a sender gets: the channel, the post and the video, read from their rows at send time. */
-export type VideoSendInput = Pick<VideoSendRow, `channel` | `post` | `video`>
+export type VideoSendInput =
+  & Pick<VideoSendRow, `channel` | `post` | `video`>
+  & Partial<Pick<VideoSendRow, `longVideoUrl`>>
 
 /**
  * Where the channel shows the video, why it did not take it, or a transient failure to retry.
@@ -147,7 +149,7 @@ export function blogVideoSendJob({ sql, senders }: BlogVideoSendJobDeps): JobHan
       return {
         id: send.id,
         sender,
-        input: { channel, post, video },
+        input: { channel, post, video, longVideoUrl: send.longVideoUrl },
         uploadUrl: send.uploadUrl,
         externalVideoId: send.externalVideoId,
       }

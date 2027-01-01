@@ -725,4 +725,49 @@ describe("the sharing checklist", () => {
       "Posted 1",
     ])
   })
+
+  it("shows Open Short without duplicating Open copy when only the Short is sent", async () => {
+    const shortUrl = "https://www.youtube.com/watch?v=shortOnly11"
+    const yt = channelOf("0195f0b4-3c1e-7a00-8000-000000000099", {
+      name: "YouTube",
+      kind: "youtube",
+      address: "https://www.youtube.com/@seed",
+      utmSource: "youtube",
+    })
+    const rows = [
+      rowOf(yt, "posted", {
+        share: shareOf(yt.id, { url: shortUrl, automatic: true }),
+        shortUrl,
+      }),
+    ]
+    await mount(<AdminBlogSharingScreen {...props([], { sharing: sharingOf(rows) })} />)
+    const row = rowFor(yt)
+    expect(row.querySelector("[data-e2e=blog-share-copy-link]")).toBeNull()
+    const shortLink = find<HTMLAnchorElement>("[data-e2e=blog-share-short-link]", row)
+    expect(shortLink.getAttribute("href")).toBe(shortUrl)
+    expect(shortLink.textContent).toBe("Open Short")
+  })
+
+  it("shows both Open copy and Open Short when the long video and Short are both sent", async () => {
+    const longUrl = "https://www.youtube.com/watch?v=longVideo11"
+    const shortUrl = "https://www.youtube.com/watch?v=shortClip11"
+    const yt = channelOf("0195f0b4-3c1e-7a00-8000-000000000098", {
+      name: "YouTube",
+      kind: "youtube",
+      address: "https://www.youtube.com/@seed",
+      utmSource: "youtube",
+    })
+    const rows = [
+      rowOf(yt, "posted", {
+        share: shareOf(yt.id, { url: longUrl, automatic: true }),
+        shortUrl,
+      }),
+    ]
+    await mount(<AdminBlogSharingScreen {...props([], { sharing: sharingOf(rows) })} />)
+    const row = rowFor(yt)
+    expect(find<HTMLAnchorElement>("[data-e2e=blog-share-copy-link]", row).getAttribute("href"))
+      .toBe(longUrl)
+    expect(find<HTMLAnchorElement>("[data-e2e=blog-share-short-link]", row).getAttribute("href"))
+      .toBe(shortUrl)
+  })
 })
