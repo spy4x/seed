@@ -28,7 +28,8 @@ on it.
 
 At start, the API sets the bot's command menu. With the webhook, it also registers
 `https://<DOMAIN>/api/webhooks/telegram` with the secret. A failing call is logged and never stops
-the API.
+the API. A failing webhook setup is retried with growing pauses (from 1 second up to 60 seconds)
+until it succeeds, stopping only on shutdown or when Telegram rejects the bot token with 401.
 
 | Variable                  | What it does                                                       | Default                |
 | ------------------------- | ------------------------------------------------------------------ | ---------------------- |
@@ -117,7 +118,8 @@ the command menu shows, and a handler that gets the linked person:
   `ctx.update.message.voice` or the photo sizes from `ctx.update.message.photo`. The bot silently
   ignores these messages in groups and skips any kind without a handler.
 - The webhook waits for the handler to finish. For slow work, reply first, queue the work and
-  return promptly.
+  return promptly. Seed remembers handled `update_id`s in memory and in Valkey to drop repeats,
+  and commands that write should still be idempotent.
 - Button presses go in `callbacks`, by `callback_data` prefix. Multi-step talks go in
   `conversations`, kept in Valkey. Both get the linked person the same way.
 - Seed's own commands are `/start`, `/link` and `/unlink`. The fourth is `/help`. A product command
