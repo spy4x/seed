@@ -24,7 +24,7 @@ import {
   type ContactKind,
   type ContactLinkRecord,
 } from "@domain/contact-links"
-import { ListCard, ListEmpty, MENU_TRIGGER_CLASSES } from "../notes/notes-screen.tsx"
+import { ListCard, ListEmpty, MENU_TRIGGER_CLASSES } from "../notes/+lib.ts"
 import { type Navigate, ScreenForm } from "../shell/progressive.tsx"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import { useAdminText } from "../shell/i18n.ts"

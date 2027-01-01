@@ -26,7 +26,7 @@ import {
   type AdminFeedbackReplyDialogProps,
 } from "./feedback-reply-dialog.tsx"
 import { ADMIN_PATHS } from "./frame.tsx"
-import { ListCard, ListEmpty } from "../notes/notes-screen.tsx"
+import { ListCard, ListEmpty } from "../notes/+lib.ts"
 import type { Navigate } from "../shell/progressive.tsx"
 import { useAdminText } from "../shell/i18n.ts"
 

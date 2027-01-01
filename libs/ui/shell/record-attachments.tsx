@@ -15,7 +15,7 @@ import { PlanRefusalNotice } from "../billing/+lib.ts"
 import type { Navigate } from "./progressive.tsx"
 import { useAppText } from "./i18n.ts"
 import { type KeyedMessage, type Message, messageText } from "./message.ts"
-import { userValue } from "../notes/notes-screen.tsx"
+import { userValue } from "../notes/+lib.ts"
 
 /** The note's hook, from which every id and `data-e2e` hook of its section is made. */
 const NOTE_HOOK = "note-attachment"

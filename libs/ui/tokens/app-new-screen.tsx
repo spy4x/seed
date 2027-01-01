@@ -16,9 +16,8 @@ import { ApiDocsLink } from "./api-tokens.tsx"
 import { APP_CREDENTIALS_MESSAGES } from "./app-credentials.tsx"
 import { useAppText } from "../shell/i18n.ts"
 import { type Message, messageText } from "../shell/message.ts"
-import { useWaited } from "../notes/notes-screen.tsx"
+import { FORM_WIDTH, useWaited } from "../notes/+lib.ts"
 import { GROUP_PATHS, type Navigate, profilePath, ScreenForm } from "../shell/progressive.tsx"
-import { FORM_WIDTH } from "../notes/tag-editor-screen.tsx"
 
 /** The create form's fields, as typed. */
 export interface AppNewFormValues {

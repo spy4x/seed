@@ -26,7 +26,7 @@ import {
   CatalogReadError,
 } from "./catalog.tsx"
 import { useAdminText } from "../shell/i18n.ts"
-import { ListCard, ListEmpty, MENU_TRIGGER_CLASSES } from "../notes/notes-screen.tsx"
+import { ListCard, ListEmpty, MENU_TRIGGER_CLASSES } from "../notes/+lib.ts"
 import { type Navigate, ScreenForm } from "../shell/progressive.tsx"
 import { Isolated } from "@spy4x/preact-ui/bdi"
 

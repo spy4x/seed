@@ -22,7 +22,7 @@ import { formatMoney } from "@spy4x/platform/universal/money-core"
 import { useAppText } from "../shell/i18n.ts"
 import { type Message, messageText } from "../shell/message.ts"
 import { roleName } from "./groups-screen.tsx"
-import { ListLoading } from "../notes/notes-screen.tsx"
+import { ListLoading } from "../notes/+lib.ts"
 import { zoneLabel } from "@spy4x/time/tz"
 
 /** One event as the API sends it: `at` is an ISO timestamp. */
