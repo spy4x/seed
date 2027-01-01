@@ -108,6 +108,11 @@ export interface ImportKindReview {
    * (`min-h-11 w-full sm:min-h-9 sm:w-auto`). Without it, the suggestion shows as text.
    */
   choice?(field: string, props: ImportChoiceProps): ComponentChildren
+  /**
+   * What a mapped column of one row shows in place of the file's `text`, such as the name of the
+   * account the review matched. `null` or `undefined` shows the file's text.
+   */
+  cell?(field: string, props: { row: ImportRowReview; text: string }): ComponentChildren
 }
 
 /** Where the records an undo removed can be seen, such as the deleted notes. */
@@ -149,6 +154,8 @@ export interface ImportKindView {
   input?: ImportKindInput
   /** How the kind draws its review's choices; the review shows whenever the check has one. */
   review?: ImportKindReview
+  /** The kind knows each file's columns, so the picker never says the first row can name them. */
+  fixedColumns?: boolean
 }
 
 /** The notes kind's words, every key written out so the catalog check finds it. */
