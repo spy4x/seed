@@ -1,8 +1,17 @@
 /// <reference lib="deno.ns" />
 import { expect } from "@std/expect"
 
+/** Foreign keys allowed without a leading index, with a required reason for each entry. */
+const EXCEPTIONS: Readonly<Record<string, string>> = {
+  "auth_keys.proven_email":
+    `auth_keys is owned by @spy4x/server (AUTH_POSTGRES_SCHEMA), and auth.integration.test.ts requires exact index parity with the package schema.`,
+}
+
 /** Seed uses unquoted names and declares foreign keys inside CREATE TABLE. */
-function missingIndexes(schema: string): string[] {
+function missingIndexes(
+  schema: string,
+  exceptions: Readonly<Record<string, string>> = {},
+): string[] {
   const sql = schema.replace(/--.*/g, ``).replace(/\/\*[\s\S]*?\*\//g, ``).replace(/\s+/g, ` `)
     .toLowerCase()
   const references = new Set<string>()
@@ -27,13 +36,13 @@ function missingIndexes(schema: string): string[] {
     const predicate = rest.split(` where `)[1]
     if (!predicate || predicate === `${column} is not null`) indexed.add(`${table}.${column}`)
   }
-  return [...references.difference(indexed)]
+  return [...references.difference(indexed)].filter((key) => !exceptions[key]?.trim())
 }
 
 Deno.test(`every foreign key in schema.sql leads an index`, async () => {
   const schema = await Deno.readTextFile(new URL(`../libs/server/db/schema.sql`, import.meta.url))
   expect(
-    missingIndexes(schema),
+    missingIndexes(schema, EXCEPTIONS),
     `Add an index starting with each listed foreign key in libs/server/db/schema.sql and a concurrent index migration.`,
   ).toEqual([])
 })
@@ -76,6 +85,18 @@ Deno.test(`report table and column for absent, trailing, filtered or unrelated i
     CREATE UNIQUE INDEX filtered ON items(parent) WHERE ended_at IS NULL;
     CREATE INDEX unrelated ON others(source);
   `)).toEqual([`items.owner`, `items.parent`, `items.source`, `items.target`])
+})
+
+Deno.test(`exceptions allow only keys with a non-empty reason`, () => {
+  const schema = `
+    CREATE TABLE items (
+      allowed INT REFERENCES users(id),
+      blank INT REFERENCES users(id),
+      unlisted INT REFERENCES users(id)
+    );
+  `
+  expect(missingIndexes(schema, { "items.allowed": `owned upstream`, "items.blank": `   ` }))
+    .toEqual([`items.blank`, `items.unlisted`])
 })
 
 Deno.test(`empty or unrecognized schemas fail instead of skipping foreign keys`, () => {

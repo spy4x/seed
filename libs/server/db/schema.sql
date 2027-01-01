@@ -55,7 +55,6 @@ CREATE TABLE auth_keys (
   CONSTRAINT auth_keys_secret_check CHECK (length(secret) BETWEEN 1 AND 1024),
   CONSTRAINT auth_keys_proven_email_check CHECK (proven_at IS NULL OR email IS NOT NULL)
 );
-CREATE INDEX idx_auth_keys_proven_email ON auth_keys (proven_email);
 
 CREATE INDEX auth_keys_user_id_idx ON auth_keys (user_id);
 CREATE INDEX auth_keys_email_idx ON auth_keys (email) WHERE email IS NOT NULL;
