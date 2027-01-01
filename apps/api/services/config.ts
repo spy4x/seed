@@ -8,9 +8,12 @@ import { readNotesSetup } from "@server/notes/setup.ts"
 import { isSearchInsightsOn } from "@server/search-insights/settings.ts"
 
 const env = readApiEnv(processEnv)
-// loadConfig names a failing variable but not the rule it broke, so this one says it outright.
+// loadConfig names a failing variable but not the rule it broke, so these say it outright.
 if (env.AUTH_COOKIE_SECRET.length < 32) {
   throw new Error("AUTH_COOKIE_SECRET must be at least 32 characters (openssl rand -hex 32)")
+}
+if (env.AUTH_PEPPER.length < 32) {
+  throw new Error("AUTH_PEPPER must be at least 32 characters (openssl rand -hex 32)")
 }
 
 export class Config {

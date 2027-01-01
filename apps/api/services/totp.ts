@@ -2,9 +2,10 @@
  * The authenticator app (two-factor), wired from `createSignIn`. Not `totp-failures.ts`, which
  * counts wrong codes for the routes.
  *
- * - **Authenticator app.** Secret and last accepted time step live in `user_totp`; `users.mfa`
- *   keeps its three states. An account whose address is not proven cannot turn one on: whoever
- *   squats someone else's address must not lock its owner out with a second factor.
+ * - **Authenticator app.** The sealed secret (`totp-secret.ts`) and the last accepted time step
+ *   live in `user_totp`; `users.mfa` keeps its three states. An account whose address is not
+ *   proven cannot turn one on: whoever squats someone else's address must not lock its owner out
+ *   with a second factor.
  * - **Recovery codes.** Finishing enrolment gives ten codes, each of which gives the second factor
  *   once, for a person who lost the app. `user_totp` keeps only the hashes of the unused ones.
  *
@@ -26,6 +27,8 @@ import { SIGN_IN_LINK_METHOD, UserMFAStatus } from "@domain/identity"
 import { readEmailStatus } from "@server/auth/email-verification.ts"
 import type { AppAuthState } from "./sign-in.ts"
 import type { SignInParts } from "./sign-in-parts.ts"
+import type { UserTotp } from "./db-base.ts"
+import { createTotpSecrets } from "./totp-secret.ts"
 
 /** The answer of {@link TotpOperations.connectTotpStart}: an error, or the enrolment to show. */
 export type TotpConnectStart =
@@ -72,6 +75,24 @@ export interface TotpOperations {
 /** Builds the authenticator-app operations over the sign-in's own parts. */
 export function createTotpOperations(own: SignInParts): TotpOperations {
   const { db, options, sessions, sessionsOver, signOutOthers, restoreInTx } = own
+  const secrets = createTotpSecrets(options.pepper)
+
+  /**
+   * The time step of `code` when it is right for `enrolment` and later than the last accepted one,
+   * else `null`. A stored secret that cannot be opened refuses every code.
+   */
+  async function stepOf(enrolment: UserTotp, code: string): Promise<number | null> {
+    const secret = await secrets.open(enrolment.userId, enrolment.secret)
+    if (secret === null) {
+      logger.error(
+        `cannot open a stored authenticator secret, so its code was refused: AUTH_PEPPER changed or the row is damaged`,
+        { userId: enrolment.userId },
+      )
+      return null
+    }
+    return verifyTotp(secret, code, { lastAcceptedStep: enrolment.lastAcceptedStep })
+  }
+
   return {
     async connectTotpStart({ user, session }) {
       if (user.mfa === UserMFAStatus.CONFIGURED) {
@@ -84,11 +105,12 @@ export function createTotpOperations(own: SignInParts): TotpOperations {
       }
 
       const secret = generateTotpSecret()
+      const sealed = await secrets.seal(user.id, secret)
       const saved = await db.begin(async (tx) => {
         // The user's row first, then the enrolment's: the order a reset and a password change take
         // them in, here and in the two transactions below.
         await tx.lockUser(user.id)
-        if (!(await tx.userTotp.savePending(user.id, secret))) return false
+        if (!(await tx.userTotp.savePending(user.id, sealed))) return false
         await tx.user.updateOne({
           id: user.id,
           data: { mfa: UserMFAStatus.CONFIGURATION_NOT_FINISHED },
@@ -117,9 +139,7 @@ export function createTotpOperations(own: SignInParts): TotpOperations {
       if (!key || !mayAddSecondFactor(key)) return false
       const enrolment = await db.userTotp.find(user.id)
       if (!enrolment || enrolment.confirmedAt !== null) return false
-      const step = verifyTotp(enrolment.secret, code, {
-        lastAcceptedStep: enrolment.lastAcceptedStep,
-      })
+      const step = await stepOf(enrolment, code)
       if (step === null) return false
       const { codes, hashes } = await generateRecoveryCodes(recoverySubject(user.id))
       try {
@@ -140,9 +160,7 @@ export function createTotpOperations(own: SignInParts): TotpOperations {
     async checkTotp(c, { user, session }, code) {
       const enrolment = await db.userTotp.find(user.id)
       if (!enrolment || enrolment.confirmedAt === null) return false
-      const step = verifyTotp(enrolment.secret, code, {
-        lastAcceptedStep: enrolment.lastAcceptedStep,
-      })
+      const step = await stepOf(enrolment, code)
       if (step === null) return false
       if (!(await db.userTotp.acceptStep(user.id, step))) return false
       if (user.deletedAt === null) return await sessions.completeSecondFactor(session.id)
@@ -201,9 +219,7 @@ export function createTotpOperations(own: SignInParts): TotpOperations {
     async verifyTotpCode({ user }, code) {
       const enrolment = await db.userTotp.find(user.id)
       if (!enrolment || enrolment.confirmedAt === null) return false
-      const step = verifyTotp(enrolment.secret, code, {
-        lastAcceptedStep: enrolment.lastAcceptedStep,
-      })
+      const step = await stepOf(enrolment, code)
       return step !== null && await db.userTotp.acceptStep(user.id, step)
     },
   }

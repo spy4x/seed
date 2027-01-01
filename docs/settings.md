@@ -21,7 +21,9 @@ default, never a value to keep for a secret.
 - **`AUTH_PEPPER`**. Leave it alone unless it leaked. Changing it invalidates every password
   and personal token. Before rotating it, verify password reset mail and arrange another way
   in for accounts without mail. Afterward, have people reset their passwords and create
-  replacement personal tokens for their integrations.
+  replacement personal tokens for their integrations. It also encrypts the stored authenticator
+  secrets, so after a change no authenticator code works: see
+  [what people do then](restore.md#after-a-new-auth_pepper). Losing the value costs the same.
 
 ## Project and hosts
 
@@ -188,7 +190,7 @@ since that is Grafana's built-in password.
 | `MPA_CPU_LIMIT`, `MPA_MEM_LIMIT`         | The website's CPU and memory limit, with the `mpa` profile.                                                                                     | `1`, `512M`   |                                                |
 | `ADMIN_CPU_LIMIT`, `ADMIN_MEM_LIMIT`     | The admin app's CPU and memory limit, with the `admin` profile.                                                                                 | `0.5`, `128M` |                                                |
 | `AUTH_COOKIE_SECRET`                     | Signs the session cookie. At least 32 characters, or the API refuses to start.                                                                  | secret        | [Deploy](deploy.md#the-env-file)               |
-| `AUTH_PEPPER`                            | Mixed into every password hash. At least 32 characters.                                                                                         | secret        | [Deploy](deploy.md#the-env-file)               |
+| `AUTH_PEPPER`                            | Mixed into every password hash, and encrypts authenticator secrets. At least 32 characters.                                                     | secret        | [Deploy](deploy.md#the-env-file)               |
 | `SEED_PASSWORD`                          | The development administrator's password for `db:seed` and `db:reset`, 8 to 50 characters.                                                      | secret        | [Development](development.md)                  |
 | `DEMO_MODE`                              | `true` runs the public demo: a nightly wipe and sample data. Never with real users.                                                             | empty         | [The public demo](demo.md)                     |
 | `DEMO_ADMIN_PASSWORD`                    | With `DEMO_MODE=true`, the password of `admin@example.com` after every reset. Unset: no operator.                                               | empty         | [The public demo](demo.md)                     |

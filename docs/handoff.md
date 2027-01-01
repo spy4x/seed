@@ -272,6 +272,17 @@ WHERE event_kind = 'files.image-widths' AND processed_at IS NULL;
 
 The older worker then finishes them and deletes their originals. Going forward is safe.
 
+### 15. A rollback past encrypted authenticator secrets refuses every authenticator code
+
+Since PR spy4x/seed#4066, `user_totp.secret` is encrypted (`sealed:…`) with a key derived from
+`AUTH_PEPPER`, and the API encrypts the older rows when it starts
+(`apps/api/services/totp-secret.ts`). Older code takes the encrypted value for the secret itself, so
+after a rollback no code works for anyone who had set two-factor up, and a new set-up stores a
+readable secret again. Nothing is lost: the codes work again once the newer version runs, which also
+encrypts what the older one stored. Until then people sign in with a recovery code, and an operator
+cannot pass the admin app's sign-in with two-factor on. Before a rollback, prefer a fix that goes
+forward; if you must roll back, tell people to have their recovery codes ready.
+
 ## Running it
 
 ```sh
@@ -299,7 +310,7 @@ Against a Postgres and Valkey of your own, set `DB_*` and `KV_*`, then run
 Before switching files or stopping the old release, `deno task deploy` checks staged migrations
 against the live database without applying pending SQL. Only a first install skips this check.
 Missing recorded files stop the deploy by name. To target an older revision, restore its app
-and migration files on a branch with the current deployment tools. Review traps 10, 11 and 14
+and migration files on a branch with the current deployment tools. Review traps 10, 11, 14 and 15
 and each schema change before using `--allow-missing-migrations` for that deploy
 ([Roll back](deploy-updates.md#roll-back)). Edits and renames still fail.
 
