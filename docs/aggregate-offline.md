@@ -76,8 +76,8 @@ part; copy them.
 
 1. **Server.** Write a `ChangesAggregate` beside the repository, as
    `libs/server/notes/note-changes.ts` does. It has a `kind` and two queries. `sequences` reads the
-   live rows' `change_sequence` after the cursor, as `sequence`, and the size of their long texts, as
-   `bytes`, which ends a page at 1 MiB. Rows without long texts select `0 AS bytes`, as
+   live rows' `change_sequence` after the cursor, as `sequence`, and the size of their long texts,
+   as `bytes`, which ends a page at 1 MiB. Rows without long texts select `0 AS bytes`, as
    `tag-changes.ts` does. A product that wrote its `sequences` before `bytes` existed adds the
    column when it takes this change; without it every pull fails. `rows` reads the rows in
    `(after, through]`, in the list's shape. Add it to `CHANGES_AGGREGATES` in

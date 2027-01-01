@@ -44,7 +44,10 @@ A whole full read passes 1 s sooner: at M with 8 readers, and at S with 32.
    and Postgres reads 501 index entries per branch. The boundary takes under 1.2 ms at every tier,
    and a full read of the server's function (`readGroupChanges`, page after page, no HTTP) takes
    1.3 to 2.2 s at L and 22 to 26 s at XL, measured on a loaded host. The rest of an XL read is the
-   500 rows of each page, 2,001 pages.
+   500 rows of each page, 2,001 pages. Since then a page also ends at about 1 MiB of text
+   (`CHANGES_PAGE_BYTES`), so the same query adds up the size of each note's text and stops at the
+   first sequence that passes either limit. These times are from before that: with 3,000 notes of
+   about 8 KB it read 135 of them and took 1.7 ms.
 2. **Fixed (#2189): search ranked every match.** At XL "budget" matches 309,000 notes, and ranking
    them took 580 ms; the index held every group's notes, so its cost grew with the whole database.
    The index now starts with the group (`btree_gin`'s `(group_id, search_vector)`), and the search
@@ -162,7 +165,8 @@ Execution Time: 0.822 ms
 
 Each part stops at 501 rows, so the index reads 501 notes to find the 501st, not 500,000. At L's
 first page the plan is the same shape (0.8 ms); before, it read all 100,000 notes through the
-search index (143 ms).
+search index (143 ms). Today's plan has one more step, a `WindowAgg` over the `Merge Append`, which
+counts the changes and their text.
 
 </details>
 

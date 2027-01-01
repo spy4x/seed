@@ -350,7 +350,8 @@ export async function lockOwnedAndAuthoredGroups(
  * Empties `userId` as author of every listed row in the remaining groups and gives each row with a
  * `change_sequence` a new one of its group, so devices pull it: each `LARGE_ROWS_PER_SEQUENCE` rows
  * of a table, in the order of their old sequence, share one, and the newest take the group's last.
- * No outbox row, which would need a live actor: devices see the higher sequence in the groups list at their next check.
+ * No outbox row, which would need a live actor: devices see the higher sequence in the groups list
+ * at their next check.
  * Rows that go with their user are left to their foreign key.
  *
  * The author columns, `groups.created_by_user_id` included, are emptied here and not left to
