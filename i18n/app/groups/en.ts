@@ -267,6 +267,9 @@ export default {
   "GroupInvitations.creating": "Creating…",
   "GroupInvitations.create": "Create invitation",
   "GroupInvitations.pending": "Pending invitations",
+  "GroupInvitations.loadMore": "Load more",
+  "GroupInvitations.loadingMore": "Loading…",
+  "GroupInvitations.loadMoreFailed": "Could not load more invitations",
   "GroupInvitations.anyone": "Anyone with the link",
   "GroupInvitations.usage": {
     "one": "used {uses} of {count} · expires <value>{date}</value>",

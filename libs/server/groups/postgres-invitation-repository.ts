@@ -9,8 +9,12 @@ import {
   type GroupInvitation,
   type GroupInvitationAcceptResult,
   GroupRole,
+  INVITATION_PAGE_DEFAULT,
+  INVITATION_PAGE_MAX,
   INVITATION_TOKEN_BYTES,
   InvitationError,
+  type InvitationListResult,
+  type InvitationPage,
   type InvitationPreview,
   type InvitationRef,
   invitationRefusal,
@@ -178,13 +182,24 @@ export class PostgresInvitationRepository {
    * The group's pending invitations, newest first. `null` when the group is missing or the actor
    * is not a member; `ROLE_INSUFFICIENT` for a member who may not manage invitations.
    */
-  async listPending(groupId: string, actorId: number): Promise<GroupInvitation[] | null> {
+  async listPending(
+    groupId: string,
+    actorId: number,
+    page?: InvitationPage,
+  ): Promise<InvitationListResult | null> {
     const role = await readRole(this.sql, groupId, actorId)
     if (role === null) return null
     if (!canManageInvitations(role)) {
       throw new GroupError("ROLE_INSUFFICIENT", "Only the owner or an admin sees the invitations")
     }
-    return await listInvitations(this.sql, groupId, {})
+    const limit = Math.max(1, Math.min(INVITATION_PAGE_MAX, page?.limit ?? INVITATION_PAGE_DEFAULT))
+    const rows = await listInvitations(this.sql, groupId, { limit: limit + 1, after: page?.after })
+    const invitations = rows.slice(0, limit)
+    const last = invitations.at(-1)
+    return {
+      invitations,
+      nextPageKey: rows.length > limit && last ? { createdAt: last.createdAt, id: last.id } : null,
+    }
   }
 
   /**
@@ -536,7 +551,11 @@ async function ownsAddress(
 async function listInvitations(
   sql: postgres.Sql | postgres.TransactionSql,
   groupId: string,
-  { id }: { id?: string },
+  { id, limit = INVITATION_LIST_LIMIT, after }: {
+    id?: string
+    limit?: number
+    after?: InvitationPage["after"]
+  },
 ): Promise<GroupInvitation[]> {
   const rows = await sql<ListedRow[]>`
     SELECT
@@ -562,8 +581,20 @@ async function listInvitations(
         AND group_invitations.expires_at > CURRENT_TIMESTAMP`
       : sql`group_invitations.id = ${id}`
   }
-    ORDER BY group_invitations.created_at DESC, group_invitations.id
-    LIMIT ${INVITATION_LIST_LIMIT}
+      ${
+    after
+      ? sql`
+        AND (
+          date_trunc('milliseconds', group_invitations.created_at) < ${after.createdAt}
+          OR (
+            date_trunc('milliseconds', group_invitations.created_at) = ${after.createdAt}
+            AND group_invitations.id > ${after.id}
+          )
+        )`
+      : sql``
+  }
+    ORDER BY date_trunc('milliseconds', group_invitations.created_at) DESC, group_invitations.id
+    LIMIT ${limit}
   `
   return rows.map((row) => ({
     id: row.id,

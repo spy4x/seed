@@ -328,6 +328,47 @@ Deno.test("notifications: reading and marking read tells the person's sockets, a
   })
 })
 
+Deno.test("notifications: markAllRead with upToId leaves newer unread, skips empty announce, and ignores other users", async () => {
+  await withSchema(async (sql) => {
+    const { owner, stranger } = await team(sql)
+    const inbox = new PostgresNotificationRepository(sql)
+    for (const userId of [owner, owner, stranger]) {
+      await createNotification(sql, {
+        userId,
+        kind: NotificationKind.OwnershipReceived,
+        link: "/groups",
+        payload: {},
+      })
+    }
+    const [second, first] = (await inbox.list(owner, { limit: 10 })).notifications
+    const heard: number[] = []
+    const stop = await listenForInboxNews(sql, {
+      notifyUserChange: (id) => heard.push(id),
+      refreshInboxes: () => {},
+    })
+    try {
+      // Bound to the older notification leaves the newer one unread and never touches stranger.
+      await inbox.markAllRead(owner, first.id)
+      await sleep(300)
+      expect(heard).toEqual([owner])
+      expect(await inbox.unreadCount(owner)).toBe(1)
+      expect((await inbox.list(owner, { limit: 10 })).notifications.map((n) => [
+        n.id,
+        n.readAt !== null,
+      ])).toEqual([[second.id, false], [first.id, true]])
+      expect(await inbox.unreadCount(stranger)).toBe(1)
+
+      // Repeating with the same bound updates 0 rows and announces nothing.
+      await inbox.markAllRead(owner, first.id)
+      await sleep(300)
+      expect(heard).toEqual([owner])
+      expect(await inbox.unreadCount(owner)).toBe(1)
+    } finally {
+      await stop()
+    }
+  })
+})
+
 Deno.test("notifications: a person can neither read nor mark another person's notification", async () => {
   await withSchema(async (sql) => {
     const { owner, stranger } = await team(sql)
