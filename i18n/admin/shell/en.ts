@@ -3,6 +3,7 @@ import type { Catalog } from "@spy4x/platform/universal/i18n"
 export default {
   "AdminApp.loading": "Loading…",
   "AdminApp.failure": "Something went wrong. Try again.",
+  "AdminApp.retry": "Try again",
   "AdminApp.signInExpired": "Your session expired. Sign in again.",
   "AdminApp.leaveTitle": "Leave without saving?",
   "AdminApp.leave": "Leave",
