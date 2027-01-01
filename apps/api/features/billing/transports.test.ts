@@ -783,7 +783,6 @@ describe("billing over REST", () => {
         expectedOrigin: "http://local",
       }),
     )
-
     const response = await app.request(`http://local/groups/${groupId}/billing/checkout`, {
       method: "POST",
       headers: {
@@ -794,7 +793,6 @@ describe("billing over REST", () => {
       },
       body: JSON.stringify({ planId: "pro" }),
     })
-
     expect([response.status, await code(response)]).toEqual([403, "REQUEST_ORIGIN_INVALID"])
     expect(recorder.checkouts).toEqual([])
   })
