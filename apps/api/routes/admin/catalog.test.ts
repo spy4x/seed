@@ -21,7 +21,11 @@ import {
 } from "../../_testing/mutation-requests.ts"
 import { createAdminRoute } from "./+routes.ts"
 import { ADMIN_API_MODULES } from "./registry.ts"
-import { type AdminCatalogService, createAdminCatalogRoutes } from "./catalog.ts"
+import {
+  type AdminCatalogService,
+  CATALOG_BODY_MAX_BYTES,
+  createAdminCatalogRoutes,
+} from "./catalog.ts"
 import { apiError } from "../../_testing/api-error.ts"
 import { slowBody } from "../../_testing/slow-bodies.ts"
 import { OpenUploads } from "../../middlewares/open-uploads.ts"
@@ -597,5 +601,19 @@ describe(`operator area: catalog routes`, () => {
     for (const size of [`thumbnail`, `full`]) {
       expect((await request(app, `GET`, `/photos/${PHOTO}/${size}`)).status).toBe(404)
     }
+  })
+})
+
+describe(`operator area: catalog body limit`, () => {
+  it(`answers 400 INVALID_REQUEST to a JSON body over CATALOG_BODY_MAX_BYTES without calling the service`, async () => {
+    const { app, calls } = buildApp()
+    const response = await request(app, `POST`, `/items`, {
+      id: ID,
+      name: `a`.repeat(CATALOG_BODY_MAX_BYTES + 1),
+    })
+
+    expect(response.status).toBe(400)
+    expect((await apiError(response)).reason).toBe(`INVALID_REQUEST`)
+    expect(calls).toEqual([])
   })
 })

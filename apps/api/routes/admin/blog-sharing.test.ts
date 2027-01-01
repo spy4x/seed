@@ -25,7 +25,12 @@ import {
 import { apiError } from "../../_testing/api-error.ts"
 import type { WebsitePathVisits } from "../../services/website-stats.ts"
 import { createAdminRoute } from "./+routes.ts"
-import { type AdminSharingService, createAdminSharingRoutes, sharingRows } from "./blog-sharing.ts"
+import {
+  type AdminSharingService,
+  createAdminSharingRoutes,
+  SHARING_BODY_MAX_BYTES,
+  sharingRows,
+} from "./blog-sharing.ts"
 import { type AdminBlogService, createAdminBlogRoutes } from "./blog.ts"
 
 const POST_ID = `01a1658a-5fe7-7ab6-8e4a-0ad1c6ed7100`
@@ -676,5 +681,20 @@ describe(`operator area: the blog list's sharing summary`, () => {
     const body: AdminBlogListResponse = await response.json()
 
     expect(body.posts.map((post) => post.id)).toEqual([POST_ID])
+  })
+})
+
+describe(`operator area: sharing body limit`, () => {
+  it(`answers 400 INVALID_REQUEST to a JSON body over SHARING_BODY_MAX_BYTES without calling the service`, async () => {
+    const { app, calls } = buildApp()
+    const response = await request(app, `POST`, `/channels`, {
+      id: REDDIT_ID,
+      ...FIELDS,
+      name: `a`.repeat(SHARING_BODY_MAX_BYTES + 1),
+    })
+
+    expect(response.status).toBe(400)
+    expect((await apiError(response)).reason).toBe(`INVALID_REQUEST`)
+    expect(calls).toEqual([])
   })
 })
