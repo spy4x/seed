@@ -54,8 +54,8 @@ end date when known. Deletion can proceed once the provider reports the plan as 
 Do not sell a plan a person pays for yet. The API takes the payment and stores the plan, but these
 parts are missing:
 
-- Groups still use only their own plans. The
-  [owner lookup](https://github.com/spy4x/seed/issues/3084),
+- Groups still use only their own plans. `groupPlans` finds a group's own plan and its current
+  owner's live personal plan from the group id, but nothing calls it yet. The
   [API checks](https://github.com/spy4x/seed/issues/3085),
   [jobs](https://github.com/spy4x/seed/issues/3086)
   and [billing view](https://github.com/spy4x/seed/issues/3087) still need wiring.

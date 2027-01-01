@@ -4,6 +4,7 @@ import type { Command, Query } from "@spy4x/platform/cqrs"
 import type { Actor } from "@domain/identity"
 import type { GroupRole } from "@domain/groups"
 import type { GroupBilling, PersonTrial } from "./group-billing.ts"
+import type { StoredPersonalSubscription } from "./personal.ts"
 import type { GroupPurchase } from "./purchases.ts"
 import type { StoredGift, StoredSubscription } from "./subscription.ts"
 
@@ -156,6 +157,8 @@ export type BillingApplyOutcome =
  */
 export interface BillingRepository {
   get(groupId: string): Promise<StoredSubscription | null>
+  /** The personal subscription of the group's current owner, whatever its status, or `null`. */
+  ownerSubscriptionOf(groupId: string): Promise<StoredPersonalSubscription | null>
   /**
    * The actor's role in the group, read the way a group write reads it (`lockActorRole`): a removal
    * or a role change committed first is seen, and `null` answers a stranger or a deleted group.
