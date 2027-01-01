@@ -323,6 +323,7 @@ export default {
   "Tags.empty": "No tags yet",
   "Tags.emptyHint": "Tag notes to make them easy to find later.",
   "Tags.emptyHintPlain": "Create tags to make things easy to find later.",
+  "Tags.offlineCounts": "Counts include only notes saved on this device.",
   "Tags.edit": "Edit {name}",
   "Tags.showNotes": {
     "one": "Show the note tagged {name}",
