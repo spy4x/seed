@@ -204,6 +204,7 @@ export default {
   "AdminAuditEvent.methodsKept":
     "Alle Anmeldemethoden nach dem Zurücksetzen des Passworts beibehalten",
   "AdminAuditEvent.addressTaken": "Unbestätigte E-Mail-Adresse übernommen",
+  "AdminAuditEvent.emailChanged": "Anmelde-E-Mail-Adresse geändert",
   "AdminAuditEvent.userBlocked": "Von einem Operator gesperrt",
   "AdminAuditEvent.userUnblocked": "Von einem Operator entsperrt",
   "AdminAuditEvent.pushDeviceRemoved": "Push-Gerät von einem Operator entfernt",

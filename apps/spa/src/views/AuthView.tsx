@@ -91,8 +91,7 @@ export function AuthView({ screen }: { screen: AuthScreenKind }) {
   const [last, setLast] = useState(() => lastSignInHint())
   const [providers, setProviders] = useState<OAuthProviderId[]>([])
   // An address another page handed over: "Sign in instead" after a sign-up found its
-  // account, or "Use a different address" back to the sign-up form. It fills the login field, and
-  // focus goes to the field after it.
+  // account, or back to sign-up to edit it. "Start again" hands over a blank field to focus.
   const [handed] = useState(() => (screen === "one-time-code" ? null : takeHandedOffAddress()))
   useEffect(() => {
     if (handed === null) return
@@ -301,6 +300,11 @@ export function AuthView({ screen }: { screen: AuthScreenKind }) {
   const site = (path: string) =>
     `${siteOrigin.value}${sitePath(siteLanguage(t.language as Language), path)}`
   const dataProtectionPath = securityPagePath(securityPage.value ?? ``)
+  const message = messageText(t, error)
+  const fields = screen === `sign-up` && error && typeof error === `object` && `error` in error
+    ? error.error.fields
+    : undefined
+  const emailOnly = fields?.email && Object.keys(fields).length === 1
 
   return (
     <AuthScreen
@@ -309,7 +313,7 @@ export function AuthView({ screen }: { screen: AuthScreenKind }) {
       signInAgain={hasSession && !isSignedIn}
       isMfaRequired={session.isMfaRequired}
       busy={busy}
-      error={messageText(t, error)}
+      error={emailOnly && message ? { message, field: `login` } : message}
       navigate={navigate}
       next={next}
       providers={providers}

@@ -22,6 +22,7 @@ import { AuthView } from "./AuthView.tsx"
 const window = new Window({ url: "http://app.localhost/sign-up" })
 const own = {
   document: globalThis.document,
+  HTMLElement: globalThis.HTMLElement,
   location: globalThis.location,
   fetch: globalThis.fetch,
   localStorage: Object.getOwnPropertyDescriptor(globalThis, "localStorage"),
@@ -31,6 +32,7 @@ const own = {
 beforeAll(() => {
   Object.assign(globalThis, {
     document: window.document,
+    HTMLElement: window.HTMLElement,
     location: window.location,
     fetch: () => Promise.resolve(Response.json({ providers: [] })),
   })
@@ -65,8 +67,8 @@ afterEach(async () => {
   await languages.use("en")
 })
 
-/** Opens sign-up in `language`, and returns where its links to the website go. */
-async function siteLinks(language: Language = "en"): Promise<(string | null)[]> {
+/** Opens sign-up in `language`. */
+async function openSignUp(language: Language) {
   await close()
   expect(await languages.use(language)).toBe(true)
   root = document.createElement("div")
@@ -83,7 +85,12 @@ async function siteLinks(language: Language = "en"): Promise<(string | null)[]> 
     )
     await new Promise((resolve) => setTimeout(resolve, 0))
   })
-  return [...root.querySelectorAll("a[target=_blank]")].map((link) => link.getAttribute("href"))
+  return root
+}
+
+async function siteLinks(language: Language = "en"): Promise<(string | null)[]> {
+  const page = await openSignUp(language)
+  return [...page.querySelectorAll("a[target=_blank]")].map((link) => link.getAttribute("href"))
 }
 
 it("keeps the recovery challenge and marks only missing or rejected codes invalid", async () => {
@@ -153,6 +160,92 @@ it("keeps the recovery challenge and marks only missing or rejected codes invali
     await close()
     Object.assign(globalThis, { fetch, location, FormData })
     sessionState.value = session
+  }
+})
+
+it(`links a translated sign-up error to email until retry and respects a move to password`, async () => {
+  const { fetch, FormData } = globalThis
+  try {
+    Object.assign(globalThis, { FormData: window.FormData })
+    const page = await openSignUp(`de`)
+    const email = page.querySelector<HTMLInputElement>(`input[name=email]`)!
+    const password = page.querySelector<HTMLInputElement>(`input[type=password]`)!
+    const submit = page.querySelector<HTMLButtonElement>(`[data-e2e=auth-form-submit]`)!
+    email.value = `a`.repeat(321)
+    password.value = `correct-horse`
+    const refuse = async (move: boolean) => {
+      const pending = Promise.withResolvers<Response>()
+      globalThis.fetch = (path, init) =>
+        init?.method === `POST` ? pending.promise : fetch(path, init)
+      await act(() => {
+        submit.focus()
+        submit.click()
+      })
+      expect(submit.disabled).toBe(true)
+      expect(email.hasAttribute(`aria-invalid`)).toBe(false)
+      if (move) password.focus()
+      await act(async () => {
+        pending.resolve(Response.json({
+          error: {
+            code: `bad_request`,
+            message: `Too long`,
+            fields: { email: { code: `maxLength`, values: { rule: 320 } } },
+          },
+        }, { status: 400 }))
+        await new Promise((resolve) => setTimeout(resolve, 0))
+      })
+    }
+    await refuse(false)
+    expect(email.getAttribute(`aria-invalid`)).toBe(`true`)
+    const error = document.getElementById(email.getAttribute(`aria-describedby`)!)!
+    expect(error.textContent).toBe(`Höchstens 320 Zeichen.`)
+    expect(email.compareDocumentPosition(error) & 4).toBe(4)
+    expect(error.compareDocumentPosition(password) & 4).toBe(4)
+    expect(document.activeElement === email).toBe(true)
+    expect(password.hasAttribute(`aria-invalid`)).toBe(false)
+    expect(password.value).toBe(`correct-horse`)
+    expect(email.value).toBe(`a`.repeat(321))
+    await refuse(true)
+    expect(document.activeElement === password).toBe(true)
+  } finally {
+    Object.assign(globalThis, { fetch, FormData })
+  }
+})
+
+it(`keeps offline, rate limit and other sign-up errors above the fields`, async () => {
+  const { fetch, FormData } = globalThis
+  try {
+    Object.assign(globalThis, { FormData: window.FormData })
+    const page = await openSignUp(`de`)
+    const email = page.querySelector<HTMLInputElement>(`input[name=email]`)!
+    email.value = `ada@example.com`
+    page.querySelector<HTMLInputElement>(`input[type=password]`)!.value = `correct-horse`
+    const rate = { code: `rate_limited`, message: `Wait` }
+    const other = { code: `bad_request`, message: `Bad`, fields: { other: { code: `pattern` } } }
+    const both = { ...other, fields: { email: { code: `pattern` }, ...other.fields } }
+    for (
+      const [error, status, text] of [
+        [null, 0, `Der Server ist nicht erreichbar.`],
+        [rate, 429, `Zu viele Versuche.`],
+        [other, 400, `Das Format stimmt nicht.`],
+        [both, 400, `Das Format stimmt nicht.`],
+      ] as const
+    ) {
+      globalThis.fetch = () =>
+        error
+          ? Promise.resolve(Response.json({ error }, { status }))
+          : Promise.reject(new TypeError())
+      await act(async () => {
+        page.querySelector<HTMLButtonElement>(`[data-e2e=auth-form-submit]`)!.click()
+        await new Promise((resolve) => setTimeout(resolve, 0))
+      })
+      const alert = page.querySelector(`[role=alert]`)!
+      expect(alert.textContent).toContain(text)
+      expect(alert.compareDocumentPosition(email) & 4).toBe(4)
+      expect(page.querySelectorAll(`[aria-invalid=true]`).length).toBe(0)
+    }
+  } finally {
+    Object.assign(globalThis, { fetch, FormData })
   }
 })
 

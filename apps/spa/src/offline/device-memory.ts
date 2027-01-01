@@ -42,21 +42,13 @@ const owedDeletions = createSignedInHint<number[]>(`offline:owed-deletion`, {
     Array.isArray(value) && value.every((id) => typeof id === `number`),
 })
 
-/** An empty list alongside a read debt means only reads remain. Older pages left no list. */
+/** Database names are discards, "hold:<id>" waits for the owner, [] means only reads remain. */
 const owedQueues = createSignedInHint<unknown[]>(`offline:owed-queues`, {
   validate: Array.isArray,
 })
 
 function queues(userId: number): string[] {
   return Object.values(browserStorage.writableCollections(userId)).map(({ database }) => database)
-}
-
-/** Whether the IndexedDB database `name` holds something of one of `userIds`. */
-function belongsTo(name: string, userIds: readonly number[]): boolean {
-  return userIds.some((id) =>
-    name === readsDatabase(id) || name === `offline:user:${id}` ||
-    name.startsWith(`offline:user:${id}:`)
-  )
 }
 
 /** Whether the IndexedDB database `name` is one of the queues of unsent writes of `userId`. */
@@ -71,6 +63,8 @@ function isQueueOf(name: string, userId: number): boolean {
 export interface DeviceMemory {
   owedIds(): number[]
   discarding(userId: number): boolean
+  holding(userId: number): boolean
+  resolveQueue(userId: number, action: `discard` | `empty`): void
   clearChosenSignOut(): void
   claimKeptQueue(userId: number): void
   whenForgettingSettled(): Promise<void>
@@ -89,38 +83,68 @@ export interface DeviceMemory {
 export function createDeviceMemory(isOfflineOn: () => boolean): DeviceMemory {
   const owedIds = (): number[] => owedDeletions.recall() ?? []
 
-  const pending = (): string[] => {
+  const decisions = () => {
     const names = owedQueues.recall()
-    if (names?.length === 0) return []
+    const held = new Set<number>()
+    const discard = new Set<string>()
+    if (names?.length === 0) return { held, discard }
     // An upgrade can retire a collection while another queue still needs deleting.
-    const known = new Set<string>()
     for (const name of names ?? []) {
-      if (typeof name !== `string` || known.has(name)) continue
+      if (typeof name !== `string` || discard.has(name)) continue
+      if (/^hold:\d+$/.test(name)) held.add(Number(name.slice(5)))
       const owner = /^offline:user:(\d+):/.exec(name)
-      if (owner && isQueueOf(name, Number(owner[1]))) known.add(name)
+      if (owner && isQueueOf(name, Number(owner[1]))) discard.add(name)
     }
-    // Without a usable marker, legacy deletions cover all queues unless explicitly kept.
-    if (known.size) return [...known]
-    return owedIds().filter((id) => keptQueue.recall() !== id).flatMap(queues)
+    if (held.size || discard.size) return { held, discard }
+    // A missing decision on an older page could mean either discard or send. A present but
+    // damaged discard marker still forbids replay, as before.
+    const ids = owedIds()
+    if (ids.length) {
+      const kept = keptQueue.recall()
+      let missing = true
+      try {
+        missing = localStorage.getItem(owedQueues.key) === null
+      } catch {
+        // A blocked read cannot confirm a discard.
+      }
+      for (const id of ids) {
+        if (id === kept) continue
+        if (missing) held.add(id)
+        else for (const name of queues(id)) discard.add(name)
+      }
+    }
+    return { held, discard }
   }
 
-  const record = (names: string[]): void => {
+  const record = ({ held, discard }: ReturnType<typeof decisions>): void => {
+    const names = [...discard, ...Array.from(held, (id) => `hold:${id}`)]
     if (names.length || owedIds().length) owedQueues.remember(names)
     else owedQueues.forget()
   }
 
+  const discardOwners = (owners: (number | null | undefined)[]): void => {
+    const state = decisions()
+    for (const id of owners) {
+      if (id == null || state.held.has(id)) continue
+      for (const name of queues(id)) state.discard.add(name)
+    }
+    record(state)
+  }
+
   const owe = (userId: number): void => {
-    const names = pending()
+    const names = decisions()
     const ids = owedIds()
     if (!ids.includes(userId)) owedDeletions.remember([...ids, userId])
     record(names)
   }
 
   const disown = (userId: number): void => {
+    // Never erase the only evidence of an unresolved queue if storing the decision failed.
+    if (!owedQueues.recall() && decisions().held.has(userId)) return
     const rest = owedIds().filter((id) => id !== userId)
     if (rest.length > 0) owedDeletions.remember(rest)
     else owedDeletions.forget()
-    if (owedQueues.recall()?.length === 0) record([])
+    if (!rest.length && owedQueues.recall()?.length === 0) owedQueues.forget()
   }
 
   /** The deletions started on this page, in order; resolved when all of them have been tried. */
@@ -152,6 +176,7 @@ export function createDeviceMemory(isOfflineOn: () => boolean): DeviceMemory {
    */
   const settleOwed = (storage?: OfflineStorage, also?: number): Promise<void> => {
     const ids = new Set(owedIds())
+    if (ids.size && !owedQueues.recall()) record(decisions())
     if (also !== undefined) ids.add(also)
     for (const id of ids) {
       if (settling.has(id)) continue
@@ -169,17 +194,24 @@ export function createDeviceMemory(isOfflineOn: () => boolean): DeviceMemory {
     userIds?: readonly number[],
     keepQueueOf?: number,
   ): void => {
-    const due = new Set(pending().filter((name) => !deletingQueues.has(name)))
+    const due = new Set([...decisions().discard].filter((name) => !deletingQueues.has(name)))
     for (const name of due) deletingQueues.add(name)
     forgetting = forgetting.then(async () => {
       try {
         const listed = await databases.list()
         if (!listed) return
+        const owners = new Set(userIds)
+        const reads = new Set(userIds?.map(readsDatabase))
+        const protectedOwners = userIds ? owners : decisions().held
+        if (keepQueueOf !== undefined) protectedOwners.add(keepQueueOf)
+        const protectedQueues = new Set([...protectedOwners].flatMap(queues))
         const names = listed.filter((name) => {
           if (due.has(name)) return true
+          if (protectedQueues.has(name)) return false
           if (deletingQueues.has(name)) return false
-          if (!userIds) return keepQueueOf === undefined || !isQueueOf(name, keepQueueOf)
-          return belongsTo(name, userIds) && !userIds.some((id) => isQueueOf(name, id))
+          if (!userIds || reads.has(name)) return true
+          const owner = /^offline:user:(\d+)(?:$|:)/.exec(name)
+          return !!owner && owners.has(Number(owner[1]))
         })
         const results = await Promise.allSettled(names.map((name) => databases.delete(name)))
         // A queue absent from the listing is already gone, including after a page closed mid-wipe.
@@ -187,7 +219,9 @@ export function createDeviceMemory(isOfflineOn: () => boolean): DeviceMemory {
         results.forEach((result, index) => {
           if (result.status === "rejected") failedNames.add(names[index])
         })
-        record(pending().filter((name) => !due.has(name) || failedNames.has(name)))
+        const state = decisions()
+        for (const name of due) if (!failedNames.has(name)) state.discard.delete(name)
+        record(state)
         const failed = results.find((result) => result.status === `rejected`)
         if (failed) throw failed.reason
       } catch (error) {
@@ -207,8 +241,8 @@ export function createDeviceMemory(isOfflineOn: () => boolean): DeviceMemory {
 
   const retryDeletions = (storage?: OfflineStorage, databases?: QueueDatabases) => {
     const ids = owedIds().filter((id) => !settling.has(id))
-    const names = pending()
-    if (ids.length || names.some((name) => !deletingQueues.has(name))) {
+    const names = decisions()
+    if (ids.length || [...names.discard].some((name) => !deletingQueues.has(name))) {
       record(names)
       void settleOwed(storage)
       deleteDatabases(databases, ids)
@@ -224,7 +258,7 @@ export function createDeviceMemory(isOfflineOn: () => boolean): DeviceMemory {
     // Before the kept queue goes, so another tab that keeps it after this sees the choice.
     chosenSignOut.remember(true)
     const owners = [signedInHint.recall()?.id, keptQueue.recall(), active]
-    record([...new Set([...pending(), ...owners.flatMap((id) => id == null ? [] : queues(id))])])
+    discardOwners(owners)
     keptQueue.forget()
     void forgetUser(storage)
     void clearBrowserStorage()
@@ -238,8 +272,8 @@ export function createDeviceMemory(isOfflineOn: () => boolean): DeviceMemory {
   ): Promise<void> => {
     const owner = isOfflineOn() ? keptQueue.recall() ?? signedInHint.recall()?.id : undefined
     if (owner === undefined) return wipeDevice(storage, databases)
-    // Kept before the hint is forgotten, so a page closed in between still knows whose queue it is.
-    keptQueue.remember(owner)
+    // A keep marker would hide a missing decision even if saving the hold later failed.
+    if (!decisions().held.has(owner)) keptQueue.remember(owner)
     // Read after the write: a chosen sign-out in another tab, before or meanwhile, wins.
     if (chosenSignOut.recall()) return wipeDevice(storage, databases)
     void forgetUser(storage)
@@ -261,7 +295,7 @@ export function createDeviceMemory(isOfflineOn: () => boolean): DeviceMemory {
       return
     }
     // Owed before the hint names the new person, so a page closed in between still deletes them.
-    record([...new Set([...pending(), ...others.flatMap(queues)])])
+    discardOwners(others)
     for (const id of others) owe(id)
     keptQueue.forget()
     void clearBrowserStorage()
@@ -288,7 +322,19 @@ export function createDeviceMemory(isOfflineOn: () => boolean): DeviceMemory {
 
   return {
     owedIds,
-    discarding: (userId) => pending().some((name) => isQueueOf(name, userId)),
+    discarding: (userId) => {
+      const { discard } = decisions()
+      return discard.size > 0 && queues(userId).some((name) => discard.has(name))
+    },
+    holding: (userId) => decisions().held.has(userId),
+    resolveQueue(userId, action) {
+      const state = decisions()
+      if (!state.held.delete(userId)) return
+      if (action === `discard`) {
+        for (const name of queues(userId)) state.discard.add(name)
+      }
+      record(state)
+    },
     clearChosenSignOut: () => chosenSignOut.forget(),
     claimKeptQueue: (userId) => {
       if (keptQueue.recall() === userId) keptQueue.forget()

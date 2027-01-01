@@ -6,6 +6,131 @@ import { offlineNotes } from "./notes-collection.ts"
 import { groupId, layerWith, network, note } from "./offline-notes-fixture.ts"
 
 describe("notes past a windowed device copy", () => {
+  for (const retry of [false, true]) {
+    it(`keeps a deletion made during a pending ${retry ? "retry" : "page"}`, async () => {
+      const { online, net, state } = network([[note("a")], [note("b")]])
+      net.server.notes = [note("a")]
+      const layer = { ...layerWith({ socket: false }, net), window: 1 }
+      const store = createNotesStore(offlineNotes(online, () => layer))
+      await store.open(groupId, null)
+      if (retry) {
+        state.up = false
+        await store.loadMore()
+        state.up = true
+      }
+      const requested = Promise.withResolvers<void>()
+      const late = Promise.withResolvers<NotePage>()
+      const fetch = online.fetchPage
+      online.fetchPage = (id, cursor) => {
+        if (!cursor) return fetch(id, cursor)
+        requested.resolve()
+        return late.promise
+      }
+      const pending = store.loadMore()
+      await requested.promise
+      expect(await store.remove(store.notes.value[0])).toBe(true)
+      late.resolve({ notes: [note("b")], nextCursor: null })
+      await pending
+      expect(store.notes.value.some((n) => n.id === "a")).toBe(false)
+      if (retry) await store.loadMore()
+      expect(store.notes.value.map((n) => n.id)).toEqual(["b"])
+    })
+  }
+
+  it("retries a failed page once per click and restores every intervening page", async () => {
+    const { online, net, state } = network([[note("b")], [note("c")], [note("d")], [note("e")]])
+    net.server.notes = [note("a")]
+    const layer = { ...layerWith({ socket: false }, net), window: 1 }
+    const deps = offlineNotes(online, () => layer)
+    const store = createNotesStore(deps)
+    await store.open(groupId, null)
+    await store.loadMore()
+    await deps.update({ groupId, id: "a", version: 1, title: "mine", body: "", tagIds: [] })
+    state.up = false
+    await store.loadMore()
+    expect(store.notes.value.map((n) => n.title)).toEqual(["mine"])
+    const reads = state.reads
+    await Promise.all([store.loadMore(), store.loadMore()])
+    expect(state.reads).toBe(reads + 1)
+    state.up = true
+    await store.loadMore()
+    expect(store.notes.value.map((n) => n.id)).toEqual(["a", "b", "c", "d"])
+    expect(store.notes.value[0].title).toBe("mine")
+    expect(store.nextCursor.value).toBe("3")
+    state.up = false
+    await store.loadMore()
+    state.error = new ReadRefused("denied", 403, "forbidden")
+    await store.loadMore()
+    expect(store.notes.value).toEqual([])
+    expect(store.windowState.value).toBeUndefined()
+    expect(await layer.cache.read(groupId)).toEqual([])
+  })
+
+  it("switches offline without a pull and distinguishes empty from missing copies", async () => {
+    const { online, net, state } = network([[note("a")]])
+    const layer = { ...layerWith({ socket: false }, net), window: 1 }
+    await layer.seed([], "empty")
+    const other = { ...note("x"), groupId: "other" }
+    await layer.seed([other], "other")
+    const store = createNotesStore(offlineNotes(online, () => layer))
+    await store.open(groupId, null)
+    const reads = state.reads
+    const original = Object.getOwnPropertyDescriptor(navigator, "onLine")
+    Object.defineProperty(navigator, "onLine", { configurable: true, value: false })
+    try {
+      await store.open("other", null)
+      expect(state.reads).toBe(reads)
+      expect(store.notes.value).toEqual([other])
+      expect(store.windowState.value).toBe("saved")
+      await store.open("empty", null)
+      expect(store.windowState.value).toBe("saved")
+      expect(store.offlineUnavailable.value).toBe(false)
+      await store.open("missing", null)
+      expect(store.windowState.value).toBeUndefined()
+      expect(store.offlineUnavailable.value).toBe(true)
+      expect(state.reads).toBe(reads)
+    } finally {
+      if (original) Object.defineProperty(navigator, "onLine", original)
+      else Reflect.deleteProperty(navigator, "onLine")
+    }
+  })
+
+  it("shows saved rows offline before a pending refresh answers", async () => {
+    const { online, net } = network([[note("b")]])
+    net.server.notes = [note("a")]
+    const layer = { ...layerWith({ socket: false }, net), window: 1 }
+    const deps = offlineNotes(online, () => layer)
+    const fetchPage = deps.fetchPage
+    let reads = 0
+    deps.fetchPage = (...args) => {
+      reads++
+      return fetchPage(...args)
+    }
+    const store = createNotesStore(deps)
+    await store.open(groupId, null)
+    const late = Promise.withResolvers<void>()
+    const pull = layer.copy.pull
+    layer.copy.pull = () => late.promise
+    const pending = store.refresh()
+    const original = Object.getOwnPropertyDescriptor(navigator, "onLine")
+    Object.defineProperty(navigator, "onLine", { configurable: true, value: false })
+    try {
+      const offline = store.refresh()
+      expect(reads).toBe(3)
+      await expect(offline).rejects.toThrow()
+      expect(store.notes.value).toEqual([note("a")])
+      expect(store.windowState.value).toBe("saved")
+    } finally {
+      if (original) Object.defineProperty(navigator, "onLine", original)
+      else Reflect.deleteProperty(navigator, "onLine")
+      layer.copy.pull = pull
+      late.resolve()
+      await pending
+    }
+    expect(store.notes.value).toEqual([note("a")])
+    expect(store.windowState.value).toBe("saved")
+  })
+
   it(`reads five notes online with three saved and keeps only three offline`, async () => {
     const saved = [note("a"), note("b"), note("c")]
     const { online, net, state } = network([[note("d"), ...saved, note("e")]])

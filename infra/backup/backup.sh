@@ -31,6 +31,7 @@ VAPID_NAME=vapid.json
 END_ACCESS=$(dirname "${BASH_SOURCE[0]}")/end-access.sql
 # Touched after every complete run; the service's health check reads its age.
 OK_FILE=${BACKUP_OK_FILE:-/tmp/backup-ok}
+CHECK_FILE=${BACKUP_CHECK_FILE:-/tmp/backup-check}
 INTERVAL_SECONDS=86400
 # restic's exit code when the repository is locked by another restic process.
 LOCKED=11
@@ -212,6 +213,28 @@ record_success() {
   fi
 }
 
+# The file's age schedules the next attempt across deploys. Its contents select the next
+# twentieth of the packs. Retry the same part after a failure.
+weekly_check() {
+  local part=1 result=failed
+  if [[ -f $CHECK_FILE ]]; then
+    if (($(date +%s) - $(stat -c %Y "$CHECK_FILE") < 7 * INTERVAL_SECONDS)); then
+      return
+    fi
+    read -r part < "$CHECK_FILE" || part=1
+    [[ $part =~ ^([1-9]|1[0-9]|20)$ ]] || part=1
+  fi
+  if restic check --read-data-subset="$part/20"; then
+    result=passed
+    part=$((part % 20 + 1))
+  fi
+  if ! echo "$part" > "$CHECK_FILE"; then
+    log "Could not save the weekly check schedule. Check backup-state permissions."
+    result=failed
+  fi
+  log "Backup check ${result}."
+}
+
 schedule() {
   # Without a handler the first process of a container ignores SIGTERM and a stop waits to kill it.
   trap 'exit 0' TERM INT
@@ -228,6 +251,8 @@ schedule() {
       log "BACKUP FAILED. The next try is in an hour."
     elif [ "$code" != 0 ]; then
       log "BACKUP FAILED. The next try is in $((INTERVAL_SECONDS / 3600)) hours."
+    else
+      weekly_check
     fi
     first_run=
     sleep "$wait_seconds" &

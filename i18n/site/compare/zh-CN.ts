@@ -1,0 +1,167 @@
+import type { Catalog } from "@spy4x/platform/universal/i18n"
+
+export default {
+  "Compare.title": "SaaS 启动模板对比：Seed 与另外 5 个模板",
+  "Compare.description":
+    "一份注明日期的 SaaS 启动模板客观对比：价格、许可证、托管、双重验证、群组、按成员计费、管理后台、离线。附来源链接。",
+  "CompareRow.free": "免费使用",
+  "CompareRow.makerkitLite": "Makerkit：仅限 Lite 套件",
+  "CompareRow.openSource": "开源（MIT）",
+  "CompareRow.password": "密码登录",
+  "CompareRow.magicLinks": "免密码邮箱登录",
+  "CompareRow.social": "社交账号登录",
+  "CompareRow.socialNote": "Seed：Google、GitHub",
+  "CompareRow.totp": "基于应用的双重验证",
+  "CompareRow.passkeys": "通行密钥",
+  "CompareRow.groups": "带角色的群组",
+  "CompareRow.groupsNote": "Next.js SaaS Starter：仅有 Owner 和 Member",
+  "CompareRow.perMember": "按成员计费",
+  "CompareRow.oneTime": "一次性购买",
+  "CompareRow.merchantOfRecord": "记录商户（Merchant of Record）",
+  "CompareRow.merchantOfRecordNote": "Seed：Stripe Managed Payments，需 Stripe 批准账号",
+  "CompareRow.admin": "管理后台",
+  "CompareRow.adminNote": "Next.js SaaS Starter：每个群组一个仪表盘",
+  "CompareRow.i18n": "多语言（i18n）",
+  "CompareRow.i18nNote": "Seed：{languages}",
+  "CompareRow.jobs": "后台任务",
+  "CompareRow.uploads": "文件上传",
+  "CompareRow.uploadsNoteSeed": "Seed：笔记中的图片和 PDF、头像",
+  "CompareRow.uploadsNoteMakerkit": "Makerkit：仅限 Supabase 套件",
+  "CompareRow.blog": "博客",
+  "CompareRow.audit": "审计日志",
+  "CompareRow.realtime": "实时更新",
+  "CompareRow.instant": "设备上的数据",
+  "CompareRow.instantNote": "每个列表的副本都保存在设备上",
+  "CompareRow.offline": "离线应用",
+  "CompareRow.offlineNote": "离线写入会排队等待",
+  "CompareRow.ops": "监控和备份",
+  "CompareRow.opsNoteSupastarter": "Supastarter：Sentry，未列出备份",
+  "CompareRow.opsNoteMakerkit": "Makerkit：Sentry，未列出备份",
+  "CompareRow.noteJoin": "{first}。{next}",
+  "CompareRow.opsNoteIxartz": "ixartz SaaS Boilerplate：Sentry 和 Checkly，未列出备份",
+  "CompareAlt.shipfastPrice": "一次性 $199 或 $249；含 CodeFast 为 $299",
+  "CompareAlt.shipfastLicence": "付费；不得再分发该模板",
+  "CompareAlt.shipfastStack": "Next.js；MongoDB 或 Supabase",
+  "CompareAlt.shipfastHosting": "推荐 Vercel 作为免费选项",
+  "CompareAlt.shipfastPick":
+    "你想在这个周末就上线一个带支付和博客的 Next.js 落地页，并且面向个人用户而不是群组销售。",
+  "CompareAlt.supastarterPrice": "一次性 $349、$799 或 $1,499",
+  "CompareAlt.supastarterLicence": "付费；未经作者许可不得再分发",
+  "CompareAlt.supastarterStack": "Next.js、Nuxt 或 TanStack Start；Prisma 或 Drizzle",
+  "CompareAlt.supastarterHosting": "Vercel 和 Serverless，或 Docker",
+  "CompareAlt.supastarterPick": "你现在就需要 Stripe 以外的支付服务商，并且想要付费技术支持。",
+  "CompareAlt.makerkitPrice": "目前一次性 $299 或 $599（原价 $349 和 $649）；Lite 套件免费",
+  "CompareAlt.makerkitLicence": "套件付费；自由职业者的每个客户都需要一份许可证。Lite 为 MIT 许可",
+  "CompareAlt.makerkitStack":
+    "Next.js、React Router 或 TanStack Start；Supabase、Drizzle 或 Prisma",
+  "CompareAlt.makerkitHosting": "所查阅的页面中未说明",
+  "CompareAlt.makerkitPick":
+    "你想要一个基于 Supabase 或 Next.js、带多语言和 CMS 的多租户套件，并且不介意付费许可证。",
+  "CompareAlt.free": "免费",
+  "CompareAlt.nextStack": "Next.js、Postgres、Drizzle",
+  "CompareAlt.nextHosting": "Vercel，见其生产环境指南",
+  "CompareAlt.nextPick":
+    "你想要一个小巧易读、带 Stripe 和群组的 Next.js 基础项目，其余部分打算自己开发。",
+  "CompareAlt.openSaasStack": "Wasp：React、Node.js、Prisma",
+  "CompareAlt.openSaasHosting": "一条命令部署到 Fly.io 或 Railway，或手动部署到任意主机",
+  "CompareAlt.openSaasPick":
+    "你喜欢 Wasp 框架，想为面向个人用户的产品获得文件上传、文档站点和多种支付服务商支持。",
+  "CompareAlt.t3Stack":
+    "Next.js 和 TypeScript；tRPC、Tailwind CSS、Prisma 或 Drizzle 和 NextAuth.js 为可选",
+  "CompareAlt.t3Hosting": "提供 Vercel、Netlify 和 Docker 的文档",
+  "CompareAlt.t3Pick":
+    "你想要一个小巧、类型安全的 Next.js 基础项目，并且更愿意自己选择计费、群组等其余部分。",
+  "CompareAlt.bulletTrainStack": "Ruby on Rails、PostgreSQL、Redis、Tailwind CSS",
+  "CompareAlt.bulletTrainHosting": "一键部署到 Render（约每月 $30）或 Heroku（约每月 $140）",
+  "CompareAlt.bulletTrainPick":
+    "你使用 Ruby on Rails，并希望直接生成群组、角色、Stripe 计费、REST API 和 Webhook。",
+  "CompareAlt.ixartzPrice": "免费；另有付费的 Plus、Pro 和 Max 版本",
+  "CompareAlt.ixartzStack": "Next.js、Clerk 登录、Drizzle 搭配 PostgreSQL、SQLite 或 MySQL",
+  "CompareAlt.ixartzHosting": "用 npm 启动的生产构建；数据库推荐 Neon",
+  "CompareAlt.ixartzPick":
+    "你想要一个免费的 Next.js 起步项目，带群组、角色、多语言和 Clerk 托管的登录，支付自己添加或购买付费版。",
+  "CompareAlt.diy": "自己从零搭建",
+  "CompareAlt.diyPrice": "代码免费，但要花上你几周时间",
+  "CompareAlt.diyLicence": "归你所有",
+  "CompareAlt.diyChoice": "由你决定",
+  "CompareAlt.diyPick":
+    "你的产品需要一种没有任何启动模板能满足的特殊登录、租户或计费模式，或者搭建基础设施本身就是你的目的。",
+  "CompareAlt.salesPage": "销售页",
+  "CompareAlt.licencePage": "许可证",
+  "CompareAlt.docs": "文档",
+  "CompareAlt.pricing": "价格",
+  "CompareAlt.deployGuide": "部署指南",
+  "CompareAlt.pickWhen": "适合选它的情况",
+  "CompareAlt.price": "价格",
+  "CompareAlt.licence": "许可证",
+  "CompareAlt.stack": "技术栈",
+  "CompareAlt.hosting": "托管",
+  "CompareAlt.pagesRead": "{date}查阅的页面：",
+  "CompareFaq.neutralQuestion": "这份对比是付费或赞助的吗？",
+  "CompareFaq.neutralAnswer":
+    "不是。Seed 是我开发的，所以我并不中立；表格中没有任何产品为它那一行付费或审阅过。正因如此，每一行都链接到了信息来源页面。",
+  "CompareFaq.wrongQuestion": "某一行有误或已过时，怎么办？",
+  "CompareFaq.wrongAnswer":
+    "请附上能证明这一点的页面，<issue>在 GitHub 上提一个 issue</issue>，我会修正那一行并更新核对日期。",
+  "CompareFaq.paidQuestion": "你实际运行过那些付费套件吗？",
+  "CompareFaq.paidAnswer":
+    "没有。我没有购买它们，所以它们那几行写的是其官方页面公布的内容，而不是我实际运行的结果。如果某个功能它们有但没有列出，就会显示为“否”。",
+  "Compare.crumb": "对比",
+  "Compare.heroTitle": "SaaS 启动模板对比：Seed 与另外五个模板",
+  "Compare.postsTitle": "每个模板的替代方案详解",
+  "Compare.postLink": "{product} 替代方案",
+  "Compare.guidesTitle": "更多对比",
+  "Compare.guideHono": "Hono SaaS 模板",
+  "Compare.guideShipfastSupastarterMakerkit": "ShipFast、Supastarter 和 MakerKit 对比",
+  "Compare.guideOpenSource": "开源 SaaS 模板推荐",
+  "Compare.heroLead":
+    "Seed 是一个免费、MIT 许可的 SaaS 启动模板，面向多人协作的群组类产品，运行在你租用的一台服务器上。下面把它与另外五个 SaaS 启动模板放在一起对比。",
+  "Compare.checked": "核对日期",
+  "Compare.heroNote":
+    "Seed 是我开发的，所以我并不中立。关于其他产品的每一条说法都附有来源链接，表格也会如实标出 Seed 的不足。发现某一行过时了？<issue>提一个 issue</issue>。",
+  "Compare.github": "在 GitHub 上查看",
+  "Compare.tableEyebrow": "并排对比",
+  "Compare.tableTitle": "各个启动模板包含哪些功能",
+  "Compare.tableLead":
+    "每一行是一项功能，以各产品官方页面的描述为准。Seed 那一列会高亮显示；它的不足也和其他产品一样如实列出。",
+  "Compare.caption": "Seed 与另外五个 SaaS 启动模板的功能对比，核对日期：{date}",
+  "Compare.checkedOn": "核对日期：{date}。",
+  "Compare.yesMeaning": "该产品官方页面说明已包含",
+  "Compare.partialMeaning": "已包含，但有该行下方注明的限制",
+  "Compare.noMeaning": "官方页面未列出；可能存在但未写入文档，或者以后才会推出",
+  "Compare.method":
+    "我查阅了每个产品的销售页、价格页、许可证以及公开文档或 README。Seed 那一列以其 README 和代码为准。我没有购买付费套件，所以它们那几行写的是官方公布的内容，而不是我实际运行的结果。所有查阅过的页面都链接在“什么情况下其他启动模板更合适”下方。",
+  "Compare.fit":
+    "如果你想部署到 Vercel 或 Serverless 函数，如果你在用 Next.js 和 React 并打算继续用下去，或者如果你这个月就需要 Stripe 以外的支付服务商，那 Seed 不适合你。它还是一个年轻的项目，只有一位维护者，暂时也没有社区论坛；而 Next.js SaaS Starter 和 Open SaaS 在 GitHub 上各有超过 16,000 颗星。如果你要为多人协作的群组开发产品，希望在开发第一个功能之前就把登录、角色、按成员计费和运维都搞定，并且想自己掌控服务器、完全拥有代码，那 Seed 就适合你。",
+  "Compare.gap":
+    "Seed 的不足之处是还不支持 Stripe 以外的支付服务商，所以如果你现在需要这一点，请不要选择 Seed。<status>状态列表</status>说明了目前哪些功能可用。",
+  "Compare.shipfastPrices": "ShipFast 的价格以其<sales>销售页</sales>在{date}显示的为准。",
+  "Compare.more":
+    "Seed 的详细功能请见<features>功能页</features>；运行成本请见<pricing>价格页</pricing>。",
+  "Compare.fitEyebrow": "适用场景",
+  "Compare.fitTitle": "什么情况下其他启动模板更合适",
+  "Compare.fitLead":
+    "如果其中某个更适合你，那就用它。每张卡片都列出了价格、许可证、技术栈和托管方式，并链接到信息来源页面。",
+  "Compare.faqEyebrow": "常见问题",
+  "Compare.faqTitle": "关于这份对比",
+  "Compare.ctaTitle": "一分钟看看 Seed 能做什么",
+  "Compare.ctaLead": "演示就是你第一天就能拿到的应用。你可以亲自对照表格检验一下。",
+  "ComparePage.vs": "Seed 对比 {product}",
+  "ComparePage.title": "Seed 对比 {product}：哪个 SaaS 起步模板适合你",
+  "ComparePage.description":
+    "Seed 与 {product} 并排对比：价格、许可证、托管、登录、2FA、群组、计费和管理后台。标明核对日期，每个来源都附有链接。",
+  "ComparePage.lead":
+    "Seed 是一个免费、采用 MIT 许可证的 SaaS 起步模板，面向多人协作使用的产品；这里逐行把它与 {product} 对比，每条说法都附有来源。",
+  "ComparePage.caption": "Seed 与 {product} 的功能，核对于 {date}",
+  "ComparePage.method":
+    "我查阅了每个产品的销售页、价格页、许可证以及公开文档或 README。Seed 那一列以其 README 和代码为准。我没有购买付费套件，所以它们那几行写的是官方公布的内容，而不是我实际运行的结果。所有查阅过的页面都链接在“{heading}”下方。",
+  "ComparePage.fit":
+    "如果你想部署到 Vercel 或 Serverless 函数，如果你在用 Next.js 和 React 并打算继续用下去，或者如果你这个月就需要 Stripe 以外的支付服务商，那 Seed 不适合你。它还是一个年轻的项目，只有一位维护者，暂时也没有社区论坛。如果你要为多人协作的群组开发产品，希望在开发第一个功能之前就把登录、角色、按成员计费和运维都搞定，并且想自己掌控服务器、完全拥有代码，那 Seed 就适合你。",
+  "ComparePage.factsTitle": "什么时候 {product} 更合适",
+  "ComparePage.factsLead":
+    "如果它更适合你，就用它。下面是它的价格、许可证、技术栈和托管方式，并附上出处页面。",
+  "ComparePage.all": "所有起步模板的对比",
+  "ComparePage.missingTitle": "这里没有对比",
+  "ComparePage.missingDescription":
+    "这个地址没有把 Seed 与任何产品对比。对比页列出了与 Seed 对比的所有起步模板。",
+} satisfies Catalog

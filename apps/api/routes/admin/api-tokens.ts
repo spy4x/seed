@@ -17,7 +17,7 @@ import {
   type AdminNotificationsResponse,
   type AdminWeeklyDigestResponse,
 } from "@domain/notifications"
-import { PushDevicesUpdatedEvent } from "@api/cqrs/events.ts"
+import { PushDevicesUpdatedEvent, WeeklyDigestUpdatedEvent } from "@api/cqrs/events.ts"
 import type { AppDbBase } from "@api/services/db-base.ts"
 import { lockOperatorAndTarget, operatorIdentifier } from "@api/services/admin.ts"
 import { requestOf } from "@api/services/api-tokens.ts"
@@ -215,7 +215,7 @@ export interface AdminApiTokensRouteDependencies {
   /** The normal per-user budget the session routes spend too. */
   limit: MiddlewareHandler<APIContext>
   service: AdminApiTokensService
-  emit(event: PushDevicesUpdatedEvent): void
+  emit(event: PushDevicesUpdatedEvent | WeeklyDigestUpdatedEvent): void
 }
 
 /** A row id from the path, or `null` when it is no positive integer Postgres' INT4 can hold. */
@@ -331,7 +331,10 @@ export function createAdminApiTokensRoutes(
       const userId = intIdOf(c.req.param("id"))
       if (userId === null) return errorResponse(c, `not_found`, { message: ADMIN_USER_NOT_FOUND })
       const outcome = await service.turnOffWeeklyDigest(c, c.get("auth")!, userId)
-      return refusal(c, outcome, [ADMIN_DIGEST_ALREADY_OFF, 409]) ?? c.json({ ok: true })
+      const refused = refusal(c, outcome, [ADMIN_DIGEST_ALREADY_OFF, 409])
+      if (refused) return refused
+      emit(new WeeklyDigestUpdatedEvent({ userId }))
+      return c.json({ ok: true })
     })
     .post(`/users/:id/devices/:deviceId/remove`, limit, async (c) => {
       const userId = intIdOf(c.req.param("id"))

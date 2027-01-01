@@ -86,8 +86,8 @@ group's activity panel and the admin audit log. Seed's own files stay untouched.
    ```
 
 3. **Add the words.** Put `label`'s key in `i18n/admin/en.ts` and `message`'s key in
-   `i18n/app/en.ts`, as [Translating](../i18n/TRANSLATING.md) says. The panel fills in `{who}`; wrap
-   what members typed in `<value>…</value>`, as Seed's messages do:
+   `i18n/app/groups/en.ts`, as [Translating](../i18n/TRANSLATING.md) says. The panel fills in
+   `{who}`. Wrap what members typed in `<value>…</value>`, as Seed's messages do:
    `"<who>{who}</who> changed the main currency from <value>{from}</value> to <value>{to}</value>"`.
    A value that is money is an `ActivityMoney`, `{ money: { amount, currency } }`, the amount an
    integer in the currency's smallest unit: the panel writes it in that currency and the person's
@@ -153,7 +153,8 @@ A change that a person should hear about, and did not make, writes a notificatio
 1. **Same transaction.** Call `createNotification(tx, …)` from `@server/notifications` after the
    change, inside its transaction. The row then exists exactly when the change does.
 2. **A kind.** Add it to `NotificationKind` in `libs/domain/notifications`. Its sentence goes in
-   `notificationMessage`, with its key in `i18n/app/en.ts` ([Translating](../i18n/TRANSLATING.md)).
+   `notificationMessage`, with its key in `i18n/app/account/en.ts`
+   ([Translating](../i18n/TRANSLATING.md)).
 3. **A payload and a link.** The payload holds only the facts the sentence needs, never a note body
    or an address. The link is an in-app path; anything else is refused.
 4. **A test.** Add one per writer to `tests/integration/notifications.integration.test.ts`.
@@ -181,7 +182,8 @@ in their inbox.
 
 Seed requests a push for invitations to accounts that verified the address and are not members
 yet, role changes and ownership transfers (by the owner, a supervisor or account deletion).
-Removing a member does not send a web push.
+Only the first three invitations per recipient in a rolling hour can trigger web push and
+Telegram alerts, across all senders. Removing a member does not send a web push.
 
 ## Give a new account starter data
 

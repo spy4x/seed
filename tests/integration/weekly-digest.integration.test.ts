@@ -129,6 +129,18 @@ function mailJob(
 const runFor = (job: ReturnType<typeof weeklyDigestMailJob>, aggregateId: string) =>
   job({ aggregateId } as Parameters<typeof job>[0])
 
+Deno.test(`weekly digest schedules 09:00 in Asia/Kolkata at 03:30 UTC`, async () => {
+  await withSchema(async (sql) => {
+    const state = await saveWeeklyDigest(
+      sql,
+      await insertUser(sql),
+      { on: true, weekday: 1, hour: 9, timeZone: `Asia/Kolkata` },
+      at(`2027-03-22T00:00:00Z`),
+    )
+    expect(state).toMatchObject({ timeZone: `Asia/Kolkata`, nextAt: `2027-03-22T03:30:00.000Z` })
+  })
+})
+
 Deno.test(`weekly digest`, async (t) => {
   await withSchema(async (sql) => {
     const f = fixtures(sql)

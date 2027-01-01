@@ -83,10 +83,17 @@ def pins(versions, folder):
 
 def lockfile(ours, folder):
     """Only manifests and the product lock enter this directory. No lifecycle scripts or tokens."""
+    manifests = ("deno.json", "deno.jsonc", "package.json")
+    if git("ls-tree", ours, "--", "linked.txt"):
+        for path in Path("vendor").rglob("*"):
+            if path.name in manifests and path.is_file():
+                dest = folder / path
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                dest.write_bytes(path.read_bytes())
     files = git("ls-files", "-z", "deno.json*", "*/deno.json*", "package.json", "*/package.json")
     for raw in files.split(b"\0")[:-1]:
         path = raw.decode()
-        if Path(path).name in ("deno.json", "deno.jsonc", "package.json"):
+        if Path(path).name in manifests:
             dest = folder / path
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_bytes(git("show", ":" + path))
@@ -164,7 +171,7 @@ def combine(ours, base, tip, skip, rules, folder):
                 deleted.append(path)
                 pending.remove(path)
             elif len(sides) == 3:
-                if re.fullmatch("i18n/[^/]+/[^/]+[.]lock", path):
+                if re.fullmatch("i18n/[^/]+/([^/]+/)?[^/]+[.]lock", path):
                     resolve = stamps
                 elif Path(path).name in ("deno.json", "deno.jsonc"):
                     resolve = lambda versions: pins(versions, folder)
