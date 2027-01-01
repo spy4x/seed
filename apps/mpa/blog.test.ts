@@ -1766,6 +1766,26 @@ describe("blog post video", () => {
     expect(body).not.toContain(`data-e2e="blog-post-video"`)
     expect(jsonLdGraph(body).some((node) => node["@type"] === "VideoObject")).toBe(false)
   })
+
+  it("allows youtube-nocookie.com in frame-src on blog pages only", async () => {
+    const { securityHeadersMiddleware } = await import("./middleware.ts")
+    const handler = new App<State>()
+      .use(await securityHeadersMiddleware(config))
+      .get("*", () => new Response("ok", { headers: { "content-type": "text/html" } }))
+      .handler()
+    const frameSrc = async (path: string) => {
+      const response = await handler(new Request(`${site}${path}`), info)
+      await response.body?.cancel()
+      return response.headers.get("content-security-policy")?.match(/frame-src [^;]*/)?.[0]
+    }
+    const german = isSiteLanguage("de") ? ["/de/blog/a-post"] : []
+    for (const path of ["/blog", "/blog/a-post", ...german]) {
+      expect(await frameSrc(path)).toBe("frame-src 'self' https://www.youtube-nocookie.com")
+    }
+    for (const path of ["/", "/pricing", "/page"]) {
+      expect(await frameSrc(path)).toBeUndefined()
+    }
+  })
 })
 
 describe("video thumbnail proxy route", () => {
