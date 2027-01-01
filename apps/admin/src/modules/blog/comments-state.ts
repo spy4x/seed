@@ -1,4 +1,5 @@
 import { signal } from "@preact/signals"
+import { createReadGuard } from "@spy4x/preact-signals/guarded-read"
 import type { ToastStore } from "@spy4x/preact-signals/toast"
 import type { AdminBlogComment, BlogCommentStatus } from "@domain/blog"
 import { type AdminFetch, post } from "../../state.ts"
@@ -17,8 +18,8 @@ export function createBlogCommentsState(request: AdminFetch, toasts: ToastStore)
   const error = signal<string | null>(null)
   // The ids of the comments being moved, so a second click on one is refused.
   const busy = signal<readonly string[]>([])
-  // Counts the reads, so the answer to an older one never replaces a newer one's list.
-  let latest = 0
+  // Drops answers from older reads, so they never replace a newer one's list.
+  const readGuard = createReadGuard()
 
   const state = {
     status,
@@ -28,12 +29,12 @@ export function createBlogCommentsState(request: AdminFetch, toasts: ToastStore)
 
     /** Reads the comments with `next`, which becomes the status shown. */
     async load(next: BlogCommentStatus): Promise<void> {
-      const mine = ++latest
+      const isCurrent = readGuard.start()
       status.value = next
       comments.value = null
       error.value = null
       const result = await request<{ comments: AdminBlogComment[] }>(`${API}?status=${next}`)
-      if (mine !== latest) return
+      if (!isCurrent()) return
       if (result.ok) comments.value = result.data.comments
       else error.value = result.error.message
     },

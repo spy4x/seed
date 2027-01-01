@@ -1,4 +1,4 @@
-import { signal } from "@preact/signals"
+import { createListState, type ListState } from "@spy4x/preact-signals/guarded-read"
 import {
   type AdminImportFilter,
   adminImportFilterQuery,
@@ -6,32 +6,25 @@ import {
 } from "@domain/imports"
 import type { AdminFetch } from "../../state.ts"
 
-export interface ImportsListState {
-  /** The filter of the page the list shows, or is loading. */
-  filter: AdminImportFilter | null
-  list: AdminImportListResponse | null
-  pending: boolean
-  error: string | null
-}
+export type ImportsListState = ListState<AdminImportFilter, AdminImportListResponse>
 
 /**
  * The Imports module's state: one page of every group's imports. An answer for a filter the page
  * has left is dropped, so a slow page never replaces the one the operator moved to.
  */
 export function createImportsState(request: AdminFetch) {
-  const list = signal<ImportsListState>({ filter: null, list: null, pending: false, error: null })
+  const listStore = createListState(async (filter: AdminImportFilter) => {
+    const query = adminImportFilterQuery(filter)
+    const result = await request<AdminImportListResponse>(
+      `/api/admin/imports${query ? `?${query}` : ``}`,
+    )
+    if (!result.ok) throw new Error(result.error.message)
+    return result.data
+  })
   return {
-    list,
-    async load(filter: AdminImportFilter): Promise<void> {
-      list.value = { ...list.value, filter, pending: true, error: null }
-      const query = adminImportFilterQuery(filter)
-      const result = await request<AdminImportListResponse>(
-        `/api/admin/imports${query ? `?${query}` : ``}`,
-      )
-      if (list.value.filter !== filter) return
-      list.value = result.ok
-        ? { filter, list: result.data, pending: false, error: null }
-        : { ...list.value, pending: false, error: result.error.message }
+    list: listStore.state,
+    load(filter: AdminImportFilter): Promise<void> {
+      return listStore.load(filter)
     },
   }
 }

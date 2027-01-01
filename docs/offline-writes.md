@@ -25,8 +25,10 @@ Its rules:
 - **Idempotency.** Each entry carries its own idempotency key, so a send repeated after a dropped
   connection runs once. The server keeps keys for 7 days. An older replay shows as a conflict, never
   as a silent duplicate.
-- **One entry per note.** A second edit before the send replaces the first. Create then delete
-  before any send sends nothing.
+- **One entry per note.** Saving again replaces the queued draft only if the editor started
+  from that draft's title, text and tags. Otherwise the queued draft stays put and the editor
+  keeps the new text in conflict. “Load the latest version” then opens the queued draft, even
+  offline. Create then delete before any send sends nothing.
 - **A new key after an unknown outcome.** An edit made after a send whose result is unknown gets a
   new key. Otherwise the server would answer the old key with the first result and drop the new
   text.

@@ -1,6 +1,7 @@
 import type { CommandHandler, QueryHandler } from "@spy4x/platform/cqrs"
 import type { EmailSender } from "@spy4x/email/sender"
 import type { RateLimitDecision } from "@spy4x/platform/rate-limit"
+import { parseBoundedInteger } from "@spy4x/platform/universal/bounded-integer"
 import { normalizeEmail } from "@spy4x/server/auth"
 import {
   GroupError,
@@ -10,13 +11,19 @@ import {
   type GroupInvitationCreateCommand,
   type GroupInvitationDeclineCommand,
   type GroupInvitationRevokeCommand,
-  type GroupInvitationsQuery,
+  GroupInvitationsQuery,
   GroupRole,
+  INVITATION_PAGE_DEFAULT,
+  INVITATION_PAGE_MAX,
   InvitationError,
+  type InvitationListResult,
+  type InvitationPage,
+  type InvitationPageKey,
   type InvitationPreview,
   type InvitationPreviewQuery,
   type MyInvitationsQuery,
 } from "@domain/groups"
+import type { Actor } from "@domain/identity"
 import {
   type InvitationCreateRecord,
   type InvitationLookup,
@@ -45,7 +52,11 @@ export interface InvitationStore {
     actorId: number,
     plan: InvitationPlan,
   ): Promise<{ invitation: GroupInvitation; groupName: string } | null>
-  listPending(groupId: string, actorId: number): Promise<GroupInvitation[] | null>
+  listPending(
+    groupId: string,
+    actorId: number,
+    page?: InvitationPage,
+  ): Promise<InvitationListResult | null>
   revoke(
     groupId: string,
     invitationId: string,
@@ -208,10 +219,48 @@ export function createInvitationListHandler(
   { invitations }: InvitationHandlerDependencies,
 ): QueryHandler<GroupInvitationsQuery> {
   return async ({ data }) => {
-    const list = await invitations.listPending(data.groupId, data.actor.userId)
-    if (!list) throw new GroupError("GROUP_NOT_FOUND", "Group not found")
-    return { invitations: list }
+    const result = await invitations.listPending(data.groupId, data.actor.userId, data.page)
+    if (!result) throw new GroupError("GROUP_NOT_FOUND", "Group not found")
+    return result
   }
+}
+
+/** What listing pending invitations needs from the app. */
+export interface InvitationListDependencies {
+  list(query: GroupInvitationsQuery): Promise<InvitationListResult>
+  cursor: {
+    encode(userId: number, groupId: string, pageKey: InvitationPageKey): Promise<string>
+    decode(cursor: string, userId: number, groupId: string): Promise<InvitationPageKey>
+  }
+}
+
+/** One page of pending invitations, in the shape `GET /api/groups/:groupId/invitations` answers. */
+export async function listInvitationsPage(
+  dependencies: InvitationListDependencies,
+  actor: Actor,
+  groupId: string,
+  page: { limit: number; cursor?: string },
+) {
+  const after = page.cursor
+    ? await dependencies.cursor.decode(page.cursor, actor.userId, groupId)
+    : undefined
+  const result = await dependencies.list(
+    new GroupInvitationsQuery({ actor, groupId, page: { limit: page.limit, after } }),
+  )
+  const nextCursor = result.nextPageKey
+    ? await dependencies.cursor.encode(actor.userId, groupId, result.nextPageKey)
+    : null
+  return { invitations: result.invitations, nextCursor }
+}
+
+/** The `limit` of a request's query string, or the default; anything else is `INVALID_REQUEST`. */
+export function parseInvitationLimitParam(value: string | undefined): number {
+  const limit = parseBoundedInteger(value, {
+    fallback: INVITATION_PAGE_DEFAULT,
+    max: INVITATION_PAGE_MAX,
+  })
+  if (limit === null) throw new GroupError("INVALID_REQUEST", "Invitation limit is invalid")
+  return limit
 }
 
 /** Revokes an invitation at once. */

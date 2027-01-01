@@ -3,6 +3,7 @@ import { describe, it } from "@std/testing/bdd"
 import { Hono } from "hono"
 import { createKvStore, type RateLimitStore } from "@spy4x/platform/rate-limit"
 import { GroupError, GroupRole, InvitationError } from "@domain/groups"
+import { createInvitationCursor } from "@server/groups/invitation-cursor.ts"
 import { buildAuthData } from "../_testing/fake-auth.ts"
 import type { APIContext } from "../_types.ts"
 import {
@@ -17,7 +18,11 @@ import {
 import { apiError } from "../_testing/api-error.ts"
 
 const groupId = "7b6d8d6c-1af5-4f04-8ae4-b1ee5d111001"
+const otherGroupId = "7b6d8d6c-1af5-4f04-8ae4-b1ee5d111002"
+const invitationId = "9c1e4f5a-2b3c-4d5e-8f90-a1b2c3d4e5f6"
+const cursorSecret = "invitation-route-test-secret-0123456789"
 const token = "A".repeat(43)
+const defaultCursor = await createInvitationCursor(cursorSecret)
 
 function memoryStore(): RateLimitStore {
   const entries = new Map<string, unknown>()
@@ -36,7 +41,8 @@ function buildApp(
 ) {
   const dependencies: InvitationsRouteDependencies = {
     create: () => Promise.reject(new Error("unused")),
-    list: () => Promise.resolve({ invitations: [] }),
+    list: () => Promise.resolve({ invitations: [], nextPageKey: null }),
+    cursor: defaultCursor,
     revoke: () => Promise.resolve({ revoked: true }),
     preview: () => Promise.reject(new Error("unused")),
     mine: () => Promise.resolve({ invitations: [] }),
@@ -169,5 +175,68 @@ describe("invitation routes", () => {
     expect(statuses.filter((status) => status === 201)).toHaveLength(INVITATIONS_PER_USER)
     expect(statuses.at(-1)).toBe(429)
     expect(created).toBe(INVITATIONS_PER_USER)
+  })
+
+  it("refuses invalid limit values on GET /groups/:groupId/invitations with 400 INVALID_REQUEST", async () => {
+    const request = buildApp()
+    for (const limit of ["0", "-1", "101", "abc"]) {
+      const response = await request(`/groups/${groupId}/invitations?limit=${limit}`, undefined, {
+        method: "GET",
+      })
+      expect(response.status).toBe(400)
+      expect((await apiError(response)).reason).toBe("INVALID_REQUEST")
+    }
+  })
+
+  it("returns invitations and nextCursor, and passes decoded cursor and limit to list", async () => {
+    const createdAt = new Date("2026-10-02T10:00:00.123Z")
+    const seen: { limit?: number; after?: { createdAt: Date; id: string } }[] = []
+    const request = buildApp({
+      list: (query) => {
+        seen.push({ limit: query.data.page?.limit, after: query.data.page?.after })
+        return Promise.resolve({
+          invitations: [],
+          nextPageKey: { createdAt, id: invitationId },
+        })
+      },
+    })
+
+    const first = await request(`/groups/${groupId}/invitations?limit=25`, undefined, {
+      method: "GET",
+    })
+    expect(first.status).toBe(200)
+    const firstBody = await first.json() as { invitations: unknown[]; nextCursor: string | null }
+    expect(firstBody.invitations).toEqual([])
+    expect(typeof firstBody.nextCursor).toBe("string")
+
+    const second = await request(
+      `/groups/${groupId}/invitations?limit=25&cursor=${encodeURIComponent(firstBody.nextCursor!)}`,
+      undefined,
+      { method: "GET" },
+    )
+    expect(second.status).toBe(200)
+    expect(seen).toEqual([
+      { limit: 25, after: undefined },
+      { limit: 25, after: { createdAt, id: invitationId } },
+    ])
+  })
+
+  it("refuses invalid, tampered, wrong-user and wrong-group cursors with 400 INVALID_CURSOR", async () => {
+    const request = buildApp()
+    const createdAt = new Date("2026-10-02T10:00:00.123Z")
+    const valid = await defaultCursor.encode(42, groupId, { createdAt, id: invitationId })
+    const wrongUser = await defaultCursor.encode(99, groupId, { createdAt, id: invitationId })
+    const wrongGroup = await defaultCursor.encode(42, otherGroupId, { createdAt, id: invitationId })
+    const tampered = `${valid.slice(0, -2)}AA`
+
+    for (const bad of ["not-a-cursor", tampered, wrongUser, wrongGroup]) {
+      const response = await request(
+        `/groups/${groupId}/invitations?cursor=${encodeURIComponent(bad)}`,
+        undefined,
+        { method: "GET" },
+      )
+      expect(response.status).toBe(400)
+      expect((await apiError(response)).reason).toBe("INVALID_CURSOR")
+    }
   })
 })

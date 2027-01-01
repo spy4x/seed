@@ -33,6 +33,32 @@ Deno.test(`split keeps comments, multiline messages, product keys and their stam
   expect(files[`auth/de.lock`]).toBe(``)
 })
 
+Deno.test(`app and admin keep separate purchases and route only their own prefixes`, async () => {
+  const purchases = `  "PurchaseList.title": "Sales",`
+  const video = `  "AdminBlogVideo.title": "Video",`
+  const files = { "en.ts": catalog(`${purchases}\n${auth}\n${video}`) }
+  const app = await splitCatalogs(files, `app`)
+  const admin = await splitCatalogs(files, `admin`)
+  expect(app[`billing/en.ts`]).toBe(catalog(purchases))
+  expect(admin[`billing/en.ts`]).toBe(catalog(purchases))
+  expect(app[`product/en.ts`]).toBe(catalog(video))
+  expect(admin[`product/en.ts`]).toBe(catalog(auth))
+})
+
+Deno.test(`admin joins blog-sharing with a valid binding and keeps its stamps`, async () => {
+  const video = `  "AdminBlogVideo.title": "Video",`
+  const stamp = `AdminBlogVideo.title\t0123456789abcdef\n`
+  const files = await splitCatalogs({
+    "en.ts": catalog(`${video}\n${product}`),
+    "de.ts": catalog(video),
+    "de.lock": stamp,
+  }, `admin`)
+  expect(files[`blog-sharing/de.ts`]).toBe(catalog(video))
+  expect(files[`blog-sharing/de.lock`]).toBe(stamp)
+  expect(files[`de.ts`]).toContain(`import blogSharingTexts from "./blog-sharing/de.ts"`)
+  expect(files[`de.ts`]).toContain(`...blogSharingTexts,`)
+})
+
 Deno.test(`site joins feature pages with their stamps and leaves app keys in product`, async () => {
   const page = `  "FeaturePage.title":
     "Features",`

@@ -15,6 +15,10 @@ export const INVITATION_MAX_DAYS = 30
 /** The most people one invitation may let in: an invitation link. */
 export const INVITATION_MAX_USES = 100
 
+/** The default and maximum number of pending invitations returned in one page. */
+export const INVITATION_PAGE_DEFAULT = 100
+export const INVITATION_PAGE_MAX = 100
+
 /** Random bytes in an invitation's token: 256 bits, 43 base64url characters. */
 export const INVITATION_TOKEN_BYTES = 32
 
@@ -179,15 +183,35 @@ export class GroupInvitationDeclineCommand
   constructor(public data: GroupInvitationAnswerPayload) {}
 }
 
+/** Where the next page of pending invitations begins: the last row of the previous one. */
+export interface InvitationPageKey {
+  createdAt: Date
+  id: string
+}
+
+/** One page of a group's pending invitations. */
+export interface InvitationPage {
+  /** Rows to return: 1 to {@link INVITATION_PAGE_MAX}. */
+  limit: number
+  /** Return invitations older than this row (or with the same `createdAt` and a greater `id`). */
+  after?: InvitationPageKey
+}
+
+/** A page of pending invitations and the key of the next one, or `null` when none remain. */
+export interface InvitationListResult {
+  invitations: GroupInvitation[]
+  nextPageKey: InvitationPageKey | null
+}
+
 export interface GroupInvitationsPayload {
   actor: Actor
   groupId: string
+  page?: InvitationPage
 }
 
 /** The group's pending invitations, newest first: for the owner and admins. */
-export class GroupInvitationsQuery
-  implements Query<GroupInvitationsPayload, { invitations: GroupInvitation[] }> {
-  __resultType?: { invitations: GroupInvitation[] }
+export class GroupInvitationsQuery implements Query<GroupInvitationsPayload, InvitationListResult> {
+  __resultType?: InvitationListResult
   constructor(public data: GroupInvitationsPayload) {}
 }
 

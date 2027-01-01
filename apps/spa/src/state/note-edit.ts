@@ -12,6 +12,8 @@ export interface Edit extends Draft {
   id: string
   version: number
   conflict: boolean
+  /** Load the queued draft for a local conflict, the server's answer for a server conflict. */
+  queuedConflict?: boolean
   /** The note as the edit started from it, to tell what the person changed. */
   base: Draft
 }
@@ -35,6 +37,6 @@ export function sameContent(note: Draft, base: Draft): boolean {
 }
 
 /** Whether two tag lists hold the same ids, whatever their order. */
-export function sameIds(a: readonly string[], b: readonly string[]): boolean {
+function sameIds(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((id) => b.includes(id))
 }
