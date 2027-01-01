@@ -2370,6 +2370,17 @@ describe("the public website", () => {
     }
   })
 
+  it("says on every privacy page that a Telegram user ID is kept only if linked", async () => {
+    for (const language of SITE_LANGUAGES) {
+      const path = localePath(language, "/privacy")
+      const { html } = await page(path)
+      expect(html, path).toContain(
+        "Your Telegram user ID (a number, not your phone number), only if you link Telegram. " +
+          "Unlinking removes it.",
+      )
+    }
+  })
+
   it("says on the privacy page that a guest account's cookie lasts a year from its last use", async () => {
     const { html } = await page("/privacy")
 

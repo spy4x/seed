@@ -153,8 +153,8 @@ Seed keeps the Telegram user id only: no Telegram name and no messages. The pers
 ([data-export.md](data-export.md)) lists it with the time it was linked.
 
 A product that turns the bot on adds it to its privacy page, for example: "Your Telegram user ID (a
-number, not your phone number), only if you link Telegram. Unlinking removes it." Seed's own demo
-runs without a bot, so its page does not list it.
+number, not your phone number), only if you link Telegram. Unlinking removes it." Seed's own
+privacy page lists it, ready for when the bot is enabled.
 
 ## Next
 

@@ -170,6 +170,10 @@ export default define.page(function Privacy({ state }) {
           Your browser's push address, only if you allow notifications. Turning them off removes it.
         </li>
         <li>
+          Your Telegram user ID (a number, not your phone number), only if you link Telegram.
+          Unlinking removes it.
+        </li>
+        <li>
           Your weekly digest setting, only if you turn it on: the weekday, the hour and your time
           zone. It is kept until you turn it off or delete your account.
         </li>
