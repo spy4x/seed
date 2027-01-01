@@ -2102,6 +2102,7 @@ export default {
     "Die Dateien konnten nicht geladen werden. Prüfe deine Verbindung und versuche es noch einmal.",
   "AdminGroup.retry": "Erneut versuchen",
   "AdminGroup.loadingFiles": "Dateien werden geladen",
+  "AdminGroup.filesDemo": "Dateien sind in der öffentlichen Demo ausgeblendet.",
   "AdminGroup.noFilesYet": "Noch keine Dateien.",
   "AdminGroup.noFilesMatch": "Keine passenden Dateien",
   "AdminGroup.noFilesMatchHint": "Versuche einen Teil des Namens oder setze die Suche zurück.",

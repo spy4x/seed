@@ -2139,6 +2139,7 @@ export default {
     "Não foi possível carregar os arquivos. Verifique sua conexão e tente de novo.",
   "AdminGroup.retry": "Tentar de novo",
   "AdminGroup.loadingFiles": "Carregando os arquivos",
+  "AdminGroup.filesDemo": "Os arquivos ficam ocultos na demo pública.",
   "AdminGroup.noFilesYet": "Nenhum arquivo ainda.",
   "AdminGroup.noFilesMatch": "Nenhum arquivo encontrado",
   "AdminGroup.noFilesMatchHint": "Tente parte do nome ou limpe a busca.",

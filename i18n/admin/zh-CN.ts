@@ -1874,6 +1874,7 @@ export default {
   "AdminGroup.filesError": "无法加载文件，请检查网络连接后重试。",
   "AdminGroup.retry": "重试",
   "AdminGroup.loadingFiles": "正在加载文件",
+  "AdminGroup.filesDemo": "公开演示中已隐藏文件。",
   "AdminGroup.noFilesYet": "还没有文件。",
   "AdminGroup.noFilesMatch": "没有匹配的文件",
   "AdminGroup.noFilesMatchHint": "试试输入文件名的一部分，或清除搜索。",
