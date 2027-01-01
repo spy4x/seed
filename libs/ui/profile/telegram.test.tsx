@@ -16,7 +16,7 @@ import {
   type TelegramStatusResponse,
   UserRole,
 } from "@domain/identity"
-import { AdminUserScreen, type AdminUserScreenProps } from "../admin/user-screen.tsx"
+import { AdminUserScreen, type AdminUserScreenProps } from "../admin/+lib.ts"
 import { TelegramLink, type TelegramLinkProps } from "./profile-telegram.tsx"
 
 const window = new Window({ url: "http://app.localhost/" })

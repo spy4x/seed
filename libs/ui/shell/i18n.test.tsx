@@ -36,7 +36,7 @@ import adminDe from "@i18n/admin/de.ts"
 import adminAr from "@i18n/admin/ar.ts"
 import { DEFAULT_PREFERENCES } from "@domain/identity"
 import { AppFrame, PublicFrame } from "./frame.tsx"
-import { AdminFrame, AdminShell } from "../admin/frame.tsx"
+import { AdminFrame, AdminShell } from "../admin/+lib.ts"
 import {
   AdminPreferencesGroup,
   AppearanceSection,
