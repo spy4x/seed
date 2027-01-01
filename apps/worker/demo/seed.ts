@@ -94,7 +94,7 @@ export function populationMarker(dataSeed: number): string {
 
 /**
  * Creates the public demo's population, the fake data of {@link fakeDemoData}, with its history
- * counted back from `options.now`. Every person is created through the API's own sign-up, so their
+ * counted back from `options.now`. Every person is created through the shared password sign-up, so their
  * rows are what a real sign-up writes, then moved to the day they joined. With `adminPassword`
  * (development), the administrator is created first, or put right when it exists, and the seed
  * adds what an operator did and a finished backup. With `notes` off, nobody gets notes, tags or
