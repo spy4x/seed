@@ -1,0 +1,1 @@
+CREATE INDEX CONCURRENTLY idx_billing_handed_over_customers_previous_owner_user_id ON billing_handed_over_customers (previous_owner_user_id);

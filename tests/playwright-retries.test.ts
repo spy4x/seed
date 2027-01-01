@@ -74,6 +74,65 @@ Deno.test("the configuration e2e-local.sh writes disables retries and traces in 
   }
 })
 
+Deno.test("the MPA Playwright configuration raises timeouts, disables retries and traces in CI, keeps failed traces locally, and respects MPA_BASE_URL", async () => {
+  const ci = Deno.env.get("CI")
+  const mpaBaseUrl = Deno.env.get("MPA_BASE_URL")
+  try {
+    Deno.env.set("CI", "true")
+    Deno.env.delete("MPA_BASE_URL")
+    const ciConfig = (await import("../e2e/mpa/playwright.config.ts#mpa-ci")).default
+    expect(
+      ciConfig.timeout,
+      `Loaded CI hosts fail healthy MPA specs at the 30 s base limit; set timeout to 120_000 in e2e/mpa/playwright.config.ts.`,
+    ).toBe(120_000)
+    expect(
+      ciConfig.expect?.timeout,
+      `Loaded CI hosts fail healthy MPA assertions at the 5 s base limit; set expect.timeout to 10_000 in e2e/mpa/playwright.config.ts.`,
+    ).toBe(10_000)
+    expect(
+      ciConfig.use?.actionTimeout,
+      `Loaded CI hosts fail healthy MPA actions at the 10 s base limit; set use.actionTimeout to 30_000 in e2e/mpa/playwright.config.ts.`,
+    ).toBe(30_000)
+    expect(
+      ciConfig.use?.navigationTimeout,
+      `Loaded CI hosts fail healthy MPA navigations at the 10 s base limit; set use.navigationTimeout to 90_000 in e2e/mpa/playwright.config.ts.`,
+    ).toBe(90_000)
+    expect(
+      ciConfig.use?.trace,
+      `CI records no browser trace, which costs seconds per page load and is thrown away; set trace to "off" under CI in e2e/mpa/playwright.config.ts.`,
+    ).toBe("off")
+    expect(
+      ciConfig.retries,
+      `CI never retries a failed browser test; set retries to 0 in e2e/mpa/playwright.config.ts.`,
+    ).toBe(0)
+    expect(
+      ciConfig.use?.baseURL,
+      `MPA specs default to http://app.localhost when MPA_BASE_URL is unset; keep the default baseURL in e2e/mpa/playwright.config.ts.`,
+    ).toBe("http://app.localhost")
+
+    Deno.env.delete("CI")
+    Deno.env.set("MPA_BASE_URL", "http://mpa.example.test:4321")
+    const localConfig = (await import("../e2e/mpa/playwright.config.ts#mpa-local")).default
+    expect(
+      localConfig.use?.trace,
+      `A local run keeps the trace of a failed test; leave trace at "retain-on-failure" without CI in e2e/mpa/playwright.config.ts.`,
+    ).toBe("retain-on-failure")
+    expect(
+      localConfig.retries,
+      `A local MPA test run never retries a failed test; set retries to 0 in e2e/mpa/playwright.config.ts.`,
+    ).toBe(0)
+    expect(
+      localConfig.use?.baseURL,
+      `MPA_BASE_URL must override the default MPA origin; read Deno.env.get("MPA_BASE_URL") in e2e/mpa/playwright.config.ts.`,
+    ).toBe("http://mpa.example.test:4321")
+  } finally {
+    if (ci === undefined) Deno.env.delete("CI")
+    else Deno.env.set("CI", ci)
+    if (mpaBaseUrl === undefined) Deno.env.delete("MPA_BASE_URL")
+    else Deno.env.set("MPA_BASE_URL", mpaBaseUrl)
+  }
+})
+
 Deno.test("browser workers can buffer a large trace entry during the archive merge (#3308)", async () => {
   const original = getDefaultHighWaterMark(false)
   const defaults = 64 * 1024
