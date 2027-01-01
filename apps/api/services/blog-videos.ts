@@ -262,13 +262,14 @@ export function createBlogVideos(
         await abortQuietly(key, uploadId)
         throw error
       }
-      const checked = await files.checkStored(key, {
-        contentType: taken.contentType,
-        size: taken.size,
-      })
-      if (!checked.success) throw REFUSALS[checked.error]()
+      let kept = false
       try {
-        return await db.begin(async (tx) => {
+        const checked = await files.checkStored(key, {
+          contentType: taken.contentType,
+          size: taken.size,
+        })
+        if (!checked.success) throw REFUSALS[checked.error]()
+        const result = await db.begin(async (tx) => {
           const video = await tx.postVideos.upsertCompleted({
             postId: target.postId,
             kind: target.kind,
@@ -284,13 +285,14 @@ export function createBlogVideos(
           )
           return { video }
         })
+        kept = true
+        return result
       } catch (error) {
-        // No row points at the object, so nothing else would ever delete it.
-        await files.delete(key).catch((cause) =>
-          logError(`error: cannot delete a blog video no row keeps`, cause)
-        )
         if (isForeignKeyViolation(error)) throw postNotFound()
         throw error
+      } finally {
+        // No row points at the object, so delete it or queue it for the worker.
+        if (!kept) await deleteOrQueue(files, key, (objectKey) => queueFileDeletion(sql, objectKey))
       }
     },
 

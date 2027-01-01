@@ -2278,6 +2278,7 @@ export default {
   "AdminGroup.filesError": "تعذّر تحميل الملفات. تحقّق من اتصالك، ثم حاول مرة أخرى.",
   "AdminGroup.retry": "إعادة المحاولة",
   "AdminGroup.loadingFiles": "جارٍ تحميل الملفات",
+  "AdminGroup.filesDemo": "الملفات مخفية في العرض التجريبي العام.",
   "AdminGroup.noFilesYet": "لا ملفات بعد.",
   "AdminGroup.noFilesMatch": "لا ملفات مطابقة",
   "AdminGroup.noFilesMatchHint": "جرّب جزءًا من الاسم، أو امسح البحث.",

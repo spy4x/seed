@@ -8,6 +8,7 @@ import {
   portsToProbe,
   PRODUCT_SERVICES,
   servicesNotUp,
+  servicesOutsidePlan,
   servicesStarting,
   startsWholeProject,
   storesStay,
@@ -513,7 +514,26 @@ export async function runCompose(args: string[], host: ComposeHost): Promise<num
       return 1
     }
     host.log("Compose command executed successfully")
-    return await finish()
+    const finishCode = await finish()
+    if (finishCode !== 0) return finishCode
+    const after = parseContainers(
+      (await ask(["--profile", "*", "ps", "-a", "--format", "json"]))?.stdout,
+    )
+    const stale = after ? servicesOutsidePlan(project.services, after) : []
+    if (stale.length > 0) {
+      const rmCode = await run(compose("--profile", "*", "rm", "--stop", "--force", ...stale))
+      if (rmCode !== 0) {
+        host.error(
+          `Could not stop services no longer in the plan (${stale.join(", ")}). ` +
+            `Stop them by hand: deno task compose --profile '*' rm --stop --force ${
+              stale.join(" ")
+            }`,
+        )
+        return rmCode
+      }
+      host.log(`Stopped and removed services no longer in the plan: ${stale.join(", ")}.`)
+    }
+    return 0
   }
   if (!single) await reportFailure()
   return code

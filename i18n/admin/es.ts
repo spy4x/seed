@@ -2150,6 +2150,7 @@ export default {
     "No se pudieron cargar los archivos. Revisa tu conexión e inténtalo de nuevo.",
   "AdminGroup.retry": "Reintentar",
   "AdminGroup.loadingFiles": "Cargando los archivos",
+  "AdminGroup.filesDemo": "Los archivos están ocultos en la demo pública.",
   "AdminGroup.noFilesYet": "Todavía no hay archivos.",
   "AdminGroup.noFilesMatch": "Ningún archivo coincide",
   "AdminGroup.noFilesMatchHint": "Prueba con parte del nombre o borra la búsqueda.",

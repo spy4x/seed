@@ -8,6 +8,7 @@ import {
   portsToProbe,
   PRODUCT_SERVICES,
   servicesNotUp,
+  servicesOutsidePlan,
   servicesStarting,
   startsWholeProject,
 } from "./compose-checks.ts"
@@ -217,4 +218,22 @@ Deno.test(`PgBouncer is a product service, started after db and before api and w
   expect(pgbouncer, message).toBeGreaterThan(db)
   expect(pgbouncer, message).toBeLessThan(api)
   expect(pgbouncer, message).toBeLessThan(worker)
+})
+
+Deno.test("servicesOutsidePlan returns active containers outside planned in first-seen order", () => {
+  const containers = parseContainers(
+    [
+      ROW("db", "running"),
+      ROW("mpa", "running"),
+      ROW("admin", "restarting"),
+      ROW("garage", "paused"),
+      ROW("mpa", "running"),
+      ROW("volumes-owner", "exited"),
+      ROW("old", "dead"),
+      ROW("errors-db", "created"),
+    ].join("\n"),
+  )!
+  expect(servicesOutsidePlan(["db", "api"], containers)).toEqual(["mpa", "admin", "garage"])
+  expect(servicesOutsidePlan(["db", "api"], [])).toEqual([])
+  expect(servicesOutsidePlan([], containers)).toEqual(["db", "mpa", "admin", "garage"])
 })

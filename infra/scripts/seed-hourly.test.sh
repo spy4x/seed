@@ -104,7 +104,7 @@ fixture() {
       {name:.,state:"success",finished:(now+15|floor),exit_code:0,pipeline_id:$id})),pipeline_id:$id};
     {number:$id,$id,created:(now+15|floor),finished:(now+15|floor),ref:"refs/heads/main",branch:"main",
      event:"cron",cron:"hourly",commit:$sha,status:"success",workflows:[
-      workflow("ci";"clone postgres valkey install audit secrets check integration backup-restore alert-rules runtimes"),
+      workflow("ci";"clone postgres valkey fetch-linked install audit secrets check integration backup-restore alert-rules runtimes"),
       workflow("ci-browser";"clone postgres valkey valkey-smoke ready browser lighthouse"),
       workflow("e2e-full";"clone postgres valkey e2e-full"),
       workflow("e2e-switched";"clone postgres valkey e2e-switched")]}' > "$HOME/wood-$1"

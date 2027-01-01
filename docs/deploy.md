@@ -213,7 +213,9 @@ refused, and the page says that codes can't be sent right now. Billing and the r
 optional. The deploy refuses a file that does not set `ENV=prod`,
 or that keeps a secret from the example, sets Grafana's built-in password (`GRAFANA_PASS=admin`) or
 leaves a secret empty, and names each. It also refuses `MPA_DOMAIN` without the `mpa` profile in
-`COMPOSE_PROFILES`, and the profile without `MPA_DOMAIN`.
+`COMPOSE_PROFILES`, the `mpa` profile without `MPA_DOMAIN`, and the `admin` profile without
+`ADMIN_DOMAIN` (it warns when `ADMIN_DOMAIN` is set without `admin`). Once the stack is healthy,
+it stops and removes running containers whose profile was removed.
 
 The file stays on your machine. Every deploy copies it to `infra/envs/.env` on the server and
 replaces what is there, so edit it here, never on the server. It holds the only copy of the secrets

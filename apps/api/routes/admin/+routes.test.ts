@@ -418,6 +418,8 @@ describe("the public demo's admin account", () => {
       .post(`/blog/comments/:id/approve`, (c) => (reached.push(`approve`), c.json({})))
       .post(`/users/:id/block`, (c) => (reached.push(`block`), c.json({})))
       .get(`/groups/:id/files/:fileId/open`, (c) => (reached.push(`open`), c.body(`%PDF`)))
+      .get(`/users/pictures/:pictureId`, (c) => (reached.push(`picture`), c.body(`RIFF`)))
+      .post(`/users/:id/picture/remove`, (c) => (reached.push(`remove-picture`), c.json({})))
     const route = createAdminRoute({
       auth: testSessionGuards(),
       mutationGuards: testMutationGuards,
@@ -468,6 +470,37 @@ describe("the public demo's admin account", () => {
     const response = await app.request(FILE, { headers: sameOriginHeaders })
     expect(response.status).toBe(200)
     expect(reached).toEqual([`open`])
+  })
+
+  const PICTURE = `${API_URL}/admin/users/pictures/019a2f6c-0c00-7000-8000-00000000d004`
+  const REMOVE_PICTURE = `${API_URL}/admin/users/42/picture/remove`
+
+  it("is refused a person's profile picture and its removal with 403, and the module never runs", async () => {
+    const { app, reached } = demoApp(7)
+    for (const method of [`GET`, `HEAD`]) {
+      const response = await app.request(PICTURE, { method, headers: sameOriginHeaders })
+      expect(response.status, method).toBe(403)
+      if (method === `GET`) {
+        expect(await apiError(response)).toMatchObject({
+          message: DEMO_REFUSED,
+          reason: "DEMO_REFUSED",
+        })
+      }
+    }
+    const removed = await app.request(REMOVE_PICTURE, POST)
+    expect(removed.status).toBe(403)
+    expect(await apiError(removed)).toMatchObject({
+      message: DEMO_REFUSED,
+      reason: "DEMO_REFUSED",
+    })
+    expect(reached).toEqual([])
+  })
+
+  it("leaves a person's profile picture and its removal open to every other operator", async () => {
+    const { app, reached } = demoApp(8)
+    expect((await app.request(PICTURE, { headers: sameOriginHeaders })).status).toBe(200)
+    expect((await app.request(REMOVE_PICTURE, POST)).status).toBe(200)
+    expect(reached).toEqual([`picture`, `remove-picture`])
   })
 
   it("acts on the demo's own data, marked as the public account", async () => {

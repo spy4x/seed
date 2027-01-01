@@ -30,7 +30,9 @@
  * password or secret in the env file equals one that `infra/envs/.env.example` prints, or when one
  * that the example file sets is empty or left out, or when it is a service's built-in password
  * (`GRAFANA_PASS=admin`). The message names each such variable and never prints a value. It stops
- * when `MPA_DOMAIN` is set without the `mpa` profile in `COMPOSE_PROFILES`, or the other way round.
+ * when `MPA_DOMAIN` is set without the `mpa` profile in `COMPOSE_PROFILES`, or the other way round,
+ * and when `admin` is in `COMPOSE_PROFILES` without `ADMIN_DOMAIN` (it warns when `ADMIN_DOMAIN` is
+ * set without `admin`).
  *
  * Each step stops the deploy on failure except the final cleanup. First rsync the
  * files that `infra/deploy/include.txt` names into a staging directory beside the app's,
@@ -252,14 +254,34 @@ export function refuseMpaMismatch(values: Record<string, string>, envFilePath: s
 }
 
 /**
+ * Stops a deploy whose `admin` profile is enabled without `ADMIN_DOMAIN`, since the admin app has
+ * no host to answer on.
+ *
+ * @throws {Error} Naming the env file and both variables.
+ */
+export function refuseAdminWithoutDomain(
+  values: Record<string, string>,
+  envFilePath: string,
+): void {
+  if (hasProfile(values, `admin`) && (values.ADMIN_DOMAIN ?? ``).trim() === ``) {
+    throw new Error(
+      `${envFilePath} has admin in COMPOSE_PROFILES but no ADMIN_DOMAIN, so the admin app has ` +
+        `no host to answer on. Set ADMIN_DOMAIN, or take admin out of COMPOSE_PROFILES.`,
+    )
+  }
+}
+
+/**
  * Reads the env file at `envFilePath`, refuses it when it is not for production, a secret is
- * unsafe, a proxy port is loopback or `MPA_DOMAIN` and the `mpa` profile disagree, and plans the
- * deploy. Every deploy goes through here, so no step is planned for a refused file.
+ * unsafe, a proxy port is loopback, `MPA_DOMAIN` and the `mpa` profile disagree, or `admin` is
+ * enabled without `ADMIN_DOMAIN`, and plans the deploy. Every deploy goes through here, so no step
+ * is planned for a refused file.
  *
  * @param read Reads one env file; replaced in tests.
  * @param commit The deployed commit, for {@link planDeploy}.
  * @throws {Error} When the example file is missing, a secret is unsafe, a proxy port is loopback,
- *   `MPA_DOMAIN` and the `mpa` profile disagree or a variable is missing.
+ *   `MPA_DOMAIN` and the `mpa` profile disagree, `admin` is enabled without `ADMIN_DOMAIN`, or a
+ *   variable is missing.
  */
 export async function planFromEnvFile(
   envFilePath: string,
@@ -283,8 +305,15 @@ export async function planFromEnvFile(
   refuseLoopbackProxy(values, envFilePath)
   refuseExampleSecrets(values, example, envFilePath)
   refuseMpaMismatch(values, envFilePath)
+  refuseAdminWithoutDomain(values, envFilePath)
   if (hasProfile(values, `monitoring`) && !values.ALERT_NTFY_URL?.trim()) {
     log(`Warning: monitoring sends no alerts. Set ALERT_NTFY_URL in ${envFilePath}.`)
+  }
+  if (!hasProfile(values, `admin`) && (values.ADMIN_DOMAIN ?? ``).trim() !== ``) {
+    log(
+      `Warning: ${envFilePath} sets ADMIN_DOMAIN, but COMPOSE_PROFILES has no admin, so the ` +
+        `admin app will not run. Add admin to COMPOSE_PROFILES, or empty ADMIN_DOMAIN.`,
+    )
   }
   return planDeploy(values, envFilePath, commit, allowMissing, allowNoBackup)
 }

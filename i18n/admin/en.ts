@@ -2019,6 +2019,7 @@ export default {
   },
   "AdminGroup.noFilesMatchQuery": "No files match “{query}”",
   "AdminGroup.filesError": "Couldn't load the files. Check your connection, then try again.",
+  "AdminGroup.filesDemo": "Files are hidden in the public demo.",
   "AdminGroup.retry": "Try again",
   "AdminGroup.loadingFiles": "Loading the files",
   "AdminGroup.noFilesYet": "No files yet.",

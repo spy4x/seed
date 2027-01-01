@@ -1105,16 +1105,30 @@ describe(`one group in the admin app`, () => {
     expect(calls).toEqual([[`retry`]])
   })
 
-  it(`says why the files are refused, with nothing to retry or search`, async () => {
-    const refusal = `The public demo's admin account can't do this.`
-    await mount(
-      <AdminGroupScreen
-        {...groupProps([], { tab: `files`, files: null, filesError: refusal, filesRefused: true })}
-      />,
-    )
-    expect(find(`[data-e2e=admin-group-files-refused]`).textContent).toBe(refusal)
-    expect(has(`[data-e2e=admin-group-files-error]`)).toBe(false)
-    expect(has(`[role=search]`)).toBe(false)
+  it(`says files are hidden in the public demo, with nothing to retry or search`, async () => {
+    for (const count of [detail.counts.files, 0]) {
+      await mount(
+        <AdminGroupScreen
+          {...groupProps([], {
+            tab: `files`,
+            detail: { ...detail, counts: { ...detail.counts, files: count } },
+            files: null,
+            filesError: null,
+            filesRefused: true,
+          })}
+        />,
+      )
+      const refused = find(`[data-e2e=admin-group-files-refused]`)
+      expect(refused.querySelector(`[role=status]`)?.textContent)
+        .toBe(`Files are hidden in the public demo.`)
+      expect(has(`[role=status] [role=status]`)).toBe(false)
+      expect(has(`[data-e2e=admin-group-files-error]`)).toBe(false)
+      expect(has(`[role=search]`)).toBe(false)
+      expect(has(`[aria-label='Loading the files']`)).toBe(false)
+      expect(has(`[data-e2e=admin-group-files-count]`)).toBe(false)
+      expect(has(`[data-e2e=admin-group-files-usage]`)).toBe(false)
+      expect(document.body.textContent).not.toContain(`No files yet.`)
+    }
   })
 
   it(`shows why a download failed above the list`, async () => {

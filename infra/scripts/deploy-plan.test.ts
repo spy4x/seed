@@ -50,6 +50,51 @@ Deno.test("deploy warns once only for bundled monitoring with no alert destinati
   }
 })
 
+Deno.test("deploy refuses admin profile without ADMIN_DOMAIN and warns on ADMIN_DOMAIN without admin", async () => {
+  const base: Record<string, string> = {
+    ENV: "prod",
+    SSH_TO_SERVER: "h",
+    PATH_ON_SERVER: "/srv/app",
+    PROXY_HTTP_HOST_PORT: "80",
+    PROXY_HTTPS_HOST_PORT: "443",
+  }
+  for (const domain of [undefined, "", "   "]) {
+    const values: Record<string, string> = { ...base, COMPOSE_PROFILES: "files,admin" }
+    if (domain !== undefined) values.ADMIN_DOMAIN = domain
+    await expect(
+      planFromEnvFile(ENV_FILE, (path) => Promise.resolve(path === ENV_FILE ? values : {})),
+    ).rejects.toThrow(
+      `${ENV_FILE} has admin in COMPOSE_PROFILES but no ADMIN_DOMAIN`,
+    )
+  }
+  for (
+    const [profiles, domain, warnings] of [
+      ["admin", "admin.example.com", 0],
+      ["files, admin", "admin.example.com", 0],
+      ["files", "admin.example.com", 1],
+      ["admin-extra", "admin.example.com", 1],
+      [undefined, "admin.example.com", 1],
+      ["files", "", 0],
+      [undefined, undefined, 0],
+    ] as const
+  ) {
+    using logged = stub(console, "log")
+    const values: Record<string, string> = { ...base }
+    if (profiles !== undefined) values.COMPOSE_PROFILES = profiles
+    if (domain !== undefined) values.ADMIN_DOMAIN = domain
+    const steps = await planFromEnvFile(
+      ENV_FILE,
+      (path) => Promise.resolve(path === ENV_FILE ? values : {}),
+    )
+    expect(steps).toHaveLength(8)
+    const adminWarnings = logged.calls.filter(({ args }) => {
+      const text = args.join(" ")
+      return text.includes("ADMIN_DOMAIN") && text.includes("admin")
+    })
+    expect(adminWarnings).toHaveLength(warnings)
+  }
+})
+
 /** The planned step with `label`. */
 function step(steps: DeployStep[], label: string): DeployStep {
   const found = steps.find((candidate) => candidate.label === label)

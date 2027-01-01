@@ -1969,6 +1969,7 @@ export default {
     "ファイルを読み込めませんでした。接続を確認して、もう一度お試しください。",
   "AdminGroup.retry": "再試行",
   "AdminGroup.loadingFiles": "ファイルを読み込み中",
+  "AdminGroup.filesDemo": "公開デモではファイルは非表示です。",
   "AdminGroup.noFilesYet": "ファイルはまだありません。",
   "AdminGroup.noFilesMatch": "一致するファイルはありません",
   "AdminGroup.noFilesMatchHint": "名前の一部で試すか、検索をクリアしてください。",
