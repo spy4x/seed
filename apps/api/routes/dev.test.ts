@@ -30,6 +30,7 @@ const postPaths = [
   "/starter-data",
   "/close-sockets",
   "/last-mail",
+  "/search-counts",
 ]
 const originCases = [
   ["foreign origin with same-origin metadata", { ...foreign, ...sameOrigin }, 403],
@@ -85,4 +86,45 @@ for (const row of FREE_PLAN_ROWS) {
 Deno.test("the free plan route refuses outside development", async () => {
   const response = await devRoute(true, true, false).request("/free-plan")
   expect(response.status).toBe(403)
+})
+
+Deno.test("POST /search-counts returns today's row or null", async () => {
+  const expectedRow = {
+    sessions: 3,
+    empty: 1,
+    picked: 2,
+    picked1: 1,
+    picked2: 1,
+    picked3: 0,
+    picked4Plus: 0,
+  }
+  const sql =
+    ((_strings: TemplateStringsArray, query: string) =>
+      Promise.resolve(query === "tomato" ? [expectedRow] : [])) as unknown as DevRouteDeps["sql"]
+  const route = createDevRoute({
+    isDev: true,
+    expectedOrigin,
+    db: {} as DevRouteDeps["db"],
+    sql,
+    closeSockets: () => 0,
+    forgetCodeBudget: () => Promise.resolve(),
+    billingOn: false,
+    freePlanAllowsNothing: false,
+  })
+
+  const found = await route.request("/search-counts", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...local, ...sameOrigin },
+    body: JSON.stringify({ query: "tomato" }),
+  })
+  expect(found.status).toBe(200)
+  expect(await found.json()).toEqual({ row: expectedRow })
+
+  const missing = await route.request("/search-counts", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...local, ...sameOrigin },
+    body: JSON.stringify({ query: "missing" }),
+  })
+  expect(missing.status).toBe(200)
+  expect(await missing.json()).toEqual({ row: null })
 })

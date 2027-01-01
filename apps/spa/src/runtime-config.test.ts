@@ -74,6 +74,22 @@ describe("the SPA's runtime configuration", () => {
     expect(urls).toEqual(["/config.json"])
   })
 
+  it("reads searchInsights as the API reads SEARCH_INSIGHTS: off only for false", async () => {
+    for (
+      const [body, expected] of [
+        [`{}`, undefined],
+        [`{"searchInsights":"true"}`, true],
+        [`{"searchInsights":"0"}`, true],
+        [`{"searchInsights":"FALSE"}`, true],
+        [`{"searchInsights":"false"}`, false],
+        [`{"searchInsights":" false "}`, false],
+      ] as const
+    ) {
+      const config = await loadRuntimeConfig(serving(body).fetcher)
+      expect(config.searchInsights, body).toBe(expected)
+    }
+  })
+
   it("reads the Turnstile site key the bot check runs with", async () => {
     const { fetcher } = serving(`{"turnstileSiteKey":"1x00000000000000000000AA"}`)
 

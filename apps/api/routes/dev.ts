@@ -82,6 +82,9 @@ export interface DevRouteDeps {
  * `GET /free-plan` answers `{ allowsNothing }`: whether billing is on and the free plan allows
  * nothing. The e2e sign-up fixture then puts each new group on the paid plan, so the specs run on
  * any product's catalog.
+ *
+ * `POST /search-counts` with `{ query }` answers `{ row }` with today's counts for `query` in
+ * `search_counts`, or `{ row: null }` when none exist.
  */
 export function createDevRoute(deps: DevRouteDeps) {
   const requireSameOrigin = createSameOriginMutationGuard<APIContext>({
@@ -208,6 +211,33 @@ export function createDevRoute(deps: DevRouteDeps) {
       if (!mail) return errorResponse(c, `not_found`, { message: "No mail for this address" })
       return c.json({ subject: mail.subject, text: mail.textBody })
     })
+    .post("/search-counts", async (c) => {
+      if (!deps.isDev) return errorResponse(c, `forbidden`, { message: "Not allowed" })
+      let body: unknown = null
+      try {
+        body = await readApiJson(c)
+      } catch (_error) {
+        body = null
+      }
+      const validation = validate(searchCountsSchema, body)
+      if (validation.error) {
+        return validationResponse(c, validation.error.details)
+      }
+      const [row] = await deps.sql<{
+        sessions: number
+        empty: number
+        picked: number
+        picked1: number
+        picked2: number
+        picked3: number
+        picked4Plus: number
+      }[]>`
+        SELECT sessions, empty, picked, picked_1, picked_2, picked_3, picked_4_plus
+        FROM search_counts
+        WHERE day = current_date AND query = ${validation.data.query}
+      `
+      return c.json({ row: row ?? null })
+    })
 }
 
 /** The password key of `login`, an address or an older account's username, normalised first. */
@@ -215,6 +245,9 @@ function findPasswordKey(deps: DevRouteDeps, login: string) {
   const subject = normalizeEmail(login) ?? normalizeUsername(login)
   return subject === null ? null : deps.db.authStore.findKey(PASSWORD_METHOD, subject)
 }
+
+/** The body of `POST /search-counts`. */
+const searchCountsSchema = type({ query: "string >= 1" })
 
 /** The body of `POST /add-member`. Owner is left out: a group has one, and it is not moved here. */
 const addMemberSchema = authLoginSchema.and({

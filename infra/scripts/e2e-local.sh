@@ -351,6 +351,7 @@ export S3_SECRET_ACCESS_KEY
 # The SPA takes its files switch from the API's, as compose sets it: `FILES=false` alone hides the
 # upload controls in whichever server below writes `/config.json`.
 export SPA_FILES="${FILES:-}"
+export SPA_SEARCH_INSIGHTS="${SEARCH_INSIGHTS:-}"
 export RATE_LIMITER_WINDOW_MS=60000
 export RATE_LIMITER_STRICT_LIMIT=1000
 export RATE_LIMITER_LIMIT=5000
