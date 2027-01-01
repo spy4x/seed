@@ -675,3 +675,16 @@ describe("tags store", () => {
     })
   })
 })
+
+describe("reading the open tags again", () => {
+  it("rejects when the read fails", async () => {
+    let fail = false
+    const { store } = harness({
+      fetchList: () => fail ? Promise.reject(new Error("down")) : Promise.resolve([]),
+    })
+    await store.open(groupId)
+    fail = true
+
+    await expect(store.refresh()).rejects.toThrow("down")
+  })
+})

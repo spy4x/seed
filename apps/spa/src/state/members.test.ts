@@ -13,6 +13,8 @@ import {
   membersHttp,
   TransferRefused,
 } from "./members.ts"
+import { ReadRefused } from "@spy4x/realtime/read-cache"
+import { memoryReads } from "./memory-reads.ts"
 
 function member(userId: number, role = GroupRole.VIEWER): MemberItem {
   return {
@@ -425,5 +427,118 @@ describe("handing a group over by REST", () => {
       "Too many attempts. Wait a few minutes, then try again.",
       undefined,
     ])
+  })
+})
+
+describe("reading the open members again", () => {
+  const list = () => UNUSED.list({ groupId: "g" })
+  const down = () => Promise.reject(new TypeError("down"))
+
+  for (
+    const [what, cause] of [
+      ["the server errors", new ReadRefused("Boom", 500)],
+      ["there is no connection and no saved copy", new TypeError("down")],
+    ] as const
+  ) {
+    it(`rejects when ${what}, and shows why`, async () => {
+      let fail = false
+      const store = createMembersStore({
+        ...UNUSED,
+        list: () => fail ? Promise.reject(cause) : list(),
+      })
+      await store.open("g")
+      fail = true
+
+      await expect(store.refresh()).rejects.toThrow(cause.message)
+
+      expect(store.loadError.value).not.toBeNull()
+    })
+  }
+
+  it("rejects when only the saved copy answered, and still shows it with no error", async () => {
+    let fail = false
+    const store = createMembersStore(
+      { ...UNUSED, list: () => fail ? down() : list() },
+      memoryReads(),
+    )
+    await store.open("g")
+    fail = true
+
+    await expect(store.refresh()).rejects.toThrow("not read from the server")
+
+    expect(store.members.value?.map((m) => m.userId)).toEqual([1, 2])
+    expect(store.loadError.value).toBeNull()
+  })
+
+  for (const newer of ["fails", "succeeds"]) {
+    it(`settles a superseded read only as the newer read of its group ${newer}`, async () => {
+      type Answer = Awaited<ReturnType<typeof list>>
+      const answers: PromiseWithResolvers<Answer>[] = []
+      let held = false
+      const store = createMembersStore({
+        ...UNUSED,
+        list: () => {
+          if (!held) return list()
+          answers.push(Promise.withResolvers<Answer>())
+          return answers.at(-1)!.promise
+        },
+      })
+      await store.open("g")
+      held = true
+      let settled = "pending"
+      const older = store.refresh().then(() => "read", () => "failed")
+      void older.then((outcome) => (settled = outcome))
+      const latest = store.refresh().catch(() => {})
+      answers[0].resolve(await list())
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      expect(settled).toBe("pending")
+
+      if (newer === "fails") answers[1].reject(new TypeError("down"))
+      else answers[1].resolve(await list())
+      await latest
+
+      expect(await older).toBe(newer === "fails" ? "failed" : "read")
+    })
+  }
+
+  it("resolves a read that failed after the page moved to another group", async () => {
+    const late = Promise.withResolvers<never>()
+    let held = false
+    const store = createMembersStore({
+      ...UNUSED,
+      list: ({ groupId }) => held && groupId === "a" ? late.promise : list(),
+    })
+    await store.open("a")
+    held = true
+    const left = store.refresh()
+    await store.open("b")
+
+    late.reject(new TypeError("down"))
+
+    await left
+    expect(store.loadError.value).toBeNull()
+  })
+
+  it("lets open() resolve when its read fails, showing why", async () => {
+    const store = createMembersStore({ ...UNUSED, list: down })
+
+    await store.open("g")
+
+    expect(store.loadError.value).not.toBeNull()
+  })
+
+  it("says a transfer worked though the read after it failed", async () => {
+    let fail = false
+    const store = createMembersStore({
+      ...UNUSED,
+      list: () => fail ? down() : list(),
+      transfer: () => Promise.resolve(void (fail = true)),
+    })
+    await store.open("g")
+    store.transferDraft.value = { userId: 2, name: "Team", password: "secret" }
+
+    expect(await store.transfer()).toBe(true)
+
+    expect(store.transferError.value).toBeNull()
   })
 })
