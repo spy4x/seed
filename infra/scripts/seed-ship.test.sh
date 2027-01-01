@@ -134,7 +134,7 @@ grep -q 'fix #4080' "$HOME/log"
 [[ $(git -C "$HOME/remote" tag -l --format='%(contents)' v0.0.1) == \
   "$(printf 'seed-hourly 1 2 3 %s\nskip-translations: fix #4080' "$(jq -r --arg sha "$first" '.runs[$sha].since' "$hourly/runs.json")")" ]]
 git -C "$HOME/remote" tag -d v0.0.1 >/dev/null
-rm "$HOME/.local/state/seed-ship/deployed"
+find "${HOME:?}/.local/state/seed-ship/deployed" -delete
 : > "$HOME/pushes"
 : > "$HOME/deploys"
 attempt "linked library" "$linked" 1 0 0
