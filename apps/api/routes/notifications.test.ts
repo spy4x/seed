@@ -260,6 +260,24 @@ describe("POST /notifications/read-all", () => {
     expect(await response.json()).toEqual({ unreadCount: 0 })
   })
 
+  it("treats a bodyless POST with Content-Length: 0 as marking all read", async () => {
+    const app = buildApp()
+    const request = new Request("http://local/notifications/read-all", {
+      method: "POST",
+      headers: { ...SAME_ORIGIN, "content-length": "0" },
+      body: new ReadableStream({
+        start(controller) {
+          controller.close()
+        },
+      }),
+    })
+
+    const response = await app.request(request)
+
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ unreadCount: 0 })
+  })
+
   it("refuses invalid upToId values without marking any notification", async () => {
     for (
       const bad of ["0", "-1", "abc", "9223372036854775808", 123, null, ""]

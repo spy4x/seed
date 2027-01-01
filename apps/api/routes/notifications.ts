@@ -70,7 +70,10 @@ export function createNotificationsRoute(
     })
     .post("/read-all", requireSameOrigin, async (c) => {
       let upToId: string | undefined
-      if (c.req.header("content-type") !== undefined || c.req.raw.body !== null) {
+      // A browser's POST without a body still sends `Content-Length: 0`.
+      const empty = c.req.header("content-type") === undefined &&
+        (c.req.raw.body === null || c.req.header("content-length") === "0")
+      if (!empty) {
         const body = await readFeatureJson(
           c,
           (message) => new NotificationFeatureError("INVALID_REQUEST", message),
