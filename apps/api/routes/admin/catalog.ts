@@ -562,7 +562,9 @@ export function createAdminCatalog(
         if (!kept?.added) await forget()
         return kept?.photo ?? null
       } catch (error) {
-        await forget()
+        // Only a known refusal proves no row points at the stored bytes; ambiguous database
+        // errors leave them alone.
+        if (error instanceof CatalogError) await forget()
         throw error
       }
     },

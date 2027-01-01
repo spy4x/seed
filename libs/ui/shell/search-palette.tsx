@@ -63,11 +63,17 @@ export interface SearchPaletteProps {
   /**
    * The notes for a query of at least {@link NOTE_QUERY_MIN} characters, best first; for the empty
    * query, the current group's most recent ones. `signal` aborts when the answer is no longer
-   * wanted. A rejection for a typed query shows a dimmed error row under Notes, announced to a
-   * screen reader, and the rest of the list stays; for the empty query nothing shows: the recent
-   * notes are left out and the commands list as usual.
+   * wanted. For a typed query, `show` may be called before the promise settles to list early
+   * matches (for example, from this device while the server answers); empty early answers and calls
+   * after settlement or abort are ignored. A rejection for a typed query shows a dimmed error row
+   * under Notes, announced to a screen reader, and the rest of the list stays; for the empty query
+   * nothing shows: the recent notes are left out and the commands list as usual.
    */
-  searchNotes: (query: string, signal: AbortSignal) => Promise<SearchNotesAnswer>
+  searchNotes: (
+    query: string,
+    signal: AbortSignal,
+    show?: (answer: SearchNotesAnswer) => void,
+  ) => Promise<SearchNotesAnswer>
   /** Every group the person belongs to now. */
   groups: readonly SearchGroup[]
   /** The group the notes pages show, and whether the person may add notes and tags to it. */
@@ -305,10 +311,11 @@ export function recentExtras<T extends { id: string }>(
  * and last Create: its commands that match, then the quick-create rows ({@link quickCreateRows}),
  * where Enter opens the create form with the text filled in and Ctrl Enter (⌘Enter) creates the
  * item and opens it. Each section is ranked by the palette's matcher (`matchOptions`: aliases, word
- * order, one typo, the other keyboard layout and alphabet). Everything is listed in one answer,
- * once the notes are found, so an Enter pressed before it waits for the notes. A query that starts
- * with ">" lists only the commands: every one under its section for ">" alone, else those that
- * match the rest.
+ * order, one typo, the other keyboard layout and alphabet). For a typed query, non-empty early
+ * matches passed to `show` list at once, and the final note answer replaces them (preserving the
+ * highlight by option id); until any match arrives, an Enter pressed before the notes settle waits
+ * for them. A query that starts with ">" lists only the commands: every one under its section for
+ * ">" alone, else those that match the rest.
  *
  * When the notes come from the device, their heading says so, and when none of them matched, a
  * dimmed row says that only this device was searched; a query too short to search notes gets a
@@ -350,7 +357,11 @@ export function SearchPalette(props: SearchPaletteProps): JSX.Element {
     latest.current.onSelect(pickedChoice(choice, details.alternative))
   const runnable = (option: PaletteOption) => withRun(option, pick)
 
-  const search = async (query: string, signal: AbortSignal): Promise<PaletteOption[]> => {
+  const search = async (
+    query: string,
+    signal: AbortSignal,
+    show: (options: readonly PaletteOption[]) => void,
+  ): Promise<PaletteOption[]> => {
     const { groups, currentGroup } = latest.current
     const t = words.current
     const text = query.trim()
@@ -394,12 +405,22 @@ export function SearchPalette(props: SearchPaletteProps): JSX.Element {
     // A failed note search shows under Notes and keeps the rest of the list. A stale answer,
     // failed or not, the palette drops.
     let failed = ``
-    const notesFound = async (): Promise<SearchNotesAnswer> => {
+    const notesFound = async (
+      showEarly?: (answer: SearchNotesAnswer) => void,
+    ): Promise<SearchNotesAnswer> => {
       if (!asksNotes) return { notes: [], onDevice: false }
-      const answer = await latest.current.searchNotes(text, signal).catch((error) => {
+      let settled = false
+      const answer = await latest.current.searchNotes(
+        text,
+        signal,
+        showEarly && ((early) => {
+          if (!settled && !signal.aborted) showEarly(early)
+        }),
+      ).catch((error) => {
         failed = searchFailure(t, error)
         return { notes: [], onDevice: false }
       })
+      settled = true
       // Said only when the error row is listed: for the empty query it is not.
       if (!signal.aborted) setNotesError(text !== `` ? failed : ``)
       return answer
@@ -440,9 +461,14 @@ export function SearchPalette(props: SearchPaletteProps): JSX.Element {
       ...matchCommands(create, text, create.length),
       ...quickCreate,
     ]
-    // One answer, notes included: an Enter pressed before it waits for it, so it never picks a
-    // quick-create row while the note it was meant for is still on its way.
-    const answer = await notesFound()
+    // Early non-empty note matches list at once and are replaced when the final answer settles.
+    // With none, Enter keeps waiting so it never picks quick-create before the server answers.
+    const answer = await notesFound((early) => {
+      const notes = noteRows(early)
+      if (notes.length === 0) return
+      setNotesError(``)
+      show(listing([...notes, ...rest], quickCreate.length))
+    })
     const notes = noteRows(answer)
     const hint = notesHint(
       t,

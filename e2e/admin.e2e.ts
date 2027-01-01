@@ -286,4 +286,43 @@ test.describe("the admin app", () => {
       await cleanup(request, operatorEmail)
     }
   })
+
+  test("the dashboard skips blog, catalog and billing code until a module route opens directly", async ({ browser, request }) => {
+    const operatorEmail = address("ops")
+    let admin: BrowserContext | null = null
+    try {
+      await signUp(request, operatorEmail)
+      const promoted = await request.post(`${appBase}/api/test/set-role`, {
+        data: { login: operatorEmail, role: OPERATOR },
+      })
+      expect(promoted.ok(), await promoted.text()).toBe(true)
+
+      admin = await browser.newContext({ baseURL: adminBase })
+      const ops = await admin.newPage()
+      const requested: string[] = []
+      ops.on("request", (req) => requested.push(req.url()))
+
+      await ops.goto(`${adminBase}/`)
+      await expect(ops).toHaveURL(`${adminBase}/sign-in`)
+      await ops.locator("[data-e2e=auth-form-login]").fill(operatorEmail)
+      await ops.locator("[data-e2e=auth-form-password]").fill(password)
+      await ops.locator("[data-e2e=auth-form-submit]").click()
+      await expect(ops).toHaveURL(`${adminBase}/`)
+      await expect(ops.locator("[data-e2e=admin-dashboard-title]")).toBeVisible()
+      await expect(ops.locator("[data-e2e=admin-dashboard-stats]")).toContainText("People")
+
+      expect(requested.filter((url) => /\/modules\/(blog|catalog|billing)\//.test(url))).toEqual(
+        [],
+      )
+
+      await ops.goto(`${adminBase}/blog`)
+      await expect(ops.locator("[data-e2e=admin-blog-title]")).toBeVisible()
+
+      await ops.goto(`${adminBase}/billing`)
+      await expect(ops.locator("[data-e2e=admin-billing-title]")).toBeVisible()
+    } finally {
+      await admin?.close()
+      await cleanup(request, operatorEmail)
+    }
+  })
 })

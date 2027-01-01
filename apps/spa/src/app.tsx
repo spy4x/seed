@@ -16,7 +16,7 @@ import {
 } from "wouter-preact"
 import { pageHeading, useRouteAnnouncer } from "@spy4x/preact-system/route-announcer"
 import { canSignOut, sessionState } from "./state/session.ts"
-import { bootstrapSession, settleOwedSignOut } from "./state/auth.ts"
+import { bootstrapSession, watchOwedSignOut } from "./state/auth.ts"
 import { keepReferral } from "./state/referral.ts"
 import { selectionStore } from "./state/selection.ts"
 import { benchmarkOpen } from "./state/demo.ts"
@@ -335,12 +335,8 @@ export function App() {
     return app.stop
   }, [])
 
-  useEffect(() => {
-    // A sign-out made offline reaches the server as soon as the browser is online again.
-    const settle = () => void settleOwedSignOut()
-    addEventListener("online", settle)
-    return () => removeEventListener("online", settle)
-  }, [])
+  // A sign-out made offline reaches the server as soon as the browser is online again.
+  useEffect(() => watchOwedSignOut(), [])
 
   // A change made in another tab while this socket was down is read when it opens again.
   useEffect(() => profileStore.onSocketStatus(sessionState.value.wsStatus), [

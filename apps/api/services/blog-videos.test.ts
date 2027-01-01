@@ -38,6 +38,7 @@ interface Options {
   failCheck?: Error
   failUpsert?: Error
   failReplace?: Error
+  failWriteAsset?: Error
   failFileDelete?: boolean
   failAssetDelete?: boolean
   videos?: PostVideo[]
@@ -107,6 +108,7 @@ function setup(options: Options = {}) {
       return Promise.resolve(video)
     },
     writeCaptions: (_postId: string, kind: PostVideoKind, cutVersion: number, key: string) => {
+      if (options.failWriteAsset) return Promise.reject(options.failWriteAsset)
       const video = options.videos?.find((v) => v.kind === kind)
       if (!video) return Promise.resolve(null)
       if (video.cutVersion !== cutVersion) return Promise.resolve({ cutChanged: true })
@@ -449,26 +451,39 @@ describe(`finishing an upload`, () => {
     expect(queued).toEqual([objectKey])
   })
 
-  it(`deletes the joined object when its row cannot be written, so no object outlives its row`, async () => {
+  it(`keeps the joined object when writing its row fails with an ambiguous database error`, async () => {
     const { videos, store, queued } = setup({ parts: FULL, failUpsert: new Error(`database down`) })
     await videos.start(VIDEO, START)
 
     await expect(videos.complete(VIDEO, `upload-1`, REQUEST)).rejects.toThrow(`database down`)
-    expect(store.at(-1)).toBe(`delete mp4`)
+    expect(store).not.toContain(`delete mp4`)
     expect(queued).toEqual([])
   })
 
-  it(`queues the joined object for deletion when writing its row and deleting it both fail`, async () => {
-    const { videos, uploads, queued } = setup({
+  it(`does not queue the joined object when writing its row fails with an ambiguous database error and delete would fail`, async () => {
+    const { videos, store, queued } = setup({
       parts: FULL,
       failUpsert: new Error(`database down`),
       failFileDelete: true,
     })
     await videos.start(VIDEO, START)
-    const objectKey = [...uploads.values()][0].objectKey
 
     await expect(videos.complete(VIDEO, `upload-1`, REQUEST)).rejects.toThrow(`database down`)
-    expect(queued).toEqual([objectKey])
+    expect(store).not.toContain(`delete mp4`)
+    expect(queued).toEqual([])
+  })
+
+  it(`answers POST_NOT_FOUND and deletes the joined object when the post vanished`, async () => {
+    const gone = Object.assign(new Error(`foreign key`), { code: `23503` })
+    const { videos, store, queued } = setup({
+      parts: FULL,
+      failUpsert: gone,
+    })
+    await videos.start(VIDEO, START)
+
+    expect(await outcome(() => videos.complete(VIDEO, `upload-1`, REQUEST))).toBe(`POST_NOT_FOUND`)
+    expect(store.at(-1)).toBe(`delete mp4`)
+    expect(queued).toEqual([])
   })
 
   it(`answers POST_NOT_FOUND and queues the joined object when the post vanished and delete fails`, async () => {
@@ -689,5 +704,43 @@ describe(`what video:send writes as a cut's captions and thumbnail candidates`, 
     expect(await outcome(() => setup().videos.writeThumbnailCandidate(VIDEO, `thumb-1`, 3, JPEG)))
       .toBe(`VIDEO_NOT_FOUND`)
     expect([candidates, objects.size, deleted.length]).toEqual([[], 0, 1])
+  })
+
+  it(`deletes the new object and rethrows when writing its row hits a foreign key violation`, async () => {
+    const gone = Object.assign(new Error(`foreign key`), { code: `23503` })
+    const { videos, objects, deleted, queued } = setup({
+      videos: [cut(PostVideoStatus.DRAFT)],
+      failWriteAsset: gone,
+    })
+
+    await expect(videos.writeCaptions(VIDEO, 3, VTT)).rejects.toThrow(`foreign key`)
+    expect(deleted).toHaveLength(1)
+    expect(objects.size).toBe(0)
+    expect(queued).toEqual([])
+  })
+
+  it(`deletes the new object and rethrows when writing its row throws BlogVideoError`, async () => {
+    const refused = new BlogVideoError(`VIDEO_NOT_DRAFT`, `Not a draft`)
+    const { videos, objects, deleted, queued } = setup({
+      videos: [cut(PostVideoStatus.DRAFT)],
+      failWriteAsset: refused,
+    })
+
+    expect(await outcome(() => videos.writeCaptions(VIDEO, 3, VTT))).toBe(`VIDEO_NOT_DRAFT`)
+    expect(deleted).toHaveLength(1)
+    expect(objects.size).toBe(0)
+    expect(queued).toEqual([])
+  })
+
+  it(`keeps the new object when writing its row throws an ambiguous database error`, async () => {
+    const { videos, objects, deleted, queued } = setup({
+      videos: [cut(PostVideoStatus.DRAFT)],
+      failWriteAsset: new Error(`connection lost`),
+    })
+
+    await expect(videos.writeCaptions(VIDEO, 3, VTT)).rejects.toThrow(`connection lost`)
+    expect(deleted).toEqual([])
+    expect(queued).toEqual([])
+    expect(objects.size).toBe(1)
   })
 })

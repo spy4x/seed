@@ -13,6 +13,8 @@ import { securityHeaderList, withSecurityHeaders } from "@spy4x/server/http/secu
 import { TURNSTILE_ORIGIN } from "@spy4x/server/http/turnstile"
 import { ONE_DAY_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constants"
 
+const YOUTUBE_EMBED_ORIGIN = `https://www.youtube-nocookie.com`
+
 /**
  * The header set `securityHeaders` of `@spy4x/server` sends; the helper itself is Hono middleware
  * and the MPA's server is not Hono. A page here loads one stylesheet from its own origin and no
@@ -51,13 +53,14 @@ async function securityHeaderSet(
   const dev: boolean = import.meta.env?.DEV ?? false
   const botCheck = config.botCheckSiteKey ? [TURNSTILE_ORIGIN] : []
   const scriptSrc = [...(umami ? [umami] : []), ...botCheck]
+  const frameSrc = [...botCheck, ...(postImages ? [YOUTUBE_EMBED_ORIGIN] : [])]
   return await securityHeaderList({
     ...(embeddable ? { crossOriginResourcePolicy: `cross-origin` as const } : {}),
     extraSources: {
       ...(formAction.length ? { formAction } : {}),
       ...(postImages ? { imgSrc: [`https:`] } : {}),
       ...(scriptSrc.length ? { scriptSrc } : {}),
-      ...(botCheck.length ? { frameSrc: botCheck } : {}),
+      ...(frameSrc.length ? { frameSrc } : {}),
       ...(umami ? { connectSrc: [umami] } : {}),
       ...(dev
         ? { styleSrc: [`'unsafe-inline'`], connectSrc: [...(umami ? [umami] : []), `ws:`] }
