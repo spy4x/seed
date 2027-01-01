@@ -22,12 +22,13 @@ const HIGH_RISK_NAMES = new RegExp(
     [
       // Sign-in, accounts and what an account may do.
       `auth|oauth|mcp|sign(?:ed)?-(?:in|up|out)|session|password|passkey|authenticator|totp|otp`,
+      `login|logout|mfa|2fa|webauthn`,
       `two-factor|recovery|verification|code|email|bot-check|security|provider|hand-?off|identity`,
       `user|account|guest|operator|view-as|support-view|approval|grant|invitation|invite`,
       `role|permission|token|credential|device`,
       // Payments.
       `billing|stripe|payment|paid|pric(?:e|ing)|plan|entitlement|purchase|subscription|referral`,
-      `gift|founding|checkout|seat`,
+      `gift|founding|checkout|seat|refund|invoice`,
       // Migrations and the database itself.
       `db|database|migrat(?:e|ion)|schema`,
     ].join(`|`)
@@ -47,7 +48,24 @@ const HIGH_RISK_PATHS = [
   `apps/spa/src/state/api.ts`,
   `libs/server/http/**`,
   `libs/server/jobs/{jobs,registry,wiring}.ts`,
+  // Code that signs people in or out, checks what they may do, or changes what they pay, under a
+  // name that does not say so. Group code hands billing over and holds the role checks.
+  `{libs/domain,libs/server,apps/api/features}/groups/**`,
+  `apps/admin/src/modules/groups/**`,
+  `apps/api/routes/admin/{+routes,blog-videos,demo-guard,groups}.ts`,
+  `apps/api/routes/{dev,group-files,ws}.ts`,
+  `apps/api/telegram/**`,
+  `apps/spa/src/realtime/**`,
+  `apps/spa/src/state/realtime-call.ts`,
+  `apps/spa/src/views/{AppShell,GroupEditorView,ProfileView}.tsx`,
+  `apps/spa/src/views/profile-deletion.ts`,
+  `libs/server/jobs/cleanup.ts`,
+  `libs/server/mail/mail.ts`,
+  `libs/ui/admin/{frame,groups-detail}.tsx`,
+  `libs/ui/groups/group-transfer.tsx`,
+  `libs/ui/profile/{profile-screen,profile-telegram}.tsx`,
   // Dependencies, images and the server's setup.
+  `apps/*/nginx.conf`,
   `**/deno.json`,
   `deno.jsonc`,
   `deno.lock`,
@@ -73,7 +91,7 @@ const HIGH_RISK_PATHS = [
 export function needsFull(changed: string[]): boolean {
   return changed.length === 0 || changed.some((file) => {
     if (file.endsWith(`.md`)) return false
-    const words = file.replace(/([a-z0-9])([A-Z])/g, `$1-$2`).toLowerCase()
+    const words = file.replace(/([a-z0-9])([A-Z])|([A-Z])(?=[A-Z][a-z])/g, `$1$3-$2`).toLowerCase()
     return HIGH_RISK_NAMES.test(words) || HIGH_RISK_PATHS.some((path) => path.test(file))
   })
 }

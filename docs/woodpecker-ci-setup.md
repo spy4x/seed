@@ -566,9 +566,10 @@ one, belongs to:
 - dependencies, images, the server's setup or CI itself.
 
 `HIGH_RISK_NAMES` finds such files by the words in their path, and `HIGH_RISK_PATHS` lists the rest.
-Add a word or a path there for new high-risk code. An empty list of changed files runs every slow
-job, and a list git cannot make fails the check. Any other pull request merges on `check`,
-`shell-tests` and Woodpecker's quick steps, and the
+Add a word or a path there for new high-risk code whose name does not say so. Code that only reads
+the session or a plan's limits, such as the notes screens, is not high-risk. An empty list of
+changed files runs every slow job, and a list git cannot make fails the check. Any other pull
+request merges on `check`, `shell-tests` and Woodpecker's quick steps, and the
 [hourly check](#the-hourly-check-on-seed-main) runs the slow suites on `main` after the merge. Keep
 its timer on: without it these suites run only at night, and `file-store` never. The `path`
 lists in `ci-browser.yml` and `ci.yml` decide for products only, except those of `backup-restore`,
