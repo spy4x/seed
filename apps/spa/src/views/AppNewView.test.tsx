@@ -321,7 +321,7 @@ describe(`AppNewView`, () => {
         }),
     })
     await create()
-    // Re-fill name so the form is dirty (the discard prompt would otherwise fire without data-unsaved-ok).
+    // Name and redirect URI stay filled after failure (only password is cleared), so the form is still dirty.
     const link = find(`[data-e2e=app-error-list]`)
     expect(link.hasAttribute(`data-unsaved-ok`)).toBe(true)
     await click(link)
