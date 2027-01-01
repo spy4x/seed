@@ -1,3 +1,4 @@
+import { Hono } from "hono"
 import { createApiApp } from "./app.ts"
 import { db, listenSql, sql } from "@api/services/db.ts"
 import { config } from "@api/services/config.ts"
@@ -57,6 +58,9 @@ import { sessionReader } from "./middlewares/open-reads.ts"
 import { toRequestError } from "./services/realtime.ts"
 import { createCallRoute } from "./routes/call.ts"
 import { createHealthRoute } from "./routes/health.ts"
+import { createUploadAuthRoute } from "./routes/upload-auth.ts"
+import { claimUploadAttempt } from "@server/files/upload-ledger.ts"
+import { hasActiveVideoUpload } from "@server/blog/post-videos.ts"
 import { isCacheConnected, kv } from "./services/cache.ts"
 import { files } from "./services/files.ts"
 import { FILES_OFF_STORE, s3ServerFiles } from "@server/files/files.ts"
@@ -458,4 +462,24 @@ startIntervalRunner({
   onError: (error) => log(`error: pruning the wrong-password counter failed`, error),
 })
 
-export default app
+// Internal Traefik forwardAuth endpoint, outside `/api` and `/ws` so no public router sends
+// traffic to it. Only non-`-mpa` proxy hosts may call it.
+const traefikHosts = (config.proxyHosts.length > 0 ? config.proxyHosts : DEFAULT_PROXY_HOSTS)
+  .filter((host) => !host.endsWith(`-mpa`))
+const root = new Hono()
+root.route(
+  `/_internal/upload-auth`,
+  createUploadAuthRoute({
+    bucket: config.files?.bucket ?? null,
+    isTraefikPeer: createProxyPeers({
+      hosts: traefikHosts,
+      onError: (host, error) => log(`error: could not look up the proxy ${host}`, error),
+    }),
+    claimAttempt: (stagingKey) => claimUploadAttempt(sql, stagingKey),
+    hasActiveVideoUpload: (objectKey, uploadId) => hasActiveVideoUpload(sql, objectKey, uploadId),
+    logError: (message, error) => log(message, error),
+  }),
+)
+root.all(`*`, (c) => app.fetch(c.req.raw, c.env))
+
+export default root

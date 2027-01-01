@@ -1503,9 +1503,11 @@ CREATE TABLE file_uploads (
     record_kind VARCHAR(40),
     record_id UUID,
     cancelled_at TIMESTAMPTZ(3),
+    put_attempts INT2 NOT NULL DEFAULT 0,
     CONSTRAINT file_uploads_staging_key_unique UNIQUE (staging_key),
     CONSTRAINT file_uploads_size_check CHECK (size_bytes >= 1),
-    CONSTRAINT file_uploads_record_check CHECK ((record_kind IS NULL) = (record_id IS NULL))
+    CONSTRAINT file_uploads_record_check CHECK ((record_kind IS NULL) = (record_id IS NULL)),
+    CONSTRAINT file_uploads_put_attempts_check CHECK (put_attempts >= 0)
 );
 
 CREATE INDEX idx_file_uploads_record ON file_uploads (record_kind, record_id);

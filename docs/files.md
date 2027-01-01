@@ -129,11 +129,20 @@ in the first hour from one address, and more as the accounts pile up.
 
 The plan's caps only limit what a group keeps ([attachments](attachments-and-pictures.md)).
 
+With the bundled Garage, Traefik checks every browser `PUT` against `/_internal/upload-auth` before
+it reaches the store. Each signed upload allows 3 `PUT` attempts so a dropped upload can retry, and
+stops once it is confirmed, cancelled, or spent. Blog video multipart part `PUT`s pass while their
+upload row stays open. Reads never pass through that check. With another S3 store (`S3_ENDPOINT`),
+browser `PUT`s go straight to that store and do not pass through Traefik's `forwardAuth` attempt
+check.
+
 ## How the bundled Garage runs
 
 - One node. Its data is in `.volumes/garage`, and `infra/configs/garage.toml` is its configuration.
 - Browsers reach it on the app's own host. Traefik sends `https://<DOMAIN>/<bucket>/…` to Garage
   and everything else to the SPA. So uploads are same-origin, and the bucket needs no CORS rules.
+  `PUT` requests pass through Traefik's `forwardAuth` check on the API first, while reads go
+  straight to Garage.
 - Every answer on that path carries `Content-Security-Policy: sandbox; default-src 'none'` and
   `X-Content-Type-Options: nosniff`. A browser then never runs a file as a page of the app.
 - The bucket is private: every request needs a signature, and only the API holds the key. Garage's

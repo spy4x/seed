@@ -159,6 +159,30 @@ export async function cancelUpload(
 }
 
 /**
+ * How many HTTP `PUT` attempts one signed upload accepts before forwardAuth refuses further
+ * writes, leaving room for a dropped upload to be retried.
+ */
+export const MAX_UPLOAD_PUT_ATTEMPTS = 3
+
+/**
+ * Claims one HTTP `PUT` attempt for the open upload at `stagingKey`. One atomic update checks
+ * that the upload is neither settled nor cancelled and still below
+ * {@link MAX_UPLOAD_PUT_ATTEMPTS}, so concurrent requests cannot exceed the cap.
+ */
+export async function claimUploadAttempt(
+  sql: postgres.Sql | postgres.TransactionSql,
+  stagingKey: string,
+): Promise<boolean> {
+  const [row] = await sql`
+    UPDATE file_uploads SET put_attempts = put_attempts + 1
+    WHERE staging_key = ${stagingKey} AND settled_at IS NULL AND cancelled_at IS NULL
+      AND put_attempts < ${MAX_UPLOAD_PUT_ATTEMPTS}
+    RETURNING 1
+  `
+  return row !== undefined
+}
+
+/**
  * Queues `objectKey` in `file_deletions` for the worker to remove later, when an immediate delete
  * could not reach the store. Safe to call more than once for the same key.
  */
