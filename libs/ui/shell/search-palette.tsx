@@ -13,6 +13,7 @@ import type { Translator } from "@spy4x/platform/universal/i18n"
 import { searchEntries } from "@spy4x/platform/universal/text"
 import { type GroupRole } from "@domain/groups"
 import type { ThemePreference } from "@domain/identity"
+import type { SearchEvent } from "@domain/search-insights"
 import { roleName } from "../groups/groups-screen.tsx"
 import type { ShortcutRow } from "./shortcuts.tsx"
 import {
@@ -80,6 +81,12 @@ export interface SearchPaletteProps {
    * theme picked in the Theme submenu.
    */
   onSelect: (choice: SearchChoice) => void
+  /**
+   * Called once per opening with a typed query, on its first pick or on dismissal, so the app can
+   * count the search. `results` leaves out the quick-create and hint rows, which any text gets.
+   * Nothing is reported for a blank query, or for a dismissal before the query was answered.
+   */
+  onSearched?: (event: SearchEvent) => void
   /** The theme chosen now, shown on the Theme command. Defaults to `"system"`. */
   theme?: ThemePreference
   /** The app's keyboard shortcuts: a command shows the keys of its row. */
@@ -222,6 +229,9 @@ export const EMPTY_COMMANDS = 3
 /** How many commands a typed query lists under "Commands", best first. */
 export const TYPED_COMMANDS = 6
 
+/** The longest query `searchEventSchema` accepts. */
+const SEARCH_EVENT_QUERY_MAX = 256
+
 /** How many recent picks `CommandPalette` pins under "Recent" (its own `RECENT_SHOWN`). */
 const RECENT_SHOWN = 5
 
@@ -325,6 +335,9 @@ export function SearchPalette(props: SearchPaletteProps): JSX.Element {
   // The recent picks as storage held them when the palette opened, which is when `CommandPalette`
   // reads them for its Recent heading too.
   const recentIds = useRef<string[]>([])
+  // The last query answered in this opening: how many rows it got, and how many of them are the
+  // quick-create and hint rows that `onSearched` does not count.
+  const answered = useRef<{ query: string; total: number; extra: number }>()
   // The palette's own status line says nothing for a failed note search, since the rest of the
   // list is still answered, so this line says it. It sits inside the palette's dialog: the page
   // outside an open modal dialog is inert, and a screen reader would not hear a change there.
@@ -365,9 +378,15 @@ export function SearchPalette(props: SearchPaletteProps): JSX.Element {
       ...matchCommands(create, needle, create.length),
     ]
 
+    /** `options`, noted for `onSearched` unless the palette no longer wants them. */
+    const listing = (options: PaletteOption[], extra = 0) => {
+      if (!signal.aborted) answered.current = { query: text, total: options.length, extra }
+      return options
+    }
+
     if (text.startsWith(`>`)) {
       const rest = text.slice(1).trim()
-      return rest === `` ? commands : matched(rest)
+      return listing(rest === `` ? commands : matched(rest))
     }
 
     const notesOn = latest.current.notes ?? true
@@ -408,16 +427,18 @@ export function SearchPalette(props: SearchPaletteProps): JSX.Element {
         ...notes,
         ...create.slice(0, EMPTY_COMMANDS),
       ]
-      return [...listed, ...recentExtras(recentIds.current, listed, [...others, ...groupRows])]
+      const recent = recentExtras(recentIds.current, listed, [...others, ...groupRows])
+      return listing([...listed, ...recent])
     }
 
+    // Built from the query, so they list for any text; under Create, after its commands.
+    const quickCreate = quickCreateRows(registry, text)
     const rest = [
       ...matchCommands(groupRows, text, groupRows.length),
       ...underCommands(t, matchCommands(others, text, TYPED_COMMANDS)),
       ...recordRows(latest.current.records ?? [], text),
       ...matchCommands(create, text, create.length),
-      // Built from the query, so they list for any text; under Create, after its commands.
-      ...quickCreateRows(registry, text),
+      ...quickCreate,
     ]
     // One answer, notes included: an Enter pressed before it waits for it, so it never picks a
     // quick-create row while the note it was meant for is still on its way.
@@ -430,7 +451,7 @@ export function SearchPalette(props: SearchPaletteProps): JSX.Element {
       asksNotes && answer.onDevice && notes.length === 0,
       failed,
     )
-    return [...notes, ...rest, ...hint]
+    return listing([...notes, ...rest, ...hint], quickCreate.length + hint.length)
   }
   /** A pick made inside a submenu, with the palette still open. */
   const select = (choice: SearchChoice) => latest.current.onSelect(choice)
@@ -454,8 +475,23 @@ export function SearchPalette(props: SearchPaletteProps): JSX.Element {
         onSelect={(option, details) =>
           option.choice && props.onSelect(pickedChoice(option.choice, details.alternative))}
         onOpenChange={(open) => {
-          if (open) recentIds.current = storedRecent(latest.current.recent)
+          if (!open) return
+          recentIds.current = storedRecent(latest.current.recent)
+          answered.current = undefined
         }}
+        onSearched={props.onSearched &&
+          (({ query, results, selected, chosenPosition, correction }) => {
+            const last = answered.current
+            // A dismissal before this query was answered: the palette says 0 results then, and the
+            // real count is unknown.
+            if (!selected && (last?.query !== query || results < last.total)) return
+            latest.current.onSearched?.({
+              query: query.slice(0, SEARCH_EVENT_QUERY_MAX),
+              results: Math.max(0, results - (last?.extra ?? 0)),
+              ...(selected && { chosenPosition, chosenKind: selected.choice?.kind ?? `command` }),
+              ...(correction && { correction }),
+            })
+          })}
         recent={props.recent}
         // Bound above, so they work while the trigger is hidden.
         hotkeys={[]}
