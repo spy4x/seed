@@ -25,11 +25,13 @@ import {
   BlogSharingError,
   blogSharingToDo,
   channelPostsAutomatically,
+  PostVideoKind,
+  PostVideoSendStatus,
   type SharingPost,
 } from "@domain/blog"
 import type { Language } from "@domain/identity"
 import { enqueueJob, JOB_AGGREGATE } from "../jobs/jobs.ts"
-import { copyDueAt, enqueueCopyJob, queueAutoPost } from "./auto-post.ts"
+import { copyDueAt, enqueueCopyJob, queueAutoPost, scheduledCopyTimes } from "./auto-post.ts"
 
 /** The operator behind a write, for its audit row. */
 export interface SharingActor {
@@ -63,6 +65,8 @@ export interface PostSharing {
   reading: Set<string>
   /** When a delayed automatic copy is scheduled to run, by channel id. */
   scheduled: Map<string, string>
+  /** The newest sent Short's URL on each channel for this post. */
+  shortUrls: Map<string, string>
 }
 
 /** How many channels list each live post as to do, and how many channels are active. */
@@ -207,11 +211,19 @@ export class PostgresSharingRepository {
     `
     if (!post) return null
     const postIds = post.translationOf === null ? [post.id] : [post.id, post.translationOf]
-    const [channels, shares] = await Promise.all([
+    const [channels, shares, shortRows] = await Promise.all([
       this.listChannels(this.sql),
       this.sql<ShareRow[]>`
         SELECT ${this.sql.unsafe(SHARE_COLUMNS)} FROM blog_post_shares
         WHERE post_id IN ${this.sql(postIds)}
+      `,
+      this.sql<{ channelId: string; url: string }[]>`
+        SELECT DISTINCT ON (s.channel_id) s.channel_id, s.url
+        FROM post_video_sends s
+        JOIN post_videos v ON v.id = s.video_id
+        WHERE v.post_id = ${post.id} AND v.kind = ${PostVideoKind.SHORT}
+          AND s.status = ${PostVideoSendStatus.SENT} AND s.url IS NOT NULL
+        ORDER BY s.channel_id, s.cut_version DESC, s.updated_at DESC
       `,
     ])
     const own = new Map<string, BlogShare>()
@@ -245,7 +257,8 @@ export class PostgresSharingRepository {
       results,
       posting: await this.posting(post.id, ownIds, targets.map((channel) => channel.id)),
       reading: await this.reading(ownIds),
-      scheduled: await this.scheduled(record, post.crosspostedAt, targets, own),
+      scheduled: await scheduledCopyTimes(this.sql, record, post.crosspostedAt, targets, own),
+      shortUrls: new Map(shortRows.map((row) => [row.channelId, row.url])),
     }
   }
 
@@ -628,70 +641,6 @@ export class PostgresSharingRepository {
         AND job.event_kind = ${BLOG_PUBLISH_JOB}
     `
     return new Set(rows.map((row) => row.channelId))
-  }
-
-  /**
-   * When a delayed automatic copy is scheduled to run, keyed by channel id. Only includes the
-   * single matching Dev.to target (first by `created_at, id`, matching `autoPostTargets`) and
-   * delayed Hashnode targets whose waiting job has not started, failed or been cancelled.
-   */
-  private async scheduled(
-    post: SharingPostRecord,
-    crosspostedAt: Date | null,
-    targets: readonly BlogChannel[],
-    own: ReadonlyMap<string, BlogShare>,
-  ): Promise<Map<string, string>> {
-    const result = new Map<string, string>()
-    const hashnodeShareIds = targets
-      .filter((channel) => channel.kind === `hashnode` && channel.copyDelayDays > 0)
-      .map((channel) => own.get(channel.id))
-      .filter((share): share is BlogShare => share !== undefined && share.error === null)
-      .map((share) => share.id)
-    if (hashnodeShareIds.length > 0) {
-      const rows = await this.sql<{ channelId: string; availableAt: Date }[]>`
-        SELECT share.channel_id, min(job.available_at) AS available_at
-        FROM blog_post_shares share
-        JOIN outbox_events job ON job.aggregate_id = share.id
-        WHERE share.id IN ${this.sql(hashnodeShareIds)}
-          AND job.aggregate_type = ${JOB_AGGREGATE}
-          AND job.event_kind = ${BLOG_POST_JOBS.hashnode}
-          AND job.processed_at IS NULL
-          AND job.cancelled_at IS NULL
-          AND job.claimed_at IS NULL
-          AND job.attempt_count = 0
-          AND job.last_error_code IS NULL
-          AND job.available_at > now()
-        GROUP BY share.channel_id
-      `
-      for (const row of rows) result.set(row.channelId, row.availableAt.toISOString())
-    }
-    const devtoTargetIds = targets
-      .filter((channel) => channel.kind === `devto`)
-      .map((channel) => channel.id)
-    if (post.translationOf === null && crosspostedAt === null && devtoTargetIds.length > 0) {
-      const [first] = await this.sql<{ id: string; copyDelayDays: number }[]>`
-        SELECT id, copy_delay_days FROM blog_channels
-        WHERE id IN ${this.sql(devtoTargetIds)}
-        ORDER BY created_at, id
-        LIMIT 1
-      `
-      if (first && first.copyDelayDays > 0 && (own.get(first.id)?.error ?? null) === null) {
-        const [row] = await this.sql<{ availableAt: Date | null }[]>`
-          SELECT min(available_at) AS available_at FROM outbox_events
-          WHERE aggregate_type = ${JOB_AGGREGATE}
-            AND aggregate_id = ${post.id}
-            AND event_kind = ${BLOG_CROSSPOST_JOB}
-            AND processed_at IS NULL
-            AND cancelled_at IS NULL
-            AND claimed_at IS NULL
-            AND attempt_count = 0
-            AND last_error_code IS NULL
-            AND available_at > now()
-        `
-        if (row?.availableAt) result.set(first.id, row.availableAt.toISOString())
-      }
-    }
-    return result
   }
 
   private async listChannels(sql: postgres.Sql | postgres.TransactionSql): Promise<BlogChannel[]> {

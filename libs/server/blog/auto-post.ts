@@ -4,8 +4,10 @@ import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import {
   type AutoPostChannel,
   BLOG_AUTO_POST_KEY_MISSING,
+  BLOG_CROSSPOST_JOB,
   BLOG_POST_JOBS,
   blogAutoPostTargets,
+  type BlogChannel,
   type BlogChannelKind,
   type BlogPostJobKind,
   blogPostPath,
@@ -209,6 +211,71 @@ export async function enqueueCopyJob(
     await sql`UPDATE outbox_events SET available_at = ${at} WHERE id = ${id}`
   }
   return id
+}
+
+/**
+ * When a delayed automatic copy is scheduled to run, keyed by channel id. Only includes the
+ * single matching Dev.to target (first by `created_at, id`, matching {@link autoPostTargets}) and
+ * delayed Hashnode targets whose waiting job has not started, failed or been cancelled.
+ */
+export async function scheduledCopyTimes(
+  sql: postgres.Sql | postgres.TransactionSql,
+  post: Pick<SharingPost, `id` | `translationOf`>,
+  crosspostedAt: Date | null,
+  targets: readonly BlogChannel[],
+  own: ReadonlyMap<string, BlogShare>,
+): Promise<Map<string, string>> {
+  const result = new Map<string, string>()
+  const hashnodeShareIds = targets
+    .filter((channel) => channel.kind === `hashnode` && channel.copyDelayDays > 0)
+    .map((channel) => own.get(channel.id))
+    .filter((share): share is BlogShare => share !== undefined && share.error === null)
+    .map((share) => share.id)
+  if (hashnodeShareIds.length > 0) {
+    const rows = await sql<{ channelId: string; availableAt: Date }[]>`
+      SELECT share.channel_id, min(job.available_at) AS available_at
+      FROM blog_post_shares share
+      JOIN outbox_events job ON job.aggregate_id = share.id
+      WHERE share.id IN ${sql(hashnodeShareIds)}
+        AND job.aggregate_type = ${JOB_AGGREGATE}
+        AND job.event_kind = ${BLOG_POST_JOBS.hashnode}
+        AND job.processed_at IS NULL
+        AND job.cancelled_at IS NULL
+        AND job.claimed_at IS NULL
+        AND job.attempt_count = 0
+        AND job.last_error_code IS NULL
+        AND job.available_at > now()
+      GROUP BY share.channel_id
+    `
+    for (const row of rows) result.set(row.channelId, row.availableAt.toISOString())
+  }
+  const devtoTargetIds = targets
+    .filter((channel) => channel.kind === `devto`)
+    .map((channel) => channel.id)
+  if (post.translationOf === null && crosspostedAt === null && devtoTargetIds.length > 0) {
+    const [first] = await sql<{ id: string; copyDelayDays: number }[]>`
+      SELECT id, copy_delay_days FROM blog_channels
+      WHERE id IN ${sql(devtoTargetIds)}
+      ORDER BY created_at, id
+      LIMIT 1
+    `
+    if (first && first.copyDelayDays > 0 && (own.get(first.id)?.error ?? null) === null) {
+      const [row] = await sql<{ availableAt: Date | null }[]>`
+        SELECT min(available_at) AS available_at FROM outbox_events
+        WHERE aggregate_type = ${JOB_AGGREGATE}
+          AND aggregate_id = ${post.id}
+          AND event_kind = ${BLOG_CROSSPOST_JOB}
+          AND processed_at IS NULL
+          AND cancelled_at IS NULL
+          AND claimed_at IS NULL
+          AND attempt_count = 0
+          AND last_error_code IS NULL
+          AND available_at > now()
+      `
+      if (row?.availableAt) result.set(first.id, row.availableAt.toISOString())
+    }
+  }
+  return result
 }
 
 /**

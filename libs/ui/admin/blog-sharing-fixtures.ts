@@ -69,6 +69,7 @@ export function rowOf(
     posting: false,
     reading: false,
     scheduledAt: null,
+    shortUrl: null,
     ...overrides,
   }
 }

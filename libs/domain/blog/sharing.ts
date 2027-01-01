@@ -241,6 +241,8 @@ export interface AdminBlogShareRow {
   reading: boolean
   /** When a delayed automatic copy is scheduled to run; `null` otherwise. */
   scheduledAt: string | null
+  /** The sent Short's address on this channel, when one was uploaded; `null` otherwise. */
+  shortUrl: string | null
 }
 
 /** What the checklist knows of the website's visits. */
