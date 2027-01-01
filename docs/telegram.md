@@ -29,7 +29,7 @@ on it.
 At start, the API sets the bot's command menu. With the webhook, it also registers
 `https://<DOMAIN>/api/webhooks/telegram` with the secret. A failing call is logged and never stops
 the API. A failing webhook setup is retried with growing pauses (from 1 second up to 60 seconds)
-until it succeeds, stopping only on shutdown or when Telegram rejects the bot token with 401.
+until it succeeds, stopping on process exit or when Telegram rejects the bot token with HTTP 401.
 
 | Variable                  | What it does                                                       | Default                |
 | ------------------------- | ------------------------------------------------------------------ | ---------------------- |

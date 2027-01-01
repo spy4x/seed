@@ -16,6 +16,8 @@ import {
   testMutationGuards,
   testSessionGuards,
 } from "../_testing/mutation-requests.ts"
+import type { ICacheStorage } from "@spy4x/platform/cache"
+import { createCacheService } from "../services/cache-service.ts"
 import type { AppDbBase } from "../services/db-base.ts"
 import { createTelegramRuntime } from "../services/telegram.ts"
 import { fakeTelegramOptions, textUpdate } from "../telegram/fake-telegram.ts"
@@ -119,7 +121,7 @@ describe(`the Telegram webhook`, () => {
   })
 
   it(`runs a concurrently delivered duplicate update_id only once`, async () => {
-    let releaseGet: (() => void) | undefined
+    const releases: Array<() => void> = []
     let markGetStarted: (() => void) | undefined
     const getStarted = new Promise<void>((resolve) => {
       markGetStarted = resolve
@@ -128,7 +130,7 @@ describe(`the Telegram webhook`, () => {
       get: () => {
         markGetStarted?.()
         return new Promise((resolve) => {
-          releaseGet = () => resolve(null)
+          releases.push(() => resolve(null))
         })
       },
       set: () => Promise.resolve(),
@@ -140,9 +142,9 @@ describe(`the Telegram webhook`, () => {
     const first = post(SECRET, update)
     const second = post(SECRET, update)
     await getStarted
-    // Yield once so the second request also enters onUpdate before releasing the first get().
+    // Yield once so the second request also enters onUpdate before releasing pending get() calls.
     await new Promise((resolve) => setTimeout(resolve, 10))
-    releaseGet?.()
+    for (const release of releases) release()
     const [r1, r2] = await Promise.all([first, second])
 
     expect(r1.status).toBe(200)
@@ -158,6 +160,45 @@ describe(`the Telegram webhook`, () => {
     expect(first.sent()).toHaveLength(1)
 
     const second = webhook(TelegramReceive.Webhook, { store: shared })
+    expect((await second.post(SECRET, update)).status).toBe(200)
+    expect(second.sent()).toHaveLength(0)
+  })
+
+  it(`keeps duplicate update_id keys when cache failOpen resets the api: namespace`, async () => {
+    const backing = new Map<string, string>()
+    const scoped = (prefix: string): ICacheStorage => ({
+      get: (key) => Promise.resolve(backing.get(`${prefix}:${key}`) ?? null),
+      set: (key, value) => {
+        backing.set(`${prefix}:${key}`, value)
+        return Promise.resolve()
+      },
+      del: (key) => {
+        backing.delete(`${prefix}:${key}`)
+        return Promise.resolve()
+      },
+      reset: () => {
+        for (const key of [...backing.keys()]) {
+          if (key.startsWith(`${prefix}:`)) backing.delete(key)
+        }
+        return Promise.resolve()
+      },
+    })
+    const cacheService = createCacheService(scoped(`api`), () => {})
+    // Mirrors TELEGRAM_KV_PREFIX in apps/api/services/cache.ts (not imported to avoid top-level connect).
+    const telegramStore = scoped(`api-telegram`)
+    backing.set(`api:user_1`, JSON.stringify({ id: 1 }))
+
+    const first = webhook(TelegramReceive.Webhook, { store: telegramStore })
+    const update = textUpdate(`/help`)
+    expect((await first.post(SECRET, update)).status).toBe(200)
+    expect(first.sent()).toHaveLength(1)
+
+    // `failOpen` starts untrusted and calls `reset()` on the first cache read after restart.
+    expect(await cacheService.get(`user_1`)).toBeNull()
+    expect(backing.has(`api:user_1`)).toBe(false)
+    expect(backing.has(`api-telegram:telegram:update:${update.update_id}`)).toBe(true)
+
+    const second = webhook(TelegramReceive.Webhook, { store: telegramStore })
     expect((await second.post(SECRET, update)).status).toBe(200)
     expect(second.sent()).toHaveLength(0)
   })
