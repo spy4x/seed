@@ -31,6 +31,18 @@ async function servicesOf(runtime: string): Promise<Record<string, Service>> {
 /** Every runtime but Deno, the default, which needs no file. */
 const OTHER_RUNTIMES = APP_RUNTIMES.filter((runtime) => runtime !== "deno")
 
+Deno.test(`Compose forwards the optional deploy refresh to every Alpine runtime build (#3003)`, async () => {
+  const { services } = parse(await Deno.readTextFile(`${DIR}compose.shared.yml`)) as {
+    services: Record<string, Service>
+  }
+  for (const name of [`deno-base`, `migrate`, `api`, `worker`, `mpa`, `spa`, `admin`]) {
+    expect(
+      services[name].build?.args,
+      `Pass the optional package refresh to ${name} in compose.shared.yml`,
+    ).toContain(`SEED_PACKAGE_REFRESH=\${SEED_PACKAGE_REFRESH:-}`)
+  }
+})
+
 Deno.test("production API and worker builds report the deployed commit and default to a source label only with a commit", async () => {
   const { services } = parse(await Deno.readTextFile(`${DIR}compose.prod.yml`)) as {
     services: Record<string, Service>
