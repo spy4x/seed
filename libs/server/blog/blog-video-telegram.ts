@@ -8,7 +8,11 @@ import {
   telegramHtml,
   telegramMayHaveSent,
 } from "./blog-post-telegram-job.ts"
-import type { VideoSender } from "./blog-video-send-job.ts"
+import {
+  VIDEO_SEND_READ_TIMEOUT_MS,
+  VIDEO_SEND_UPLOAD_TIMEOUT_MS,
+  type VideoSender,
+} from "./blog-video-send-job.ts"
 import { socialTexts } from "./social-texts.ts"
 
 /**
@@ -31,9 +35,6 @@ export interface TelegramVideoClient {
 
 /** The largest file a bot may upload to Telegram. */
 export const TELEGRAM_VIDEO_MAX = 50 * 1024 * 1024
-
-/** How long Telegram gets to take the upload. */
-const UPLOAD_TIMEOUT_MS = 300_000
 
 /** What the sender uses; `token` is only kept out of stored errors. */
 export interface TelegramVideoSenderDeps {
@@ -59,7 +60,19 @@ export function telegramVideoSender(
       const megabytes = (video.size / 1024 / 1024).toFixed(1)
       return { problem: `The video is ${megabytes} MB; Telegram takes at most 50 MB from a bot.` }
     }
-    const bytes = await files.read(video.fileKey)
+    const deadline = new AbortController()
+    const timer = setTimeout(() => deadline.abort(), VIDEO_SEND_READ_TIMEOUT_MS)
+    let bytes: Uint8Array | null
+    try {
+      bytes = await files.read(video.fileKey, { signal: deadline.signal })
+    } catch (error) {
+      if (!deadline.signal.aborted) throw error
+      return {
+        problem: `The video's file could not be read from the file store in time; nothing was sent`,
+      }
+    } finally {
+      clearTimeout(timer)
+    }
     if (bytes === null) return { problem: `The video's file is gone from the file store` }
     const utm = channelUtmSource(channel)
     let caption = telegramHtml(socialTexts(post, siteUrl, utm).telegram)
@@ -83,7 +96,7 @@ export function telegramVideoSender(
         parse_mode: `HTML`,
         supports_streaming: true,
       },
-      { retry: false, timeoutMs: UPLOAD_TIMEOUT_MS },
+      { retry: false, timeoutMs: VIDEO_SEND_UPLOAD_TIMEOUT_MS },
     )
     if (sent.ok) return { url: `https://t.me/${chatId.slice(1)}/${sent.result.message_id}` }
     const reason = autoPostReason(sent.message, [token])
