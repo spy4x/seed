@@ -445,7 +445,7 @@ function PostVideo(
             role="region"
             tabindex={0}
             aria-labelledby="video-transcript-label"
-            class="max-h-96 space-y-3 overflow-y-auto rounded-b-card border-t border-subtle px-4 py-4 text-sm leading-6 text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
+            class="max-h-96 space-y-3 overflow-y-auto rounded-b-[var(--radius-card)] border-t border-subtle px-4 py-4 text-sm leading-6 text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
           >
             {video.transcript.split(/\n{2,}/).map((paragraph, index) => (
               <p key={index} dir="auto" class="break-words [overflow-wrap:anywhere]">
