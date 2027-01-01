@@ -47,7 +47,7 @@ function memoryScratch() {
 function fakeProcess(written: Map<string, Uint8Array>): typeof processImage {
   return (_input, dir, options) => {
     const widths = [...new Set((options?.widths ?? [480, 960]).map((w) => Math.min(w, 960)))]
-    const output = (["avif", "webp"] as const).flatMap((extension) =>
+    const output = ([`avif`, `webp`] as const).flatMap((extension) =>
       widths.map((width) => {
         const path = `${dir}/${width}.${extension}`
         written.set(path, new TextEncoder().encode(`${extension} bytes`))
@@ -106,7 +106,48 @@ Deno.test("a store failure on the first variant skips cleanup and keeps the orig
   })
 })
 
-Deno.test("a store failure on the second variant deletes the first and keeps the original", async () => {
+Deno.test("a store failure on the second variant queues the first without deleting it, and cleanup deletes orphans", async () => {
+  await withSchema(async (sql) => {
+    const { files, stored } = memoryFiles()
+    const { scratch, written } = memoryScratch()
+    const { id, event } = await personWithPicture(sql, stored)
+    const deleted: string[] = []
+    let putCount = 0
+    const failingSecond: ServerFiles = {
+      ...files,
+      put(key, body) {
+        putCount++
+        if (putCount === 2) return Promise.reject(new Error(`second put failed`))
+        return files.put(key, body)
+      },
+      delete(key) {
+        deleted.push(key)
+        return files.delete(key)
+      },
+    }
+
+    await expect(
+      imageProcessJob({ sql, files: failingSecond, scratch, process: fakeProcess(written) })(
+        event,
+      ),
+    ).rejects.toThrow(`second put failed`)
+
+    expect(deleted).toEqual([])
+    expect([...stored.keys()].sort()).toEqual([
+      `pictures/${id}`,
+      `pictures/${id}/480.avif`,
+    ])
+    expect(await queuedDeletions(sql)).toEqual([`pictures/${id}/480.avif`])
+    expect(await variantsOf(sql, id)).toEqual([])
+
+    const cleaned = await cleanUpAttachments(sql, files)
+    expect(cleaned.deleted).toBe(1)
+    expect([...stored.keys()]).toEqual([`pictures/${id}`])
+    expect(await queuedDeletions(sql)).toEqual([])
+  })
+})
+
+Deno.test("a retry after a queued variant failure clears the queue so cleanup keeps the live variant", async () => {
   await withSchema(async (sql) => {
     const { files, stored } = memoryFiles()
     const { scratch, written } = memoryScratch()
@@ -122,37 +163,9 @@ Deno.test("a store failure on the second variant deletes the first and keeps the
     }
 
     await expect(
-      imageProcessJob({ sql, files: failingSecond, scratch, process: fakeProcess(written) })(
-        event,
-      ),
-    ).rejects.toThrow(`second put failed`)
-
-    expect([...stored.keys()]).toEqual([`pictures/${id}`])
-    expect(await queuedDeletions(sql)).toEqual([])
-    expect(await variantsOf(sql, id)).toEqual([])
-  })
-})
-
-Deno.test("a store failure on the second variant queues the first if delete fails, and retry clears the queue so cleanup keeps the live variant", async () => {
-  await withSchema(async (sql) => {
-    const { files, stored } = memoryFiles()
-    const { scratch, written } = memoryScratch()
-    const { id, event } = await personWithPicture(sql, stored)
-    let putCount = 0
-    const failingSecondAndDelete: ServerFiles = {
-      ...files,
-      put(key, body) {
-        putCount++
-        if (putCount === 2) return Promise.reject(new Error(`second put failed`))
-        return files.put(key, body)
-      },
-      delete: () => Promise.reject(new Error(`delete down`)),
-    }
-
-    await expect(
       imageProcessJob({
         sql,
-        files: failingSecondAndDelete,
+        files: failingSecond,
         scratch,
         process: fakeProcess(written),
       })(event),
@@ -177,7 +190,7 @@ Deno.test("a store failure on the second variant queues the first if delete fail
   })
 })
 
-Deno.test("a failure in imageWidthsJob does not delete already-committed narrow variants", async () => {
+Deno.test("a failure in imageWidthsJob queues the new variant without deleting already-committed narrow variants", async () => {
   await withSchema(async (sql) => {
     const { files, stored } = memoryFiles()
     const { scratch, written } = memoryScratch()
@@ -206,17 +219,62 @@ Deno.test("a failure in imageWidthsJob does not delete already-committed narrow 
       ),
     ).rejects.toThrow(`second width put failed`)
 
-    // Committed 480.* variants stay untouched; newly uploaded 960.avif is cleaned up.
+    // Committed 480.* variants stay untouched; newly uploaded 960.avif is queued, not deleted.
     expect([...stored.keys()].sort()).toEqual([
       `pictures/${id}`,
       `pictures/${id}/480.avif`,
       `pictures/${id}/480.webp`,
+      `pictures/${id}/960.avif`,
     ])
-    expect(await queuedDeletions(sql)).toEqual([])
+    expect(await queuedDeletions(sql)).toEqual([`pictures/${id}/960.avif`])
   })
 })
 
-Deno.test("a known-uncommitted Postgres error in sql.begin cleans up uploaded variants", async () => {
+Deno.test("concurrent imageWidthsJob files.put failure preserves variants committed by another worker", async () => {
+  await withSchema(async (sql) => {
+    const { files, stored } = memoryFiles()
+    const { scratch, written } = memoryScratch()
+    const { id, event } = await personWithPicture(sql, stored)
+
+    await imageProcessJob({ sql, files, scratch, process: fakeProcess(written) })(event)
+
+    let putCount = 0
+    const racingFiles: ServerFiles = {
+      ...files,
+      async put(key, body) {
+        putCount++
+        if (putCount === 2) {
+          await imageWidthsJob({ sql, files, scratch, process: fakeProcess(written) })(event)
+          throw new Error(`worker A put failed`)
+        }
+        return await files.put(key, body)
+      },
+    }
+
+    await expect(
+      imageWidthsJob({ sql, files: racingFiles, scratch, process: fakeProcess(written) })(event),
+    ).rejects.toThrow(`worker A put failed`)
+
+    expect(await queuedDeletions(sql)).toEqual([`pictures/${id}/960.avif`])
+    expect([...stored.keys()].sort()).toEqual([
+      `pictures/${id}/480.avif`,
+      `pictures/${id}/480.webp`,
+      `pictures/${id}/960.avif`,
+      `pictures/${id}/960.webp`,
+    ])
+
+    const cleaned = await cleanUpAttachments(sql, files)
+    expect(cleaned.deleted).toBe(0)
+    expect([...stored.keys()].sort()).toEqual([
+      `pictures/${id}/480.avif`,
+      `pictures/${id}/480.webp`,
+      `pictures/${id}/960.avif`,
+      `pictures/${id}/960.webp`,
+    ])
+  })
+})
+
+Deno.test("a known-uncommitted Postgres error in sql.begin queues uploaded variants without deleting them", async () => {
   for (const code of [`40001`, `40P01`, `23503`]) {
     await withSchema(async (sql) => {
       const { files, stored } = memoryFiles()
@@ -239,16 +297,78 @@ Deno.test("a known-uncommitted Postgres error in sql.begin cleans up uploaded va
         })(event),
       ).rejects.toThrow(`pg error ${code}`)
 
+      expect([...stored.keys()].sort(), code).toEqual([
+        `pictures/${id}`,
+        `pictures/${id}/480.avif`,
+        `pictures/${id}/480.webp`,
+      ])
+      expect(await queuedDeletions(sql), code).toEqual([
+        `pictures/${id}/480.avif`,
+        `pictures/${id}/480.webp`,
+      ])
+
+      const cleaned = await cleanUpAttachments(sql, files)
+      expect(cleaned.deleted, code).toBe(2)
       expect([...stored.keys()], code).toEqual([`pictures/${id}`])
-      expect(await queuedDeletions(sql), code).toEqual([])
     })
   }
+})
+
+Deno.test("concurrent imageProcessJob sql.begin 40001 preserves variants committed by another worker", async () => {
+  await withSchema(async (sql) => {
+    const { files, stored } = memoryFiles()
+    const { scratch, written } = memoryScratch()
+    const { id, event } = await personWithPicture(sql, stored)
+    const serializationError = Object.assign(new Error(`serialization failure`), { code: `40001` })
+    const racingBegin = new Proxy(sql, {
+      get(target, prop, receiver) {
+        if (prop === `begin`) {
+          return async () => {
+            await imageProcessJob({ sql, files, scratch, process: fakeProcess(written) })(event)
+            throw serializationError
+          }
+        }
+        return Reflect.get(target, prop, receiver)
+      },
+    })
+
+    await expect(
+      imageProcessJob({
+        sql: racingBegin,
+        files,
+        scratch,
+        process: fakeProcess(written),
+      })(event),
+    ).rejects.toThrow(`serialization failure`)
+
+    expect(await queuedDeletions(sql)).toEqual([
+      `pictures/${id}/480.avif`,
+      `pictures/${id}/480.webp`,
+    ])
+    expect([...stored.keys()].sort()).toEqual([
+      `pictures/${id}`,
+      `pictures/${id}/480.avif`,
+      `pictures/${id}/480.webp`,
+    ])
+
+    const cleaned = await cleanUpAttachments(sql, files)
+    expect(cleaned.deleted).toBe(0)
+    expect([...stored.keys()].sort()).toEqual([
+      `pictures/${id}`,
+      `pictures/${id}/480.avif`,
+      `pictures/${id}/480.webp`,
+    ])
+  })
 })
 
 Deno.test("an ambiguous error in sql.begin leaves uploaded variants untouched", async () => {
   const cases: { name: string; error: Error }[] = [
     { name: `no SQLSTATE`, error: new Error(`network timeout`) },
     { name: `08006`, error: Object.assign(new Error(`connection failure`), { code: `08006` }) },
+    {
+      name: `40003`,
+      error: Object.assign(new Error(`statement completion unknown`), { code: `40003` }),
+    },
     { name: `57P01`, error: Object.assign(new Error(`admin shutdown`), { code: `57P01` }) },
   ]
   for (const { name, error } of cases) {
@@ -280,4 +400,49 @@ Deno.test("an ambiguous error in sql.begin leaves uploaded variants untouched", 
       expect(await queuedDeletions(sql), name).toEqual([])
     })
   }
+})
+
+Deno.test("imageJob warns via deps.log when queueing failed variant cleanup fails", async () => {
+  await withSchema(async (sql) => {
+    const { files, stored } = memoryFiles()
+    const { scratch, written } = memoryScratch()
+    const { id, event } = await personWithPicture(sql, stored)
+    const warnings: { msg: string; data?: Record<string, unknown> }[] = []
+    const queueError = new Error(`queue down`)
+    const failingQueueSql = new Proxy(sql, {
+      apply(target, thisArg, args) {
+        const query = Array.isArray(args[0]) ? args[0].join(``) : ``
+        if (query.includes(`INSERT INTO file_deletions`)) {
+          return Promise.reject(queueError)
+        }
+        return Reflect.apply(target, thisArg, args)
+      },
+    })
+    let putCount = 0
+    const failingSecond: ServerFiles = {
+      ...files,
+      put(key, body) {
+        putCount++
+        if (putCount === 2) return Promise.reject(new Error(`second put failed`))
+        return files.put(key, body)
+      },
+    }
+
+    await expect(
+      imageProcessJob({
+        sql: failingQueueSql,
+        files: failingSecond,
+        scratch,
+        process: fakeProcess(written),
+        log: { warn: (msg, data) => warnings.push({ msg, data }) },
+      })(event),
+    ).rejects.toThrow(`second put failed`)
+
+    expect(warnings).toEqual([
+      {
+        msg: `could not queue failed image variant deletion`,
+        data: { key: `pictures/${id}/480.avif`, error: queueError },
+      },
+    ])
+  })
 })

@@ -350,7 +350,8 @@ export function createFileStore(
 
 /**
  * Deletes an unkept object at `key`, or queues it for the worker when the store does not answer.
- * A failure to queue is swallowed so clean-up never hides the error that caused it.
+ * A failure to queue is swallowed so clean-up never hides the error that caused it, and warned
+ * through `log` when provided.
  */
 export async function deleteOrQueue(
   files: Pick<FileStore, `delete`>,
