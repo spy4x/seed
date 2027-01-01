@@ -113,10 +113,22 @@ const blog = createPublicBlogRoute({
   image: () => Promise.resolve(null),
   comments: (slug) => Promise.resolve(posts.some((p) => p.slug === slug) ? [] : null),
   videoThumbnail: (slug) =>
-    Promise.resolve(slug === VIDEO_POST_SLUG ? { bytes: PICTURE, contentType: `image/png` } : null),
+    Promise.resolve(
+      slug === VIDEO_POST_SLUG ? { bytes: VIDEO_POSTER, contentType: `image/png` } : null,
+    ),
 })
 
 const VIDEO_POST_SLUG = `how-the-website-speed-check-works`
+
+/** A 1280×720 solid dark-violet PNG so Lighthouse checks a 16:9 poster without distortion. */
+const VIDEO_POSTER = Uint8Array.from(
+  atob(
+    `iVBORw0KGgoAAAANSUhEUgAABQAAAALQAQMAAAD1s08VAAAAA1BMVEUeETNdy/GmAAAAh0lEQVR42u3BMQEAAADCoPV` +
+      `PbQlPoAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA` +
+      `AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHgaxN8AAZz3lEoAAAAAElFTkSuQmCC`,
+  ),
+  (char) => char.charCodeAt(0),
+)
 
 const PICTURE_ID = `01900000-0000-7000-8000-000000000001`
 /** A 96×96 two-colour PNG of a head and shoulders. */
