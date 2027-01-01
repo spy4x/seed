@@ -158,6 +158,10 @@ function buildApp(
       reactions: null,
       comments: null,
       score: null,
+      minutesWatched: null,
+      averageViewDurationSeconds: null,
+      subscribersGained: null,
+      trafficSources: null,
     }),
   }
   const route = createAdminRoute({

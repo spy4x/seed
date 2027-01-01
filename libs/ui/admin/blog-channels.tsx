@@ -56,6 +56,9 @@ export const ADMIN_BLOG_SHARING_PATHS = {
 /** The command that signs in to LinkedIn again and prints the new keys. */
 export const LINKEDIN_SIGN_IN_COMMAND = `deno task linkedin:sign-in`
 
+/** The command that signs in to YouTube again and prints the new keys. */
+export const YOUTUBE_SIGN_IN_COMMAND = `deno task youtube:sign-in`
+
 /** Brand names stay as they are; the two plain words come from the catalog. */
 const KIND_NAMES: Record<BlogChannelKind, string> = {
   devto: `Dev.to`,
@@ -94,7 +97,7 @@ const ADDRESS_HINTS: Record<BlogChannelKind, string> = {
 }
 
 /** A value inside a sentence: code-like, isolated, never machine-translated. */
-function literal(text: string): JSX.Element {
+export function literal(text: string): JSX.Element {
   return <code dir="ltr" class="font-mono text-xs wrap-anywhere" translate={false}>{text}</code>
 }
 
