@@ -7,6 +7,8 @@ import { join } from "@std/path"
 import { createAdminBodyReader } from "./read-body.ts"
 import {
   type AdminBlogListResponse,
+  type AdminBlogOriginal,
+  type AdminBlogOriginalsResponse,
   BLOG_SEARCH_MAX_LENGTH,
   blogChangeUrlSchema,
   BlogError,
@@ -34,7 +36,7 @@ import {
   parsePublishTime,
 } from "@domain/blog"
 import { isSubscriberList, SUBSCRIBER_LISTS } from "@domain/subscribers"
-import { DEFAULT_LANGUAGE, type Language } from "@domain/identity"
+import { DEFAULT_LANGUAGE, type Language, LANGUAGES } from "@domain/identity"
 import { type BlogActor, PostgresBlogRepository } from "@server/blog/postgres-blog-repository.ts"
 import { renderBlogPreview } from "@server/blog/render.ts"
 import { SEED_COVERS_DIR } from "@server/blog/seed-posts.ts"
@@ -67,6 +69,12 @@ const COVER_CACHE_CONTROL = `private, max-age=86400`
 /** What the blog routes call. Who may call it is the route's business. */
 export interface AdminBlogService {
   list(filter: { status: BlogPostStatus | null; query: string }): Promise<AdminBlogListResponse>
+  originals(filter: {
+    query: string
+    excludeId?: string | null
+    excludeLanguage?: Language | null
+    id?: string | null
+  }): Promise<AdminBlogOriginal[]>
   get(id: string): Promise<BlogPost | null>
   /** The post's earlier versions, newest first; `null` when there is no such post. */
   revisions(id: string): Promise<BlogRevisionSummary[] | null>
@@ -290,6 +298,31 @@ export function createAdminBlogRoutes(
       return c.json({ deleted: true })
     })
     .get(`/blog/topics`, limit, async (c) => c.json({ topics: await blog.topics() }))
+    .get(`/blog/originals`, limit, async (c) => {
+      const id = c.req.query(`id`)?.toLowerCase()
+      if (id !== undefined && id !== ``) {
+        if (!isUuid(id)) {
+          const empty: AdminBlogOriginalsResponse = { originals: [] }
+          return c.json(empty)
+        }
+        const answer: AdminBlogOriginalsResponse = {
+          originals: await blog.originals({ query: ``, id }),
+        }
+        return c.json(answer)
+      }
+      const query = (c.req.query(`q`) ?? ``).trim().slice(0, BLOG_SEARCH_MAX_LENGTH)
+      const excludeIdParam = c.req.query(`excludeId`)?.toLowerCase()
+      const excludeId = excludeIdParam && isUuid(excludeIdParam) ? excludeIdParam : null
+      const excludeLanguageParam = c.req.query(`excludeLanguage`)
+      const excludeLanguage = excludeLanguageParam &&
+          (LANGUAGES as readonly string[]).includes(excludeLanguageParam)
+        ? excludeLanguageParam as Language
+        : null
+      const answer: AdminBlogOriginalsResponse = {
+        originals: await blog.originals({ query, excludeId, excludeLanguage }),
+      }
+      return c.json(answer)
+    })
     .get(`/blog/covers/:file`, limit, async (c) => {
       const file = c.req.param(`file`) ?? ``
       if (!COVER_FILE.test(file)) {
@@ -334,6 +367,7 @@ export function createAdminBlog(sql: postgres.Sql): AdminBlogService {
   const repository = new PostgresBlogRepository(sql)
   return {
     list: (filter) => repository.list(filter),
+    originals: (filter) => repository.originals(filter),
     get: (id) => repository.get(id),
     revisions: (id) => repository.revisions(id),
     revision: (id, revisionId) => repository.revision(id, revisionId),

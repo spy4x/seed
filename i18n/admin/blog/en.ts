@@ -337,6 +337,17 @@ export default {
   "AdminBlogEditor.translationOfHint":
     "The post this one translates. Choosing one copies its cover image URL once; later changes don't update it. Both link as language versions once live.",
   "AdminBlogEditor.translationNone": "None: an original post",
+  "AdminBlogEditor.translationClear": "Clear original post",
+  "AdminBlogEditor.translationLoading": "Loading posts…",
+  "AdminBlogEditor.translationEmpty": "No original posts in another language yet.",
+  "AdminBlogEditor.translationNoMatch": 'No posts match "{query}".',
+  "AdminBlogEditor.translationCount": {
+    "one": "{count} post",
+    "other": "{count} posts",
+  },
+  "AdminBlogEditor.translationSearchError": "Couldn't load posts. Try again.",
+  "AdminBlogEditor.translationLanguageMismatch":
+    "This post is in the same language as its original. Clear this link or pick another language.",
   "AdminBlogHistory.title": "History",
   "AdminBlogHistory.versions": "Earlier versions",
   "AdminBlogHistory.shown": "Version shown",

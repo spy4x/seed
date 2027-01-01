@@ -549,8 +549,8 @@ it(`offers "View post" after publishing when the website's address is known`, as
       ? Promise.resolve(ok({ enabled: false, lists: [], siteUrl: `https://www.example.com` }))
       : path.endsWith(`/topics`)
       ? Promise.resolve(ok({ topics: [] }))
-      : path.endsWith(`/posts`)
-      ? Promise.resolve(ok({ posts: [], counts: { all: 0, draft: 0, scheduled: 0, published: 0 } }))
+      : path.endsWith(`/originals`)
+      ? Promise.resolve(ok({ originals: [] }))
       : path.endsWith(`/publish`)
       ? Promise.resolve(ok({ post: live }))
       : undefined
