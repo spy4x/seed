@@ -23,7 +23,7 @@ import {
   type AdminGroupStatusFilter,
   GroupRole,
 } from "@domain/groups"
-import { GroupRowMark } from "../groups/group-appearance.tsx"
+import { GroupRowMark } from "../groups/+lib.ts"
 import { nextSort } from "./users-screen.tsx"
 import type { Navigate } from "../shell/progressive.tsx"
 import { ADMIN_SEARCH_DELAY } from "./frame.tsx"
