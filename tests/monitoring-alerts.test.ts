@@ -389,6 +389,31 @@ Deno.test("Vector turns the backup's failure lines into the gauge BackupNeverSuc
   expect(rule?.expr).toContain(`max_over_time(backup_last_success_timestamp_seconds[14d])`)
 })
 
+Deno.test(`Vector reports only weekly readback results to BackupCheckFailed`, async () => {
+  const vector = parse(await Deno.readTextFile(new URL(`vector.yml`, CONFIGS))) as VectorConfig & {
+    transforms: {
+      backup_checks: { source: string }
+      backup_check_metrics: { metrics: { type: string; field: string; name: string }[] }
+    }
+  }
+  expect(vector.sinks.metrics.inputs).toContain(`backup_check_metrics`)
+  const { source } = vector.transforms.backup_checks
+  expect(source).toContain(`if .container_name != "\${PROJECT}-backup" { abort }`)
+  const pattern = source.match(/match\(string!\(\.message\), r'([^']+)'\)/)?.[1]
+  if (!pattern) throw new Error(`Missing backup check pattern`)
+  for (const result of [`passed`, `failed`]) {
+    expect(`2026-10-17T03:00:00Z Backup check ${result}.`).toMatch(new RegExp(pattern))
+  }
+  expect(`2026-10-17T03:00:00Z Backup done.`).not.toMatch(new RegExp(pattern))
+  const [metric] = vector.transforms.backup_check_metrics.metrics
+  expect(metric).toEqual({ type: `gauge`, field: `failed`, name: `backup_check_failed` })
+  const rules = parse(await Deno.readTextFile(new URL(`alerts.yml`, CONFIGS))) as AlertRules
+  const rule = rules.groups.flatMap((group) => group.rules).find((r) =>
+    r.alert === `BackupCheckFailed`
+  )
+  expect(rule?.expr).toContain(`last_over_time(${metric.name}[14d])`)
+})
+
 Deno.test("The backup rules look back no further than the bundled VictoriaMetrics keeps data", async () => {
   // A longer window would promise an alert that the store has already dropped the data for.
   const compose = parse(

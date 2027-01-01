@@ -42,6 +42,8 @@ Deno.test(`backup receives the active Compose profiles and the Garage mount`, as
   expect(services.backup.environment).toContain(`COMPOSE_PROFILES=\${COMPOSE_PROFILES:-}`)
   expect(services.backup.environment).toContain(`FILES_DIR=/run/files`)
   expect(services.backup.volumes).toContain(`../../.volumes/garage:/run/files:ro,z`)
+  expect(services.backup.volumes).toContain(`backup-state:/var/lib/backup-state`)
+  expect(services.backup.environment).toContain(`BACKUP_CHECK_FILE=/var/lib/backup-state/check`)
 })
 
 const SETTLED = new Date(Date.now() - 5 * 60 * 1000)
@@ -109,11 +111,46 @@ function runBackup(dir: string, mode: string, extra: Record<string, string>) {
       RESTIC_PASSWORD: `test`,
       RESTIC_REPOSITORY: `repo`,
       BACKUP_OK_FILE: `ok`,
+      BACKUP_CHECK_FILE: `check`,
       RESULT: `0`,
       ...extra,
     },
   }).output()
 }
+
+Deno.test(`weekly readback survives restarts and retries a failed part the next week (#2141)`, async () => {
+  const dir = await tempDir()
+  try {
+    const schedule = async (fail = ``) => {
+      const run = await runBackup(dir, `schedule`, { FAIL: fail })
+      expect(run.code).toBe(42)
+      return new TextDecoder().decode(run.stdout)
+    }
+    const nextWeek = async () => await Deno.utime(`${dir}/check`, 0, 0)
+    const failed = await schedule(`check`)
+    expect(failed).toMatch(/Backup done\.[\s\S]*Backup check failed\.\ndelay 86400/)
+    expect(failed).not.toContain(`BACKUP FAILED.`)
+    expect(await Deno.stat(`${dir}/ok`)).toBeDefined()
+    await schedule()
+    await nextWeek()
+    expect(await schedule()).toContain(`Backup check passed.`)
+    await nextWeek()
+    await schedule()
+    const calls = await Deno.readTextFile(`${dir}/calls`)
+    expect(calls.match(/^check .+$/gm)).toEqual(
+      [1, 1, 2].map((part) => `check --read-data-subset=${part}/20`),
+    )
+    expect(calls.match(/^status$/gm)).toHaveLength(4)
+    for (const part of [`20`, `bad`]) {
+      await Deno.writeTextFile(`${dir}/check`, part + `\n`)
+      await nextWeek()
+      await schedule()
+      expect(await Deno.readTextFile(`${dir}/check`)).toBe(part === `20` ? `1\n` : `2\n`)
+    }
+  } finally {
+    await Deno.remove(dir, { recursive: true })
+  }
+})
 
 for (
   const [scenario, profiles, store, result, expected, delay] of [
@@ -249,6 +286,7 @@ for (
       expect(output.includes(`Backup done.`)).toBe(success)
       const calls = await Deno.readTextFile(`${dir}/calls`)
       expect(calls.includes(`status`)).toBe(success)
+      expect(calls).not.toContain(`check --read-data-subset`)
       expect(calls).toContain(`--tag db`)
       const run1 = calls.match(/--tag db --tag (run-\d+) /)?.[1]
       const chosenSnapshot = store === `two-settled` ? `02` : `01`
@@ -283,6 +321,7 @@ for (
       expect(schedule.code).toBe(42)
       const scheduled = new TextDecoder().decode(schedule.stdout)
       expect(scheduled).toContain(`delay ${delay}\n`)
+      expect(scheduled.includes(`Backup check passed.`)).toBe(success)
       expect(scheduled.includes(`BACKUP FAILED.`)).toBe(!success && !scenario.startsWith(`waits `))
     } finally {
       await Deno.remove(dir, { recursive: true })

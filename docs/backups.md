@@ -66,6 +66,21 @@ An `sftp:` address does not work: the image has no SSH client, and Compose passe
 Each snapshot carries `PROJECT` as its host, and the clean-up, the list and the restore look at
 that project's snapshots only.
 
+## Weekly readback
+
+After the first complete scheduled backup, the service runs `restic check --read-data-subset=1/20`.
+It checks the repository structure and reads one group of packs. At the first complete scheduled
+backup at least seven days later it reads the next group, cycling through all 20.
+A group can be empty, especially in a small repository. The
+`backup-state` volume keeps the time and group across deploys. Manual backups leave them alone.
+The check can incur download charges and cannot replace a [restore rehearsal](restore.md#rehearse-a-restore).
+
+If the check fails, `BackupCheckFailed` fires separately from daily backup health. Read
+`deno task compose logs backup` for the restic error. Check access to the bucket and investigate
+any damaged packs before relying on a restore. To read every pack, run
+`deno task compose run --rm backup restic check --read-data`. The service retries the same group
+the following week. Only a successful scheduled check clears the failure while the metric is retained.
+
 ## When the backup is unhealthy
 
 `docker ps` shows the container as unhealthy when the last complete backup is more than two days
@@ -157,8 +172,8 @@ Rehearse a restore once, as
 [Restore from a backup](restore.md#from-a-copy-made-by-another-tool) says, so you know your copy
 can be read before you need it.
 
-The `BackupMissing` and `BackupNeverSucceeded` alerts watch the bundled container only. Give your
-own tool an alert of its own, or a failed backup goes unnoticed.
+The backup alerts watch the bundled container only. Give your own tool an alert of its own,
+or a failed backup goes unnoticed.
 
 ## Next
 

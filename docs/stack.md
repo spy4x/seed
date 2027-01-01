@@ -439,6 +439,9 @@ shared host the host's vmalert does ("Shared stack on the same host" above):
 - **HostDiskSpaceLow** - any disk of the host has under 10% free for 10 minutes. The bundled
   scrape list gets filesystem metrics from node-exporter with the `host-monitoring` profile.
   On a shared host, the project's vmagent skips node-exporter, so this rule gets no data.
+- **BackupCheckFailed** - the latest [weekly readback](backups.md#weekly-readback) failed.
+  Vector reports the check result separately from daily backups. The alert resolves when a
+  scheduled check passes or the last result falls outside the 14 days of retained metrics.
 - **BackupMissing** - no backup has completed for two days. Vector reads the backup service's
   "Backup done." line; a project without the `backup` profile has no such line and no alert. The
   rule reads the last 14 days, the bundled VictoriaMetrics' retention: 14 days after the last
