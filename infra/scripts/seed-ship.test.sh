@@ -105,6 +105,12 @@ attempt() {
 }
 
 attempt "reject arguments" "$first" 2 0 0 bad
+attempt "reject missing skip reason" "$first" 2 0 0 --skip-translations
+attempt "reject empty skip reason" "$first" 2 0 0 --skip-translations ""
+attempt "reject whitespace skip reason" "$first" 2 0 0 --skip-translations "   "
+attempt "reject newline skip reason" "$first" 2 0 0 --skip-translations $'a\nb'
+attempt "reject tab skip reason" "$first" 2 0 0 --skip-translations $'a\tb'
+attempt "reject extra arg after skip reason" "$first" 2 0 0 --skip-translations "fix #4080" extra
 mkdir -p "$HOME/.local/state/seed-ship"
 exec 7< "$HOME/.local/state/seed-ship"
 flock -n 7
@@ -123,6 +129,14 @@ fault=proof attempt "invalid proof" "$first" 4 0 0
 fault=product attempt "not a demo" "$first" 1 0 0
 fault=translations attempt "pending translations" "$first" 1 0 0
 grep -q 'deno task i18n:pending' "$HOME/log"
+fault=translations attempt "skip pending translations" "$first" 0 1 1 --skip-translations "fix #4080"
+grep -q 'fix #4080' "$HOME/log"
+[[ $(git -C "$HOME/remote" tag -l --format='%(contents)' v0.0.1) == \
+  "$(printf 'seed-hourly 1 2 3 %s\nskip-translations: fix #4080' "$(jq -r --arg sha "$first" '.runs[$sha].since' "$hourly/runs.json")")" ]]
+git -C "$HOME/remote" tag -d v0.0.1 >/dev/null
+rm "$HOME/.local/state/seed-ship/deployed"
+: > "$HOME/pushes"
+: > "$HOME/deploys"
 attempt "linked library" "$linked" 1 0 0
 mv "$HOME/remote" "$HOME/offline"
 attempt "fetch failed" "$first" 128 0 0
