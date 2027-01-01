@@ -203,7 +203,7 @@ export interface SignInCodeScreenProps {
   /** Why sending failed for another reason: too many codes, offline, or the server. */
   error: string | null
   pending: boolean
-  /** Called with the honeypot field's value, which the request carries (`../shell/honeypot.tsx`). */
+  /** Called with the honeypot field's value, which the request carries (`../shell/+lib.ts`). */
   onSubmit: (honeypot: string) => void
   /** A guest account is open in this browser: the form says what signing in does to it. */
   guest?: boolean

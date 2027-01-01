@@ -22,13 +22,12 @@ import {
   type NotesGroup,
   userValue,
 } from "./notes-screen.tsx"
+import { RecordAttachments, type RecordAttachmentsProps } from "../shell/+app.ts"
 import {
   type Message,
   messageText,
   type Navigate,
   NOTE_PATHS,
-  RecordAttachments,
-  type RecordAttachmentsProps,
   ScreenForm,
   useAppText,
 } from "../shell/+lib.ts"

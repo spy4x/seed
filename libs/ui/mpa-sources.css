@@ -10,7 +10,15 @@
 @source "blog/site-price.ts";
 @source "newsletter/site-text.ts";
 @source "newsletter/subscribe-screen.tsx";
+@source "shell/+lib.ts";
 @source "shell/auth-card.tsx";
+@source "shell/brand.ts";
+@source "shell/client-id.tsx";
 @source "shell/honeypot.tsx";
 @source "shell/i18n.ts";
+@source "shell/message.ts";
 @source "shell/progressive.tsx";
+@source "shell/row-removals.tsx";
+@source "shell/shortcuts.tsx";
+@source "shell/tab-row.ts";
+@source "shell/time-zone-picker.tsx";

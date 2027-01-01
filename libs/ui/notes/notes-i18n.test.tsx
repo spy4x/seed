@@ -24,7 +24,8 @@ import { NoteEditorScreen } from "./note-editor-screen.tsx"
 import { TagsScreen } from "./tags-screen.tsx"
 import { TagEditorScreen } from "./tag-editor-screen.tsx"
 import { NewNoteDialog } from "./new-note-dialog.tsx"
-import { generalRows, SearchPalette, SHORTCUT_GROUPS, ShortcutsList } from "../shell/+lib.ts"
+import { SearchPalette } from "../shell/+app.ts"
+import { generalRows, SHORTCUT_GROUPS, ShortcutsList } from "../shell/+lib.ts"
 import { englishLeft, PSEUDO } from "../shell/i18n-testing.ts"
 
 const window = new Window({ url: "http://app.localhost/" })

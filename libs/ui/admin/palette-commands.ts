@@ -22,7 +22,7 @@ import {
   SHORTCUTS_ALIASES,
   SIGN_OUT_ALIASES,
   themeCommand,
-} from "../shell/+lib.ts"
+} from "../shell/+app.ts"
 
 /** What a picked command asks the admin app to do. */
 export type AdminSearchChoice =

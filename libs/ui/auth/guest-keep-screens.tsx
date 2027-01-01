@@ -71,7 +71,7 @@ export interface KeepScreenProps {
   kept: KeepMethod | null
   onProvider: (provider: OAuthProviderId) => void
   onPasskey: () => void
-  /** Called with the honeypot field's value too, which the sign-up carries (`../shell/honeypot.tsx`). */
+  /** Called with the honeypot field's value too, which the sign-up carries (`../shell/+lib.ts`). */
   onEmail: (email: string, password: string, honeypot: string) => void
   /** "Done": back to the page the person came from. */
   onDone: () => void

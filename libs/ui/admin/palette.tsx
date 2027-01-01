@@ -21,9 +21,9 @@ import {
   recentExtras,
   storedRecent,
   themeRows,
-  useAdminText,
   withRun,
-} from "../shell/+lib.ts"
+} from "../shell/+app.ts"
+import { useAdminText } from "../shell/+lib.ts"
 
 export type {
   AdminGoTo,

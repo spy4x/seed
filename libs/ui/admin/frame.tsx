@@ -13,18 +13,20 @@ import {
   ADMIN_PATHS,
   AuthCard,
   entryKeys,
-  type FrameShortcuts,
-  type FrameTheme,
   type Navigate,
   pageTitle,
   PRODUCT_NAME,
   ScreenForm,
   ShortcutsList,
-  shortcutsMenuItems,
   useAdminText,
   useAppText,
-  useSearchEntries,
 } from "../shell/+lib.ts"
+import {
+  type FrameShortcuts,
+  type FrameTheme,
+  shortcutsMenuItems,
+  useSearchEntries,
+} from "../shell/+app.ts"
 import { Rich } from "@spy4x/preact-ui/i18n"
 
 export { ADMIN_PATHS }

@@ -142,7 +142,7 @@ export interface AuthScreenProps {
   busy: boolean
   error: string | AuthFormError | null
   onSignIn?: (credentials: AuthCredentials) => void
-  /** Called with the honeypot field's value too, which the sign-up carries (`../shell/honeypot.tsx`). */
+  /** Called with the honeypot field's value too, which the sign-up carries (`../shell/+lib.ts`). */
   onSignUp?: (credentials: AuthCredentials, honeypot: string) => void
   recovery?: boolean
   recoveryRejected?: boolean

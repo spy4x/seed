@@ -56,7 +56,7 @@ export interface ForgotPasswordScreenProps {
   onEmailChange: (email: string) => void
   error: string | null
   pending: boolean
-  /** Called with the honeypot field's value, which the request carries (`../shell/honeypot.tsx`). */
+  /** Called with the honeypot field's value, which the request carries (`../shell/+lib.ts`). */
   onSubmit?: (honeypot: string) => void
   /** The page to return to after sign-in, already checked by the app. */
   next?: string | null

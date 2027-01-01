@@ -25,14 +25,13 @@ import { EmailBanner, type EmailChangeProps, showsEmailBanner } from "./email-sc
 import { AccountSection } from "./profile-account.tsx"
 import { FormatContext } from "@spy4x/preact-ui/format"
 import { createFormatters } from "@spy4x/time/format"
+import { AppFrame, PublicFrame } from "../shell/+app.ts"
 import {
-  AppFrame,
   GROUP_PATHS,
   NOTE_PATHS,
   OVERVIEW_PATHS,
   PROFILE_SECTIONS,
   profilePath,
-  PublicFrame,
   SCREEN_PATHS,
   SHORTCUT_GROUPS,
   type ShortcutRow,

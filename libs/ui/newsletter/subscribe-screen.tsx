@@ -110,7 +110,7 @@ export interface SubscribeFormProps {
   sent: boolean
   error: string | null
   pending: boolean
-  /** Called with the honeypot field's value, which the request carries (`../shell/honeypot.tsx`). */
+  /** Called with the honeypot field's value, which the request carries (`../shell/+lib.ts`). */
   onSubmit?: (honeypot: string) => void
   localize?: LocalizePath
   /** The page's language, posted as a hidden field: the mails are written in it. */
