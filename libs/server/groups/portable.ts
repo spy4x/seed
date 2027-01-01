@@ -42,7 +42,10 @@ export interface PortableContext {
   groupId: string
   /** The importer, who owns the new group and is written as every entity's creator. */
   actorId: number
-  /** The sequence of the change recorded for the import; every written row is stamped with it. */
+  /**
+   * The sequence of the change recorded for the import, which every written row is stamped with. An
+   * aggregate of large rows gives each `LARGE_ROWS_PER_SEQUENCE` of them the next one.
+   */
   changeSequence: string
   /**
    * The new id of the entity of `kind` that the file named `fileId`, for an aggregate imported
