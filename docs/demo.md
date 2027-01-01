@@ -97,8 +97,9 @@ nothing more, so a retry or a second sign-in adds nothing. The population's fake
 them in one click; the website's `/admin` page publishes them with a link to the admin host. The
 API learns of the demo from `DEMO_MODE`, and the admin app asks it through `GET /api/auth/demo`,
 which answers the account only while the demo is on. Visitors see everything an administrator
-sees, other visitors' addresses, IP addresses and devices included, except the files in people's
-groups (below). The owner decided this on 2026-11-04, reversing the decision of 2026-10-20:
+sees, other visitors' names, email addresses, IP addresses, devices, sessions and group names
+included, except the files in people's groups and visitors' profile pictures (below). The owner
+decided this on 2026-11-04, reversing the decision of 2026-10-20:
 "Previously, we thought that people can see what other people do in the app, like IP addresses and
 email addresses, but I don't care anymore. Let them see everything."
 
@@ -118,17 +119,22 @@ The account is shared, so the API keeps visitors from taking it over or reaching
   (its published items and tracking links show on the website), billing's refund, free time and
   cancel (a production server's provider is Stripe or off, never the fake one) and its gifts of a
   plan, with the rest of the billing area, the newsletter's
-  remove and resend, background jobs, role changes, password resets, authenticator resets and
-  opening a read-only view of a person.
+  remove and resend, background jobs, role changes, password resets, authenticator resets,
+  removing a profile picture and opening a read-only view of a person.
   Blocking people, ending sessions, removing devices and tokens, and the groups' actions other than
   those on files work on the demo's data, which the wipe empties. Visitors' accounts are in that
   data, so removing a member from a group or transferring a group sends that person an in-app
   notification (`libs/server/groups/admin-groups.ts`), and a visitor may be the one who gets it.
-- The same guard refuses it every group's files, reads included, because a visitor may have
-  attached a real document: it cannot list, preview, open, download or remove a file, in the
-  sample groups either. The audit log and its CSV export hide the names of files an operator
-  opened or downloaded (`forPublicDemo` in `apps/api/routes/admin/audit.ts`). It still sees how many
-  files a group has. The private administrator can do all of this.
+- The same guard refuses it every group's files and every person's profile picture, reads included,
+  because a visitor may have attached a real document or uploaded a photo: it cannot list, preview,
+  open, download or remove a file, in the sample groups either, and reading or removing a profile
+  picture returns 403 `DEMO_REFUSED` (`/users/pictures` for all methods and
+  `/users/:id/picture/remove`). User list, detail and action responses set `pictureId` and
+  `pictureState` to `null`, and group detail and action responses set every member's `pictureId` to
+  `null`, so the admin app shows initials with no broken images. The audit log and its CSV export
+  hide the names of files an operator opened or downloaded (`forPublicDemo` in
+  `apps/api/routes/admin/audit.ts`). It still sees how many files a group has. The private
+  administrator can do all of this.
 - Reading a group's last payment (`GET /billing/:groupId/payment` in
   `apps/api/routes/admin/billing.ts`) is a read, so the guard lets it through, and it asks the
   server's provider live for the demo group's subscription: on a production server with billing

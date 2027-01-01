@@ -30,7 +30,9 @@
  * password or secret in the env file equals one that `infra/envs/.env.example` prints, or when one
  * that the example file sets is empty or left out, or when it is a service's built-in password
  * (`GRAFANA_PASS=admin`). The message names each such variable and never prints a value. It stops
- * when `MPA_DOMAIN` is set without the `mpa` profile in `COMPOSE_PROFILES`, or the other way round.
+ * when `MPA_DOMAIN` is set without the `mpa` profile in `COMPOSE_PROFILES`, or the other way round,
+ * and when `admin` is in `COMPOSE_PROFILES` without `ADMIN_DOMAIN` (it warns when `ADMIN_DOMAIN` is
+ * set without `admin`).
  *
  * Each step stops the deploy on failure except the final cleanup. First rsync the
  * files that `infra/deploy/include.txt` names into a staging directory beside the app's,
@@ -69,6 +71,7 @@ import { error, log, success } from "./+lib.ts"
 import { join } from "@std/path"
 import { createEnvReader, readEnvVar } from "@spy4x/server/config"
 import { shellQuote } from "@spy4x/platform/universal/shell"
+import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { deployLockPath, type DeployTarget, withDeployLock, withServerLock } from "./deploy-lock.ts"
 import { refuseOutdatedEnv } from "./env-age.ts"
 import { describeEnvFileError, parseEnvValues, readEnvFile } from "./env-file.ts"
@@ -252,14 +255,34 @@ export function refuseMpaMismatch(values: Record<string, string>, envFilePath: s
 }
 
 /**
+ * Stops a deploy whose `admin` profile is enabled without `ADMIN_DOMAIN`, since the admin app has
+ * no host to answer on.
+ *
+ * @throws {Error} Naming the env file and both variables.
+ */
+export function refuseAdminWithoutDomain(
+  values: Record<string, string>,
+  envFilePath: string,
+): void {
+  if (hasProfile(values, `admin`) && (values.ADMIN_DOMAIN ?? ``).trim() === ``) {
+    throw new Error(
+      `${envFilePath} has admin in COMPOSE_PROFILES but no ADMIN_DOMAIN, so the admin app has ` +
+        `no host to answer on. Set ADMIN_DOMAIN, or take admin out of COMPOSE_PROFILES.`,
+    )
+  }
+}
+
+/**
  * Reads the env file at `envFilePath`, refuses it when it is not for production, a secret is
- * unsafe, a proxy port is loopback or `MPA_DOMAIN` and the `mpa` profile disagree, and plans the
- * deploy. Every deploy goes through here, so no step is planned for a refused file.
+ * unsafe, a proxy port is loopback, `MPA_DOMAIN` and the `mpa` profile disagree, or `admin` is
+ * enabled without `ADMIN_DOMAIN`, and plans the deploy. Every deploy goes through here, so no step
+ * is planned for a refused file.
  *
  * @param read Reads one env file; replaced in tests.
  * @param commit The deployed commit, for {@link planDeploy}.
  * @throws {Error} When the example file is missing, a secret is unsafe, a proxy port is loopback,
- *   `MPA_DOMAIN` and the `mpa` profile disagree or a variable is missing.
+ *   `MPA_DOMAIN` and the `mpa` profile disagree, `admin` is enabled without `ADMIN_DOMAIN`, or a
+ *   variable is missing.
  */
 export async function planFromEnvFile(
   envFilePath: string,
@@ -283,8 +306,15 @@ export async function planFromEnvFile(
   refuseLoopbackProxy(values, envFilePath)
   refuseExampleSecrets(values, example, envFilePath)
   refuseMpaMismatch(values, envFilePath)
+  refuseAdminWithoutDomain(values, envFilePath)
   if (hasProfile(values, `monitoring`) && !values.ALERT_NTFY_URL?.trim()) {
     log(`Warning: monitoring sends no alerts. Set ALERT_NTFY_URL in ${envFilePath}.`)
+  }
+  if (!hasProfile(values, `admin`) && (values.ADMIN_DOMAIN ?? ``).trim() !== ``) {
+    log(
+      `Warning: ${envFilePath} sets ADMIN_DOMAIN, but COMPOSE_PROFILES has no admin, so the ` +
+        `admin app will not run. Add admin to COMPOSE_PROFILES, or empty ADMIN_DOMAIN.`,
+    )
   }
   return planDeploy(values, envFilePath, commit, allowMissing, allowNoBackup)
 }
@@ -463,12 +493,12 @@ export function planDeploy(
   const deno = values.DENO_ON_SERVER || "deno"
   const denoPath = `PATH="$HOME/.deno/bin:$PATH" ${deno}`
   const release = commit && COMMIT.test(commit) ? `APP_COMMIT=${commit} ` : ""
+  // Both build and up build deno-base. Refresh apk once per deploy, even for the same commit.
+  const refresh = `SEED_PACKAGE_REFRESH=${uuidV7()}`
   // Compose names the images after `PROJECT` from the env file, so the running containers keep
   // their old images until the start below recreates them.
-  const buildCommand = [
-    `cd ${shellQuote(staging)}`,
-    `${release}${denoPath} task compose build`,
-  ].join(" && ")
+  const build = `${release}${denoPath} task compose build`
+  const buildCommand = `cd ${shellQuote(staging)} && ${refresh} ${build}`
   const compose = `${release}${denoPath} task compose${allowMissing ? ` ${ALLOW_MISSING}` : ""}`
   // Test the live path before cd, since it can be relative to the SSH user's home.
   const data = [DATA_DIR, ...OLDER_MAJORS.map(dataDir)]
@@ -479,10 +509,7 @@ export function planDeploy(
     `${compose} check-migrations "$@"${allowNoBackup ? ` ${ALLOW_NO_BACKUP}` : ""} ` +
     shellQuote(`--deploy=../${path.split("/").at(-1)}/infra/compose`),
   ].join(" && ")
-  const remoteCommand = [
-    `cd ${shellQuote(path)}`,
-    `${compose} up -d --deploy`,
-  ].join(" && ")
+  const remoteCommand = `cd ${shellQuote(path)} && ${refresh} ${compose} up -d --deploy`
   /** The filters of both copies, with the lists read from the tree at `root`. */
   const filters = (root: string) => [
     `--exclude-from=${root}infra/deploy/exclude.txt`,
@@ -626,12 +653,7 @@ export async function prepareDeploy(
   }
 }
 
-/**
- * Runs the steps in order and stops at the first that fails, unless it is optional: that one only
- * warns. Resolves with the exit code of the failed step, or 0.
- *
- * @param runStep Runs one step and resolves with its exit code; replaced in tests.
- */
+/** Warns on optional failures and returns the first required step's failure code, or 0. */
 export async function runSteps(
   steps: readonly DeployStep[],
   runStep: (step: DeployStep) => Promise<number> = run,
@@ -646,6 +668,14 @@ export async function runSteps(
       continue
     }
     error(failure)
+    if (step.label === "Starting the app") {
+      error(`The server has the new files. Old containers may still be running.
+If a migration failed, the API and worker may be down even if the website starts.
+If maintenance was active during the migration failure, it still serves 503.
+In the app directory on the server, run deno task compose ps --all and deno task compose logs migrate.
+Fix the cause. Run deno task deploy with the same env file for retry or rollback.
+Rollback does not undo migrations. Check schema compatibility. See docs/deploy-updates.md#roll-back.`)
+    }
     return code
   }
   return 0

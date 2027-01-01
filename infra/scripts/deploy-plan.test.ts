@@ -17,6 +17,7 @@ import {
 const ENV_FILE = "infra/envs/.env.home"
 const COMMIT = "0123456789abcdef0123456789abcdef01234567"
 const DENO = `PATH="$HOME/.deno/bin:$PATH" deno`
+const REFRESH = /SEED_PACKAGE_REFRESH=[a-f0-9-]+ /
 
 Deno.test("deploy warns once only for bundled monitoring with no alert destination", async () => {
   for (
@@ -50,6 +51,51 @@ Deno.test("deploy warns once only for bundled monitoring with no alert destinati
   }
 })
 
+Deno.test("deploy refuses admin profile without ADMIN_DOMAIN and warns on ADMIN_DOMAIN without admin", async () => {
+  const base: Record<string, string> = {
+    ENV: "prod",
+    SSH_TO_SERVER: "h",
+    PATH_ON_SERVER: "/srv/app",
+    PROXY_HTTP_HOST_PORT: "80",
+    PROXY_HTTPS_HOST_PORT: "443",
+  }
+  for (const domain of [undefined, "", "   "]) {
+    const values: Record<string, string> = { ...base, COMPOSE_PROFILES: "files,admin" }
+    if (domain !== undefined) values.ADMIN_DOMAIN = domain
+    await expect(
+      planFromEnvFile(ENV_FILE, (path) => Promise.resolve(path === ENV_FILE ? values : {})),
+    ).rejects.toThrow(
+      `${ENV_FILE} has admin in COMPOSE_PROFILES but no ADMIN_DOMAIN`,
+    )
+  }
+  for (
+    const [profiles, domain, warnings] of [
+      ["admin", "admin.example.com", 0],
+      ["files, admin", "admin.example.com", 0],
+      ["files", "admin.example.com", 1],
+      ["admin-extra", "admin.example.com", 1],
+      [undefined, "admin.example.com", 1],
+      ["files", "", 0],
+      [undefined, undefined, 0],
+    ] as const
+  ) {
+    using logged = stub(console, "log")
+    const values: Record<string, string> = { ...base }
+    if (profiles !== undefined) values.COMPOSE_PROFILES = profiles
+    if (domain !== undefined) values.ADMIN_DOMAIN = domain
+    const steps = await planFromEnvFile(
+      ENV_FILE,
+      (path) => Promise.resolve(path === ENV_FILE ? values : {}),
+    )
+    expect(steps).toHaveLength(8)
+    const adminWarnings = logged.calls.filter(({ args }) => {
+      const text = args.join(" ")
+      return text.includes("ADMIN_DOMAIN") && text.includes("admin")
+    })
+    expect(adminWarnings).toHaveLength(warnings)
+  }
+})
+
 /** The planned step with `label`. */
 function step(steps: DeployStep[], label: string): DeployStep {
   const found = steps.find((candidate) => candidate.label === label)
@@ -70,7 +116,8 @@ Deno.test("planDeploy stages beside the path, with its trailing slashes and lead
       { SSH_TO_SERVER: "h", PATH_ON_SERVER: given },
       ENV_FILE,
     )
-    expect({ given, files: files.args.at(-1), env: envFile.args.at(-1), start: start.args[1] })
+    const command = start.args[1].replace(REFRESH, ``)
+    expect({ given, files: files.args.at(-1), env: envFile.args.at(-1), start: command })
       .toEqual({
         given,
         files: `h:${live}.next`,
@@ -80,9 +127,24 @@ Deno.test("planDeploy stages beside the path, with its trailing slashes and lead
   }
 })
 
+Deno.test(`each deploy refreshes Alpine packages once across build and start (#3003)`, () => {
+  const values = { SSH_TO_SERVER: `h`, PATH_ON_SERVER: `/srv/app` }
+  const seen = new Set<string>()
+  for (const commit of [COMMIT, COMMIT, undefined, undefined]) {
+    const steps = planDeploy(values, ENV_FILE, commit)
+    const build = step(steps, `Building the app`).args[1]
+    const refresh = build.match(REFRESH)?.[0]
+    if (!refresh) throw new Error(`Missing package refresh in ${build}`)
+    expect(step(steps, `Starting the app`).args[1]).toContain(refresh)
+    expect(seen.has(refresh)).toBe(false)
+    seen.add(refresh)
+  }
+})
+
 Deno.test("planDeploy builds in the quoted staging path with the configured Deno and the commit", () => {
   const values = { SSH_TO_SERVER: "h", PATH_ON_SERVER: "/srv/my app", DENO_ON_SERVER: "/opt/deno" }
-  expect(step(planDeploy(values, ENV_FILE, COMMIT), "Building the app")).toEqual({
+  const build = step(planDeploy(values, ENV_FILE, COMMIT), "Building the app")
+  expect({ ...build, args: build.args.map((arg) => arg.replace(REFRESH, ``)) }).toEqual({
     label: "Building the app",
     command: "ssh",
     args: [
@@ -90,7 +152,8 @@ Deno.test("planDeploy builds in the quoted staging path with the configured Deno
       `cd '/srv/my app.next' && APP_COMMIT=${COMMIT} PATH="$HOME/.deno/bin:$PATH" /opt/deno task compose build`,
     ],
   })
-  expect(step(planDeploy(values, ENV_FILE), "Building the app").args[1]).toBe(
+  const unversioned = step(planDeploy(values, ENV_FILE), "Building the app")
+  expect(unversioned.args[1].replace(REFRESH, ``)).toBe(
     `cd '/srv/my app.next' && PATH="$HOME/.deno/bin:$PATH" /opt/deno task compose build`,
   )
 })
@@ -131,6 +194,7 @@ Deno.test("planDeploy keeps a single quote in PATH_ON_SERVER inside one word to 
 })
 
 Deno.test("a refused rollback stops after the staged migration check, before switching or starting", async () => {
+  using errors = stub(console, "error")
   const steps = planDeploy({ SSH_TO_SERVER: "h", PATH_ON_SERVER: "~/it's here" }, ENV_FILE)
   const ran: string[] = []
   const code = await runSteps(steps, ({ label }) => {
@@ -139,6 +203,7 @@ Deno.test("a refused rollback stops after the staged migration check, before swi
   })
   expect(code).toBe(3)
   expect(ran.slice(2)).toEqual(["Building the app", "Checking migrations"])
+  expect(errors.calls.flatMap((call) => call.args).join(" ")).not.toContain("new files")
   const check = step(steps, "Checking migrations").args[1]
   expect(check).toContain(shellQuote("it's here/.volumes/postgres19"))
   expect(check).toContain(shellQuote("it's here/.volumes/postgres18"))
@@ -181,6 +246,42 @@ Deno.test("only --allow-no-backup approves a missing backup, and only for the st
   expect(naming(rollback, false, true)).toEqual([])
   expect(naming(flag, true, false)).toEqual([])
 })
+
+Deno.test("a failed start explains recovery after the file switch (#2235)", async () => {
+  const steps = planDeploy({ SSH_TO_SERVER: "h", PATH_ON_SERVER: "/srv/app" }, ENV_FILE)
+  for (const exit of [3, 255]) {
+    using errors = stub(console, "error")
+    const code = await runSteps(
+      steps,
+      ({ label }) => Promise.resolve(label === "Starting the app" ? exit : 0),
+    )
+    expect(code).toBe(exit)
+    const message = errors.calls.flatMap((call) => call.args).join(" ")
+    expect(message).toContain(`Starting the app failed (ssh exited with ${exit})`)
+    expect(message).toContain("new files")
+    expect(message).toContain("If a migration failed")
+    expect(message).toContain("API and worker")
+    expect(message).toContain("maintenance")
+    expect(message).toContain("deno task compose ps --all")
+    expect(message).toContain("deno task compose logs migrate")
+    expect(message).toContain("deno task deploy with the same env file for retry or rollback")
+    expect(message).toContain("docs/deploy-updates.md#roll-back")
+    expect(message).toContain("does not undo migrations")
+  }
+})
+
+for (const exit of [0, 1]) {
+  Deno.test(`image prune exit ${exit} completes without recovery advice`, async () => {
+    using errors = stub(console, "error")
+    const steps = planDeploy({ SSH_TO_SERVER: "h", PATH_ON_SERVER: "/srv/app" }, ENV_FILE)
+    const code = await runSteps(
+      steps,
+      ({ label }) => Promise.resolve(label === "Removing unused images" ? exit : 0),
+    )
+    expect(code).toBe(0)
+    expect(errors.calls).toHaveLength(0)
+  })
+}
 
 Deno.test("a failed build stops the deploy before the switch", async () => {
   const ran: string[] = []

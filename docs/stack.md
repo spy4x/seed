@@ -329,23 +329,24 @@ VLOGS_PASSWORD=...
 
 The user names and passwords are HTTP basic auth; leave them empty for a server that asks for
 none. A password may hold any character. Only the shippers start, none of the five bundled
-containers; but Compose does not stop one that is already running when its profile is turned off,
-so a project that ran the bundled mode before removes them once, by name:
+containers. Deploying or running `deno task compose up -d` stops and removes running containers
+whose profile was removed while keeping their data in `.volumes/victoriametrics`,
+`.volumes/victorialogs` and `.volumes/grafana`. To stop them by hand:
 
 ```sh
-deno task compose rm --stop --force victoriametrics victorialogs vmalert alertmanager grafana
+deno task compose --profile '*' rm --stop --force victoriametrics victorialogs vmalert alertmanager grafana
 ```
 
-Their data stays in `.volumes/victoriametrics`, `.volumes/victorialogs` and `.volumes/grafana`. What
-vmagent cannot send waits on disk (`.volumes/vmagent`, up to 1 GiB) and is sent when the server is
-back. Grafana, the alert rules and the retention are then the other server's.
+What vmagent cannot send waits on disk (`.volumes/vmagent`, up to 1 GiB) and is sent when the server
+is back. Grafana, the alert rules and the retention are then the other server's.
 
 **Off**: leave both `monitoring` and `telemetry` out of `COMPOSE_PROFILES`. None of these
 containers starts, nothing is collected and nothing retries. Deno's export finds no vmagent and
 drops its metrics silently, so `OTEL_DENO=false` is optional here. The six addresses and passwords,
-`MONITORING_NETWORK` and `VLOGS_SHIP` are not read. A project that ran another mode before removes
-the running ones once, as above, adding `vmagent vector socket-proxy postgres-prometheus-exporter`
-to the list.
+`MONITORING_NETWORK` and `VLOGS_SHIP` are not read. Deploying or running
+`deno task compose up -d` stops and removes the running containers whose profile was removed while
+keeping `.volumes/*`. To stop them by hand, run the command above and add `vmagent vector
+socket-proxy postgres-prometheus-exporter` to the list.
 
 A project with `telemetry` but without the two addresses still runs: vmagent and Vector keep
 trying the bundled addresses, which do not exist, and nothing is stored.
@@ -438,6 +439,9 @@ shared host the host's vmalert does ("Shared stack on the same host" above):
 - **HostDiskSpaceLow** - any disk of the host has under 10% free for 10 minutes. The bundled
   scrape list gets filesystem metrics from node-exporter with the `host-monitoring` profile.
   On a shared host, the project's vmagent skips node-exporter, so this rule gets no data.
+- **BackupCheckFailed** - the latest [weekly readback](backups.md#weekly-readback) failed.
+  Vector reports the check result separately from daily backups. The alert resolves when a
+  scheduled check passes or the last result falls outside the 14 days of retained metrics.
 - **BackupMissing** - no backup has completed for two days. Vector reads the backup service's
   "Backup done." line; a project without the `backup` profile has no such line and no alert. The
   rule reads the last 14 days, the bundled VictoriaMetrics' retention: 14 days after the last

@@ -44,6 +44,7 @@ export interface NotePage {
   windowState?: "saved" | "online"
   notes: NoteItem[]
   nextCursor: string | null
+  /** No saved copy, even if queued changes supply rows. */
   offlineUnavailable?: boolean
 }
 
@@ -159,7 +160,8 @@ export function createNotesStore(dependencies: NotesDependencies) {
   const groupId = signal<string | null>(null)
   const notes = signal<readonly NoteItem[]>([])
   const loading = signal(false)
-  const offlineUnavailable = signal(false)
+  const missingCopy = signal(false)
+  const offlineUnavailable = computed(() => missingCopy.value && notes.value.length === 0)
   const listError = signal<Message | null>(null)
   const draftId = signal(dependencies.newId())
   const draft = signal<Draft>(EMPTY_DRAFT)
@@ -213,13 +215,14 @@ export function createNotesStore(dependencies: NotesDependencies) {
   let queued: { read: Promise<void>; refreshId?: object } | null = null
 
   const pages = notePages(dependencies, groupId, notes, listError)
+  let listRead = 0
 
   async function readAll(forGroup: string, cached: boolean, hint?: object): Promise<void> {
-    const mine = session
+    const mine = ++listRead
     const page = await pages.read(forGroup, false, cached, hint)
-    if (mine !== session) return
+    if (mine !== listRead) return
     notes.value = page.notes
-    offlineUnavailable.value = page.offlineUnavailable ?? false
+    missingCopy.value = page.offlineUnavailable ?? false
     if (showDeleted.value) await readDeleted(forGroup)
   }
 
@@ -244,6 +247,10 @@ export function createNotesStore(dependencies: NotesDependencies) {
 
   /** A running read may predate the change. Share one more read behind it, rejecting on failure. */
   function refresh(refreshId?: object): Promise<void> {
+    // A silent socket must not hold the saved copy behind a server read.
+    if (inFlight && pages.windowState.value && globalThis.navigator?.onLine === false) {
+      return start(false, refreshId)
+    }
     if (!inFlight) return start(false, refreshId)
     if (queued) {
       // The sibling list may already have pulled for the older hint.
@@ -661,9 +668,10 @@ export function createNotesStore(dependencies: NotesDependencies) {
   function reset(): void {
     session++
     pages.reset()
+    listRead++
     groupId.value = null
     notes.value = []
-    offlineUnavailable.value = false
+    missingCopy.value = false
     loading.value = false
     listError.value = null
     draft.value = EMPTY_DRAFT

@@ -271,12 +271,14 @@ import {
   PushDevicesUpdatedEvent,
   UserProfileUpdatedEvent,
   UserSignedOutEvent,
+  WeeklyDigestUpdatedEvent,
 } from "@api/cqrs/events.ts"
 import { realtimeOnUserProfileUpdatedHandler } from "@api/cqrs/event-handlers/realtime-on-user-profile-updated.ts"
 import { realtimeOnGroupSelectedHandler } from "@api/cqrs/event-handlers/realtime-on-group-selected.ts"
 import { realtimeOnPushDevicesUpdatedHandler } from "@api/cqrs/event-handlers/realtime-on-push-devices-updated.ts"
 import { realtimeOnOnboardingMarkedHandler } from "@api/cqrs/event-handlers/realtime-on-onboarding-marked.ts"
 import { realtimeOnPreferencesUpdatedHandler } from "@api/cqrs/event-handlers/realtime-on-preferences-updated.ts"
+import { realtimeOnWeeklyDigestUpdatedHandler } from "@api/cqrs/event-handlers/realtime-on-weekly-digest-updated.ts"
 import { realtimeOnUserSignedOutHandler } from "@api/cqrs/event-handlers/realtime-on-user-signed-out.ts"
 
 // Audit rows have no listener: sign-up, sign-in, sign-out and the profile change write their
@@ -297,6 +299,7 @@ subscribe(UserProfileUpdatedEvent, realtimeOnUserProfileUpdatedHandler)
 subscribe(PushDevicesUpdatedEvent, realtimeOnPushDevicesUpdatedHandler)
 subscribe(OnboardingMarkedEvent, realtimeOnOnboardingMarkedHandler)
 subscribe(PreferencesUpdatedEvent, realtimeOnPreferencesUpdatedHandler)
+subscribe(WeeklyDigestUpdatedEvent, realtimeOnWeeklyDigestUpdatedHandler)
 subscribe(GroupSelectedEvent, realtimeOnGroupSelectedHandler)
 
 // After the session gate (added where the bus is built), in the order `command-middleware.ts`
@@ -346,7 +349,10 @@ commandBus.register(
 )
 commandBus.register(
   WeeklyDigestSaveCommand,
-  createWeeklyDigestSaveHandler({ weeklyDigest: db.weeklyDigest }),
+  createWeeklyDigestSaveHandler({
+    weeklyDigest: db.weeklyDigest,
+    emit: (event) => eventBus.emit(event),
+  }),
 )
 commandBus.register(FeedbackSendCommand, createFeedbackSendHandler(feedbackDependencies))
 commandBus.register(GroupCreateCommand, createGroupCreateHandler(db.group, freeGroupCap))

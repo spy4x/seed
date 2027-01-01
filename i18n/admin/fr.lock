@@ -173,6 +173,7 @@ AdminAuditEvent.contactLinkDeleted	aba389ee2bf16cd2
 AdminAuditEvent.contactLinkUpdated	e283bf1b3686ce13
 AdminAuditEvent.contactLinksReordered	85f329755e89f15c
 AdminAuditEvent.deletionRequested	3a88de0608fff9b9
+AdminAuditEvent.emailChanged	48dc114204bfa260
 AdminAuditEvent.feedbackMarkedDone	2b25a9853dbcf6e9
 AdminAuditEvent.feedbackMarkedNew	2b6839def37df30a
 AdminAuditEvent.feedbackReplied	fbdfbf6e8e5fb5b9
@@ -1487,6 +1488,7 @@ AdminGroup.fileInUntitledTrash	43878b5a2e812a6b
 AdminGroup.fileName	3efed3de9d4b5170
 AdminGroup.filePages	ec116b833afeb7af
 AdminGroup.files	abc7e9892806b047
+AdminGroup.filesDemo	8c4c0d085e51f180
 AdminGroup.filesError	233423abe4edc497
 AdminGroup.filesMatch	16c936658acf9400
 AdminGroup.filesTotal	2d5b873d7fcce078
@@ -1938,6 +1940,8 @@ AdminPreferences.timeZone	b9fe1464783e1c0d
 AdminPreferences.title	4f9555cd54eade38
 AdminPreferences.zoneNow	b0286af0cc38bdfa
 AdminPreferences.zoneSignedUp	02823cafa830bcf6
+AdminPurchases.alreadyOwnedBadge	1824db13bf85b52b
+AdminPurchases.alreadyOwnedNote	00bf434cf0b5ea8d
 AdminPurchases.empty	229c89d41fc59544
 AdminPurchases.refund	6777743144546b06
 AdminPurchases.title	f890dbfcc356a77c

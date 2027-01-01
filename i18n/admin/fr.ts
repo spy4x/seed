@@ -212,6 +212,7 @@ export default {
   "AdminAuditEvent.methodsKept":
     "Toutes les méthodes de connexion conservées après la réinitialisation du mot de passe",
   "AdminAuditEvent.addressTaken": "Adresse e-mail non confirmée reprise",
+  "AdminAuditEvent.emailChanged": "Adresse e-mail de connexion modifiée",
   "AdminAuditEvent.userBlocked": "Bloqué par un opérateur",
   "AdminAuditEvent.userUnblocked": "Débloqué par un opérateur",
   "AdminAuditEvent.pushDeviceRemoved": "Appareil push retiré par un opérateur",
@@ -418,6 +419,9 @@ export default {
   "AdminPurchases.title": "Achats ponctuels",
   "AdminPurchases.empty": "Aucun achat pour l’instant.",
   "AdminPurchases.refund": "Remboursez un achat dans Stripe. Un remboursement total apparaît ici.",
+  "AdminPurchases.alreadyOwnedBadge": "Déjà acquis",
+  "AdminPurchases.alreadyOwnedNote":
+    "Couvert par un achat précédent. Remboursez cet achat dans Stripe.",
   "PurchaseList.credits": "Pack de crédits",
   "PurchaseList.times": "× {count}",
   "PurchaseList.refunded": "Remboursé le {date}",
@@ -2173,6 +2177,7 @@ export default {
     "Impossible de charger les fichiers. Vérifiez votre connexion, puis réessayez.",
   "AdminGroup.retry": "Réessayer",
   "AdminGroup.loadingFiles": "Chargement des fichiers",
+  "AdminGroup.filesDemo": "Les fichiers sont masqués dans la démo publique.",
   "AdminGroup.noFilesYet": "Aucun fichier pour l’instant.",
   "AdminGroup.noFilesMatch": "Aucun fichier ne correspond",
   "AdminGroup.noFilesMatchHint": "Essayez une partie du nom, ou effacez la recherche.",

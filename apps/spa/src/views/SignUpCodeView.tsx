@@ -198,7 +198,10 @@ export function SignUpCodeView() {
       onSignInInstead={handTo(SCREEN_PATHS.signIn)}
       onForgotPassword={handTo(SCREEN_PATHS.forgotPassword)}
       next={next}
-      navigate={navigate}
+      navigate={(href) => {
+        if (!guest && href === startAgain) handOffAddress(``)
+        navigate(href)
+      }}
       onProviderStart={appSignInAvailable()
         ? (provider) => void startAppSignIn(provider, next)
         : undefined}

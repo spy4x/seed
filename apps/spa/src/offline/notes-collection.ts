@@ -167,14 +167,18 @@ export function offlineNotes(
       }
       const windowed = cursor !== null || (layer.window ?? 0) > 0
       // The socket may outlive the browser's offline event. Don't wait for it to fail.
-      if (windowed && !allowCached && globalThis.navigator?.onLine === false) {
+      const offline = windowed && globalThis.navigator?.onLine === false
+      if (offline && !allowCached) {
         throw new ConnectionLostError("the browser is offline")
       }
-      const { pulled, lists } = cursor === null
+      const { pulled, lists } = offline
+        ? { pulled: false, lists: undefined }
+        : cursor === null
         ? await pullOrKeep(layer, groupId, allowCached, refreshId)
         : { pulled: true, lists: undefined }
       // An incremental deletion can shrink the window without bringing in older notes.
-      const saved = lists?.notes ?? (cursor === null ? await layer.cache.read(groupId) : [])
+      const saved = lists?.notes ??
+        (cursor === null || offline ? await layer.cache.read(groupId) : [])
       if (windowed && pulled) {
         let page: NotePage
         try {
@@ -196,7 +200,7 @@ export function offlineNotes(
         return { notes, nextCursor: page.nextCursor, windowState: "online" }
       }
       const notes = await layer.notes.overlay(saved, groupId)
-      const offlineUnavailable = !pulled && notes.length === 0 &&
+      const offlineUnavailable = !pulled && saved.length === 0 &&
         await layer.copy.cursor(groupId) === undefined
       return {
         notes,

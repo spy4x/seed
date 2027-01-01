@@ -4,15 +4,32 @@
  * @module
  */
 import type { JSX } from "preact"
-import type { GroupPurchase } from "@domain/billing"
+import { IconAlertTriangle } from "@spy4x/preact-icons"
+import { Badge } from "@spy4x/preact-ui/badge"
+import {
+  duplicatePlanPurchaseIds,
+  type GroupPurchase,
+  type Plan,
+  PLANS,
+  type Product,
+  PRODUCTS,
+} from "@domain/billing"
 import { useAdminText } from "../shell/i18n.ts"
 import { PurchaseList } from "../billing/purchase-list.tsx"
 
-/** The group's purchases, and where to refund one. */
+/** The group's purchases, marking later unrefunded purchases of a plan already owned. */
 export function AdminPurchasesSection(
-  { purchases }: { purchases: readonly GroupPurchase[] },
+  { purchases, products = PRODUCTS, plans = PLANS }: {
+    purchases: readonly GroupPurchase[]
+    products?: readonly Product[]
+    plans?: readonly Plan[]
+  },
 ): JSX.Element {
   const t = useAdminText()
+  const marked = duplicatePlanPurchaseIds(purchases, plans, products)
+  for (const purchase of purchases) {
+    if (purchase.refundedAt === null && purchase.boughtTwice === true) marked.add(purchase.id)
+  }
   return (
     <section
       class="flex flex-col gap-3"
@@ -28,7 +45,35 @@ export function AdminPurchasesSection(
         )
         : (
           <>
-            <PurchaseList purchases={purchases} t={t} />
+            <PurchaseList
+              purchases={purchases}
+              products={products}
+              t={t}
+              rowBadge={(purchase) =>
+                marked.has(purchase.id)
+                  ? (
+                    <Badge
+                      text={t.t(`AdminPurchases.alreadyOwnedBadge`)}
+                      tone="warning"
+                      variant="outline"
+                      data-e2e="admin-purchase-already-owned"
+                    />
+                  )
+                  : null}
+              rowNote={(purchase) =>
+                marked.has(purchase.id)
+                  ? (
+                    <div class="flex items-start gap-2" data-e2e="admin-purchase-refund-note">
+                      <span class="flex h-5 shrink-0 items-center">
+                        <IconAlertTriangle class="size-4 text-warning" aria-hidden="true" />
+                      </span>
+                      <p class="min-w-0 flex-1 text-pretty text-foreground">
+                        {t.t(`AdminPurchases.alreadyOwnedNote`)}
+                      </p>
+                    </div>
+                  )
+                  : null}
+            />
             <p class="text-sm text-muted">{t.t(`AdminPurchases.refund`)}</p>
           </>
         )}

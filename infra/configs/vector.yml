@@ -175,6 +175,23 @@ transforms:
         field: failed
         name: backup_last_failure_timestamp_seconds
 
+  # A daily success says nothing about the weekly check. Only a new check changes this gauge.
+  backup_checks:
+    type: remap
+    inputs: [containers]
+    source: |
+      if .container_name != "${PROJECT}-backup" { abort }
+      if !match(string!(.message), r'Z Backup check (passed|failed)\.$') { abort }
+      failed = if ends_with(string!(.message), "failed.") { 1 } else { 0 }
+      . = { "failed": failed }
+  backup_check_metrics:
+    type: log_to_metric
+    inputs: [backup_checks]
+    metrics:
+      - type: gauge
+        field: failed
+        name: backup_check_failed
+
 sinks:
   # Scraped by vmagent (infra/configs/vmagent.yml).
   metrics:
@@ -187,6 +204,7 @@ sinks:
       - website_request_metrics
       - backup_metrics
       - backup_failure_metrics
+      - backup_check_metrics
     address: 0.0.0.0:9598
     # Keep a counter that no request has moved for a day, so a quiet API does not lose its series.
     # The backup's gauge, set once a day, may still drop out between two runs or at a restart:

@@ -80,6 +80,9 @@ notes screen shows both sides:
 | The server refused the write (role) | **Discard mine**.                                                            |
 
 Editing or deleting a row again after its delete was refused replaces the refused delete.
+If the editor learns of the delete only while saving, it reports the failed save and keeps the
+typed text. An offline edit queued after the row disappeared stays on the device for resolution
+on reconnect.
 
 The server's side shows the server's copy of a changed note or tag. A deleted one reads "The note is
 no longer in this group." Any other conflict without a copy reads "The server's version isn't

@@ -166,7 +166,7 @@ export interface AdminGroupScreenProps {
   files: AdminGroupFiles | null
   /** Why the files could not be read, or `null`. */
   filesError: string | null
-  /** Whether the public demo refuses the files: the tab then shows `filesError` as it is. */
+  /** Whether the public demo refuses the files: the tab shows `AdminGroup.filesDemo` without loading or search. */
   filesRefused: boolean
   /** The Files tab's search and page, as the address holds them. */
   fileFilter: AdminGroupFileFilter

@@ -31,7 +31,7 @@ import { sessionState } from "../state/session.ts"
 import { toasts } from "../state/toasts.ts"
 import { ProfileView } from "./ProfileView.tsx"
 import { configureModules } from "../modules.ts"
-import { weeklyDigestCalls } from "../state/weekly-digest.ts"
+import { weeklyDigestCalls, weeklyDigestStore } from "../state/weekly-digest.ts"
 import type { WeeklyDigestSetting, WeeklyDigestState } from "@domain/notifications"
 
 const window = new Window({ url: "http://app.localhost/" })
@@ -1466,6 +1466,7 @@ describe("ProfileView", () => {
     const real = { ...weeklyDigestCalls }
     afterEach(() => {
       Object.assign(weeklyDigestCalls, real)
+      weeklyDigestStore.reset()
     })
 
     it("shows the saved setting under Notifications and saves a change through the save operation", async () => {
@@ -1501,6 +1502,32 @@ describe("ProfileView", () => {
       expect(root!.querySelector("[data-e2e=digest-section]")!.textContent).toContain(
         "Can't read your digest setting",
       )
+    })
+
+    it("flips the switch off and hides weekday and hour when a hint refreshes the setting", async () => {
+      let current: WeeklyDigestState = on
+      Object.assign(weeklyDigestCalls, {
+        get: () => Promise.resolve(current),
+      })
+      await open("/profile/notifications", ROUTED)
+      await settle()
+      expect(root!.querySelector("[data-e2e=digest-weekday]")).not.toBeNull()
+      expect(root!.querySelector("[data-e2e=digest-hour]")).not.toBeNull()
+      expect(
+        root!.querySelector("[data-e2e=digest-on] [role=switch]")!.getAttribute("aria-checked"),
+      )
+        .toBe("true")
+
+      current = { on: false }
+      await act(() => weeklyDigestStore.hint())
+      await settle()
+
+      expect(
+        root!.querySelector("[data-e2e=digest-on] [role=switch]")!.getAttribute("aria-checked"),
+      )
+        .toBe("false")
+      expect(root!.querySelector("[data-e2e=digest-weekday]")).toBeNull()
+      expect(root!.querySelector("[data-e2e=digest-hour]")).toBeNull()
     })
   })
 })

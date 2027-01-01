@@ -38,8 +38,27 @@ export async function importCatalog(specifier: string, name: string): Promise<Ca
   return catalog as Catalog
 }
 
+/** Load one set of translations per feature, or the namespace itself when it is flat. */
+export async function readCatalogs(dir: URL) {
+  const namespace = dir.pathname.split(`/`).at(-2)
+  const folders = []
+  for await (const entry of Deno.readDir(dir)) {
+    if (entry.isDirectory) folders.push(entry.name)
+  }
+  if (!folders.length) folders.push(``)
+  return await Promise.all(folders.map(async (feature) => {
+    const folder = feature ? new URL(`${feature}/`, dir) : dir
+    return {
+      dir: folder,
+      feature,
+      namespace: feature ? `${namespace}/${feature}` : namespace!,
+      ...await readFolder(folder),
+    }
+  }))
+}
+
 /** The English catalog of the namespace folder at `dir`, and every translation in it. */
-export async function readCatalogs(
+export async function readFolder(
   dir: URL,
 ): Promise<{ source: Catalog; languages: Record<string, Catalog> }> {
   const languages: Record<string, Catalog> = {}
@@ -54,8 +73,10 @@ export async function readCatalogs(
 
 /** One catalog module of the folder at `dir`, named `i18n/<namespace>/<file>` when it is broken. */
 function readCatalog(dir: URL, file: string): Promise<Catalog> {
-  const namespace = dir.pathname.split(`/`).filter(Boolean).at(-1)
-  return importCatalog(new URL(file, dir).href, `i18n/${namespace}/${file}`)
+  return importCatalog(
+    new URL(file, dir).href,
+    `i18n/${dir.pathname.split(`/i18n/`).at(-1)}${file}`,
+  )
 }
 
 /**
@@ -85,12 +106,9 @@ export function selectStampLanguages(
 }
 
 if (import.meta.main) {
-  const loaded = await Promise.all(
-    NAMESPACES.map(async (namespace) => {
-      const dir = new URL(`${namespace}/`, import.meta.url)
-      return { namespace, dir, ...(await readCatalogs(dir)) }
-    }),
-  )
+  const loaded = (await Promise.all(
+    NAMESPACES.map((namespace) => readCatalogs(new URL(`${namespace}/`, import.meta.url))),
+  )).flat()
   const available = [...new Set(loaded.flatMap(({ languages }) => Object.keys(languages)))].sort()
   let selected: string[]
   try {

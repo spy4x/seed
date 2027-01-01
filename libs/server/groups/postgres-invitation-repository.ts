@@ -17,6 +17,7 @@ import {
   type InvitationState,
 } from "@domain/groups"
 import { recordAccessChange } from "./group-change-log.ts"
+import { lockUsers } from "./group-store.ts"
 import { type AuditEventInput, writeAuditEvent } from "./audit.ts"
 import { notifyInvitationReceived } from "./group-notifications.ts"
 import { INVITATION_EVENTS } from "./invitation-revocation.ts"
@@ -332,17 +333,22 @@ export class PostgresInvitationRepository {
     requestId?: string,
   ): Promise<GroupInvitationAcceptResult> {
     const run = async (tx: postgres.TransactionSql): Promise<GroupInvitationAcceptResult> => {
-      const [user] = await tx`
-        SELECT id FROM users WHERE id = ${userId} AND deleted_at IS NULL FOR NO KEY UPDATE
+      const [target] = await tx<(InvitationTarget & { createdByUserId: number })[]>`
+        SELECT id, group_id, email, created_by_user_id FROM group_invitations WHERE ${
+        refFilter(tx, ref)
+      }
       `
-      if (!user) throw new GroupError("USER_NOT_ACTIVE", "User is not active")
-      const [target] = await tx<InvitationTarget[]>`
-        SELECT id, group_id, email FROM group_invitations WHERE ${refFilter(tx, ref)}
-      `
+      // Lock the acceptor and inviter in id order before `groups`, matching account deletion so
+      // `INSERT INTO group_members` (FK on `added_by_user_id`) cannot deadlock with it.
+      const userIds = target && target.createdByUserId !== userId
+        ? [userId, target.createdByUserId]
+        : [userId]
+      await lockUsers(tx, userIds, userId)
       if (!target || await lockActiveGroup(tx, target.groupId) === null) throw notFound()
       const [invitation] = await tx<InvitationRow[]>`
         SELECT * FROM group_invitations WHERE id = ${target.id} FOR UPDATE
       `
+      if (!invitation) throw notFound()
       const role = await lockRole(tx, invitation.groupId, userId)
       const forYou = invitation.email === null || await ownsAddress(tx, invitation.email, userId)
       const [acceptedBefore] = await tx`

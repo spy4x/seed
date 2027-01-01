@@ -343,7 +343,7 @@ describe("group import routes", () => {
     })
   })
 
-  it("refuses a file that is not JSON, or too large, as a bad file", async () => {
+  it("refuses a file that is not JSON, too large, or wrong content-type as before", async () => {
     const notJson = await app().request(post("/import/check", `{"format":`))
     expect(notJson.status).toBe(422)
     expect(await apiError(notJson)).toMatchObject({
@@ -358,6 +358,15 @@ describe("group import routes", () => {
       .toEqual([
         { kind: "too_large", maxBytes: GROUP_IMPORT_MAX_BYTES },
       ])
+    const wrongType = await app().request(
+      new Request("http://local/groups/import/check", {
+        method: "POST",
+        headers: { ...sameOrigin, "content-type": "text/plain" },
+        body: JSON.stringify(exportFile([])),
+      }),
+    )
+    expect(wrongType.status).toBe(400)
+    expect((await apiError(wrongType)).reason).toBe("INVALID_REQUEST")
   })
 
   it("refuses a newer or invalid file on import before the database is reached", async () => {
@@ -453,7 +462,11 @@ describe("group import routes", () => {
     const groups = app({ openUploads: new OpenUploads(100) })
     // An empty file gets each route's own answer, so it was let in.
     for (const [path, next] of [["/import/check", 422], ["/import", 400]] as const) {
-      expect((await groups.request(slowPost(path, slowFile(2000).body))).status).toBe(422)
+      const late = await groups.request(slowPost(path, slowFile(2000).body))
+      expect(late.status).toBe(408)
+      const error = await apiError(late)
+      expect(error).toMatchObject({ code: "timeout", reason: "UPLOAD_TIMEOUT" })
+      expect(error.message).toMatch(/took too long|time/i)
       expect((await groups.request(post(path, "{}"))).status).toBe(next)
     }
   })

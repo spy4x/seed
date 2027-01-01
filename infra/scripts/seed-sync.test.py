@@ -1,6 +1,7 @@
 """Real Git trees, with no network access or changes to the caller's checkout."""
 from contextlib import redirect_stdout
 import io
+import json
 import os
 from pathlib import Path
 import runpy
@@ -79,6 +80,25 @@ class Product(unittest.TestCase):
                          git("ls-tree", "-r", self.ours+":"+posts))
         self.assertEqual(git("show", tree+":"+loader), "updated")
 
+    def test_rebuild_lock_from_staged_manifests_and_fetched_links(self):
+        self.histories({"deno.lock": "old", "deno.jsonc": "{}"}, {"deno.lock": "new"},
+                       {"deno.lock": '{"version":"5","specifiers":{},'
+                                     '"workspace":{"dependencies":["jsr:@example/old@1"]}}',
+                        "linked.txt": "ts-libs "+"a"*40+"\n",
+                        "deno.jsonc": '{"links":["./vendor/ts-libs"]}'})
+        Path("deno.jsonc").write_text("unstaged")
+        self.assertEqual(self.plan(), (None, ["deno.lock"]))
+        manifest = Path("vendor/ts-libs/deno.json")
+        manifest.parent.mkdir(parents=True)
+        manifest.write_text("invalid")
+        self.assertEqual(self.plan(), (None, ["deno.lock"]))
+        manifest.write_text('{"name":"@example/lib","version":"1.0.0","exports":"./mod.ts"}')
+        tree, conflicts = self.plan()
+        self.assertFalse(conflicts)
+        lock = json.loads(git("show", tree+":deno.lock"))
+        self.assertEqual(lock["workspace"], {"links": {"jsr:@example/lib@1.0.0": {}}})
+        self.assertNotIn("vendor", git("ls-tree", "--name-only", tree))
+
     def test_do_not_turn_a_lockfile_symlink_into_a_regular_file(self):
         self.histories({"deno.lock": "old"}, {"deno.lock": "new"}, {"deno.lock": None})
         Path("deno.lock").symlink_to("elsewhere")
@@ -113,6 +133,21 @@ class Product(unittest.TestCase):
         self.assertEqual(git("show", tree+":deno.jsonc"), pins("1.10.0").strip())
         self.assertEqual(git("show", tree+":.seed/skip"), "gone")
         self.assertNotIn("gone", git("ls-tree", "--name-only", tree))
+
+    def test_merge_independent_feature_stamps(self):
+        lock = "i18n/app/billing/de.lock"
+        a, b, c = [key+"\t"+"0"*16+"\n" for key in "abc"]
+        self.histories({lock: a}, {lock: a+b}, {lock: a+c})
+        tree, conflicts = self.plan()
+        self.assertFalse(conflicts)
+        self.assertEqual(git("show", tree+":"+lock), (a+b+c).strip())
+
+    def test_merge_feature_stamps_but_leave_unrelated_conflicts(self):
+        lock = "i18n/app/billing/de.lock"
+        other = "i18n/app/billing/sub/de.lock"
+        a, b, c = [key+"\t"+"0"*16+"\n" for key in "abc"]
+        self.histories({lock: a, other: a}, {lock: a+b, other: a+b}, {lock: a+c, other: a+c})
+        self.assertEqual(self.plan()[1], [other])
 
     def test_competing_stamps_and_other_manifest_edits_remain_conflicts(self):
         lock = "i18n/app/de.lock"

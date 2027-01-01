@@ -210,6 +210,7 @@ export default {
   "AdminAuditEvent.methodsKept":
     "Todas as formas de entrar foram mantidas após a redefinição da senha",
   "AdminAuditEvent.addressTaken": "E-mail não confirmado assumido por outra conta",
+  "AdminAuditEvent.emailChanged": "E-mail para entrar alterado",
   "AdminAuditEvent.userBlocked": "Bloqueado por um operador",
   "AdminAuditEvent.userUnblocked": "Desbloqueado por um operador",
   "AdminAuditEvent.pushDeviceRemoved": "Dispositivo de push removido por um operador",
@@ -415,6 +416,9 @@ export default {
   "AdminPurchases.title": "Compras avulsas",
   "AdminPurchases.empty": "Nenhuma compra ainda.",
   "AdminPurchases.refund": "Reembolse uma compra no Stripe. Um reembolso total aparece aqui.",
+  "AdminPurchases.alreadyOwnedBadge": "Já adquirido",
+  "AdminPurchases.alreadyOwnedNote":
+    "Coberto por uma compra anterior. Reembolse esta compra no Stripe.",
   "PurchaseList.credits": "Pacote de créditos",
   "PurchaseList.times": "× {count}",
   "PurchaseList.refunded": "Reembolsado em {date}",
@@ -2139,6 +2143,7 @@ export default {
     "Não foi possível carregar os arquivos. Verifique sua conexão e tente de novo.",
   "AdminGroup.retry": "Tentar de novo",
   "AdminGroup.loadingFiles": "Carregando os arquivos",
+  "AdminGroup.filesDemo": "Os arquivos ficam ocultos na demo pública.",
   "AdminGroup.noFilesYet": "Nenhum arquivo ainda.",
   "AdminGroup.noFilesMatch": "Nenhum arquivo encontrado",
   "AdminGroup.noFilesMatchHint": "Tente parte do nome ou limpe a busca.",
