@@ -15,6 +15,7 @@ function setup(database = () => Promise.resolve(true)) {
     feed: () => Promise.resolve([]),
     image: () => Promise.resolve(null),
     comments,
+    videoThumbnail: () => Promise.resolve(null),
   }
   return { app: createStagedApi(reads, database), get, comments }
 }
