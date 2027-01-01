@@ -100,7 +100,7 @@ import { sessionReader } from "./middlewares/open-reads.ts"
 import { toRequestError } from "./services/realtime.ts"
 import { createCallRoute } from "./routes/call.ts"
 import { createHealthRoute } from "./routes/health.ts"
-import { isCacheConnected, kv } from "./services/cache.ts"
+import { connectTelegramKv, isCacheConnected, kv } from "./services/cache.ts"
 import { createAppHandOffStore } from "./services/oauth-app-hand-off.ts"
 import { createViewAsRoutes } from "./routes/view-as.ts"
 import { files } from "./services/files.ts"
@@ -568,7 +568,7 @@ const telegram = telegramSetup
   ? createTelegramRuntime({
     setup: telegramSetup,
     db,
-    store: kv,
+    store: await connectTelegramKv(),
     webAppUrl: config.webAppUrl,
     product: createTelegramProduct({ queryBus, notes: config.notes }),
     log,

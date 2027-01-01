@@ -1,5 +1,6 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
+import type { TelegramConversationStore, TelegramUpdate } from "@spy4x/integrations/telegram"
 import { Hono, type MiddlewareHandler } from "hono"
 import type { TelegramLinkCodeResponse } from "@domain/identity"
 import { SecondFactorStatus } from "@spy4x/server/sign-in"
@@ -15,6 +16,8 @@ import {
   testMutationGuards,
   testSessionGuards,
 } from "../_testing/mutation-requests.ts"
+import type { ICacheStorage } from "@spy4x/platform/cache"
+import { createCacheService } from "../services/cache-service.ts"
 import type { AppDbBase } from "../services/db-base.ts"
 import { createTelegramRuntime } from "../services/telegram.ts"
 import { fakeTelegramOptions, textUpdate } from "../telegram/fake-telegram.ts"
@@ -24,8 +27,32 @@ import { apiError } from "../_testing/api-error.ts"
 const SECRET = `w`.repeat(40)
 const passThrough: MiddlewareHandler<APIContext> = async (_c, next) => await next()
 
+function memoryStore(): TelegramConversationStore {
+  const map = new Map<string, string>()
+  return {
+    get: (key) => Promise.resolve(map.get(key) ?? null),
+    set: (key, value) => {
+      map.set(key, value)
+      return Promise.resolve()
+    },
+    del: (key) => {
+      map.delete(key)
+      return Promise.resolve()
+    },
+  }
+}
+
 /** The webhook over a real runtime and a fake Telegram; `/help` needs no database. */
-function webhook(receive = TelegramReceive.Webhook) {
+function webhook(
+  receive = TelegramReceive.Webhook,
+  {
+    store = memoryStore(),
+    log = () => {},
+  }: {
+    store?: TelegramConversationStore
+    log?: (message: string, detail?: unknown) => void
+  } = {},
+) {
   const telegram = fakeTelegramOptions()
   const runtime = createTelegramRuntime({
     setup: {
@@ -36,25 +63,21 @@ function webhook(receive = TelegramReceive.Webhook) {
       apiBaseUrl: undefined,
     },
     db: {} as AppDbBase,
-    store: {
-      get: () => Promise.resolve(null),
-      set: () => Promise.resolve(),
-      del: () => Promise.resolve(),
-    },
+    store,
     webAppUrl: `https://app.example.com`,
     product: { commands: [] },
-    log: () => {},
+    log,
     clientOptions: telegram.options,
   })
   const app = new Hono<APIContext>().route(
     `/webhooks/telegram`,
     createTelegramWebhookRoute(runtime.webhook),
   )
-  const post = (secret: string | null) =>
+  const post = (secret: string | null, update: TelegramUpdate = textUpdate(`/help`)) =>
     app.request(`http://local/webhooks/telegram`, {
       method: `POST`,
       headers: secret === null ? {} : { "x-telegram-bot-api-secret-token": secret },
-      body: JSON.stringify(textUpdate(`/help`)),
+      body: JSON.stringify(update),
     })
   return { post, sent: telegram.sent }
 }
@@ -86,6 +109,125 @@ describe(`the Telegram webhook`, () => {
     const { post, sent } = webhook(TelegramReceive.Polling)
     expect((await post(SECRET)).status).toBe(404)
     expect(sent()).toEqual([])
+  })
+
+  it(`runs a sequentially delivered duplicate update_id only once`, async () => {
+    const { post, sent } = webhook()
+    const update = textUpdate(`/help`)
+
+    expect((await post(SECRET, update)).status).toBe(200)
+    expect((await post(SECRET, update)).status).toBe(200)
+    expect(sent()).toHaveLength(1)
+  })
+
+  it(`runs a concurrently delivered duplicate update_id only once`, async () => {
+    const releases: Array<() => void> = []
+    let markGetStarted: (() => void) | undefined
+    const getStarted = new Promise<void>((resolve) => {
+      markGetStarted = resolve
+    })
+    const slowStore: TelegramConversationStore = {
+      get: () => {
+        markGetStarted?.()
+        return new Promise((resolve) => {
+          releases.push(() => resolve(null))
+        })
+      },
+      set: () => Promise.resolve(),
+      del: () => Promise.resolve(),
+    }
+    const { post, sent } = webhook(TelegramReceive.Webhook, { store: slowStore })
+    const update = textUpdate(`/help`)
+
+    const first = post(SECRET, update)
+    const second = post(SECRET, update)
+    await getStarted
+    // Yield once so the second request also enters onUpdate before releasing pending get() calls.
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    for (const release of releases) release()
+    const [r1, r2] = await Promise.all([first, second])
+
+    expect(r1.status).toBe(200)
+    expect(r2.status).toBe(200)
+    expect(sent()).toHaveLength(1)
+  })
+
+  it(`drops a duplicate update_id across a runtime restart using the shared store`, async () => {
+    const shared = memoryStore()
+    const first = webhook(TelegramReceive.Webhook, { store: shared })
+    const update = textUpdate(`/help`)
+    expect((await first.post(SECRET, update)).status).toBe(200)
+    expect(first.sent()).toHaveLength(1)
+
+    const second = webhook(TelegramReceive.Webhook, { store: shared })
+    expect((await second.post(SECRET, update)).status).toBe(200)
+    expect(second.sent()).toHaveLength(0)
+  })
+
+  it(`keeps duplicate update_id keys when cache failOpen resets the api: namespace`, async () => {
+    const backing = new Map<string, string>()
+    const scoped = (prefix: string): ICacheStorage => ({
+      get: (key) => Promise.resolve(backing.get(`${prefix}:${key}`) ?? null),
+      set: (key, value) => {
+        backing.set(`${prefix}:${key}`, value)
+        return Promise.resolve()
+      },
+      del: (key) => {
+        backing.delete(`${prefix}:${key}`)
+        return Promise.resolve()
+      },
+      reset: () => {
+        for (const key of [...backing.keys()]) {
+          if (key.startsWith(`${prefix}:`)) backing.delete(key)
+        }
+        return Promise.resolve()
+      },
+    })
+    const cacheService = createCacheService(scoped(`api`), () => {})
+    // Mirrors TELEGRAM_KV_PREFIX in apps/api/services/cache.ts (not imported to avoid top-level connect).
+    const telegramStore = scoped(`api-telegram`)
+    backing.set(`api:user_1`, JSON.stringify({ id: 1 }))
+
+    const first = webhook(TelegramReceive.Webhook, { store: telegramStore })
+    const update = textUpdate(`/help`)
+    expect((await first.post(SECRET, update)).status).toBe(200)
+    expect(first.sent()).toHaveLength(1)
+
+    // `failOpen` starts untrusted and calls `reset()` on the first cache read after restart.
+    expect(await cacheService.get(`user_1`)).toBeNull()
+    expect(backing.has(`api:user_1`)).toBe(false)
+    expect(backing.has(`api-telegram:telegram:update:${update.update_id}`)).toBe(true)
+
+    const second = webhook(TelegramReceive.Webhook, { store: telegramStore })
+    expect((await second.post(SECRET, update)).status).toBe(200)
+    expect(second.sent()).toHaveLength(0)
+  })
+
+  it(`deduplicates in-process and logs store errors when the store fails`, async () => {
+    const logs: string[] = []
+    const brokenStore: TelegramConversationStore = {
+      get: () => Promise.reject(new Error(`Valkey down`)),
+      set: () => Promise.reject(new Error(`Valkey down`)),
+      del: () => Promise.reject(new Error(`Valkey down`)),
+    }
+    const { post, sent } = webhook(TelegramReceive.Webhook, {
+      store: brokenStore,
+      log: (message) => logs.push(message),
+    })
+    const update = textUpdate(`/help`)
+
+    expect((await post(SECRET, update)).status).toBe(200)
+    expect((await post(SECRET, update)).status).toBe(200)
+    expect(sent()).toHaveLength(1)
+    expect(logs.some((message) => message.includes(`warn:`))).toBe(true)
+  })
+
+  it(`runs distinct update_ids`, async () => {
+    const { post, sent } = webhook()
+
+    expect((await post(SECRET, textUpdate(`/help`))).status).toBe(200)
+    expect((await post(SECRET, textUpdate(`/help`))).status).toBe(200)
+    expect(sent()).toHaveLength(2)
   })
 })
 
