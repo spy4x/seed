@@ -2,7 +2,7 @@ import type { CommandHandler } from "@spy4x/platform/cqrs"
 import { AuthAuditEventType } from "@domain/identity"
 import type { UserProfileUpdateCommand } from "../../cqrs/commands.ts"
 import { UserProfileUpdatedEvent } from "../../cqrs/events.ts"
-import type { AppDbBase } from "../../services/db-base.ts"
+import type { AppDbBase } from "@server/db/db-base.ts"
 
 /**
  * What the profile command needs from the app. `cqrs/+init.ts` passes the

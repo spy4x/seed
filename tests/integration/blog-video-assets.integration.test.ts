@@ -16,7 +16,7 @@ import { UserRole } from "@domain/identity"
 import { PostgresBlogRepository } from "@server/blog/postgres-blog-repository.ts"
 import { postVideoRows } from "@server/blog/post-videos.ts"
 import { blogVideoSendJob, type VideoSendInput } from "@server/blog/blog-video-send-job.ts"
-import { AppDbBase } from "../../apps/api/services/db-base.ts"
+import { AppDbBase } from "@server/db/db-base.ts"
 import { createBlogVideoApproval } from "../../apps/api/services/blog-video-approval.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 

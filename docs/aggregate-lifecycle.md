@@ -89,7 +89,7 @@ status), so a saved import's Undo works in the target.
    page them.
 2. Reuse the repository's own move; never copy its SQL. `libs/server/notes/note-movable.ts` calls
    `moveNoteRows`, as `PostgresNoteRepository.move` does.
-3. Add it to `MOVABLE_AGGREGATES` in `apps/api/services/db-base.ts`. The list's order is the order
+3. Add it to `MOVABLE_AGGREGATES` in `libs/server/db/db-base.ts`. The list's order is the order
    of the moves.
 4. Add a case to `tests/integration/group-move-all.integration.test.ts`: the rows moved, and a
    failure after yours leaves nothing moved.
@@ -117,7 +117,7 @@ it is for a person to open.
    unknown fields (`"+": "reject"`).
 2. **Server.** Write a `PortableAggregate` (`libs/server/groups/portable.ts`) beside the
    repository, as `libs/server/notes/note-portable.ts` does. Its parts are in the table below.
-3. Add it to `PORTABLE_AGGREGATES` in `apps/api/services/db-base.ts`. The order is the order of
+3. Add it to `PORTABLE_AGGREGATES` in `libs/server/db/db-base.ts`. The order is the order of
    the writes, so tags come before the notes that point at them. With the notes off
    (`NOTES=false`), `portableAggregatesOf` leaves the notes out and keeps the tags: an export holds
    no notes, and an import skips a file's notes unread. Its check lists the tags only under `parts`;

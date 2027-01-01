@@ -25,7 +25,7 @@ import {
   type VideoSendSession,
 } from "@server/blog/blog-video-send-job.ts"
 import { FILES_OFF_STORE } from "@server/files/files.ts"
-import { AppDbBase } from "../../apps/api/services/db-base.ts"
+import { AppDbBase } from "@server/db/db-base.ts"
 import { createBlogVideoApproval } from "../../apps/api/services/blog-video-approval.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 

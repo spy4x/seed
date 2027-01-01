@@ -25,7 +25,7 @@ import type {
 import { OUTBOX_RETENTION_DAYS } from "@server/jobs/jobs.ts"
 import { describeRepeat, type JobDefinition, JOBS } from "@server/jobs/registry.ts"
 import type { APIContext } from "../../_types.ts"
-import type { AppDbBase } from "../../services/db-base.ts"
+import type { AppDbBase } from "@server/db/db-base.ts"
 import type { AdminApiModule } from "./module.ts"
 import { errorResponse, validationResponse } from "../../services/error-response.ts"
 

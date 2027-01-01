@@ -9,7 +9,7 @@ import { createSameOriginMutationGuard } from "@spy4x/server/http/same-origin"
 import { actorFromAuth, rememberConnection } from "../cqrs/actor.ts"
 import type { APIContext } from "../_types.ts"
 import { errorResponse } from "../services/error-response.ts"
-import { visitorRequestInfo } from "../services/client-ip.ts"
+import { visitorRequestInfo } from "@server/http/client-ip.ts"
 import { signUpClient } from "../middlewares/auth-rate-limits.ts"
 import type { OperationCaller } from "../middlewares/operation-rate-limits.ts"
 

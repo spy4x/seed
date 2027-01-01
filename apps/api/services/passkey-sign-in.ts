@@ -32,7 +32,7 @@ import {
   type User,
 } from "@domain/identity"
 import { PASSKEY_METHOD, passkeyIdentifier, uniqueName } from "@server/auth/passkeys.ts"
-import type { AppDbBase } from "./db-base.ts"
+import type { AppDbBase } from "@server/db/db-base.ts"
 import type { AppAuthState, SignedIn, SignInOptions } from "./sign-in.ts"
 import type { GuestKeeper, KeptGuest } from "./guest-sign-in.ts"
 import { waitingCookie } from "./sign-in-codes.ts"

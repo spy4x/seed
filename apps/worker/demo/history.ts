@@ -25,7 +25,7 @@ import { welcomeNote } from "@server/jobs/starter-data.ts"
 import { PostgresNoteRepository } from "@server/notes/postgres-note-repository.ts"
 import type { NotesSetup } from "@server/notes/setup.ts"
 import { createListCrypto, type SubscribersSetup } from "@server/subscribers/subscribers.ts"
-import { operatorIdentifier } from "../../api/services/admin.ts"
+import { operatorIdentifier } from "@server/auth/admin-audit.ts"
 import { DAY, type FakeDemoData, type FakeUser, HOUR, VIDEO_PERSON_INDEX } from "./fake-data.ts"
 
 /**

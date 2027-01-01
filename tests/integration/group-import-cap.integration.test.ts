@@ -24,7 +24,7 @@ import {
   createFreeImportCap,
 } from "../../apps/api/features/groups/free-group-cap.ts"
 import { createGroupDeleteHandler } from "../../apps/api/features/groups/handlers.ts"
-import { PORTABLE_AGGREGATES } from "../../apps/api/services/db-base.ts"
+import { PORTABLE_AGGREGATES } from "@server/db/db-base.ts"
 import { insertUser, withSchema } from "./group-team.ts"
 
 /**

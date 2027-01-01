@@ -21,7 +21,7 @@ import {
 } from "@server/groups/postgres-invitation-repository.ts"
 import { guestHoldings, moveGuestGroups } from "@server/auth/guests.ts"
 import { restoreGroup } from "@server/groups/group-lifecycle.ts"
-import { AppDbBase } from "../../apps/api/services/db-base.ts"
+import { AppDbBase } from "@server/db/db-base.ts"
 import { createSignIn, type SignIn } from "../../apps/api/services/sign-in.ts"
 import { createGuestRoute, type GuestRouteDependencies } from "../../apps/api/routes/auth-guest.ts"
 import { createMutationGuards } from "../../apps/api/middlewares/mutation-guards.ts"

@@ -27,7 +27,7 @@ import { PICTURE_NOT_FOUND, pictureBody } from "../pictures.ts"
 import type { APIContext } from "../../_types.ts"
 import type { AdminApiModule } from "./module.ts"
 import { identifierForPublicDemo } from "./demo-guard.ts"
-import { visitorRequestInfo } from "../../services/client-ip.ts"
+import { visitorRequestInfo } from "@server/http/client-ip.ts"
 import { codeForStatus, errorResponse, validationResponse } from "../../services/error-response.ts"
 
 /** What the people routes call. */

@@ -2,7 +2,7 @@
 import { expect } from "@std/expect"
 import type postgres from "postgres"
 import { type Context } from "hono"
-import { AppDbBase } from "../../apps/api/services/db-base.ts"
+import { AppDbBase } from "@server/db/db-base.ts"
 import { createApiApp } from "../../apps/api/app.ts"
 import { createSignIn } from "../../apps/api/services/sign-in.ts"
 import { createAuthRoute } from "../../apps/api/routes/auth.ts"

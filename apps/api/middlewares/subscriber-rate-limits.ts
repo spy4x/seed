@@ -8,7 +8,7 @@ import {
 import { createRateLimitMiddleware, serveRemoteAddr } from "@spy4x/platform/rate-limit/hono"
 import { sha256Hex } from "@spy4x/platform/tokens"
 import type { APIContext } from "../_types.ts"
-import { userThenVisitor } from "../services/client-ip.ts"
+import { userThenVisitor } from "@server/http/client-ip.ts"
 
 /** Confirm mails one address may be sent per {@link SUBSCRIBE_RECIPIENT_WINDOW_MS}, from any IP. */
 export const SUBSCRIBE_MAILS_PER_RECIPIENT = 3

@@ -7,7 +7,7 @@ import type { MutationGuards } from "../middlewares/mutation-guards.ts"
 import type { SignIn } from "@api/services/sign-in.ts"
 import type { ApiTokens } from "@api/services/api-tokens.ts"
 import { readApiJson } from "@api/services/json-body.ts"
-import { PasswordLockedError, passwordLockedMessage } from "@api/services/password-locked.ts"
+import { PasswordLockedError, passwordLockedMessage } from "@server/auth/password-locked.ts"
 import { codeForStatus, errorResponse } from "../services/error-response.ts"
 
 /** What the token management routes call. `index.ts` passes the app's singletons. */

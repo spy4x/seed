@@ -5,7 +5,7 @@ import { BlogVideoError, parseBlogUploadTokenCreate } from "@domain/blog"
 import type { APIContext } from "../../_types.ts"
 import type { BlogUploadTokens } from "../../services/blog-upload-tokens.ts"
 import { readFeatureJson } from "../../services/json-body.ts"
-import { PasswordLockedError, passwordLockedMessage } from "../../services/password-locked.ts"
+import { PasswordLockedError, passwordLockedMessage } from "@server/auth/password-locked.ts"
 import { errorResponse } from "../../services/error-response.ts"
 import { blogVideoErrorResponse } from "./blog-videos.ts"
 

@@ -164,6 +164,14 @@ export async function createWebPushService(
 }
 
 /**
+ * Where the API and the worker read their web push keys: `VAPID_KEYS_PATH`, or `./vapid.json` in
+ * the working directory when it is unset or empty, which is where compose bind-mounts the file.
+ */
+export function vapidKeysPath(env: { VAPID_KEYS_PATH?: string }): string {
+  return env.VAPID_KEYS_PATH || `./vapid.json`
+}
+
+/**
  * Builds the service from the VAPID key file at `path`, as the API and the worker do at start-up.
  * Throws, naming the path, when the file is missing, so a process without it stops there.
  */

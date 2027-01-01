@@ -15,7 +15,7 @@ import { PostgresGroupPorter } from "@server/groups/postgres-group-porter.ts"
 import { PostgresGroupUploads } from "@server/groups/postgres-group-uploads.ts"
 import { PostgresJobUploads } from "@server/imports/postgres-import-parts.ts"
 import type { PortableAggregate } from "@server/groups/portable.ts"
-import { PORTABLE_AGGREGATES } from "../../apps/api/services/db-base.ts"
+import { PORTABLE_AGGREGATES } from "@server/db/db-base.ts"
 import { insertUser, withSchema } from "./group-team.ts"
 
 /**
