@@ -26,8 +26,10 @@ const FILE_STORE_PATHS = [
   `libs/server/files/**`,
   `tests/files/**`,
   `infra/configs/garage.toml`,
-  // tests/files/run.sh reads the Garage image and `RUST_LOG` from it, and sources the two scripts.
+  // tests/files/run.sh reads the Garage and Traefik images and `RUST_LOG` from them, and sources
+  // the two scripts.
   `infra/compose/compose.shared.yml`,
+  `infra/compose/compose.proxy.yml`,
   `infra/scripts/close-fds.sh`,
   `infra/scripts/e2e-local-reclaim.sh`,
   // The signing is in `@spy4x/server`, and any change of its version changes the lockfile.
