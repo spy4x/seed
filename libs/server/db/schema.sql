@@ -315,6 +315,9 @@ CREATE INDEX idx_audit_events_actor_created
     ON audit_events (actor_user_id, created_at DESC, id DESC);
 CREATE INDEX idx_audit_events_group_id_desc ON audit_events (group_id, id DESC);
 CREATE INDEX idx_audit_events_created ON audit_events (created_at);
+-- The operator audit log filtered by one kind of event, newest first.
+CREATE INDEX idx_audit_events_kind_created
+    ON audit_events (event_kind, created_at DESC, id DESC);
 -- An operator's read of one file under one request id is one row, however often it arrives.
 CREATE UNIQUE INDEX idx_audit_events_file_access_once
     ON audit_events (event_kind, actor_user_id, group_id, entity_id, (details->>'fileId'), request_id)
@@ -394,6 +397,18 @@ CREATE INDEX idx_outbox_events_available
     ON outbox_events (available_at, created_at)
     WHERE processed_at IS NULL;
 CREATE INDEX idx_outbox_events_actor_user_id ON outbox_events (actor_user_id);
+-- Rows finished without success (failed or cancelled), for the System and Jobs counts.
+CREATE INDEX idx_outbox_events_closed_unsuccessful
+    ON outbox_events (processed_at)
+    WHERE processed_at IS NOT NULL AND (last_error_code IS NOT NULL OR cancelled_at IS NOT NULL);
+-- The Jobs list's order, newest first.
+CREATE INDEX idx_outbox_events_job_created
+    ON outbox_events (created_at DESC, id DESC)
+    WHERE aggregate_type = 'job';
+-- The Jobs total, its search and the repeating jobs' runs.
+CREATE INDEX idx_outbox_events_job_kind
+    ON outbox_events (event_kind)
+    WHERE aggregate_type = 'job';
 
 -- One row per command a client sent with an idempotency key (ADR 002, "Idempotency"). A retry
 -- with the same key returns `result` instead of running the command again.

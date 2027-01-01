@@ -110,6 +110,27 @@ function searchWhere(sql: postgres.Sql, match: AdminJobMatch | null) {
   })`
 }
 
+/**
+ * Only job rows. `'job'` is literal text, never a parameter, so Postgres can always match the
+ * partial indexes built `WHERE aggregate_type = 'job'`.
+ */
+function jobRows(sql: postgres.Sql) {
+  return sql`aggregate_type = 'job'`
+}
+
+/**
+ * The job rows matching `where` that did not end well: waiting, failed or cancelled, which is every
+ * state but `Done`. Two arms, one per partial index, so the history of done runs is never walked.
+ */
+function notDone(sql: postgres.Sql, where: postgres.Fragment) {
+  return sql`(
+    SELECT * FROM outbox_events WHERE ${where} AND processed_at IS NULL
+    UNION ALL
+    SELECT * FROM outbox_events WHERE ${where} AND processed_at IS NOT NULL
+      AND (last_error_code IS NOT NULL OR cancelled_at IS NOT NULL)
+  ) AS outbox_events`
+}
+
 const COLUMNS = (sql: postgres.Sql) =>
   sql`id, event_kind AS kind, aggregate_id::text AS aggregate_id, ${stateOf(sql)} AS state,
     attempt_count AS attempts, created_at, available_at AS due_at, claimed_at AS started_at,
@@ -156,23 +177,37 @@ export async function listJobs(
   const search = searchWhere(sql, match)
   const states = ADMIN_JOB_FILTER_STATES[filter.state]
   const stateWhere = states.length === 0 ? sql`TRUE` : sql`${stateOf(sql)} = ANY(${states})`
-  const byState = await sql<{ state: AdminJobState; count: number }[]>`
+  const where = sql`${jobRows(sql)} AND ${search}`
+  // One statement, so one snapshot: Done is the total less the other states, never negative.
+  // The row with no state is the total.
+  const byState = await sql<{ state: AdminJobState | null; count: number }[]>`
     SELECT ${stateOf(sql)} AS state, count(*)::int AS count
-    FROM outbox_events
-    WHERE aggregate_type = ${JOB_AGGREGATE} AND ${search}
+    FROM ${notDone(sql, where)}
     GROUP BY 1
+    UNION ALL
+    SELECT NULL, count(*)::int FROM outbox_events WHERE ${where}
   `
+  const total = byState.find((row) => row.state === null)!.count
+  const done = total -
+    byState.reduce((sum, row) => sum + (row.state === null ? 0 : row.count), 0)
   const counts = Object.fromEntries(ADMIN_JOB_STATE_FILTERS.map((name) => {
     const wanted = ADMIN_JOB_FILTER_STATES[name]
+    if (wanted.length === 0) return [name, total]
     const count = byState
-      .filter((row) => wanted.length === 0 || wanted.includes(row.state))
+      .filter((row) => row.state !== null && wanted.includes(row.state))
       .reduce((sum, row) => sum + row.count, 0)
-    return [name, count]
+    return [name, wanted.includes(AdminJobState.Done) ? count + done : count]
   })) as Record<AdminJobStateFilter, number>
+  // Waiting states are all unfinished rows; failed and cancelled runs are closed ones too. `all`
+  // and `done` are most of the table, which the newest-first index walks.
+  const from = states.length === 0 || states.includes(AdminJobState.Done)
+    ? sql`outbox_events WHERE ${where} AND ${stateWhere}`
+    : states.includes(AdminJobState.Failed) || states.includes(AdminJobState.Cancelled)
+    ? sql`${notDone(sql, where)} WHERE ${stateWhere}`
+    : sql`outbox_events WHERE ${where} AND processed_at IS NULL AND ${stateWhere}`
   const rows = await sql<RecordRaw[]>`
     SELECT ${COLUMNS(sql)}
-    FROM outbox_events
-    WHERE aggregate_type = ${JOB_AGGREGATE} AND ${search} AND ${stateWhere}
+    FROM ${from}
     ORDER BY created_at DESC, id DESC
     LIMIT ${ADMIN_JOBS_PAGE_SIZE} OFFSET ${(filter.page - 1) * ADMIN_JOBS_PAGE_SIZE}
   `
@@ -285,7 +320,7 @@ export async function readRepeatingRuns(
       min(available_at) FILTER (WHERE processed_at IS NULL) AS next_run_at,
       bool_or(processed_at IS NULL AND ${running(sql)}) AS running
     FROM outbox_events
-    WHERE aggregate_type = ${JOB_AGGREGATE} AND event_kind = ANY(${kinds as string[]})
+    WHERE ${jobRows(sql)} AND event_kind = ANY(${kinds as string[]})
     GROUP BY event_kind
   `
   const byKind = new Map(rows.map((row) => [row.kind, row]))
