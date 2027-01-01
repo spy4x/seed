@@ -1,7 +1,7 @@
 import type postgres from "postgres"
 import { decodeBase64 } from "@std/encoding/base64"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
-import { catalogPhotoObjectKey } from "@domain/catalog"
+import { CatalogError, catalogPhotoObjectKey } from "@domain/catalog"
 import { PostgresCatalog } from "@server/catalog/postgres-catalog.ts"
 import { SAMPLE_CATALOG_ITEMS, SEED } from "@server/catalog/sample-catalog.ts"
 import { deleteOrQueue, type ServerFiles } from "@server/files/files.ts"
@@ -11,8 +11,8 @@ import { CATALOG_PHOTOS } from "./catalog-photo-data.ts"
 /**
  * Gives each sample catalog item that has no photo its picture, in its first colour, and queues
  * the picture's processing. An item that is gone, or has a photo already, is left alone. Without a
- * file store nothing is written. A picture the store or the database refuses is forgotten before
- * the error is thrown.
+ * file store nothing is written. A picture the database refuses is forgotten before the error is
+ * thrown; an ambiguous database error leaves the stored picture alone.
  */
 export async function seedCatalogPhotos(
   sql: postgres.Sql,
@@ -29,15 +29,16 @@ export async function seedCatalogPhotos(
     const photoId = uuidV7()
     const key = catalogPhotoObjectKey(photoId, uuidV7())
     const forget = () => deleteOrQueue(files, key, (objectKey) => queueFileDeletion(sql, objectKey))
+    await files.put(key, decodeBase64(webp))
     try {
-      await files.put(key, decodeBase64(webp))
-      // The item went away while its picture was being stored.
-      if (!await catalog.addPhoto(id, photoId, key, SEED)) {
+      // The item went away while its picture was being stored, or another upload won the id.
+      const kept = await catalog.addPhoto(id, photoId, key, SEED)
+      if (!kept?.added) {
         await forget()
         continue
       }
     } catch (error) {
-      await forget()
+      if (error instanceof CatalogError) await forget()
       throw error
     }
     const colourId = item.colours[0]?.id ?? null
