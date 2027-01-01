@@ -336,7 +336,8 @@ updates the demo in the same PR:
 - **One-time purchases** ([billing.md](billing.md#one-time-purchases)) are demo data: the wipe
   empties `billing_purchases` and `billing_refunds`, and the seed gives the first paying group
   three purchases and a group without a subscription one (`apps/worker/demo/purchases.ts`), so the
-  admin app's billing page and the group's own page both have some to list.
+  admin app's billing page and the group's own page both have some to list. They buy the first
+  product without `grantsPlan`; a catalog that sells only plans gets no demo purchase.
 - **The tests**: `tests/integration/demo-*.integration.test.ts` check that the wipe leaves
   every table but the kept ones empty, that the seed's counts match the fake data, what a new
   account's sample groups hold, what the admin's dashboard, billing and newsletter read from
