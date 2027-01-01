@@ -5,12 +5,7 @@ import { UUID_PATTERN } from "@spy4x/platform/universal/uuid"
 import type { FieldError, FieldErrors } from "@spy4x/validation"
 import { isLanguage, type Language, LANGUAGES } from "../identity/preferences.ts"
 
-/**
- * Sharing channels, per-post status and copy results (`docs/blog.md`, "Sharing channels"; SQL in
- * `libs/server/blog/postgres-sharing-repository.ts`).
- *
- * @module
- */
+/** Sharing channels, post share states and copy metrics. See `docs/blog.md`. @module */
 
 // #region Kinds and limits
 
@@ -244,6 +239,8 @@ export interface AdminBlogShareRow {
   posting: boolean
   /** A job that reads this row's numbers now is waiting or running. */
   reading: boolean
+  /** When a delayed automatic copy is scheduled to run; `null` otherwise. */
+  scheduledAt: string | null
   /** The sent Short's address on this channel, when one was uploaded; `null` otherwise. */
   shortUrl: string | null
 }

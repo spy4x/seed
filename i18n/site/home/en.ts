@@ -123,7 +123,7 @@ export default {
   "HomeFeatures.websiteTitle": "Public website",
   "HomeFeatures.websiteLink": "What the website includes",
   "HomeFeatures.websiteText":
-    "This site is the example: a home page, pricing, legal pages, a blog with comments you approve first, and a newsletter, in nine languages.",
+    "This site is the example: a home page, pricing, legal pages, a blog with videos and comments you approve first, and a newsletter, in nine languages.",
   "HomeFeatures.all": "All features, with screenshots and status",
   "HomeServer.text":
     "Docker Compose starts the API, the worker, the web app, Postgres, Valkey and Traefik with automatic certificates. Metrics and logs go to VictoriaMetrics and VictoriaLogs with Grafana on top, and a backup container saves an encrypted copy of the database every day. Nothing bills you per request, so a traffic spike costs you nothing extra.",

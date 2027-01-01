@@ -23,6 +23,7 @@ export * from "./share-jobs.ts"
 export * from "./sharing.ts"
 export * from "./video-changes.ts"
 export * from "./video-edit-list.ts"
+export * from "./video-public.ts"
 export * from "./video-review.ts"
 export * from "./videos.ts"
 
@@ -272,6 +273,7 @@ export interface PublicBlogPost extends PublicBlogPostSummary {
    * translates and that post's other translations. Empty when it has none.
    */
   translations: BlogTranslation[]
+  video: import("./video-public.ts").PublicBlogPostVideo | null
 }
 
 /** A live language version of a post, as its page links it. */
