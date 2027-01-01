@@ -1,7 +1,6 @@
 import { Hono } from "hono"
 import type { Context, MiddlewareHandler } from "hono"
 import {
-  type GroupInvitation,
   GroupInvitationAcceptCommand,
   type GroupInvitationAcceptResult,
   GroupInvitationCreateCommand,
@@ -9,6 +8,8 @@ import {
   GroupInvitationDeclineCommand,
   GroupInvitationRevokeCommand,
   GroupInvitationsQuery,
+  type InvitationListResult,
+  type InvitationPageKey,
   type InvitationPreview,
   InvitationPreviewQuery,
   MyInvitationsQuery,
@@ -22,13 +23,18 @@ import { createSameOriginMutationGuard } from "@spy4x/server/http/same-origin"
 import { actorFromAuth } from "../cqrs/actor.ts"
 import type { APIContext } from "../_types.ts"
 import { GroupFeatureError } from "../features/groups/errors.ts"
+import { listInvitationsPage, parseInvitationLimitParam } from "../features/groups/invitations.ts"
 import { invitationErrorResponse } from "../features/groups/invitation-errors.ts"
 import type { InvitationRateLimits } from "../features/groups/invitation-rate-limits.ts"
 import { readFeatureJson } from "@api/services/json-body.ts"
 
 export interface InvitationsRouteDependencies {
   create(command: GroupInvitationCreateCommand): Promise<GroupInvitationCreateResult>
-  list(query: GroupInvitationsQuery): Promise<{ invitations: GroupInvitation[] }>
+  list(query: GroupInvitationsQuery): Promise<InvitationListResult>
+  cursor: {
+    encode(userId: number, groupId: string, pageKey: InvitationPageKey): Promise<string>
+    decode(cursor: string, userId: number, groupId: string): Promise<InvitationPageKey>
+  }
   revoke(command: GroupInvitationRevokeCommand): Promise<{ revoked: true }>
   preview(query: InvitationPreviewQuery): Promise<{ invitation: InvitationPreview }>
   mine(query: MyInvitationsQuery): Promise<{ invitations: InvitationPreview[] }>
@@ -43,7 +49,7 @@ export interface InvitationsRouteDependencies {
  * A group's invitations, mounted at `/api/groups/:groupId/invitations`. Who may list, create or
  * revoke is decided by the handlers.
  *
- * - `GET /` lists the pending ones, newest first.
+ * - `GET /` lists the pending ones, newest first: `?limit=1..100&cursor=…`.
  * - `POST /` creates `{ role, expiresInDays?, maxUses?, email?, sendEmail?, acceptSeatPrice? }`:
  *   201 with the invitation and its token, shown this once. No `Idempotency-Key`: the answer
  *   carries the token, which must never be stored. A group billed per member needs
@@ -59,8 +65,11 @@ export function createGroupInvitationsRoute(
     .use(requireAuthentication)
     .get("/", async (c) =>
       c.json(
-        await dependencies.list(
-          new GroupInvitationsQuery({ actor: actorOf(c), groupId: groupIdOf(c) }),
+        await listInvitationsPage(
+          dependencies,
+          actorOf(c),
+          groupIdOf(c),
+          { limit: parseInvitationLimitParam(c.req.query("limit")), cursor: c.req.query("cursor") },
         ),
       ))
     .post("/", requireSameOrigin, dependencies.rateLimits.createByUser, async (c) => {

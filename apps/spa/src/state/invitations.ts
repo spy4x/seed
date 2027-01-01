@@ -137,6 +137,9 @@ export function createInvitationsStore(
   // The group's side.
   const groupId = signal<string | null>(null)
   const invitations = signal<readonly InvitationRow[] | null>(null)
+  const nextCursor = signal<string | null>(null)
+  const loadingMore = signal(false)
+  const loadMoreError = signal<Message | null>(null)
   const loadError = signal<Message | null>(null)
   const draft = signal<InvitationDraft>(EMPTY_INVITATION_DRAFT)
   /** The creator ticked the per-member price confirmation of a group billed per member. */
@@ -155,20 +158,58 @@ export function createInvitationsStore(
     const id = groupId.value
     if (id === null) return
     const read = ++reads
-    const result = await readList<{ invitations: InvitationRow[] }>(
+    loadingMore.value = false
+    const result = await readList<{ invitations: InvitationRow[]; nextCursor?: string | null }>(
       READ_KEYS.groupInvitations(id),
       groupPath(id),
       (copy) => {
         if (read !== reads || groupId.value !== id) return false
         if (copy && invitations.value !== null) return false
         invitations.value = copy ? copy.invitations : null
+        nextCursor.value = copy ? (copy.nextCursor ?? null) : null
       },
     )
     if (read !== reads || groupId.value !== id) return
     if (result.ok) {
       invitations.value = result.data.invitations
+      nextCursor.value = result.data.nextCursor ?? null
       loadError.value = null
+      loadMoreError.value = null
     } else loadError.value = result.failure.message
+  }
+
+  /** Reads the next page of the open group's pending invitations and appends unseen rows. */
+  async function loadMore(): Promise<void> {
+    const id = groupId.value
+    const cursor = nextCursor.value
+    if (id === null || cursor === null || loadingMore.value) return
+    const read = ++reads
+    loadingMore.value = true
+    loadMoreError.value = null
+    const query = `?${new URLSearchParams({ cursor })}`
+    const result = await call<{ invitations: InvitationRow[]; nextCursor?: string | null }>(
+      "GET",
+      groupPath(id, query),
+    )
+    if (read !== reads || groupId.value !== id) return
+    loadingMore.value = false
+    if (result.ok) {
+      const current = invitations.value ?? []
+      const known = new Set(current.map((row) => row.id))
+      invitations.value = [
+        ...current,
+        ...result.data.invitations.filter((row) => !known.has(row.id)),
+      ]
+      nextCursor.value = result.data.nextCursor ?? null
+      loadMoreError.value = null
+    } else {
+      const msg = result.failure.message
+      loadMoreError.value = result.failure.code === null &&
+          typeof msg === "object" && msg !== null &&
+          "key" in msg && msg.key === `GroupInvitations.somethingWrong`
+        ? { key: `GroupInvitations.loadMoreFailed` }
+        : msg
+    }
   }
 
   /** Shows the invitations of `id`. */
@@ -228,10 +269,13 @@ export function createInvitationsStore(
     })
     const result = await call("DELETE", groupPath(id, `/${encodeURIComponent(invitationId)}`))
     if (groupId.value !== id) return false
+    let shouldReplenish = false
     batch(() => {
       revokingIds.value = new Set([...revokingIds.value].filter((one) => one !== invitationId))
       if (result.ok) {
         invitations.value = invitations.value?.filter((row) => row.id !== invitationId) ?? null
+        shouldReplenish = invitations.value !== null && invitations.value.length === 0 &&
+          nextCursor.value !== null
       } else {
         revokeErrors.value = new Map([...revokeErrors.value, [
           invitationId,
@@ -239,6 +283,7 @@ export function createInvitationsStore(
         ]])
       }
     })
+    if (shouldReplenish) await loadMore()
     return result.ok
   }
 
@@ -246,6 +291,9 @@ export function createInvitationsStore(
     reads++
     groupId.value = null
     invitations.value = null
+    nextCursor.value = null
+    loadingMore.value = false
+    loadMoreError.value = null
     loadError.value = null
     draft.value = EMPTY_INVITATION_DRAFT
     acceptSeatPrice.value = false
@@ -360,6 +408,9 @@ export function createInvitationsStore(
   return {
     groupId,
     invitations,
+    nextCursor,
+    loadingMore,
+    loadMoreError,
     loadError,
     draft,
     acceptSeatPrice,
@@ -370,6 +421,7 @@ export function createInvitationsStore(
     revokeErrors,
     open,
     refresh,
+    loadMore,
     create,
     revoke,
     closeGroup,
