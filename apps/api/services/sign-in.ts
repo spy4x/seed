@@ -329,7 +329,14 @@ export function createSignIn(options: SignInOptions): SignIn {
     // password leaves one. Rare, and left as it is.
     const right = await verify()
     if (right === false) await passwordChecks.fail(userId)
-    else await passwordChecks.refund(userId)
+    else {
+      // The verified action may already have committed. A missed refund leaves one slot used.
+      try {
+        await passwordChecks.refund(userId)
+      } catch {
+        logger.warn(`Could not refund a password check`)
+      }
+    }
     return right
   }
 
