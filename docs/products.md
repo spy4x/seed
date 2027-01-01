@@ -268,7 +268,7 @@ changes.
 On a conflict, keep the product's version of a file it changed on purpose: its aggregates, screens,
 brand and website copy. Keep Seed's version of anything else.
 
-If the nightly sync reports conflicts when Seed moves app or admin messages into feature folders, apply
+If sync reports conflicts when Seed moves app or admin messages into feature folders, apply
 the patch above on a clean branch. An unedited catalog needs no extra step. If the product changed
 the old flat files, keep Seed's task and scripts. Before editing the conflict markers, restore the
 product's committed catalogs, including locks, and split them together. For the admin panel,
