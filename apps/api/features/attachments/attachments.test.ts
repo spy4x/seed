@@ -1,7 +1,7 @@
 /// <reference lib="deno.ns" />
 import { expect } from "@std/expect"
 import { type AttachmentRules, type Entitlements, PlanError } from "@domain/billing"
-import { GroupRole } from "@domain/groups"
+import { GroupBusyError, GroupRole } from "@domain/groups"
 import {
   type Attachment,
   ATTACHMENT_UPLOAD_BUDGET,
@@ -407,6 +407,7 @@ Deno.test("a save that fails with no known refusal leaves the file for the clean
 Deno.test("a save refused by the attachment rules or the kind's own error deletes the file at once", async () => {
   for (
     const refusal of [
+      new GroupBusyError(),
       new AttachmentError(`RECORD_FULL`, `full`, 1),
       new NoteError(`NOTE_NOT_FOUND`, `Note not found`),
     ]

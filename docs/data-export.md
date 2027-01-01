@@ -69,6 +69,8 @@ It holds only what is about the person or made by them, never another person's d
 - their own [personal plan](billing.md#personal-plans), without its Stripe ids;
 - the plans an operator gave those groups free: the plan, when it was given, when it ends and when
   it ended, never the operator, the reason or the note;
+- the one-time purchases of groups they own, including when a payment was refunded, never the
+  Stripe or provider ids;
 - their newsletter subscriptions, without the unsubscribe key;
 - the imports they started in groups they still belong to, including the file's name and size,
   column mapping, options, per-row choices, rows marked to keep, how many rows were skipped and
@@ -76,7 +78,8 @@ It holds only what is about the person or made by them, never another person's d
 - the feedback they sent from the app: the message, rating, consent to quote with the name and
   picture id agreed to be shown, page and when an operator marked it done, and every reply written
   to them, sent yet or not, with its times, never which operator;
-- their blog posts and their earlier exports.
+- their blog posts, their blog comments (in every status, without the moderator) and their
+  earlier exports.
 
 Notes in a group they left stay out, because they can no longer read them in the app either.
 Attached files stay in the file store and open from their record.
@@ -96,8 +99,13 @@ A new table that holds a person's data adds a section to the export.
    rows.
 3. Filter the query by the person. Leave out any column that names another person or holds a
    secret.
-4. Add the new table's rows to `tests/integration/data-export.integration.test.ts`. That test checks
-   that other people's rows and the known secrets stay out.
+4. Add the new table's rows to `tests/integration/data-export.integration.test.ts` (or a sibling
+   `data-export-*.integration.test.ts` file). That test checks that other people's rows and the
+   known secrets stay out.
+5. `tests/data-export-tables.test.ts` (run by `deno task guards`) fails when a table in
+   `libs/server/db/schema.sql` referencing `users` or `auth_users` is neither read in
+   `libs/server/jobs/data-export-sections.ts` nor listed in `EXCLUDED_FROM_DATA_EXPORT` with a
+   reason.
 
 ## Safety
 
