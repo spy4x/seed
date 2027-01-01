@@ -188,6 +188,10 @@ function SystemBody(
   const reachable = (ms: number, ok: boolean) =>
     ok ? t.t(`AdminSystem.reachableIn`, { ms }) : t.t(`AdminSystem.noAnswer`)
   const unknown = t.t(`AdminSystem.unknown`)
+  /** A queue count, or "unknown" when the queue could not be read. */
+  const count = (value: number | null) => (
+    <NumericValue value={value === null ? unknown : format.number(value)} />
+  )
   return (
     <>
       <div data-e2e="admin-system-summary" data-health={HEALTH[snapshot.health]?.name}>
@@ -254,7 +258,7 @@ function SystemBody(
           hint={t.t(`AdminSystem.queueHint`, { count: ADMIN_QUEUE_LATE_WARNING_MINUTES })}
           footer={
             <Link
-              href={queue.failed > 0 ? ADMIN_JOB_PATHS.failed : ADMIN_JOB_PATHS.list}
+              href={queue.failed ? ADMIN_JOB_PATHS.failed : ADMIN_JOB_PATHS.list}
               navigate={navigate}
               class="pc-link mb-4 inline-flex min-h-11 scroll-mb-6 items-center self-start text-sm font-medium sm:min-h-9 md:mb-0"
               data-e2e="admin-system-open-jobs"
@@ -265,7 +269,7 @@ function SystemBody(
           facts={[
             {
               label: t.t(`AdminSystem.dueNow`),
-              value: <NumericValue value={format.number(queue.due)} />,
+              value: count(queue.due),
               hint: queue.oldestDueAt
                 ? (
                   <span class="block sm:text-end">
@@ -279,19 +283,19 @@ function SystemBody(
             },
             {
               label: t.t(`AdminSystem.running`),
-              value: <NumericValue value={format.number(queue.running)} />,
+              value: count(queue.running),
             },
             {
               label: t.t(`AdminSystem.retrying`),
-              value: <NumericValue value={format.number(queue.retrying)} />,
+              value: count(queue.retrying),
             },
             {
               label: t.t(`AdminSystem.scheduled`),
-              value: <NumericValue value={format.number(queue.scheduled)} />,
+              value: count(queue.scheduled),
             },
             {
               label: t.t(`AdminSystem.failedDays`, { count: ADMIN_FAILED_JOBS_DAYS }),
-              value: <NumericValue value={format.number(queue.failed)} />,
+              value: count(queue.failed),
             },
           ]}
         />

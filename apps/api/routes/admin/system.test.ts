@@ -30,6 +30,7 @@ interface Options {
   signedOut?: boolean
   /** A database read that never answers. */
   hang?: keyof AdminSystemStore
+  queueThrows?: boolean
   databaseConnected?: boolean
   cache?: () => Promise<boolean>
   /** `null`: files are off (`FILES=false`). */
@@ -94,6 +95,7 @@ function buildApp(options: Options = {}) {
     // Never settles, like a database that took the query and stopped answering.
     system[options.hang] = () => new Promise<never>(() => {})
   }
+  if (options.queueThrows) system.queue = () => Promise.reject(new Error("statement timeout"))
   const app = mountRoute(
     "/admin",
     createAdminRoute({
@@ -318,6 +320,34 @@ describe("system routes", () => {
     expect(body.database).toMatchObject({ health: AdminHealth.ERROR, reachable: false })
     expect(body.backup.health).toBe(AdminHealth.ERROR)
     expect(calls).toEqual([])
+  })
+
+  const unread: [string, Options, AdminHealth][] = [
+    ["never answers", { hang: "queue" }, AdminHealth.WARNING],
+    ["throws", { queueThrows: true }, AdminHealth.WARNING],
+    ["is not asked, with the database down", { databaseConnected: false }, AdminHealth.ERROR],
+  ]
+  for (const [name, options, overall] of unread) {
+    it(`shows every queue count as unknown when the queue read ${name}`, async () => {
+      const body = await snapshot(options)
+
+      expect(body.queue).toEqual({
+        health: AdminHealth.WARNING,
+        due: null,
+        oldestDueAt: null,
+        scheduled: null,
+        running: null,
+        retrying: null,
+        failed: null,
+      })
+      expect(body.health).toBe(overall)
+    })
+  }
+
+  it("shows a queue that was read with nothing in it as zero and OK", async () => {
+    const body = await snapshot()
+
+    expect(body.queue).toMatchObject({ health: AdminHealth.OK, due: 0, failed: 0 })
   })
 
   it("shows the cache as an error when it does not answer in time", async () => {

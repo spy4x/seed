@@ -324,6 +324,32 @@ describe("system screen", () => {
     expect(find("[data-e2e=admin-system-open-jobs]").getAttribute("href")).toBe("/jobs")
   })
 
+  it("shows queue counts that were not read as unknown, and links to all jobs", async () => {
+    const unread = {
+      ...snapshot,
+      queue: {
+        health: AdminHealth.WARNING,
+        due: null,
+        oldestDueAt: null,
+        scheduled: null,
+        running: null,
+        retrying: null,
+        failed: null,
+      },
+    }
+    await mount(<AdminSystemScreen {...props([], { snapshot: unread })} />)
+
+    const values = [
+      ...document.querySelectorAll(
+        "[data-e2e=admin-system-queue] dl > div > dd:first-of-type > span",
+      ),
+    ]
+    expect(values.map((el) => el.textContent)).toEqual(Array(5).fill("Unknown"))
+    for (const el of values) expect(el.getAttribute("class")).toContain("sm:text-end")
+    expect(state("admin-system-queue")).toBe("warning")
+    expect(find("[data-e2e=admin-system-open-jobs]").getAttribute("href")).toBe("/jobs")
+  })
+
   it("lists no job cards: the jobs are the Jobs module's", async () => {
     await mount(<AdminSystemScreen {...props([])} />)
 

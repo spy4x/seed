@@ -62,21 +62,24 @@ export interface AdminSystemCache {
 /** The file store (S3, docs/files.md): whether the API reaches it. The same facts as the cache. */
 export type AdminSystemFileStore = AdminSystemCache
 
-/** The job and outbox queue as one table holds it (`outbox_events`). */
+/**
+ * The job and outbox queue as one table holds it (`outbox_events`). When it cannot be read, every
+ * count is `null`: unknown, which is not zero.
+ */
 export interface AdminSystemQueue {
   health: AdminHealth
   /** Jobs and events due now and not claimed by a worker yet. */
-  due: number
-  /** The oldest due row's due time, or `null` with none due. ISO 8601. */
+  due: number | null
+  /** The oldest due row's due time, or `null` with none due or no reading. ISO 8601. */
   oldestDueAt: string | null
   /** Rows due later: a scheduled job, or a retry waiting for its back-off. */
-  scheduled: number
+  scheduled: number | null
   /** Rows a worker claimed and has not finished. */
-  running: number
+  running: number | null
   /** Rows that failed at least once and wait for another attempt. */
-  retrying: number
+  retrying: number | null
   /** Jobs and events given up in the last {@link ADMIN_FAILED_JOBS_DAYS} days. */
-  failed: number
+  failed: number | null
 }
 
 /** The latest backup the backup service recorded. */
