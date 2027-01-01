@@ -38,7 +38,7 @@ import {
   TAG_PATHS,
 } from "../shell/progressive.tsx"
 import { SHORTCUT_GROUPS, type ShortcutRow } from "../shell/shortcuts.tsx"
-import { SellingContext } from "../billing/selling.ts"
+import { SellingContext } from "../billing/+lib.ts"
 
 const window = new Window({ url: "http://app.localhost/" })
 const own = {

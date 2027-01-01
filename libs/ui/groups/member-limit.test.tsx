@@ -9,7 +9,7 @@ import { I18nContext } from "@spy4x/preact-ui/i18n"
 import appEn from "@i18n/app/en.ts"
 import appRu from "@i18n/app/ru.ts"
 import { GroupRole } from "@domain/groups"
-import { SellingContext } from "../billing/selling.ts"
+import { SellingContext } from "../billing/+lib.ts"
 import { GROUP_PATHS } from "../shell/progressive.tsx"
 import {
   EMPTY_GROUP_DRAFT,

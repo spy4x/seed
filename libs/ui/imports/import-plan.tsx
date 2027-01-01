@@ -9,7 +9,7 @@ import { useLayoutEffect, useMemo, useRef } from "preact/hooks"
 import { useFormat } from "@spy4x/preact-ui/format"
 import type { PlanRefusal } from "@domain/billing"
 import type { ImportSummary } from "@domain/imports"
-import { PlanRefusalNotice } from "../billing/plan-refusal.tsx"
+import { PlanRefusalNotice } from "../billing/+lib.ts"
 import { useAppText } from "../shell/i18n.ts"
 import type { Navigate } from "../shell/progressive.tsx"
 
