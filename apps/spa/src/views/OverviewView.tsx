@@ -45,7 +45,7 @@ const SAVE_FAILED = `OverviewView.saveFailed`
 /** The Undo message on screen, by its toast id. Kept here because the view is redrawn per group. */
 let undoToast: string | null = null
 
-/** How many hides and resets were started, so that only the newest one shows its Undo message. */
+/** Only the newest layout edit can offer Undo, even when a save takes time. */
 let changes = 0
 
 function clearUndo(): void {
@@ -90,9 +90,8 @@ export function OverviewView(
   // groups had a zone falls back to the person's own until the server's answer arrives.
   const timeZone = membership ? groupTimeZone(membership, format.timeZone) : format.timeZone
   const [customising, setCustomising] = useState(false)
+  const [restored, setRestored] = useState<{ id: string } | null>(null)
   const [layoutError, setLayoutError] = useState<string | null>(null)
-  /** The sentence of the last failed layout save, for its toast. */
-  const saveFailure = useRef("")
   const t = useAppText()
   // One clock per range read: a render a minute later must not move "Last 30 days" under the page.
   const now = useMemo(() => new Date(), [search, timeZone])
@@ -164,14 +163,15 @@ export function OverviewView(
     return () => overviewPageActions.value = null
   }, [hasWidgets])
 
-  /** Saves `next` as the layout; a failure stays under the Customise list until the next save. */
-  async function saveLayout(next: LayoutEntry[]): Promise<boolean> {
+  /** Report failures where the edit started, inline in Customise or in a toast on the page. */
+  async function saveLayout(next: LayoutEntry[], inline = false): Promise<boolean> {
     const outcome = await preferencesState.save({ overview: next })
     if (outcome.ok) setLayoutError(null)
     else {
       const refused = outcome.reason === "failed" ? viewOnlyRefusal(outcome.error) : null
-      saveFailure.current = t.t(refused?.key ?? SAVE_FAILED)
-      setLayoutError(saveFailure.current)
+      const body = t.t(refused?.key ?? SAVE_FAILED)
+      if (inline) setLayoutError(body)
+      else toasts.error({ body, dataE2E: "overview-save-failed" })
     }
     return outcome.ok
   }
@@ -180,12 +180,8 @@ export function OverviewView(
   const currentLayout = () =>
     mergeLayout(preferencesState.value.peek().overview, available.map((widget) => widget.id))
 
-  function saveFailed(): void {
-    toasts.error({ body: saveFailure.current, dataE2E: "overview-save-failed" })
-  }
-
   /** Shows the one Undo message in place of the last; `undone` gives the layout Undo saves. */
-  function offerUndo(body: string, undone: () => LayoutEntry[]): void {
+  function offerUndo(body: string, undone: () => LayoutEntry[], focusId?: string): void {
     clearUndo()
     undoToast = toasts.info({
       body,
@@ -195,7 +191,7 @@ export function OverviewView(
         label: t.t(`OverviewView.undo`),
         dataE2E: "overview-undo",
         onAction: async () => {
-          if (!await saveLayout(undone())) saveFailed()
+          if (await saveLayout(undone()) && focusId) setRestored({ id: focusId })
         },
       },
     })
@@ -206,11 +202,12 @@ export function OverviewView(
     const latest = ++changes
     const widget = available.find((candidate) => candidate.id === id)
     const title = widget ? t.t(widget.titleKey) : t.t(`OverviewView.widget`)
-    if (!await saveLayout(setLayoutHidden(currentLayout(), id, true))) return saveFailed()
+    if (!await saveLayout(setLayoutHidden(currentLayout(), id, true))) return
     if (latest !== changes) return
     offerUndo(
       t.t(`OverviewView.hidden`, { widget: title }),
       () => setLayoutHidden(currentLayout(), id, false),
+      shown.length === 1 ? id : undefined,
     )
   }
 
@@ -218,7 +215,7 @@ export function OverviewView(
     clearUndo()
     const latest = ++changes
     const before = currentLayout()
-    if (!await saveLayout([])) return
+    if (!await saveLayout([], customising)) return
     if (latest === changes) offerUndo(t.t(`OverviewView.restored`), () => before)
   }
 
@@ -253,6 +250,7 @@ export function OverviewView(
       views={OVERVIEW_VIEWS}
       onRetry={overviewStore.retry}
       onHide={(id) => void hide(id)}
+      restored={restored}
       layout={layout.flatMap((entry) => {
         const widget = available.find((candidate) => candidate.id === entry.id)
         return widget ? [{ ...entry, titleKey: widget.titleKey }] : []
@@ -261,7 +259,11 @@ export function OverviewView(
       customising={customising}
       onCustomise={() => setCustomising(true)}
       onCloseCustomise={() => setCustomising(false)}
-      onLayoutChange={(next) => void saveLayout(next)}
+      onLayoutChange={(next) => {
+        clearUndo()
+        changes++
+        void saveLayout(next, true)
+      }}
       onResetLayout={() => void reset()}
       layoutError={layoutError}
       onCopyLink={() =>
