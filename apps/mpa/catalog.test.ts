@@ -642,9 +642,19 @@ describe("a catalog photo", () => {
     })
 
     expect((await quietly(() => get(`/catalog/photos/${COVER_ID}/960.webp`))).status).toBe(502)
+    expect((await get(`/catalog/photos/${COVER_ID}/widest.webp`)).status).toBe(404)
     expect((await get(`/catalog/photos/${COVER_ID}/..%2F..%2Fsecret`)).status).toBe(404)
     expect((await get(`/catalog/photos/not-an-id/960.webp`)).status).toBe(404)
     expect(asked).toEqual([`/api/catalog/photos/${COVER_ID}/960.webp`])
+  })
+
+  it("passes through 429 when the API rate-limits the photo request", async () => {
+    const { get } = catalogSite({
+      [`/api/catalog/photos/${COVER_ID}/960.webp`]: () =>
+        new Response(`rate limited`, { status: 429, headers: { "content-type": `text/plain` } }),
+    })
+
+    expect((await quietly(() => get(`/catalog/photos/${COVER_ID}/960.webp`))).status).toBe(429)
   })
 })
 
