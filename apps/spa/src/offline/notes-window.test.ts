@@ -6,6 +6,37 @@ import { offlineNotes } from "./notes-collection.ts"
 import { groupId, layerWith, network, note } from "./offline-notes-fixture.ts"
 
 describe("notes past a windowed device copy", () => {
+  for (const retry of [false, true]) {
+    it(`keeps a deletion made during a pending ${retry ? "retry" : "page"}`, async () => {
+      const { online, net, state } = network([[note("a")], [note("b")]])
+      net.server.notes = [note("a")]
+      const layer = { ...layerWith({ socket: false }, net), window: 1 }
+      const store = createNotesStore(offlineNotes(online, () => layer))
+      await store.open(groupId, null)
+      if (retry) {
+        state.up = false
+        await store.loadMore()
+        state.up = true
+      }
+      const requested = Promise.withResolvers<void>()
+      const late = Promise.withResolvers<NotePage>()
+      const fetch = online.fetchPage
+      online.fetchPage = (id, cursor) => {
+        if (!cursor) return fetch(id, cursor)
+        requested.resolve()
+        return late.promise
+      }
+      const pending = store.loadMore()
+      await requested.promise
+      expect(await store.remove(store.notes.value[0])).toBe(true)
+      late.resolve({ notes: [note("b")], nextCursor: null })
+      await pending
+      expect(store.notes.value.some((n) => n.id === "a")).toBe(false)
+      if (retry) await store.loadMore()
+      expect(store.notes.value.map((n) => n.id)).toEqual(["b"])
+    })
+  }
+
   it("retries a failed page once per click and restores every intervening page", async () => {
     const { online, net, state } = network([[note("b")], [note("c")], [note("d")], [note("e")]])
     net.server.notes = [note("a")]

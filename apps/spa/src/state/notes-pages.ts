@@ -101,10 +101,13 @@ export function notePages(
     try {
       // A fallback discarded every server-only row. Replay up to the failed page with fresh
       // cursors, publishing once so the scroll observer cannot start another read midway.
-      const rows = new Map((retry ? [] : notes.value).map((note) => [note.id, note]))
+      const before = notes.value
+      const rows = new Map<string, NoteItem>()
       for (let index = retry ? 0 : loadedPages; index <= loadedPages; index++) {
         const page = await dependencies.fetchPage(id, cursor)
         if (mine !== generation) return
+        // An earlier replayed page may predate a queued write. Leave the retry available.
+        if (retry && notes.value !== before) return
         if (page.windowState === "saved") {
           notes.value = page.notes
           accept(page, cursor)
@@ -112,7 +115,13 @@ export function notePages(
         }
         for (const note of page.notes) if (!rows.has(note.id)) rows.set(note.id, note)
         if (index === loadedPages || !page.nextCursor || page.nextCursor === cursor) {
-          notes.value = [...rows.values()]
+          if (retry) notes.value = [...rows.values()]
+          else {
+            // Keep writes made during the request, including deletes on overlapping pages.
+            for (const note of before) rows.delete(note.id)
+            for (const note of notes.value) rows.delete(note.id)
+            notes.value = [...notes.value, ...rows.values()]
+          }
           loadedPages = index + 1
           accept(page, cursor)
           return
