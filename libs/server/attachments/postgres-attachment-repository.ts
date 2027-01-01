@@ -226,7 +226,7 @@ export class PostgresAttachmentRepository implements AttachmentRepository {
       const [uploadRow] = await tx<{ cancelledAt: Date | null }[]>`
         SELECT cancelled_at FROM file_uploads WHERE id = ${upload.id} FOR UPDATE
       `
-      if (uploadRow?.cancelledAt) {
+      if (!uploadRow || uploadRow.cancelledAt) {
         throw new AttachmentError("UPLOAD_NOT_FOUND", "Upload not found")
       }
       const record = (

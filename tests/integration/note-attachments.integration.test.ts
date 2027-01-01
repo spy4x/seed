@@ -74,8 +74,18 @@ async function setUp(sql: postgres.Sql) {
       size,
     }
   }
-  const add = (pending: PendingAttachmentUpload, caps = NO_CAPS, actor = pending.userId) =>
-    attachments.add(members.groupId, pending, `attachments/${pending.id}`, caps, actor)
+  const add = async (pending: PendingAttachmentUpload, caps = NO_CAPS, actor = pending.userId) => {
+    await sql`
+      INSERT INTO file_uploads (
+        id, record_kind, record_id, user_id, staging_key, name, content_type, size_bytes,
+        settled_at
+      ) VALUES (
+        ${pending.id}, 'note', ${pending.recordId}, ${pending.userId}, ${pending.stagingKey},
+        ${pending.name}, ${pending.contentType}, ${pending.size}, now()
+      )
+    `
+    return await attachments.add(members.groupId, pending, `attachments/${pending.id}`, caps, actor)
+  }
   return { ...members, notes, attachments, note, upload, add }
 }
 
@@ -227,6 +237,34 @@ Deno.test("note attachments against Postgres", async (t) => {
       await notes.delete({ groupId, id: note.id, expectedVersion: 1 }, owner)
       await expect(add(upload(editor))).rejects.toBeInstanceOf(NoteError)
     })
+
+    await t.step(
+      "adding without a file_uploads row or with a cancelled one is refused",
+      async () => {
+        const { attachments, groupId, upload, editor, note } = await setUp(sql)
+        const missing = upload(editor)
+        await expect(
+          attachments.add(groupId, missing, `attachments/${missing.id}`, NO_CAPS, editor),
+        ).rejects.toMatchObject({ code: "UPLOAD_NOT_FOUND" })
+        expect(await attachments.list(groupId, note.id)).toEqual([])
+
+        const cancelled = upload(editor)
+        await sql`
+        INSERT INTO file_uploads (
+          id, record_kind, record_id, user_id, staging_key, name, content_type, size_bytes,
+          cancelled_at, settled_at
+        ) VALUES (
+          ${cancelled.id}, 'note', ${cancelled.recordId}, ${cancelled.userId},
+          ${cancelled.stagingKey}, ${cancelled.name}, ${cancelled.contentType}, ${cancelled.size},
+          now(), now()
+        )
+      `
+        await expect(
+          attachments.add(groupId, cancelled, `attachments/${cancelled.id}`, NO_CAPS, editor),
+        ).rejects.toMatchObject({ code: "UPLOAD_NOT_FOUND" })
+        expect(await attachments.list(groupId, note.id)).toEqual([])
+      },
+    )
 
     await t.step("each cap refuses the file that would pass it, and adds nothing", async () => {
       const { add, upload, editor, attachments, groupId } = await setUp(sql)
@@ -607,10 +645,21 @@ Deno.test("note attachments against Postgres", async (t) => {
           null,
         )).note
         await source.add(source.upload(editor, 150))
+        const targetPending = source.upload(editor, 100, targetNote.id)
+        await sql`
+          INSERT INTO file_uploads (
+            id, record_kind, record_id, user_id, staging_key, name, content_type, size_bytes,
+            settled_at
+          ) VALUES (
+            ${targetPending.id}, 'note', ${targetPending.recordId}, ${targetPending.userId},
+            ${targetPending.stagingKey}, ${targetPending.name}, ${targetPending.contentType},
+            ${targetPending.size}, now()
+          )
+        `
         await attachments.add(
           toGroupId,
-          source.upload(editor, 100, targetNote.id),
-          `attachments/${uuidV7()}`,
+          targetPending,
+          `attachments/${targetPending.id}`,
           NO_CAPS,
           editor,
         )
@@ -713,6 +762,17 @@ Deno.test("note attachments against Postgres", async (t) => {
         )).note
         await source.add(source.upload(editor, 100))
 
+        const targetPending = source.upload(admin, 100, targetNote.id)
+        await sql`
+          INSERT INTO file_uploads (
+            id, record_kind, record_id, user_id, staging_key, name, content_type, size_bytes,
+            settled_at
+          ) VALUES (
+            ${targetPending.id}, 'note', ${targetPending.recordId}, ${targetPending.userId},
+            ${targetPending.stagingKey}, ${targetPending.name}, ${targetPending.contentType},
+            ${targetPending.size}, now()
+          )
+        `
         const results = await Promise.allSettled([
           notes.move(
             { fromGroupId: source.groupId, toGroupId, noteIds: [source.note.id] },
@@ -722,8 +782,8 @@ Deno.test("note attachments against Postgres", async (t) => {
           ),
           attachments.add(
             toGroupId,
-            source.upload(admin, 100, targetNote.id),
-            `attachments/${uuidV7()}`,
+            targetPending,
+            `attachments/${targetPending.id}`,
             { ...NO_CAPS, maxFiles: 1 },
             admin,
           ),
