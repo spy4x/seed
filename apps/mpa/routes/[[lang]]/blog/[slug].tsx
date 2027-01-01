@@ -193,7 +193,6 @@ function postJsonLd(t: Translator<string>, origin: string, post: PublicBlogPost)
       ? absolute(origin, cover.src)
       : `${origin}${asset(`/og/home.png`)}`
     nodes.push({
-      "@context": `https://schema.org`,
       "@type": `VideoObject`,
       "@id": `${url}#video`,
       name: post.video.title,
@@ -446,7 +445,7 @@ function PostVideo(
             role="region"
             tabindex={0}
             aria-labelledby="video-transcript-label"
-            class="max-h-96 space-y-3 overflow-y-auto border-t border-subtle px-4 py-4 text-sm leading-6 text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
+            class="max-h-96 space-y-3 overflow-y-auto rounded-b-card border-t border-subtle px-4 py-4 text-sm leading-6 text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
           >
             {video.transcript.split(/\n{2,}/).map((paragraph, index) => (
               <p key={index} dir="auto" class="break-words [overflow-wrap:anywhere]">

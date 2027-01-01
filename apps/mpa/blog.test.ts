@@ -468,6 +468,7 @@ describe("a blog post", () => {
       `.blog-cover`,
       `.blog-covers img`,
       `[data-e2e="blog-post-video"] img[src$=".svg"]`,
+      `[data-e2e="blog-post-video"] img[src*=".svg?"]`,
       `[data-e2e="blog-post-body"] > .pc-prose img[src$=".svg"]`,
     ])
     expect(body).toMatch(/<img [^>]*src="\/shots\/drawing\.svg"/)

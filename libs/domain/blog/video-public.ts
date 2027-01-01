@@ -89,7 +89,7 @@ export function parseWebVttTranscript(
     }
 
     for (let i = timingIndex + 1; i < rawLines.length; i++) {
-      const cleaned = decodeHtmlEntities(rawLines[i].replace(/<[^>]+>/g, ``))
+      const cleaned = decodeHtmlEntities(rawLines[i].replace(/<[^<>]+>/g, ``))
         .replace(/\s+/g, ` `)
         .trim()
       if (cleaned === `` || cleaned === lastLine) continue

@@ -7,6 +7,7 @@ import {
   type PublicBlogFeedItem,
   type PublicBlogPost,
   type PublicBlogPostSummary,
+  YOUTUBE_VIDEO_ID_PATTERN,
 } from "@domain/blog"
 import { type Language, LANGUAGES } from "@domain/identity"
 import type { Api } from "./api.ts"
@@ -91,7 +92,7 @@ const segments = type({ kind: `'html'`, html: `string` }).or({
 }).array()
 
 const publicVideo = type({
-  youtubeId: `string`,
+  youtubeId: type.string.matching(YOUTUBE_VIDEO_ID_PATTERN),
   title: `string`,
   description: `string`,
   uploadDate: `string`,

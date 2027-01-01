@@ -116,6 +116,18 @@ describe(`parseWebVttTranscript`, () => {
     expect(result.transcript!.length).toBeLessThanOrEqual(100_000)
     expect(result.durationSeconds).toBe(20)
   })
+
+  it(`strips closed tags without swallowing unclosed angle brackets or backtracking`, () => {
+    const start = performance.now()
+    const unclosed = `<`.repeat(40_000)
+    const result = parseWebVttTranscript(
+      `WEBVTT\n\n00:00:00.000 --> 00:00:05.000\n${unclosed}\n\n00:00:05.000 --> 00:00:08.000\na < b <b>hi</b>`,
+    )
+    const elapsedMs = performance.now() - start
+    expect(elapsedMs).toBeLessThan(100)
+    expect(result.transcript).toBe(`${unclosed} a < b hi`)
+    expect(result.durationSeconds).toBe(8)
+  })
 })
 
 describe(`cutDurationSeconds`, () => {
