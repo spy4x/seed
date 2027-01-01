@@ -13,6 +13,7 @@
     "jsr:@spy4x/billing@1.182.0": "1.182.0",
     "jsr:@spy4x/email@1.182.0": "1.182.0",
     "jsr:@spy4x/email@^1.182.0": "1.182.0",
+    "jsr:@spy4x/email@^1.183.0": "1.183.0",
     "jsr:@spy4x/integrations@1.182.0": "1.182.0",
     "jsr:@spy4x/integrations@^1.182.0": "1.182.0",
     "jsr:@spy4x/net@1.182.0": "1.182.0",
@@ -42,8 +43,8 @@
     "jsr:@spy4x/server@1.182.0": "1.182.0",
     "jsr:@spy4x/server@^1.169.0": "1.182.0",
     "jsr:@spy4x/time@1.182.0": "1.182.0",
-    "jsr:@spy4x/time@^1.153.1": "1.182.0",
-    "jsr:@spy4x/time@^1.182.0": "1.182.0",
+    "jsr:@spy4x/time@^1.153.1": "1.183.0",
+    "jsr:@spy4x/time@^1.182.0": "1.183.0",
     "jsr:@spy4x/time@^1.183.0": "1.183.0",
     "jsr:@spy4x/validation@1.182.0": "1.182.0",
     "jsr:@spy4x/validation@^1.126.0": "1.183.0",
@@ -224,6 +225,12 @@
         "npm:nodemailer"
       ]
     },
+    "@spy4x/email@1.183.0": {
+      "integrity": "d9b2b6d2cb422595925826a1fe0ef65cfb7b4d2ed67f3b6a84b34b339138b82a",
+      "dependencies": [
+        "jsr:@spy4x/time@^1.183.0"
+      ]
+    },
     "@spy4x/integrations@1.182.0": {
       "integrity": "9643e46936d91026a629df987d4352f3b6c01fac8e0ce578c29bba38a10b2930",
       "dependencies": [
@@ -265,6 +272,7 @@
       "integrity": "73dc8e96706c89929532f06fef3f994e1d1d469885ecd3a619f252a42dab2ca1",
       "dependencies": [
         "jsr:@hono/hono",
+        "jsr:@spy4x/email@^1.183.0",
         "jsr:@spy4x/net@^1.183.0",
         "jsr:@spy4x/time@^1.183.0",
         "jsr:@spy4x/validation@^1.183.0",
