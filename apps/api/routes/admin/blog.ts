@@ -2,6 +2,8 @@ import { type Context, Hono } from "hono"
 import type { MiddlewareHandler } from "hono"
 import type postgres from "postgres"
 import { isUuid } from "@spy4x/platform/universal/uuid"
+import { serveFile } from "@spy4x/server/static"
+import { join } from "@std/path"
 import { createAdminBodyReader } from "./read-body.ts"
 import {
   type AdminBlogListResponse,
@@ -35,6 +37,7 @@ import { isSubscriberList, SUBSCRIBER_LISTS } from "@domain/subscribers"
 import { DEFAULT_LANGUAGE, type Language } from "@domain/identity"
 import { type BlogActor, PostgresBlogRepository } from "@server/blog/postgres-blog-repository.ts"
 import { renderBlogPreview } from "@server/blog/render.ts"
+import { SEED_COVERS_DIR } from "@server/blog/seed-posts.ts"
 import {
   PostgresSharingRepository,
   type SharingGaps,
@@ -54,6 +57,12 @@ import { codeForStatus, errorResponse } from "../../services/error-response.ts"
  * character is up to four bytes of UTF-8. Every other admin route keeps the API's 64 KiB.
  */
 export const BLOG_BODY_MAX_BYTES = 1024 * 1024
+
+/** A cover file name in `SEED_COVERS_DIR`: a slug (optional width suffix) and `.svg` or `.webp`. */
+const COVER_FILE = /^[a-z0-9]+(?:-[a-z0-9]+)*\.(?:svg|webp)$/
+const COVER_SVG_CSP = `default-src 'none'; style-src 'unsafe-inline'`
+const COVER_WEBP_CSP = `sandbox; default-src 'none'`
+const COVER_CACHE_CONTROL = `private, max-age=86400`
 
 /** What the blog routes call. Who may call it is the route's business. */
 export interface AdminBlogService {
@@ -151,6 +160,7 @@ function actorOf(c: Context<APIContext>): BlogActor {
  * - `POST /blog/posts/:id/unschedule`, `/unpublish`, `/delete` take `{ version }`.
  * - `POST /blog/posts/:id/change-url` takes `{ version, slug }`.
  * - `GET /blog/topics` lists every topic in use, for the editor's topic field.
+ * - `GET /blog/covers/:file` serves a seed cover `.svg` or `.webp` from `SEED_COVERS_DIR`.
  * - `POST /blog/preview` takes `{ bodyMd }` and answers it rendered as the public page renders it.
  * - `GET /blog/newsletter` answers whether a post can be emailed, each list's confirmed
  *   subscribers, for the publish dialog, and the website's address for "View on website".
@@ -280,6 +290,30 @@ export function createAdminBlogRoutes(
       return c.json({ deleted: true })
     })
     .get(`/blog/topics`, limit, async (c) => c.json({ topics: await blog.topics() }))
+    .get(`/blog/covers/:file`, limit, async (c) => {
+      const file = c.req.param(`file`) ?? ``
+      if (!COVER_FILE.test(file)) {
+        return errorResponse(c, `not_found`, {
+          message: `This cover file does not exist.`,
+          status: 404,
+        })
+      }
+      const response = await serveFile(c.req.raw, join(SEED_COVERS_DIR, file), {
+        cacheControl: COVER_CACHE_CONTROL,
+      })
+      if (!response) {
+        return errorResponse(c, `not_found`, {
+          message: `This cover file does not exist.`,
+          status: 404,
+        })
+      }
+      response.headers.set(`x-content-type-options`, `nosniff`)
+      response.headers.set(
+        `content-security-policy`,
+        file.endsWith(`.svg`) ? COVER_SVG_CSP : COVER_WEBP_CSP,
+      )
+      return response
+    })
     .post(`/blog/preview`, limit, async (c) => {
       const { bodyMd } = await readBody(c, blogPreviewSchema)
       const rendered: BlogPreviewBody = renderBlogPreview(bodyMd)

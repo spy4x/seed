@@ -380,12 +380,13 @@ export function createBlogState(
       if (postsResult.ok) {
         originals.value = postsResult.data.posts
           .filter((post) => post.translationOf === null)
-          .map(({ id, title, language, coverUrl, coverAlt }) => ({
+          .map(({ id, title, language, coverUrl, coverAlt, coverFile }) => ({
             id,
             title,
             language,
             coverUrl,
             coverAlt,
+            coverFile,
           }))
       }
       if (newsletterResult.ok) newsletter.value = newsletterResult.data
