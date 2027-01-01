@@ -264,11 +264,143 @@ describe(`open upload time cap`, () => {
     expect((await send(1)).status).toBe(429)
   })
 
-  it(`throws RangeError for non-positive or non-finite duration options`, () => {
+  it(`throws RangeError for non-positive, non-finite, or inverted duration options`, () => {
     for (const bad of [0, -1, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
       expect(() => new OpenUploads(100, { windowMs: bad })).toThrow(RangeError)
       expect(() => new OpenUploads(100, { maxTimeMs: bad })).toThrow(RangeError)
     }
+    expect(() => new OpenUploads(100, { windowMs: 1_000, maxTimeMs: 1_001 })).toThrow(RangeError)
+    expect(() => new OpenUploads(100, { windowMs: 1_000, maxTimeMs: 1_000 })).not.toThrow()
+  })
+
+  it(`keeps a nested shorter overlapping span from shrinking the outer span`, async () => {
+    let now = 50
+    let nextNow = 100
+    const send = app(new OpenUploads(100, { windowMs: 1_000, maxTimeMs: 100, now: () => now }), {
+      onHandle: () => {
+        now = nextNow
+      },
+    })
+
+    // Span [50, 100] (50 ms).
+    expect((await send(1)).status).toBe(200)
+
+    // Nested span [60, 80] must keep prev.end at 100 (still 50 ms used).
+    now = 60
+    nextNow = 80
+    expect((await send(1)).status).toBe(200)
+
+    // Remaining 50 ms fills the cap.
+    now = 100
+    nextNow = 150
+    expect((await send(1)).status).toBe(200)
+
+    expect((await send(1)).status).toBe(429)
+  })
+
+  it(`evicts a user on lookup when all stored spans expired before a sweep`, async () => {
+    let now = 0
+    let advance = 1
+    const uploads = new OpenUploads(100, { windowMs: 1_000, maxTimeMs: 500, now: () => now })
+    const send = app(uploads, {
+      onHandle: () => {
+        now += advance
+      },
+    })
+
+    // User 1 finishes at t = 1 (lastSweepAt = 0).
+    expect((await send(1)).status).toBe(200)
+
+    // Time-based sweep runs at t = 1_000 (lastSweepAt = 1_000); user 1 (end = 1 > 0) stays.
+    now = 1_000
+    expect((await send(2)).status).toBe(200)
+    expect(uploads.trackedUsers).toBe(2)
+
+    // At t = 1_001 no sweep is due (elapsed 1 < 1_000, ops 1 < 512), but user 1 expired (end = 1 <= 1).
+    now = 1_001
+    advance = 0
+    expect((await send(1)).status).toBe(200)
+    expect(uploads.trackedUsers).toBe(1)
+  })
+
+  it(`bounds per-user spans by merging the smallest gap once the span cap is reached`, async () => {
+    let now = 0
+    const send = app(new OpenUploads(100, { windowMs: 60_000, maxTimeMs: 400, now: () => now }), {
+      onHandle: () => {
+        now += 1
+      },
+    })
+
+    // 328 uploads of 1 ms separated by 1 ms gaps total 328 ms raw; merging 72 gaps past 256 spans
+    // brings counted time to 400 ms and refuses upload 329.
+    for (let i = 0; i < 328; i++) {
+      now = i * 2
+      expect((await send(1)).status).toBe(200)
+    }
+    now = 328 * 2
+    const refused = await send(1)
+    expect(refused.status).toBe(429)
+    expect(refused.headers.get(`retry-after`)).toBe(`60`)
+  })
+
+  it(`stays bounded across 2000 non-coalescing uploads per user`, async () => {
+    let now = 0
+    // 2000 uploads of 1 ms separated by 1 ms gaps merge 1744 gaps past 256 spans -> 3744 ms counted.
+    const send = app(new OpenUploads(100, { windowMs: 60_000, maxTimeMs: 3_744, now: () => now }), {
+      onHandle: () => {
+        now += 1
+      },
+    })
+
+    for (let i = 0; i < 2_000; i++) {
+      now = i * 2
+      expect((await send(1)).status).toBe(200)
+    }
+    now = 2_000 * 2
+    expect((await send(1)).status).toBe(429)
+  })
+
+  it(`prunes expired spans before merging at the per-user span cap`, async () => {
+    let now = 0
+    let duration = 1
+    const send = app(new OpenUploads(100, { windowMs: 1_000, maxTimeMs: 357, now: () => now }), {
+      onHandle: () => {
+        now += duration
+      },
+    })
+
+    // Fill all 256 spans: [0,1], [2,3], ..., [510,511] (256 ms used).
+    for (let i = 0; i < 256; i++) {
+      now = i * 2
+      expect((await send(1)).status).toBe(200)
+    }
+
+    // Start at t = 900 while [0,1] is still live, finish at t = 1_001 when [0,1] has expired.
+    // Pruning [0,1] avoids merging it into [0,3] (which would count 357 ms and refuse the next one).
+    now = 900
+    duration = 101
+    expect((await send(1)).status).toBe(200)
+
+    duration = 1
+    expect((await send(1)).status).toBe(200)
+  })
+
+  it(`releases the concurrency slot even if the clock throws when finishing`, async () => {
+    let calls = 0
+    const send = app(
+      new OpenUploads(100, {
+        windowMs: 1_000,
+        maxTimeMs: 500,
+        now: () => {
+          calls++
+          if (calls === 2) throw new Error(`clock failed`)
+          return 100
+        },
+      }),
+    )
+
+    expect((await send(1)).status).toBe(422)
+    expect((await send(1)).status).toBe(200)
   })
 
   it(`sweeps expired accounts so rotated users stay bounded in memory`, async () => {
@@ -315,5 +447,41 @@ describe(`open upload time cap`, () => {
     expect((await send(2)).status).toBe(200)
     expect((await send(2)).status).toBe(200)
     expect(uploads.trackedUsers).toBe(511)
+  })
+
+  it(`scales the operation-count sweep threshold above 512 tracked users`, async () => {
+    let now = 0
+    let advance = 1
+    const uploads = new OpenUploads(100, { windowMs: 2_000, maxTimeMs: 500, now: () => now })
+    const send = app(uploads, {
+      onHandle: () => {
+        now += advance
+      },
+    })
+
+    // User 512 triggers an op-count sweep at t = 511 (opsSinceSweep resets to 0);
+    // users 513..600 leave 600 live accounts and opsSinceSweep = 88.
+    for (let user = 1; user <= 600; user++) {
+      expect((await send(user)).status).toBe(200)
+    }
+    expect(uploads.trackedUsers).toBe(600)
+
+    // At t = 2_001 (elapsed 1_490 < windowMs 2_000), user 1 expired (end = 1 <= 1).
+    // Reaching 512 ops and then 599 ops must not sweep yet.
+    now = 2_001
+    advance = 0
+    for (let i = 0; i < 424; i++) {
+      expect((await send(2)).status).toBe(200)
+    }
+    expect(uploads.trackedUsers).toBe(600)
+
+    for (let i = 0; i < 87; i++) {
+      expect((await send(2)).status).toBe(200)
+    }
+    expect(uploads.trackedUsers).toBe(600)
+
+    // The 600th op reaches Math.max(512, 600) and evicts user 1.
+    expect((await send(2)).status).toBe(200)
+    expect(uploads.trackedUsers).toBe(599)
   })
 })

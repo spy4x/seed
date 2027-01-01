@@ -128,10 +128,10 @@ plan has room for one more, before it reads the file, so a refusal costs no memo
 takes one upload at a time from a person and four per API process, counted together with a group's
 file and the admin panel's blog images and catalog photos (`apps/api/middlewares/open-uploads.ts`).
 One more is refused at once with 429 `rate_limited` and `Retry-After: 1`. Each person's uploads may
-stay open for at most 15 minutes in a sliding one-hour window across those routes; past that cap,
-the API refuses the next upload with 429 `rate_limited` and `Retry-After` in seconds until budget
-frees up. A file has three minutes to arrive; its place is free again when the request ends, however
-it ends.
+stay open for at most 15 minutes per API process in a sliding one-hour window across those routes;
+past that cap, the API refuses the next upload with 429 `rate_limited` and `Retry-After` in seconds
+until budget frees up. A file has three minutes to arrive; its place is free again when the request
+ends, however it ends.
 
 A group may hold at most `IMPORT_PENDING_MAX` (5) imports that still keep their file, and
 `IMPORT_PENDING_BYTES_MAX` (20 MiB) of those files. An upload past either is refused with 409

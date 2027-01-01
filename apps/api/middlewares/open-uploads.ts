@@ -28,6 +28,9 @@ export const UPLOAD_TIME_WINDOW_MS = 60 * 60_000
  */
 export const UPLOAD_TIME_MAX_MS = 15 * 60_000
 
+/** Maximum retained spans per person, bounding memory and lookup work per account. */
+const MAX_SPANS_PER_USER = 256
+
 /** Options for {@link OpenUploads}'s per-person open upload time cap. */
 export interface OpenUploadsOptions {
   /** Sliding window length in milliseconds. Defaults to {@link UPLOAD_TIME_WINDOW_MS}. */
@@ -69,6 +72,11 @@ export class OpenUploads {
     const maxTimeMs = options.maxTimeMs ?? UPLOAD_TIME_MAX_MS
     assertPositiveFinite(`windowMs`, windowMs)
     assertPositiveFinite(`maxTimeMs`, maxTimeMs)
+    if (maxTimeMs > windowMs) {
+      throw new RangeError(
+        `OpenUploads maxTimeMs (${maxTimeMs}) must not exceed windowMs (${windowMs})`,
+      )
+    }
     this.#windowMs = windowMs
     this.#maxTimeMs = maxTimeMs
     this.#now = options.now ?? systemNow
@@ -103,8 +111,8 @@ export class OpenUploads {
     try {
       await next()
     } finally {
-      this.#record(userId, now, this.#now())
       release()
+      this.#record(userId, now, this.#now())
     }
   }
 
@@ -175,6 +183,26 @@ export class OpenUploads {
       prev.end = Math.max(prev.end, endedAt)
       return
     }
+    if (spans.length >= MAX_SPANS_PER_USER) {
+      const cutoff = endedAt - this.#windowMs
+      let firstLive = 0
+      while (firstLive < spans.length && spans[firstLive].end <= cutoff) firstLive++
+      if (firstLive > 0) spans.splice(0, firstLive)
+    }
     spans.push({ start: startedAt, end: endedAt })
+    if (spans.length > MAX_SPANS_PER_USER) {
+      // Merge the smallest adjacent gap so retained spans stay bounded and never under-count time.
+      let best = 0
+      let bestGap = spans[1].start - spans[0].end
+      for (let i = 1; i < spans.length - 1; i++) {
+        const gap = spans[i + 1].start - spans[i].end
+        if (gap < bestGap) {
+          best = i
+          bestGap = gap
+        }
+      }
+      spans[best].end = Math.max(spans[best].end, spans[best + 1].end)
+      spans.splice(best + 1, 1)
+    }
   }
 }
