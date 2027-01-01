@@ -4,12 +4,14 @@ import { expect } from "@std/expect"
 import postgres from "postgres"
 import { GroupRole } from "@domain/groups"
 import type { SignInMethodsResponse } from "@domain/identity"
+import { AuthAuditEventType } from "@domain/identity"
 import { createFakeBilling, FAKE_PRO_PRICE_ID } from "@server/billing/setup.ts"
 import { PostgresGroupRepository } from "@server/groups/postgres-group-repository.ts"
 import {
   newInvitationToken,
   PostgresInvitationRepository,
 } from "@server/groups/postgres-invitation-repository.ts"
+import { SIGN_IN_METHOD_MAIL_JOB } from "@server/jobs/sign-in-method-mail.ts"
 import { createOutboxProcessor } from "@server/jobs/wiring.ts"
 import type { EmailMessage } from "@spy4x/email/message"
 import type { EmailSender } from "@spy4x/email/sender"
@@ -19,7 +21,7 @@ import { GOOGLE_TOKEN_ENDPOINT, GOOGLE_USERINFO_ENDPOINT } from "@spy4x/server/a
 import { createPostgresAuthStore } from "@spy4x/server/auth/postgres"
 import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
-import { createPasswordHasher, type PasswordHasher } from "@spy4x/server/sign-in"
+import { createPasswordHasher, type PasswordHasher, SessionStatus } from "@spy4x/server/sign-in"
 import { apiError } from "../../apps/api/_testing/api-error.ts"
 import {
   EMPTY_HONEYPOT,
@@ -102,7 +104,12 @@ function fakeGoogle(request: Request): Promise<Response> {
 }
 
 /** The API app with the real auth routes over `sql`, and the errors it logged. */
-async function buildApp(sql: postgres.Sql, signUp: SignUpMode = "open", hasher?: PasswordHasher) {
+async function buildApp(
+  sql: postgres.Sql,
+  signUp: SignUpMode = "open",
+  hasher?: PasswordHasher,
+  oauthFetch: typeof fakeGoogle = fakeGoogle,
+) {
   const db = new AppDbBase({ sql })
   const signIn = createSignIn({
     db,
@@ -124,7 +131,7 @@ async function buildApp(sql: postgres.Sql, signUp: SignUpMode = "open", hasher?:
         google: { clientId: "test-client-id", clientSecret: "test-client-secret" },
       }),
       origin: ORIGIN,
-      fetch: fakeGoogle,
+      fetch: oauthFetch,
     },
   })
   const errors: string[] = []
@@ -236,6 +243,27 @@ async function connectGoogle(visitor: Browser): Promise<string> {
   const link = await visitor.post("/auth/methods/google/link", { password: PASSWORD })
   expect(link.status).toBe(200)
   return await visitor.throughGoogle((await link.json()).url)
+}
+
+/** The linked keys, link audit rows, mail change rows and queued mail jobs for `userId`. */
+async function linkedRows(setup: postgres.Sql, userId: number) {
+  const keys = await setup<{ method: string }[]>`
+    SELECT method FROM auth_keys WHERE user_id = ${userId} ORDER BY method`
+  const audits = await setup<{ eventType: number; identifier: string | null }[]>`
+    SELECT event_type, identifier FROM auth_audits
+    WHERE user_id = ${userId} AND event_type = ${AuthAuditEventType.SIGN_IN_METHOD_LINKED}`
+  const changes = await setup<{ eventType: number; method: string }[]>`
+    SELECT event_type, method FROM sign_in_method_changes WHERE user_id = ${userId}`
+  const mails = await setup<{ eventKind: string }[]>`
+    SELECT o.event_kind FROM outbox_events o
+    JOIN sign_in_method_changes c ON c.id = o.aggregate_id
+    WHERE c.user_id = ${userId} AND o.event_kind = ${SIGN_IN_METHOD_MAIL_JOB}`
+  return {
+    keys: keys.map((row) => row.method),
+    audits: audits.map((row) => [row.eventType, row.identifier]),
+    changes: changes.map((row) => [row.eventType, row.method]),
+    mails: mails.map((row) => row.eventKind),
+  }
 }
 
 /** A working invitation to the first group of `owner`, for `email`. */
@@ -382,6 +410,106 @@ Deno.test("connecting a provider finishes on a pool of one connection", async ()
 
     expect((await methodsOf(visitor)).map((method) => method.kind).toSorted())
       .toEqual(["google", "password"])
+  })
+})
+
+// https://github.com/spy4x/seed/issues/2712
+Deno.test("linking a provider holds no connection while the provider answers", async () => {
+  await withPools(0.5, async (sql, setup) => {
+    const started = Promise.withResolvers<void>()
+    const release = Promise.withResolvers<void>()
+    const oauthFetch = async (request: Request): Promise<Response> => {
+      if (request.url.split("?")[0] === GOOGLE_TOKEN_ENDPOINT) {
+        started.resolve()
+        await release.promise
+      }
+      return await fakeGoogle(request)
+    }
+    const visitor = browser(await buildApp(sql, "open", undefined, oauthFetch))
+    const userId = await account(visitor, "grace@example.com")
+    const link = await visitor.post("/auth/methods/google/link", { password: PASSWORD })
+    expect(link.status).toBe(200)
+    const state = new URL((await link.json()).url).searchParams.get("state")
+
+    const pending = visitor.get(`/auth/google/callback?code=ada&state=${state}`)
+    let methods: Response
+    let back: Response
+    try {
+      await deadline(started.promise, 5000)
+      methods = await visitor.get("/auth/methods")
+    } finally {
+      release.resolve()
+      back = await pending
+    }
+
+    expect(methods.status).toBe(200)
+    expect((back.headers.get("location") ?? "").replace(ORIGIN, ""))
+      .toBe("/profile/security?oauth=linked")
+    expect(await linkedRows(setup, userId)).toEqual({
+      keys: ["oauth:google", "password"],
+      audits: [[AuthAuditEventType.SIGN_IN_METHOD_LINKED, "oauth:google"]],
+      changes: [[AuthAuditEventType.SIGN_IN_METHOD_LINKED, "oauth:google"]],
+      mails: [SIGN_IN_METHOD_MAIL_JOB],
+    })
+  })
+})
+
+// https://github.com/spy4x/seed/issues/2712
+Deno.test("a session ended while the provider answers rolls back the link, audit row and mail", async () => {
+  await withPools(0.5, async (sql, setup) => {
+    const started = Promise.withResolvers<void>()
+    const release = Promise.withResolvers<void>()
+    const oauthFetch = async (request: Request): Promise<Response> => {
+      if (request.url.split("?")[0] === GOOGLE_TOKEN_ENDPOINT) {
+        started.resolve()
+        await release.promise
+      }
+      return await fakeGoogle(request)
+    }
+    const visitor = browser(await buildApp(sql, "open", undefined, oauthFetch))
+    const userId = await account(visitor, "grace@example.com")
+    const link = await visitor.post("/auth/methods/google/link", { password: PASSWORD })
+    expect(link.status).toBe(200)
+    const state = new URL((await link.json()).url).searchParams.get("state")
+
+    const pending = visitor.get(`/auth/google/callback?code=ada&state=${state}`)
+    let back: Response
+    try {
+      await deadline(started.promise, 5000)
+      await setup`UPDATE auth_sessions SET status = ${SessionStatus.SignedOut}
+        WHERE user_id = ${userId}`
+    } finally {
+      release.resolve()
+      back = await pending
+    }
+
+    expect((back.headers.get("location") ?? "").replace(ORIGIN, ""))
+      .toBe("/profile/security?oauth=failed")
+    expect(await linkedRows(setup, userId)).toEqual({
+      keys: ["password"],
+      audits: [],
+      changes: [],
+      mails: [],
+    })
+  })
+})
+
+// https://github.com/spy4x/seed/issues/2712
+Deno.test("a failed mail enqueue while linking rolls back the key and audit row", async () => {
+  await withPools(0.5, async (sql, setup) => {
+    const visitor = browser(await buildApp(sql))
+    const userId = await account(visitor, "grace@example.com")
+    await setup`ALTER TABLE outbox_events ADD CONSTRAINT refuse_job CHECK (false) NOT VALID`
+
+    const location = await connectGoogle(visitor)
+
+    expect(location).toBe("/sign-in?oauth=failed")
+    expect(await linkedRows(setup, userId)).toEqual({
+      keys: ["password"],
+      audits: [],
+      changes: [],
+      mails: [],
+    })
   })
 })
 
