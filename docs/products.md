@@ -240,10 +240,10 @@ English for pending messages and should run `deno task i18n:pending --strict` be
 
 If your product already uses a lower number, move it in the branch that takes Seed's next change to
 the list. Add a migration of your own, and change the number in the enum in the same release. Give
-the migration a UTC timestamp later than the newest migration on your `main`, where your branch
-forked, and earlier than the incoming Seed migration, so it runs first. When the incoming file has a
-legacy counter name or is not later than that newest migration, first rename it to the current UTC
-time. This one moves event 58 to 1000:
+it a UTC timestamp ([Migrations](#migrations)) that makes it run after the newest migration on your
+`main` at your branch's fork point, and before the incoming Seed migration. If the naming check
+refuses the incoming file, rename that file to the current UTC time first. This one moves event 58
+to 1000:
 
 ```sql
 ALTER TABLE auth_audits DROP CONSTRAINT auth_audits_event_type_check;
