@@ -81,11 +81,17 @@ export default define.page(function Privacy({ state }) {
             <p>
               If your browser sends Do Not Track, nothing is counted. Known bots are not counted.
               The page a newsletter link opens is not counted, so the link's code never reaches the
-              statistics. The demo counts nothing.
+              statistics. Umami runs on this website only, not in the demo; the app's own daily
+              search counts are listed below under <a href="#stores">What the demo stores</a>.
             </p>
           </>
         )
-        : <p>This website keeps no visitor statistics, and neither does the demo.</p>}
+        : (
+          <p>
+            Neither this website nor the demo keeps visitor statistics. The app's own daily search
+            counts are listed below under <a href="#stores">What the demo stores</a>.
+          </p>
+        )}
       <h2 id="stores">What the demo stores</h2>
       <p>
         Anyone can open the demo’s admin panel and see your name, email address, IP address,
@@ -194,6 +200,20 @@ export default define.page(function Privacy({ state }) {
           If billing is on and you choose a paid plan, Stripe takes the payment. The demo keeps only
           Stripe's customer and subscription numbers, never your card.
         </li>
+        <li>
+          Daily counts of searches in the app's search palette: the folded query (lower case,
+          without accents, whitespace collapsed, cut to 64 characters), how many sessions searched
+          it, how many found no results, and how many picked a result (and at position 1, 2, 3, or 4
+          and beyond). Queries shorter than 3 characters, or that look like an e-mail address, a
+          phone number, or hold 6 digits in a row, are dropped and not counted. No user ID, group
+          ID, IP address or other person identifier is stored in the counts, so a count cannot be
+          linked back to the person who searched, and the counts are not part of a data export or
+          account deletion. Because the query is free text, it can still hold a word or name someone
+          typed. Counts are kept for 90 days (deleted nightly after 90 days when the app runs
+          without the daily demo reset; wiped every day in the public demo). They are stored in the
+          app's own database, separate from website visitor statistics, and are off when{" "}
+          <code>SEARCH_INSIGHTS=false</code>.
+        </li>
       </ul>
       <p>
         Mail, such as sign-in and reset codes, invitations, replies to feedback and the newsletter,
@@ -219,12 +239,12 @@ export default define.page(function Privacy({ state }) {
         </li>
       </ul>
       <p>
-        The demo has no advertising cookies, no analytics and no tracking. So that the app opens
-        without a network, it also keeps in your browser's own storage: who is signed in, a copy of
-        your notes and groups, the group you last selected, the position the realtime connection
-        reached, so it picks up where it left off, whether you dismissed the offer to install the
-        app, and the device's time zone if you chose to keep yours instead. Signing out forgets that
-        zone.
+        The demo has no advertising cookies, no visitor analytics and no tracking. So that the app
+        opens without a network, it also keeps in your browser's own storage: who is signed in, a
+        copy of your notes and groups, the group you last selected, the position the realtime
+        connection reached, so it picks up where it left off, whether you dismissed the offer to
+        install the app, and the device's time zone if you chose to keep yours instead. Signing out
+        forgets that zone.
       </p>
       <h2 id="does-not">What it does not do</h2>
       <p>

@@ -19,7 +19,10 @@ import type { SignInParts } from "./sign-in-parts.ts"
 
 /** The signed-in device operations the routes call. */
 export interface SessionOperations {
-  /** Marks every active session that has run out as expired. */
+  /**
+   * Marks every active session that has run out as expired, and removes push tokens whose session
+   * is expired, non-active, or missing.
+   */
   expireSessions(): Promise<void>
   /** The user's live sessions, this one first, then the rest by when they were last used. */
   listSessions(state: AppAuthState): Promise<SignedInDevice[]>
@@ -46,6 +49,7 @@ export function createSessionOperations(own: SignInParts): SessionOperations {
   return {
     async expireSessions() {
       await sessions.expireStale()
+      await db.pushTokens.removeOfExpiredSessions()
     },
 
     async entitledSession(sessionId) {

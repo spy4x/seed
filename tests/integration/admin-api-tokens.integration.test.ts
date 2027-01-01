@@ -17,6 +17,7 @@ import {
 } from "../../apps/api/routes/admin/api-tokens.ts"
 import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
+import { SecondFactorStatus, SessionStatus } from "@spy4x/server/sign-in"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
@@ -494,5 +495,85 @@ Deno.test("a person's notifications show kind and read state with counts, never 
     })
     expect(answer.text).not.toContain("Secret Garden")
     expect((await call("GET", `/users/999999/notifications`)).status).toBe(404)
+  })
+})
+
+Deno.test("admin device list and remove ignore expired, non-active, missing, and other users' session devices while keeping active and session-less ones", async () => {
+  await withSchema(async (sql) => {
+    const ops = await person(sql, "ops@example.com", UserRole.OPERATOR)
+    const ada = await person(sql, "ada@example.com")
+    const bob = await person(sql, "bob@example.com")
+    const makeSession = async (userId: number, status: SessionStatus, expiresInterval: string) => {
+      const [key] = await sql<{ id: number }[]>`
+        INSERT INTO auth_keys (user_id, method, subject)
+        VALUES (${userId}, 'password', ${uuidV7()}) RETURNING id
+      `
+      const [session] = await sql<{ id: number }[]>`
+        INSERT INTO auth_sessions (user_id, key_id, token_hash, status, second_factor, expires_at)
+        VALUES (${userId}, ${key.id}, ${uuidV7()}, ${status}, ${SecondFactorStatus.NotRequired},
+          now() + ${expiresInterval}::interval)
+        RETURNING id
+      `
+      return session.id
+    }
+    const insertDevice = async (userId: number, label: string, sessionId: number | null) => {
+      const [row] = await sql<{ id: number }[]>`
+        INSERT INTO user_push_tokens (user_id, device_id, endpoint, auth, p256dh, device_name,
+          session_id)
+        VALUES (${userId}, ${uuidV7()}, 'https://push.example.com/path', 'auth', 'p256dh',
+          ${label}, ${sessionId})
+        RETURNING id
+      `
+      return row.id
+    }
+    const active = await insertDevice(
+      ada.id,
+      "active",
+      await makeSession(ada.id, SessionStatus.Active, "1 hour"),
+    )
+    const sessionLess = await insertDevice(ada.id, "session-less", null)
+    const dead = [
+      await insertDevice(
+        ada.id,
+        "past-due",
+        await makeSession(ada.id, SessionStatus.Active, "-1 minute"),
+      ),
+      await insertDevice(
+        ada.id,
+        "expired",
+        await makeSession(ada.id, SessionStatus.Expired, "1 hour"),
+      ),
+      await insertDevice(
+        ada.id,
+        "signed-out",
+        await makeSession(ada.id, SessionStatus.SignedOut, "1 hour"),
+      ),
+      await insertDevice(ada.id, "missing", 999999),
+      await insertDevice(
+        ada.id,
+        "other-user",
+        await makeSession(bob.id, SessionStatus.Active, "1 hour"),
+      ),
+    ]
+    const { call } = buildApp(sql, ops)
+
+    const listed = await call("GET", `/users/${ada.id}/devices`)
+    expect(listed.status).toBe(200)
+    expect(
+      JSON.parse(listed.text).devices.map((device: { id: number }) => device.id).sort(),
+    ).toEqual([active, sessionLess].sort())
+
+    for (const id of dead) {
+      expect((await call("POST", `/users/${ada.id}/devices/${id}/remove`)).status).toBe(404)
+    }
+    const [{ untouched }] = await sql<{ untouched: number }[]>`
+      SELECT count(*)::int AS untouched FROM user_push_tokens
+      WHERE id = ANY(${dead}) AND deleted_at IS NULL
+    `
+    expect(untouched).toBe(dead.length)
+
+    expect((await call("POST", `/users/${ada.id}/devices/${active}/remove`)).status).toBe(200)
+    const left = JSON.parse((await call("GET", `/users/${ada.id}/devices`)).text).devices
+    expect(left.map((device: { id: number }) => device.id)).toEqual([sessionLess])
   })
 })

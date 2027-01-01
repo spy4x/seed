@@ -485,7 +485,7 @@ describe("toRequestError", () => {
     expect(code(new GroupError("USER_NOT_ACTIVE", "x"))).toBe("unauthorized")
     expect(code(new AccessError("MFA_REQUIRED", "x"))).toBe("unauthorized")
     expect(code(new AccessError("VIEW_ONLY", "x"))).toBe("forbidden")
-    expect(code(new IdempotencyError("KEY_REUSED", "x"))).toBe("conflict")
+    expect(code(new IdempotencyError("KEY_REUSED", "x"))).toBe("bad_request")
     expect(code(new IdempotencyError("IN_PROGRESS", "x"))).toBe("conflict")
     expect(code(new IdempotencyError("INVALID_KEY", "x"))).toBe("bad_request")
     expect(toRequestError(new IdempotencyError("INVALID_COMMAND", "x"))).toBeNull()

@@ -233,9 +233,19 @@ topic as its tag, the cover, and an "Originally published at" line.
 ## Automatic posts
 
 The operator API stores `copyDelayDays` separately for each full-copy channel. It accepts 0 to 365
-whole days. For example, `3` records a three-day delay to give the original time to be discovered.
-Omit it to keep the current value or start at zero on creation. Switching to a link clears it.
-Jobs still queue immediately. A delay cannot guarantee which page a search engine indexes first.
+whole days. For example, `3` delays the copy by 72 hours from `published_at`; `0` queues
+immediately. Omit it to keep the current value or start at zero on creation. Switching to a link
+clears it.
+
+Both full-copy jobs (`blog.crosspost` for Dev.to and `blog.post-hashnode` for Hashnode) schedule
+from `published_at` plus `copyDelayDays` days and enforce the delay at run time too, so retries and
+early runs (such as "Run now") still wait until the scheduled time; cancelling the waiting job stops
+it. If a post is queued late, the remaining time is counted from `published_at`, and a post already
+past its delay queues immediately. Link posts and newsletters stay immediate.
+`GET /api/admin/blog/posts/:id/sharing` reports `scheduledAt` only for a matching waiting delayed
+copy. A delay only gives the original a head start and cannot guarantee which page a search engine
+indexes first, because search engines crawl and index on their own schedule (canonical URLs still
+point to the original).
 
 A channel of a kind Seed can post to (Dev.to, Telegram, Mastodon, Bluesky, Hashnode and LinkedIn)
 has a "Post automatically" switch, on for a new channel. With it on, a post that goes live goes to
@@ -499,8 +509,9 @@ Both kinds of file are cached for a month and then checked against their ETag.
 ## Videos
 
 A post can have one video and one Short. A script on the owner's machine uploads each cut straight
-to the file store with an **upload token**, so a large file never passes through the API. The
-website does not show them yet.
+to the file store with an **upload token**, so a large file never passes through the API. A
+published long video is shown on the post page (click-to-load poster, optional transcript, and
+`VideoObject` structured data); Shorts are not shown on the website.
 
 - **The data.** `post_videos` holds a post's video (`kind` 1) and Short (`kind` 2): the file, its
   type and size, `status` (draft, approved, published) and `cut_version`. `post_video_uploads`
@@ -737,8 +748,16 @@ in the address (`?kind=short`). For each kind it shows the cut's status and numb
 - **The sends,** each with its channel, status, address and error, or a note while no channel takes
   videos.
 
-Next: showing it on the post page ([#1196](https://github.com/spy4x/seed/issues/1196)). The demo's
-welcome post already has a video and a Short ([demo.md](demo.md)).
+On the public post page (`/blog/<slug>`), a published long video (`kind` 1, status approved or
+published, sent to a YouTube channel for the current `cut_version` with a valid 11-character
+`external_video_id`, and `COALESCE(publish_at, send.updated_at) <= now()`) replaces the standalone
+cover image above the body. The page renders a click-to-load `YouTubeVideo` poster served from
+`/blog/video-thumbnails/<slug>` (proxied from `/api/blog/posts/:slug/video-thumbnail` with PNG/JPEG
+magic-byte checks and `nosniff`), falling back to the post cover or a quiet external YouTube link.
+When captions are stored, a collapsed `<details>` transcript sits below the player, and JSON-LD
+adds a `VideoObject` node. `apps/mpa/middleware.ts` allows `https://www.youtube-nocookie.com` in
+`frame-src` only on blog pages. The demo's welcome post already has a video and a Short
+([demo.md](demo.md)).
 
 ## On the public website
 
