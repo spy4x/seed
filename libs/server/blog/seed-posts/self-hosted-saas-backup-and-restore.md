@@ -37,14 +37,14 @@ are from the [backup guide](/docs/backups) and the [restore guide](/docs/restore
 Everything you cannot rebuild from git. Here is Seed's list, from
 [docs/backups.md](/docs/backups):
 
-| What                                    | In the backup? | Why                                                               |
-| --------------------------------------- | -------------- | ----------------------------------------------------------------- |
-| The Postgres database, as a `pg_dump`   | Yes            | Accounts, groups, every record people made.                       |
-| The uploaded files (the bundled Garage) | Yes            | Its data blocks and its two newest hourly copies of its metadata. |
-| The web push keys, `vapid.json`         | Yes            | They exist on the server only; without them push stops working.   |
-| Valkey                                  | No             | It is a cache; it fills itself again.                             |
-| The production env file                 | No             | It holds the backup's own keys. Keep your own copy elsewhere.     |
-| Files on another S3 store               | No             | That store's own backups cover them.                              |
+| What                                    | In the backup? | Why                                                                 |
+| --------------------------------------- | -------------- | ------------------------------------------------------------------- |
+| The Postgres database, as a `pg_dump`   | Yes            | Accounts, groups, every record people made.                         |
+| The uploaded files (the bundled Garage) | Yes            | Its data blocks and its newest settled hourly copy of its metadata. |
+| The web push keys, `vapid.json`         | Yes            | They exist on the server only; without them push stops working.     |
+| Valkey                                  | No             | It is a cache; it fills itself again.                               |
+| The production env file                 | No             | It holds the backup's own keys. Keep your own copy elsewhere.       |
+| Files on another S3 store               | No             | That store's own backups cover them.                                |
 
 The env file is the one people forget. It holds the file store's key and the backup's password, so
 a backup that contained it would hand both to whoever reads the backup. Keep it in your password
