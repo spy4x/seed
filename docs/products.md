@@ -131,7 +131,9 @@ Only enable this for a product that trusts Seed's main branch, including its wor
 At 19:27 UTC, `.github/workflows/seed-sync.yml` runs `deno task seed:sync` in the product.
 It skips Seed itself. To run it now, use **Actions → Seed sync → Run workflow** on main.
 Locally, use Python 3.10+, recent Git with `merge-tree --merge-base`, Deno and an authenticated
-GitHub CLI. Run `deno task seed:sync --preview` to see the paths needing review without publishing.
+GitHub CLI. If the product has `linked.txt`, run `sh infra/scripts/linked.sh fetch` first,
+as the workflow does. Run `deno task seed:sync --preview` to see the paths needing review
+without publishing.
 Both commands compare the two remote main branches, leaving local edits alone.
 
 - The sync takes Seed's newest commit without a
