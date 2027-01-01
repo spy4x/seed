@@ -26,9 +26,9 @@ import { adminText } from "../../i18n.ts"
 
 const API = `/api/admin/blog`
 
-/** The channel form: which channel it has open (`null` for a new one) and what its fields hold. */
+/** The channel form: which channel it has open (`undefined` before opening, `null` for a new one) and what its fields hold. */
 export interface ChannelFormState {
-  id: string | null
+  id: string | null | undefined
   value: BlogChannelFormValue
   errors: BlogChannelFormErrors
   saving: boolean
@@ -110,7 +110,7 @@ export function createSharingState(
   const busy = signal(false)
   const archived = signal(false)
   const form = signal<ChannelFormState>({
-    id: null,
+    id: undefined,
     value: blankChannelForm(),
     errors: {},
     saving: false,
@@ -162,6 +162,11 @@ export function createSharingState(
       form.value = { id, value: savedForm(id), errors: {}, saving: false }
     },
 
+    /** Clears the open channel so the next mount holds its skeleton until `openChannel` runs. */
+    closeChannel(): void {
+      form.value = { id: undefined, value: blankChannelForm(), errors: {}, saving: false }
+    },
+
     /** Takes the fields as typed; an edited field's error goes until the next save. */
     editChannel(value: BlogChannelFormValue): void {
       const open = form.value
@@ -181,7 +186,7 @@ export function createSharingState(
     /** Whether the form holds something not saved, for the guard that asks before leaving. */
     unsavedChannel(): boolean {
       const { id, value, saving } = form.value
-      if (saving) return false
+      if (id === undefined || saving) return false
       const saved = savedForm(id)
       return value.name !== saved.name || value.kind !== saved.kind ||
         value.address !== saved.address || value.utmSource !== saved.utmSource ||
@@ -193,7 +198,7 @@ export function createSharingState(
     /** Adds or saves the channel. Answers whether it went through. */
     async saveChannel(): Promise<boolean> {
       const open = form.value
-      if (open.saving) return false
+      if (open.saving || open.id === undefined) return false
       const channel = open.id === null ? null : find(open.id)
       const { value } = open
       let copyDelayDays: number | undefined
