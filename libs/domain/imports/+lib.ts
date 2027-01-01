@@ -6,7 +6,7 @@ import { hasUnsafeTextCharacters } from "@spy4x/platform/universal/text"
 import { type FieldErrors, fieldErrors } from "@spy4x/validation"
 import type { LimitKey, PlanRefusal } from "@domain/billing"
 import type { Actor } from "@domain/identity"
-import { canRead, GroupRole } from "@domain/groups"
+import { canRead, type GroupImportUpload, GroupRole } from "@domain/groups"
 
 /**
  * Imports: records brought into a group from a file a person uploads (`docs/imports.md`). The
@@ -284,6 +284,8 @@ export type ImportErrorCode =
   | "ROLE_INSUFFICIENT"
   | "IMPORT_BUSY"
   | "UPLOADS_PENDING"
+  | "UPLOAD_NOT_FOUND"
+  | "IMPORT_UPLOAD_INCOMPLETE"
 
 export class ImportError extends Error {
   constructor(
@@ -303,6 +305,11 @@ export class ImportError extends Error {
 export const importUploadQuerySchema = type({
   kind: `/^[a-z][a-z0-9-]{0,63}$/`,
   name: `string > 0`,
+})
+
+/** The body that starts an upload in parts: the whole file's size. */
+export const importUploadStartBodySchema = type({
+  byteSize: `1 <= number.integer <= ${Number.MAX_SAFE_INTEGER}`,
 })
 
 const FIELD_KEY = `/^[a-zA-Z][a-zA-Z0-9_]*$/`
@@ -452,6 +459,48 @@ export interface ImportCreatePayload {
 export class ImportCreateCommand implements Command<ImportCreatePayload, ImportSummary> {
   __resultType?: ImportSummary
   constructor(public data: ImportCreatePayload) {}
+}
+
+export interface ImportUploadStartPayload
+  extends Pick<ImportCreatePayload, "actor" | "groupId" | "kind" | "fileName" | "options"> {
+  /** The whole file's size in bytes, which says how many parts are due. */
+  byteSize: number
+}
+
+/** Starts a file sent in parts, replacing the person's unfinished one. */
+export class ImportUploadStartCommand
+  implements Command<ImportUploadStartPayload, GroupImportUpload> {
+  __resultType?: GroupImportUpload
+  constructor(public data: ImportUploadStartPayload) {}
+}
+
+/** Stores one part of the actor's own unfinished upload. Sending it again replaces it. */
+export class ImportUploadPartCommand
+  implements Command<{ actor: Actor; uploadId: string; part: number; bytes: Uint8Array }, void> {
+  __resultType?: void
+  constructor(public data: { actor: Actor; uploadId: string; part: number; bytes: Uint8Array }) {}
+}
+
+export interface ImportUploadCompletePayload
+  extends Omit<ImportCreatePayload, "file" | "idempotencyKey"> {
+  uploadId: string
+}
+
+/**
+ * Makes the import of a whole upload and queues its read. The import takes the upload's id, so
+ * completing again answers the same import.
+ */
+export class ImportUploadCompleteCommand
+  implements Command<ImportUploadCompletePayload, ImportSummary> {
+  __resultType?: ImportSummary
+  constructor(public data: ImportUploadCompletePayload) {}
+}
+
+/** Drops the actor's own unfinished upload. One an import took is cancelled with the import. */
+export class ImportUploadDeleteCommand
+  implements Command<{ actor: Actor; uploadId: string }, void> {
+  __resultType?: void
+  constructor(public data: { actor: Actor; uploadId: string }) {}
 }
 
 export interface ImportRef {

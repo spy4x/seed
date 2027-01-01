@@ -175,6 +175,10 @@ import {
   createImportMayCreateHandler,
   createImportOptionsHandler,
   createImportUndoHandler,
+  createImportUploadCompleteHandler,
+  createImportUploadDeleteHandler,
+  createImportUploadPartHandler,
+  createImportUploadStartHandler,
 } from "../features/imports/handlers.ts"
 import { importDependencies } from "./import-dependencies.ts"
 import {
@@ -254,6 +258,10 @@ import {
   ImportMayCreateQuery,
   ImportOptionsCommand,
   ImportUndoCommand,
+  ImportUploadCompleteCommand,
+  ImportUploadDeleteCommand,
+  ImportUploadPartCommand,
+  ImportUploadStartCommand,
 } from "@domain/imports"
 import {
   BillingCheckoutCommand,
@@ -411,6 +419,13 @@ commandBus.register(PictureConfirmCommand, createPictureConfirmHandler(pictureDe
 commandBus.register(PictureCancelCommand, createPictureCancelHandler(pictureDependencies))
 commandBus.register(PictureRemoveCommand, createPictureRemoveHandler(pictureDependencies))
 commandBus.register(ImportCreateCommand, createImportCreateHandler(importDependencies))
+commandBus.register(ImportUploadStartCommand, createImportUploadStartHandler(importDependencies))
+commandBus.register(ImportUploadPartCommand, createImportUploadPartHandler(importDependencies))
+commandBus.register(
+  ImportUploadCompleteCommand,
+  createImportUploadCompleteHandler(importDependencies),
+)
+commandBus.register(ImportUploadDeleteCommand, createImportUploadDeleteHandler(importDependencies))
 commandBus.register(ImportCommitCommand, createImportCommitHandler(importDependencies))
 commandBus.register(ImportOptionsCommand, createImportOptionsHandler(importDependencies))
 commandBus.register(ImportUndoCommand, createImportUndoHandler(importDependencies))
