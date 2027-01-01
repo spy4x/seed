@@ -168,8 +168,8 @@ Deno; a red format or lint check may then come from the version difference.
 
 The full check runs when the push sets `FULL_CHECK=1` (`FULL_CHECK=1 git push`), changes a path that
 can affect any test (any `deno.json` or `deno.jsonc`, and `RUN_ALL` in
-`infra/scripts/test-readers.ts`: `deno.lock`, `package.json`, the migrations and the like) and has no
-entry in `READERS` in the same file, changes a path git quotes, or has no history shared with
+`infra/scripts/test-readers.ts`: `deno.lock`, `package.json`, the migrations and the like) and has
+no entry in `READERS` in the same file, changes a path git quotes, or has no history shared with
 `origin/main`. It also runs when the hook cannot ask `infra/scripts/test.ts` about the paths, when
 a blog post or CI file with a `READERS` entry is deleted or renamed, and when the checkout has
 none of the test files to run for it. The full check runs
