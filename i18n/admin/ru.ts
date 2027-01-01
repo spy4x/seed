@@ -2196,6 +2196,7 @@ export default {
     "Не удалось загрузить файлы. Проверьте подключение к интернету и попробуйте ещё раз.",
   "AdminGroup.retry": "Повторить",
   "AdminGroup.loadingFiles": "Загружаем файлы",
+  "AdminGroup.filesDemo": "Файлы скрыты в публичном демо.",
   "AdminGroup.noFilesYet": "Файлов пока нет.",
   "AdminGroup.noFilesMatch": "Файлы не найдены",
   "AdminGroup.noFilesMatchHint": "Попробуйте часть названия или сбросьте поиск.",
