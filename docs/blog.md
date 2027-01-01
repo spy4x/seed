@@ -233,9 +233,25 @@ topic as its tag, the cover, and an "Originally published at" line.
 ## Automatic posts
 
 The operator API stores `copyDelayDays` separately for each full-copy channel. It accepts 0 to 365
-whole days. For example, `3` records a three-day delay to give the original time to be discovered.
-Omit it to keep the current value or start at zero on creation. Switching to a link clears it.
-Jobs still queue immediately. A delay cannot guarantee which page a search engine indexes first.
+whole days. For example, `3` delays the copy by 72 hours from `published_at`; `0` queues
+immediately. Omit it to keep the current value or start at zero on creation. Switching to a link
+clears it.
+
+In the admin app, Dev.to and Hashnode channels show **Wait before posting (days)** directly under
+**Post automatically** when automatic posting is enabled. Enter 0 to 365 whole days (default 0).
+Other channel kinds and manual full-copy channels hide the field; toggling automatic posting off
+preserves the saved delay on the server. The channels list shows `waits 1 day` or `waits {count}
+days` when the delay is greater than zero and the channel posts automatically.
+
+Both full-copy jobs (`blog.crosspost` for Dev.to and `blog.post-hashnode` for Hashnode) schedule
+from `published_at` plus `copyDelayDays` days and enforce the delay at run time too, so retries and
+early runs (such as "Run now") still wait until the scheduled time; cancelling the waiting job stops
+it. If a post is queued late, the remaining time is counted from `published_at`, and a post already
+past its delay queues immediately. Link posts and newsletters stay immediate.
+`GET /api/admin/blog/posts/:id/sharing` reports `scheduledAt` only for a matching waiting delayed
+copy. A delay only gives the original a head start and cannot guarantee which page a search engine
+indexes first, because search engines crawl and index on their own schedule (canonical URLs still
+point to the original).
 
 A channel of a kind Seed can post to (Dev.to, Telegram, Mastodon, Bluesky, Hashnode and LinkedIn)
 has a "Post automatically" switch, on for a new channel. With it on, a post that goes live goes to
@@ -272,11 +288,15 @@ the operator to check the channel. A Telegram error that may still have sent the
 The video list shows each send's address or failure.
 
 - **A copy that lands** marks the row posted with its address, the date and "automatic", so
-  [Sharing results](#sharing-results) reads its numbers. The checklist shows "Posting…" while the
-  job waits or runs, and reads itself again every 5 seconds until it is done. While `blog.publish`
-  waits for the website to show the post, only the rows it would queue show "Posting…" for that
-  job. These are automatic rows still to do, excluding Dev.to on translations. "Mark posted" waits
-  meanwhile.
+  [Sharing results](#sharing-results) reads its numbers. While a delayed full copy waits for its
+  time (`scheduledAt` is set), the checklist shows **Scheduled for** with its date and time instead
+  of "Posting…", without polling every 5 seconds, and **Mark posted** stays enabled so an operator
+  can record a manual post at any time. The scheduled line clears after delivery, cancellation,
+  failure, or once the copy is due. Otherwise (including delay 0), the checklist shows "Posting…"
+  while the job waits or runs, reads itself again every 5 seconds until it is done, and waits
+  "Mark posted" meanwhile. While `blog.publish` waits for the website to show the post, only the
+  rows it would queue show "Posting…" for that job. These are automatic rows still to do, excluding
+  Dev.to on translations.
 - **A row with nothing queued**, such as a channel added or switched to automatic after the post
   went live, or a row put back to "to do", says so and offers "Post now", which works like "Try
   again" below. A LinkedIn row whose sign-in has expired shows only that.
@@ -392,14 +412,15 @@ that is marked posted with a link, on an active channel of a kind that reports t
 each reading as a new row (`source = 'job'`). A number the channel does not report stays empty
 ("–"), never 0.
 
-| Kind        | Numbers                         | Needs                                                                |
-| ----------- | ------------------------------- | -------------------------------------------------------------------- |
-| Dev.to      | views, reactions, comments      | `DEVTO_API_KEY` (the cross-post's key) and `MPA_DOMAIN`              |
-| Reddit      | score, comments                 | `MPA_DOMAIN`, named in the `User-Agent` Reddit asks for              |
-| Hacker News | score, comments                 | nothing: Algolia's public search                                     |
-| Mastodon    | reactions (favourites), replies | nothing: a public or unlisted status                                 |
-| Bluesky     | reactions (likes), replies      | nothing: the public AppView                                          |
-| Hashnode    | views, reactions, comments      | nothing, but Hashnode answers only for a publication on its Pro plan |
+| Kind        | Numbers                                                                    | Needs                                                                    |
+| ----------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Dev.to      | views, reactions, comments                                                 | `DEVTO_API_KEY` (the cross-post's key) and `MPA_DOMAIN`                  |
+| Reddit      | score, comments                                                            | `MPA_DOMAIN`, named in the `User-Agent` Reddit asks for                  |
+| Hacker News | score, comments                                                            | nothing: Algolia's public search                                         |
+| Mastodon    | reactions (favourites), replies                                            | nothing: a public or unlisted status                                     |
+| Bluesky     | reactions (likes), replies                                                 | nothing: the public AppView                                              |
+| Hashnode    | views, reactions, comments                                                 | nothing, but Hashnode answers only for a publication on its Pro plan     |
+| YouTube     | views, average view duration, minutes watched, subscribers gained, sources | `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET` and `YOUTUBE_REFRESH_TOKEN` |
 
 - **When.** A copy is read for its first 90 days after it was shared, then never again: daily
   while it is under 14 days old, weekly after that. "Daily" means at least 23 hours since the last
@@ -411,8 +432,14 @@ each reading as a new row (`source = 'job'`). A number the channel does not repo
   Mastodon status on the channel's own instance (`https://instance/@you/id`), a Bluesky post page
   that names the account by its `did:` or by its handle
   (`https://bsky.app/profile/name.bsky.social/post/…`; the reader asks the public Bluesky API for
-  the handle's `did:`), and a Hashnode post (`https://host/slug`). Only Mastodon's request goes to
-  a host taken from the database, and only to the instance in the channel's address.
+  the handle's `did:`), a Hashnode post (`https://host/slug`), and a YouTube video
+  (`https://www.youtube.com/watch?v=…`, `/shorts/…`, `m.youtube.com`, or `https://youtu.be/…`).
+  Only Mastodon's request goes to a host taken from the database, and only to the instance in the
+  channel's address.
+- **Expired YouTube sign-in.** When Google answers `invalid_grant` (or keeps answering `401`
+  after one refresh), the row stores `sign-in-expired` as `read_error` with no token in any text.
+  The checklist shows the `deno task youtube:sign-in` command to sign in again instead of
+  numbers.
 - **Read numbers now.** A posted row of these kinds with a link has "Read numbers now" in its
   menu. It queues a one-off `blog.share-read` job
   (`POST /api/admin/blog/posts/:id/shares/:channelId/read`, 202; asking twice while one waits
@@ -499,8 +526,9 @@ Both kinds of file are cached for a month and then checked against their ETag.
 ## Videos
 
 A post can have one video and one Short. A script on the owner's machine uploads each cut straight
-to the file store with an **upload token**, so a large file never passes through the API. The
-website does not show them yet.
+to the file store with an **upload token**, so a large file never passes through the API. A
+published long video is shown on the post page (click-to-load poster, optional transcript, and
+`VideoObject` structured data); Shorts are not shown on the website.
 
 - **The data.** `post_videos` holds a post's video (`kind` 1) and Short (`kind` 2): the file, its
   type and size, `status` (draft, approved, published) and `cut_version`. `post_video_uploads`
@@ -737,8 +765,16 @@ in the address (`?kind=short`). For each kind it shows the cut's status and numb
 - **The sends,** each with its channel, status, address and error, or a note while no channel takes
   videos.
 
-Next: showing it on the post page ([#1196](https://github.com/spy4x/seed/issues/1196)). The demo's
-welcome post already has a video and a Short ([demo.md](demo.md)).
+On the public post page (`/blog/<slug>`), a published long video (`kind` 1, status approved or
+published, sent to a YouTube channel for the current `cut_version` with a valid 11-character
+`external_video_id`, and `COALESCE(publish_at, send.updated_at) <= now()`) replaces the standalone
+cover image above the body. The page renders a click-to-load `YouTubeVideo` poster served from
+`/blog/video-thumbnails/<slug>` (proxied from `/api/blog/posts/:slug/video-thumbnail` with PNG/JPEG
+magic-byte checks and `nosniff`), falling back to the post cover or a quiet external YouTube link.
+When captions are stored, a collapsed `<details>` transcript sits below the player, and JSON-LD
+adds a `VideoObject` node. `apps/mpa/middleware.ts` allows `https://www.youtube-nocookie.com` in
+`frame-src` only on blog pages. The demo's welcome post already has a video and a Short
+([demo.md](demo.md)).
 
 ## On the public website
 

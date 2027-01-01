@@ -1,8 +1,13 @@
 #!/usr/bin/env bash
 # Run on the hourly scheduler's workstation, from a reviewed installed copy.
 set -euo pipefail
-if (( $# )); then
-  echo "Usage: $0" >&2
+skip_reason=
+if (( $# == 0 )); then
+  :
+elif (( $# == 2 )) && [[ $1 == --skip-translations && -n ${2//[[:space:]]/} && ! $2 =~ [[:cntrl:]] ]]; then
+  skip_reason=$2
+else
+  echo "Usage: $0 [--skip-translations <reason>]" >&2
   exit 2
 fi
 
@@ -69,10 +74,14 @@ cd "$work"
 sh infra/scripts/linked.sh release
 [[ -f AGENTS.seed.md ]]
 if [[ $previous != "$sha" ]]; then
-  deno task i18n:pending --strict || {
-    echo "Pending translations block release; run 'deno task i18n:pending' to list them." >&2
-    exit 1
-  }
+  if [[ -n $skip_reason ]]; then
+    echo "Skipping pending translation gate: $skip_reason"
+  else
+    deno task i18n:pending --strict || {
+      echo "Pending translations block release; run 'deno task i18n:pending' to list them." >&2
+      exit 1
+    }
+  fi
 fi
 deno run --allow-read --allow-write --allow-run=git "$HOME/sync/code/dotfiles/tools/env-key-copy.ts"
 deno task env:decrypt
@@ -99,9 +108,13 @@ exec 8<&-
 
 if [[ $previous != "$sha" ]]; then
   # An unreferenced tag object leaves no local tag behind on a rejected push.
+  tag_message=$proof
+  if [[ -n $skip_reason ]]; then
+    tag_message+=$'\n'"skip-translations: $skip_reason"
+  fi
   tagger=$(git var GIT_COMMITTER_IDENT)
   object=$(printf 'object %s\ntype commit\ntag %s\ntagger %s\n\n%s\n' \
-    "$sha" "$version" "$tagger" "$proof" | git mktag)
+    "$sha" "$version" "$tagger" "$tag_message" | git mktag)
   git push --no-follow-tags "$remote" "$object:refs/tags/$version"
 fi
 

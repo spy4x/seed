@@ -1,4 +1,5 @@
 import { effect, untracked } from "@preact/signals"
+import { DEFAULT_OFFLINE_WINDOW } from "@domain/groups"
 import { isGuest } from "@domain/identity"
 import { ConnectionLostError, type GapReport } from "@spy4x/realtime"
 import { type CallPort, type RetryOptions, sendCommand, sendQuery } from "@spy4x/realtime/calls"
@@ -84,8 +85,14 @@ export let referralsOn = false
  */
 let files = true
 
+/**
+ * Whether the server counts palette searches (`SPA_SEARCH_INSIGHTS`, from the API's
+ * `SEARCH_INSIGHTS`). Off, the palette omits `onSearched` and sends no events.
+ */
+let searchInsights = true
+
 /** How many of a group's newest notes the device keeps (`SPA_OFFLINE_WINDOW`); `0` is all. */
-let offlineWindow = 0
+let offlineWindow = DEFAULT_OFFLINE_WINDOW
 
 /**
  * Reads the switches from the runtime configuration. Called once, before the first render. A
@@ -94,7 +101,7 @@ let offlineWindow = 0
 export function configureModules(
   config: Pick<
     RuntimeConfig,
-    "realtime" | "offline" | "notes" | "files" | "offlineWindow" | "referrals"
+    "realtime" | "offline" | "notes" | "files" | "searchInsights" | "offlineWindow" | "referrals"
   >,
 ): void {
   switches.realtime = config.realtime !== false
@@ -102,7 +109,8 @@ export function configureModules(
   notes = config.notes !== false
   referralsOn = config.referrals === true
   files = config.files !== false
-  offlineWindow = config.offlineWindow ?? 0
+  searchInsights = config.searchInsights !== false
+  offlineWindow = config.offlineWindow ?? DEFAULT_OFFLINE_WINDOW
 }
 
 /** Whether the notes example is on: the one read of `SPA_NOTES` for the views. */
@@ -113,6 +121,11 @@ export function notesOn(): boolean {
 /** Whether files are on: the one read of `SPA_FILES` for the views. */
 export function filesOn(): boolean {
   return files
+}
+
+/** Whether search insights are on: the one read of `SPA_SEARCH_INSIGHTS` for the views. */
+export function searchInsightsOn(): boolean {
+  return searchInsights
 }
 
 /** The switches as they are now. */

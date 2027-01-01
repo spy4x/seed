@@ -3,8 +3,10 @@ import { likeContains } from "@spy4x/server/db"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import {
   ADMIN_BLOG_LIST_MAX,
+  ADMIN_BLOG_ORIGINALS_MAX,
   type AdminBlogCounts,
   type AdminBlogListResponse,
+  type AdminBlogOriginal,
   type AdminBlogPostRow,
   BLOG_AUDIT_KINDS,
   BLOG_POST_ENTITY,
@@ -206,6 +208,42 @@ export class PostgresBlogRepository {
       })),
       counts,
     }
+  }
+
+  /**
+   * Up to {@link ADMIN_BLOG_ORIGINALS_MAX} original posts (`translation_of IS NULL`), most
+   * recently changed first, whose title or slug holds every word of `query`; when `id` is set,
+   * returns only that original post if it exists.
+   */
+  async originals(filter: {
+    query: string
+    excludeId?: string | null
+    excludeLanguage?: Language | null
+    id?: string | null
+  }): Promise<AdminBlogOriginal[]> {
+    const sql = this.sql
+    if (filter.id) {
+      return await sql<AdminBlogOriginal[]>`
+        SELECT id, title, language, cover_url, cover_alt, cover_file
+        FROM blog_posts
+        WHERE id = ${filter.id} AND translation_of IS NULL
+        LIMIT 1
+      `
+    }
+    let where = sql`translation_of IS NULL`
+    if (filter.excludeId) where = sql`${where} AND id <> ${filter.excludeId}`
+    if (filter.excludeLanguage) where = sql`${where} AND language <> ${filter.excludeLanguage}`
+    for (const word of filter.query.split(/\s+/).filter(Boolean)) {
+      const pattern = likeContains(word)
+      where = sql`${where} AND (title ILIKE ${pattern} OR slug ILIKE ${pattern})`
+    }
+    return await sql<AdminBlogOriginal[]>`
+      SELECT id, title, language, cover_url, cover_alt, cover_file
+      FROM blog_posts
+      WHERE ${where}
+      ORDER BY updated_at DESC, id DESC
+      LIMIT ${ADMIN_BLOG_ORIGINALS_MAX}
+    `
   }
 
   /**

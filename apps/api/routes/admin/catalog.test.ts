@@ -24,6 +24,7 @@ import { createAdminRoute } from "./+routes.ts"
 import { ADMIN_API_MODULES } from "./registry.ts"
 import {
   type AdminCatalogService,
+  CATALOG_BODY_MAX_BYTES,
   createAdminCatalog,
   createAdminCatalogRoutes,
 } from "./catalog.ts"
@@ -602,6 +603,24 @@ describe(`operator area: catalog routes`, () => {
     for (const size of [`thumbnail`, `full`]) {
       expect((await request(app, `GET`, `/photos/${PHOTO}/${size}`)).status).toBe(404)
     }
+  })
+})
+
+describe(`operator area: catalog body limit`, () => {
+  it(`answers 400 INVALID_REQUEST to a JSON body over CATALOG_BODY_MAX_BYTES without calling the service`, async () => {
+    const { app, calls } = buildApp()
+    const response = await request(app, `POST`, `/items`, {
+      ...itemBody,
+      id: ID,
+      padding: `a`.repeat(CATALOG_BODY_MAX_BYTES + 1),
+    })
+
+    expect(response.status).toBe(400)
+    expect(await apiError(response)).toMatchObject({
+      reason: `INVALID_REQUEST`,
+      message: `Request body must be JSON`,
+    })
+    expect(calls).toEqual([])
   })
 })
 

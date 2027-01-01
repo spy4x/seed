@@ -2,12 +2,12 @@ import type { JSX } from "preact"
 import { operatorWidgets, type SeriesWidgetResult, type WidgetOperatorView } from "@domain/groups"
 import type { DateRangeChoice } from "@spy4x/preact-ui/date-range-search"
 import {
+  OVERVIEW_VIEWS,
   OverviewGrid,
   OverviewNoWidgets,
   OverviewRangeRow,
   type OverviewWidget,
-} from "../overview/overview-screen.tsx"
-import { OVERVIEW_VIEWS } from "../overview/overview-widgets.ts"
+} from "../overview/+lib.ts"
 import { drawSeries, type WidgetView } from "../notes/note-widgets.tsx"
 import { useAdminText } from "../shell/i18n.ts"
 

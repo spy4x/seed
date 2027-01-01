@@ -6,6 +6,7 @@ import {
   BLOG_CHANNEL_ENTITY,
   BLOG_CHANNELS_MAX,
   BLOG_CROSSPOST_JOB,
+  BLOG_FULL_COPY_KINDS,
   BLOG_POST_ENTITY,
   BLOG_POST_JOBS,
   BLOG_PUBLISH_JOB,
@@ -22,6 +23,7 @@ import {
   type BlogShareResult,
   type BlogShareResultsRequest,
   type BlogShareStatus,
+  type BlogShareTrafficSource,
   BlogSharingError,
   blogSharingToDo,
   channelPostsAutomatically,
@@ -31,7 +33,7 @@ import {
 } from "@domain/blog"
 import type { Language } from "@domain/identity"
 import { enqueueJob, JOB_AGGREGATE } from "../jobs/jobs.ts"
-import { queueAutoPost } from "./auto-post.ts"
+import { copyDueAt, enqueueCopyJob, queueAutoPost, scheduledCopyTimes } from "./auto-post.ts"
 
 /** The operator behind a write, for its audit row. */
 export interface SharingActor {
@@ -63,6 +65,8 @@ export interface PostSharing {
   posting: Set<string>
   /** The channels whose copy of this post has a "Read numbers now" job waiting or running. */
   reading: Set<string>
+  /** When a delayed automatic copy is scheduled to run, by channel id. */
+  scheduled: Map<string, string>
   /** The newest sent Short's URL on each channel for this post. */
   shortUrls: Map<string, string>
 }
@@ -144,6 +148,37 @@ const CHANNEL_COLUMNS = `id, name, kind, address, utm_source, add_utm, languages
   archived_at, created_at, updated_at, version, auto_post, copy_delay_days`
 const SHARE_COLUMNS = `id, post_id, channel_id, status, url, shared_at, skip_reason, automatic,
   error, read_error, read_failed_at, updated_at`
+const RESULT_COLUMNS = `read_at, source, views, reactions, comments, score, minutes_watched,
+  average_view_duration_seconds, subscribers_gained, traffic_sources`
+
+function normalizeTrafficSources(value: unknown): BlogShareTrafficSource[] | null {
+  if (!Array.isArray(value)) return null
+  const sources: BlogShareTrafficSource[] = []
+  for (const entry of value) {
+    if (typeof entry !== `object` || entry === null) continue
+    const { source, views } = entry as { source?: unknown; views?: unknown }
+    if (
+      typeof source === `string` && source.trim() !== `` &&
+      typeof views === `number` && Number.isFinite(views) && views >= 0
+    ) {
+      sources.push({ source: source.trim(), views: Math.trunc(views) })
+    }
+  }
+  return sources
+}
+
+interface ShareResultRow extends Omit<BlogShareResult, `readAt` | `trafficSources`> {
+  readAt: Date
+  trafficSources: unknown
+}
+
+function toShareResult({ readAt, trafficSources, ...result }: ShareResultRow): BlogShareResult {
+  return {
+    ...result,
+    readAt: readAt.toISOString(),
+    trafficSources: normalizeTrafficSources(trafficSources),
+  }
+}
 
 /**
  * The sharing channels' reads and writes for the admin app. It checks no role: only the operator
@@ -202,9 +237,9 @@ export class PostgresSharingRepository {
 
   /** Everything the checklist of post `id` is built from, or `null` when there is no such post. */
   async postSharing(id: string): Promise<PostSharing | null> {
-    const [post] = await this.sql<PostRow[]>`
+    const [post] = await this.sql<(PostRow & { crosspostedAt: Date | null })[]>`
       SELECT id, title, slug, description, intro, tldr, language, translation_of, status,
-        published_at
+        published_at, crossposted_at
       FROM blog_posts WHERE id = ${id}
     `
     if (!post) return null
@@ -232,13 +267,13 @@ export class PostgresSharingRepository {
     const ownIds = [...own.values()].map((share) => share.id)
     const results = new Map<string, BlogShareResult>()
     if (ownIds.length > 0) {
-      const rows = await this.sql<(BlogShareResult & { shareId: string; readAt: Date })[]>`
-        SELECT DISTINCT ON (share_id) share_id, read_at, source, views, reactions, comments, score
+      const rows = await this.sql<(ShareResultRow & { shareId: string })[]>`
+        SELECT DISTINCT ON (share_id) share_id, ${this.sql.unsafe(RESULT_COLUMNS)}
         FROM blog_share_results WHERE share_id IN ${this.sql(ownIds)}
         ORDER BY share_id, read_at DESC, id DESC
       `
-      for (const { shareId, readAt, ...result } of rows) {
-        results.set(shareId, { ...result, readAt: readAt.toISOString() })
+      for (const { shareId, ...result } of rows) {
+        results.set(shareId, toShareResult(result))
       }
     }
     const record = { ...post, tldr: post.tldr ?? [], publishedAt: iso(post.publishedAt) }
@@ -255,6 +290,7 @@ export class PostgresSharingRepository {
       results,
       posting: await this.posting(post.id, ownIds, targets.map((channel) => channel.id)),
       reading: await this.reading(ownIds),
+      scheduled: await scheduledCopyTimes(this.sql, record, post.crosspostedAt, targets, own),
       shortUrls: new Map(shortRows.map((row) => [row.channelId, row.url])),
     }
   }
@@ -469,13 +505,13 @@ export class PostgresSharingRepository {
       if (!share) {
         throw new BlogSharingError(`SHARE_NOT_FOUND`, `Mark the post posted on this channel first.`)
       }
-      const [row] = await tx<(BlogShareResult & { readAt: Date })[]>`
+      const [row] = await tx<ShareResultRow[]>`
         INSERT INTO blog_share_results (id, share_id, source, views, reactions, comments, score)
         VALUES (
           ${uuidV7()}, ${share.id}, 'hand', ${counts.views}, ${counts.reactions},
           ${counts.comments}, ${counts.score}
         )
-        RETURNING read_at, source, views, reactions, comments, score
+        RETURNING ${tx.unsafe(RESULT_COLUMNS)}
       `
       await tx`
         INSERT INTO audit_events (event_kind, actor_user_id, request_id, entity_type, entity_id, details)
@@ -484,7 +520,7 @@ export class PostgresSharingRepository {
           ${BLOG_POST_ENTITY}, ${postId}, ${tx.json({ channelId, ...counts })}
         )
       `
-      return { ...row, readAt: row.readAt.toISOString() }
+      return toShareResult(row)
     }) as BlogShareResult
   }
 
@@ -498,15 +534,19 @@ export class PostgresSharingRepository {
    */
   async retryShare(postId: string, channelId: string, actor: SharingActor): Promise<void> {
     await this.sql.begin(async (tx) => {
-      const [post] = await tx<{ status: string; translationOf: string | null }[]>`
-        SELECT status, translation_of FROM blog_posts WHERE id = ${postId} FOR UPDATE
+      const [post] = await tx<
+        { status: string; translationOf: string | null; publishedAt: Date | null }[]
+      >`
+        SELECT status, translation_of, published_at FROM blog_posts WHERE id = ${postId} FOR UPDATE
       `
       if (!post) throw new BlogSharingError(`POST_NOT_FOUND`, `This post does not exist.`)
       if (post.status !== `published`) {
         throw new BlogSharingError(`NOT_PUBLISHED`, `Only a live post can be shared.`)
       }
-      const [channel] = await tx<{ kind: BlogChannelKind; autoPost: boolean }[]>`
-        SELECT kind, auto_post FROM blog_channels
+      const [channel] = await tx<
+        { kind: BlogChannelKind; autoPost: boolean; copyDelayDays: number }[]
+      >`
+        SELECT kind, auto_post, copy_delay_days FROM blog_channels
         WHERE id = ${channelId} AND archived_at IS NULL
       `
       if (!channel) {
@@ -526,6 +566,7 @@ export class PostgresSharingRepository {
       if (!share) {
         throw new BlogSharingError(`SHARE_NOT_FOUND`, `This post is not to do on this channel.`)
       }
+      const dueAt = copyDueAt(post.publishedAt, channel.copyDelayDays)
       if (channel.kind === `devto`) {
         // The cross-post settles once ever; asking again unsettles a post Dev.to never got.
         await tx`
@@ -537,9 +578,9 @@ export class PostgresSharingRepository {
           WHERE aggregate_type = ${JOB_AGGREGATE} AND aggregate_id = ${postId}
             AND event_kind = ${BLOG_CROSSPOST_JOB} AND processed_at IS NULL
         `
-        if (!waiting) await enqueueJob(tx, BLOG_CROSSPOST_JOB, postId, { inMs: 0 })
+        if (!waiting) await enqueueCopyJob(tx, BLOG_CROSSPOST_JOB, postId, dueAt)
       } else {
-        await queueAutoPost(tx, channel.kind as BlogPostJobKind, share.id)
+        await queueAutoPost(tx, channel.kind as BlogPostJobKind, share.id, dueAt)
       }
       await tx`
         INSERT INTO audit_events (event_kind, actor_user_id, request_id, entity_type, entity_id, details)
@@ -724,13 +765,16 @@ async function auditChannel(
   tx: postgres.TransactionSql,
   actor: SharingActor,
   kind: string,
-  channel: Pick<ChannelRow, `id` | `name` | `kind`>,
+  channel: Pick<ChannelRow, `id` | `name` | `kind` | `copyDelayDays`>,
 ): Promise<void> {
+  const details = BLOG_FULL_COPY_KINDS.has(channel.kind)
+    ? { name: channel.name, kind: channel.kind, copyDelayDays: channel.copyDelayDays }
+    : { name: channel.name, kind: channel.kind }
   await tx`
     INSERT INTO audit_events (event_kind, actor_user_id, request_id, entity_type, entity_id, details)
     VALUES (
       ${kind}, ${actor.userId}, ${actor.requestId}, ${BLOG_CHANNEL_ENTITY}, ${channel.id},
-      ${tx.json({ name: channel.name, kind: channel.kind })}
+      ${tx.json(details)}
     )
   `
 }

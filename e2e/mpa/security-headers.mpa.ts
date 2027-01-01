@@ -21,7 +21,9 @@ function expectSecurityHeaders(response: APIResponse, { blogPage = false, analyt
       `img-src 'self' data:${blogPage ? " https:" : ""}; ` +
       `connect-src 'self'${tracker}; object-src 'none'; base-uri 'self'; ` +
       `form-action 'self' ${SPA}; ` +
-      "frame-ancestors 'none'",
+      `frame-ancestors 'none'${
+        blogPage ? "; frame-src 'self' https://www.youtube-nocookie.com" : ""
+      }`,
   )
   expect(headers["x-content-type-options"]).toBe("nosniff")
   expect(headers["referrer-policy"]).toBe("no-referrer")

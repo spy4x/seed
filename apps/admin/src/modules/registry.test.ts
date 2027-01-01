@@ -3,6 +3,7 @@ import { it } from "@std/testing/bdd"
 import { ADMIN_API_MODULES } from "../../../api/routes/admin/registry.ts"
 import { ADMIN_USER_TABS } from "@ui/admin/user-screen.tsx"
 import { ADMIN_MODULES, adminPersonTabs, shownModules } from "./registry.ts"
+import { loadAdminModule } from "./lazy.tsx"
 import { adminText } from "../i18n.ts"
 
 it("registers every module once, with the API's ids in the API's order", () => {
@@ -66,4 +67,19 @@ it("shows the catalog only once the API lists it among the modules that are on",
 it("ignores an id the API lists that names no module, such as the notes", () => {
   const ids = (on: string[]) => shownModules(ADMIN_MODULES, new Set(on)).map((module) => module.id)
   expect(ids(["notes"])).toEqual(ids([]))
+})
+
+it(`matches every lazy module's static metadata to its loaded module`, async () => {
+  for (const descriptor of ADMIN_MODULES) {
+    const loaded = await loadAdminModule(descriptor)
+    expect(descriptor.id).toBe(loaded.id)
+    expect(descriptor.optional).toBe(loaded.optional)
+    expect(descriptor.nav).toEqual(loaded.nav)
+    expect(descriptor.routes.map(({ path, title }) => ({ path, title }))).toEqual(
+      loaded.routes.map(({ path, title }) => ({ path, title })),
+    )
+    expect(descriptor.personTabs?.map(({ id, label }) => ({ id, label }))).toEqual(
+      loaded.personTabs?.map(({ id, label }) => ({ id, label })),
+    )
+  }
 })

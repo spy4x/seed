@@ -59,9 +59,9 @@ export interface AdminJobPage {
 }
 
 /**
- * A row a worker holds now. A claim sets `claimed_at` to now and `available_at` exactly one lease
- * later in one statement; a retry's back-off, a release or an operator's action writes
- * `available_at` alone, so the two never stay that far apart otherwise.
+ * A row a worker holds now. A claim and each lease renewal set `claimed_at` to now and
+ * `available_at` exactly one lease later in one statement; a retry's back-off, a release or an
+ * operator's action writes `available_at` alone, so the two never stay that far apart otherwise.
  */
 function running(sql: postgres.Sql | postgres.TransactionSql) {
   return sql`(claimed_at IS NOT NULL AND available_at > now()

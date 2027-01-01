@@ -633,7 +633,7 @@ Deno.test(`job: a sender that throws fails the run, and the retry fails the send
 })
 
 /** The worker's processor for video sends alone, with `send` as the Telegram sender. */
-function videoProcessor(sql: postgres.Sql, send: VideoSender) {
+function videoProcessor(sql: postgres.Sql, send: VideoSender, leaseSeconds?: number) {
   return createOutboxProcessor({
     sql,
     mail: {
@@ -644,6 +644,7 @@ function videoProcessor(sql: postgres.Sql, send: VideoSender) {
     },
     videoSenders: { telegram: send },
     lane: { only: [BLOG_VIDEO_SEND_JOB] },
+    leaseSeconds,
   })
 }
 
@@ -683,6 +684,66 @@ Deno.test(`job: a shutdown during the upload waits for it and saves the address,
     expect((await videoProcessor(sql, again.send).drainOnce()).failed).toBe(0)
     expect(again.calls).toHaveLength(0)
     expect((await sends(sql))[0]).toMatchObject(saved)
+  })
+})
+
+Deno.test(`job: renews the lease during a slow upload so a second worker does not double-claim it`, async () => {
+  await withSchema(async (sql) => {
+    await approvedSend(sql)
+    await sql`UPDATE outbox_events SET available_at = now() WHERE event_kind = ${BLOG_VIDEO_SEND_JOB}`
+    const uploading = Promise.withResolvers<void>()
+    const upload = Promise.withResolvers<VideoSendResult>()
+    let uploads = 0
+    const first = videoProcessor(sql, () => {
+      uploads++
+      uploading.resolve()
+      return upload.promise
+    }, 0.4)
+    const second = fakeSender({ url: `https://t.me/example/wrong` })
+    const draining = first.drainOnce()
+    let secondDrain
+    try {
+      await uploading.promise
+      await new Promise((resolve) => setTimeout(resolve, 650))
+      secondDrain = await videoProcessor(sql, second.send, 0.4).drainOnce()
+    } finally {
+      upload.resolve({ url: `https://t.me/example/6` })
+      await draining
+    }
+    expect(secondDrain).toEqual({ claimed: 0, published: 0, failed: 0 })
+    expect(second.calls).toHaveLength(0)
+    expect(uploads).toBe(1)
+    expect((await sends(sql))[0]).toMatchObject({
+      status: PostVideoSendStatus.SENT,
+      url: `https://t.me/example/6`,
+      error: null,
+    })
+  })
+})
+
+Deno.test(`job: an interrupted send whose lease expired without renewal fails without uploading again`, async () => {
+  await withSchema(async (sql) => {
+    const { sendId } = await approvedSend(sql)
+    // Simulate a worker that claimed the row, marked attempted_at, and died without renewing.
+    await sql`
+      UPDATE outbox_events
+      SET claimed_at = now() - INTERVAL '2 minutes',
+          available_at = now() - INTERVAL '1 minute',
+          attempt_count = 1
+      WHERE event_kind = ${BLOG_VIDEO_SEND_JOB}
+    `
+    await sql`UPDATE post_video_sends SET attempted_at = CURRENT_TIMESTAMP WHERE id = ${sendId}`
+    const replacement = fakeSender()
+    expect(await videoProcessor(sql, replacement.send).drainOnce()).toEqual({
+      claimed: 1,
+      published: 1,
+      failed: 0,
+    })
+    expect(replacement.calls).toHaveLength(0)
+    expect((await sends(sql))[0]).toMatchObject({
+      status: PostVideoSendStatus.FAILED,
+      error: CUT_OFF,
+    })
   })
 })
 

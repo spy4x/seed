@@ -12,6 +12,7 @@ import { Window } from "happy-dom"
 import { render } from "preact"
 import { act } from "preact/test-utils"
 import { GroupRole } from "@domain/groups"
+import { configureModules } from "../modules.ts"
 import { groupsStore } from "../state/groups.ts"
 import { selectionStore } from "../state/selection.ts"
 import { TAG_MESSAGES, type TagItem, tagsStore } from "../state/tags.ts"
@@ -231,5 +232,71 @@ describe("TagsView", () => {
 
     expect(text()).toContain("This group does not exist.")
     expect(text()).not.toContain("Home")
+  })
+
+  describe("offline tag counts hint", () => {
+    const HINT = "Counts include only notes saved on this device."
+    const connection = Object.getOwnPropertyDescriptor(globalThis, "navigator")
+    function setOnline(online: boolean): void {
+      Object.defineProperty(globalThis, "navigator", {
+        configurable: true,
+        value: { onLine: online },
+      })
+      dispatchEvent(new Event(online ? "online" : "offline"))
+    }
+
+    afterEach(() => {
+      configureModules({})
+      if (connection) Object.defineProperty(globalThis, "navigator", connection)
+      else Reflect.deleteProperty(globalThis, "navigator")
+    })
+
+    it("shows the hint offline for a saved window with note counts, including 0, viewers and listError", async () => {
+      setOnline(false)
+      tagsStore.windowState.value = "saved"
+      tagsStore.tags.value = [{ ...home, noteCount: 0 }]
+      member(GroupRole.VIEWER)
+      tagsStore.tags.value = [{ ...home, noteCount: 0 }]
+      tagsStore.listError.value = TAG_MESSAGES.load
+      await mount()
+
+      expect(text()).toContain(HINT)
+    })
+
+    it("hides the hint when online, full copy, notes off, empty tags, or no noteCount", async () => {
+      // Online
+      setOnline(true)
+      tagsStore.windowState.value = "saved"
+      tagsStore.tags.value = [{ ...home, noteCount: 3 }]
+      await mount()
+      expect(text()).not.toContain(HINT)
+
+      // Full copy (windowState undefined) offline
+      await act(() => setOnline(false))
+      await act(() => {
+        tagsStore.windowState.value = undefined
+      })
+      expect(text()).not.toContain(HINT)
+
+      // Empty tags
+      await act(() => {
+        tagsStore.windowState.value = "saved"
+        tagsStore.tags.value = []
+      })
+      expect(text()).not.toContain(HINT)
+
+      // No noteCount on any tag
+      await act(() => {
+        tagsStore.tags.value = [{ ...home, noteCount: undefined }]
+      })
+      expect(text()).not.toContain(HINT)
+
+      // Notes off
+      await act(() => {
+        configureModules({ notes: false })
+        tagsStore.tags.value = [{ ...home, noteCount: 3 }]
+      })
+      expect(text()).not.toContain(HINT)
+    })
   })
 })

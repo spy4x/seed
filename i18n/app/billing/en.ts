@@ -155,8 +155,8 @@ export default {
   "GroupBillingPanel.joinInstead":
     "Joining someone else's group? Ask its owner for an invitation link instead of paying.",
   "ReferralLink.title": "Invite a friend",
-  "ReferralLink.description":
-    "Share your link. When a friend signs up through it and pays, you both get a month free.",
+  "ReferralLink.descriptionCredit":
+    "Share your link. When a friend signs up through it and pays, each group gets one member's monthly price in credit, capped at its own first payment.",
   "ReferralLink.label": "Your referral link",
   "ReferralLink.copy": "Copy link",
   "ReferralLink.copied": "Link copied",

@@ -8,33 +8,20 @@ import { requestTrace } from "@server/http/request-trace.ts"
 import { getWebPush } from "@api/services/webPush.ts"
 import { ONE_HOUR_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constants"
 import { startIntervalRunner } from "@spy4x/platform/server/interval-runner"
-import { createAuthRoute } from "./routes/auth.ts"
-import { createOAuthRoute } from "./routes/auth-oauth.ts"
 import { createAssetLinksRoute } from "./routes/assetlinks.ts"
-import { createGuestRoute } from "./routes/auth-guest.ts"
 import { GUEST_LIMITED_PATHS, refuseGuests } from "./middlewares/guest-limits.ts"
 import { refuseViewWrites } from "./middlewares/view-only.ts"
 import { APP_STATS_SETTINGS, type GuestLimitedAction } from "@domain/identity"
-import { createPasskeyRoute } from "./routes/auth-passkeys.ts"
 import { createPushNotificationRoute } from "./routes/pushNotification.ts"
 import { createUsersRoute } from "./routes/users.ts"
 import { wsRoute } from "./routes/ws.ts"
-import { createNotificationsRoute } from "./routes/notifications.ts"
-import {
-  activityCursor,
-  groupListCursor,
-  invitationCursor,
-  notificationCursor,
-} from "./services/list-cursors.ts"
-import { createSearchEventsRoute } from "./routes/search-events.ts"
-import { createSearchEventLimit } from "./features/search-insights/rate-limit.ts"
-import { recordSearch } from "@server/search-insights/search-counts.ts"
-import { createGroupActivityRoute } from "./routes/group-activity.ts"
-import { createGroupsRoute } from "./routes/groups.ts"
-import { createGroupFilesRoute } from "./routes/group-files.ts"
-import { groupFileRateLimits } from "./services/group-file-rate-limits.ts"
-import { createImportsRoute } from "./routes/imports.ts"
+import { mountAuthRoutes } from "./routes/mount-auth.ts"
 import { mountApiTokens } from "./routes/mount-api-tokens.ts"
+import { mountWorkspaceRoutes } from "./routes/mount-workspace.ts"
+import { mountTelegramRoutes } from "./routes/mount-telegram.ts"
+import { createGroupRoutes } from "./routes/mount-groups.ts"
+import { mountPublicRoutes } from "./routes/mount-public.ts"
+import { mountDevRoute } from "./routes/mount-dev.ts"
 import { mountFeatureRoutes } from "./features/feature-routes.ts"
 import { mountTokenApi } from "./routes/mount-token-api.ts"
 import { createMcpOptions } from "./services/token-api.ts"
@@ -49,46 +36,16 @@ import { OpenUploads } from "./middlewares/open-uploads.ts"
 import { mountAdminArea } from "./routes/admin/mount.ts"
 import { PASSWORD_METHOD } from "@spy4x/server/auth/password"
 import { PUBLIC_DEMO_ADMIN } from "@server/auth/demo-accounts.ts"
-import {
-  type BlogUploadTokensOptions,
-  createBlogUploadTokens,
-} from "./services/blog-upload-tokens.ts"
+import type { ApiTokensOptions } from "./services/api-tokens.ts"
+import { createBlogUploadTokens } from "./services/blog-upload-tokens.ts"
 import { createOperatorTokens } from "./services/operator-tokens.ts"
 import { createBlogVideos } from "./services/blog-videos.ts"
 import { createTokenRateLimits } from "./middlewares/token-rate-limits.ts"
 import { deriveSecret } from "@spy4x/platform/tokens"
-import {
-  createGroupInvitationsRoute,
-  createInvitationsRoute,
-  type InvitationsRouteDependencies,
-} from "./routes/invitations.ts"
-import { invitationRateLimits } from "./cqrs/invitation-dependencies.ts"
-import {
-  createBillingRoute,
-  createBillingTrialRoute,
-  createPersonalBillingRoute,
-} from "./routes/billing.ts"
-import { createBillingWebhookRoute } from "./routes/billing-webhook.ts"
-import {
-  createPublicBillingOffersRead,
-  createPublicBillingOffersRoute,
-} from "./routes/billing-offers.ts"
 import { billingSetup } from "./services/billing.ts"
-import { freePlanAllowsNothing } from "@domain/billing"
 import { createMutationGuards } from "./middlewares/mutation-guards.ts"
-import { createTotpFailures } from "@server/auth/totp-failures.ts"
-import { createEmailCodeFailures } from "./services/email-code-failures.ts"
-import { createPasswordFailures, prunePasswordFailures } from "./services/password-failures.ts"
-import { createPasswordFingerprint, createSignInDevice } from "./services/sign-in-device.ts"
-import {
-  createAuthRateLimits,
-  EMAIL_CODE_STORE,
-  emailCodeBudgetKey,
-  SIGN_IN_CODE_STORE,
-  SIGN_UP_CODE_STORE,
-  signInCodeBudgetKeys,
-  signUpCodeBudgetKeys,
-} from "./middlewares/auth-rate-limits.ts"
+import { prunePasswordFailures } from "./services/password-failures.ts"
+import { createAuthRateLimits } from "./middlewares/auth-rate-limits.ts"
 import { commandBus } from "./services/commandBus.ts"
 import { queryBus } from "./services/queryBus.ts"
 import { listenForInboxNews } from "./services/inbox-news.ts"
@@ -100,46 +57,21 @@ import { sessionReader } from "./middlewares/open-reads.ts"
 import { toRequestError } from "./services/realtime.ts"
 import { createCallRoute } from "./routes/call.ts"
 import { createHealthRoute } from "./routes/health.ts"
-import { connectTelegramKv, isCacheConnected, kv } from "./services/cache.ts"
-import { createAppHandOffStore } from "./services/oauth-app-hand-off.ts"
-import { createViewAsRoutes } from "./routes/view-as.ts"
+import { isCacheConnected, kv } from "./services/cache.ts"
 import { files } from "./services/files.ts"
 import { FILES_OFF_STORE, s3ServerFiles } from "@server/files/files.ts"
 import { readLinkedinExpiry } from "@server/blog/blog-post-linkedin-job.ts"
 import { missingAutoPostKeys } from "@domain/blog"
 import { readCatalogAiSetup, readCatalogSetup } from "@server/catalog/setup.ts"
-import { createUmamiLinks, DEFAULT_ITEM_PATH, readTrackingSetup } from "@server/catalog/tracking.ts"
+import { DEFAULT_ITEM_PATH, readTrackingSetup } from "@server/catalog/tracking.ts"
 import { readWebsiteStatsSetup } from "./services/website-stats.ts"
-import { createPublicCatalogReads, mountPublicCatalogRoute } from "./routes/catalog.ts"
 import { createRedisRateLimitStore } from "@spy4x/server/kv"
-import { enqueueEmailCodeMail } from "@server/jobs/email-code-mail.ts"
 import { traceJobsFrom } from "@server/jobs/jobs.ts"
 import { mailOffWarning, readMailSetup } from "@server/mail/mail.ts"
 import { integrationSettings } from "./routes/admin/integrations.ts"
-import { createSubscribersRoute } from "./routes/subscribers.ts"
-import { createWeeklyDigestRoute } from "./routes/weekly-digest.ts"
-import { createWeeklyDigestTokens } from "@server/notifications/weekly-digest.ts"
-import { createPublicBlogReads, createPublicBlogRoute } from "./routes/blog.ts"
-import { createBlogCommentsRoute } from "./routes/blog-comments.ts"
-import { createBlogCommentRateLimit } from "./middlewares/blog-comment-rate-limit.ts"
-import { PostgresBlogComments } from "@server/blog/postgres-comments.ts"
-import {
-  createPublicContactLinksRead,
-  createPublicContactLinksRoute,
-} from "./routes/contact-links.ts"
-import { createPublicTestimonialsRoute } from "./routes/testimonials.ts"
-import { createSubscriberRateLimits } from "./middlewares/subscriber-rate-limits.ts"
-import { createPublicReadRateLimit } from "./middlewares/public-read-rate-limit.ts"
 import { DEFAULT_PROXY_HOSTS } from "./middlewares/proxy-peer.ts"
 import { createProxyPeers } from "@spy4x/server/http/trusted-proxy"
 import {
-  createWelcomingSubscriberStore,
-  enqueueSubscriberMail,
-  rememberSubscriberLanguage,
-  SUBSCRIBER_CONFIRM_MAIL_JOB,
-} from "@server/jobs/subscriber-mail.ts"
-import {
-  createRecipientLimitKey,
   readSiteUrl,
   readSubscribersSetup,
   subscribersOffWarning,
@@ -148,9 +80,7 @@ import { createTurnstileCheck } from "@spy4x/server/http/turnstile"
 import { readBotCheckSetup } from "./services/bot-check.ts"
 import { createErrorReporter } from "@spy4x/platform"
 import { processEnv } from "@spy4x/platform/server/process"
-import { readTelegramSetup, telegramOffNote } from "@server/telegram/setup.ts"
-import { createTelegramRoute, createTelegramWebhookRoute } from "./routes/telegram.ts"
-import { createTelegramAccounts, createTelegramRuntime } from "./services/telegram.ts"
+import { readTelegramSetup } from "@server/telegram/setup.ts"
 import { createTelegramProduct } from "./telegram/commands.ts"
 import "./cqrs/+init.ts"
 
@@ -225,30 +155,6 @@ const rateLimits = createAuthRateLimits({
   store: (keyPrefix) => createRedisRateLimitStore(kv, { keyPrefix }),
   onStoreError: (error) => log("error: auth rate limit store failed and was let pass", error),
 })
-// Before the auth routes: their session middleware would answer for the public paths here too.
-const viewAs = createViewAsRoutes({
-  signIn,
-  kv,
-  limit: rateLimits.normal,
-  webAppUrl: config.webAppUrl,
-  adminAppUrl: config.adminAppUrl,
-  spa: config.spa,
-})
-app.route("/auth", viewAs.auth)
-app.route(
-  "/auth",
-  createOAuthRoute({
-    signIn,
-    emit,
-    mutationGuards,
-    rateLimits,
-    origin: config.webAppUrl,
-    logError: (message, error) => log(message, error),
-    appHandOff: createAppHandOffStore(kv),
-  }),
-)
-app.route("/auth", createPasskeyRoute({ signIn, mutationGuards, rateLimits }))
-app.route("/auth", createGuestRoute({ signIn, mutationGuards, rateLimits }))
 // The website's address: its forms carry the bot check, and the catalog's links point at it.
 const siteUrl = readSiteUrl(processEnv, config.isDev ? "dev" : "prod")
 // The bot check on the forms that mail an address (docs/bot-check.md): off until both Turnstile
@@ -257,29 +163,24 @@ const botCheck = createTurnstileCheck({
   setup: readBotCheckSetup(processEnv, config.isProd, log),
   hostnames: [config.webAppUrl, siteUrl].flatMap((url) => url ? [new URL(url).hostname] : []),
 })
-const totpFailures = createTotpFailures({ sql })
-app.route(
-  "/auth",
-  createAuthRoute({
-    signIn,
-    emit,
-    mutationGuards,
-    rateLimits,
-    totpFailures,
-    passwordFailures: createPasswordFailures({ sql }),
-    // The same secret and `Secure` rule as the session cookie (`services/auth.ts`).
-    signInDevice: createSignInDevice({
-      cookieSecret: config.authCookieSecret,
-      secureCookie: !config.isDev,
-      passwordFingerprint: createPasswordFingerprint(sql),
-    }),
-    emailCodeFailures: createEmailCodeFailures({ sql }),
-    requestEmailCode: (userId, email) => enqueueEmailCodeMail(sql, userId, email, requestTrace()),
-    demo: config.demo ? { adminHost: config.adminDomain } : null,
-    botCheck,
-    mail: mailSetup,
-  }),
-)
+const { viewAsAdmin, totpFailures } = mountAuthRoutes(app, {
+  signIn,
+  sql,
+  kv,
+  mutationGuards,
+  rateLimits,
+  emit,
+  logError: (message, error) => log(message, error),
+  webAppUrl: config.webAppUrl,
+  adminAppUrl: config.adminAppUrl,
+  spa: config.spa,
+  isDev: config.isDev,
+  authCookieSecret: config.authCookieSecret,
+  demo: config.demo ? { adminHost: config.adminDomain } : null,
+  botCheck,
+  mail: mailSetup,
+  getTrace: requestTrace,
+})
 app.route(
   "/users",
   createUsersRoute({
@@ -294,15 +195,24 @@ const tokenRateLimits = createTokenRateLimits({
   store: (keyPrefix) => createRedisRateLimitStore(kv, { keyPrefix }),
   onStoreError: (error) => log("error: API token rate limit store failed and was let pass", error),
 })
-// Personal tokens derive their hash key from the pepper. Rotating it voids tokens and passwords.
-const apiTokens = mountApiTokens(app, {
+// Personal, blog upload and operator tokens share one hash key derived from the pepper. Rotating it
+// voids tokens and passwords (docs/operator-access.md).
+const tokenOptions: ApiTokensOptions = {
   db,
-  signIn,
-  mutationGuards,
-  rateLimits,
   key: await deriveSecret(config.authPepper, "api-tokens"),
+  checkPassword: async (tx, userId, password) =>
+    (await signIn.hasPassword(userId, tx))
+      ? await signIn.verifyPassword(userId, password, tx)
+      : null,
+  countPasswordCheck: signIn.countPasswordCheck,
   mayAuditRefusal: tokenRateLimits.refusalAudit,
   logError: (message, error) => log(message, error),
+}
+const apiTokens = mountApiTokens(app, {
+  tokenOptions,
+  auth: signIn.auth,
+  mutationGuards,
+  rateLimits,
 })
 // A person's copy of their data: asked for here, built by the worker, kept in the file store.
 app.route(
@@ -350,19 +260,6 @@ const websiteStats = {
     (processEnv.get("CATALOG_ITEM_PATH")?.trim() || DEFAULT_ITEM_PATH),
 }
 const serverFiles = config.files ? s3ServerFiles(config.files) : FILES_OFF_STORE
-// Blog tokens only upload a post's video and Short. They have their own prefix and table but share
-// the personal token hash key. Operator tokens use the same options (docs/operator-access.md).
-const scopedTokenOptions = {
-  db,
-  key: await deriveSecret(config.authPepper, "api-tokens"),
-  checkPassword: async (tx, userId, password) =>
-    (await signIn.hasPassword(userId, tx))
-      ? await signIn.verifyPassword(userId, password, tx)
-      : null,
-  countPasswordCheck: signIn.countPasswordCheck,
-  mayAuditRefusal: tokenRateLimits.refusalAudit,
-  logError: (message: string, error: unknown) => log(message, error),
-} satisfies BlogUploadTokensOptions
 const mcpOptions = createMcpOptions(tokenRateLimits, errorReporter)
 // One for every route that reads a file, so its limits hold across them.
 const uploads = new OpenUploads()
@@ -411,7 +308,7 @@ mountAdminArea(app, {
   isPublicDemoAdmin,
   tokenOptions: mcpOptions,
   passwordLimit: rateLimits.strictByUser,
-  blogUploadTokens: createBlogUploadTokens(scopedTokenOptions),
+  blogUploadTokens: createBlogUploadTokens(tokenOptions),
   blogVideos: createBlogVideos({
     db,
     files,
@@ -419,8 +316,8 @@ mountAdminArea(app, {
     sql,
     logError: (message, error) => log(message, error),
   }),
-  operatorTokens: createOperatorTokens(scopedTokenOptions),
-  viewAs: viewAs.admin,
+  operatorTokens: createOperatorTokens(tokenOptions),
+  viewAs: viewAsAdmin,
 })
 // Awaited here so a missing VAPID keys file stops the API at start-up, not at the first push call.
 const webPush = await getWebPush()
@@ -469,304 +366,69 @@ mountTokenApi(app, {
   notes: config.notes,
   ...mcpOptions,
 })
-app.route(
-  "/groups/:groupId/imports",
-  createImportsRoute({
-    uploads,
-    isGuest,
-    mayCreate: (query) => queryBus.execute(query),
-    create: (command) => commandBus.execute(command),
-    list: (query) => queryBus.execute(query),
-    get: (query) => queryBus.execute(query),
-    check: (query) => queryBus.execute(query),
-    commit: (command) => commandBus.execute(command),
-    options: (command) => commandBus.execute(command),
-    undo: (command) => commandBus.execute(command),
-    cancel: (command) => commandBus.execute(command),
-    expectedOrigin,
-  }),
-)
-// Before "/groups" too, for the same reason.
-app.route(
-  "/groups/:groupId/activity",
-  createGroupActivityRoute({
-    list: (query) => queryBus.execute(query),
-    cursor: activityCursor,
-  }),
-)
-app.route(
-  "/notifications",
-  createNotificationsRoute({
-    list: (query) => queryBus.execute(query),
-    unreadCount: (query) => queryBus.execute(query),
-    markRead: (command) => commandBus.execute(command),
-    markAllRead: (command) => commandBus.execute(command),
-    cursor: notificationCursor,
-    expectedOrigin,
-  }),
-)
-app.route(
-  "/search-events",
-  createSearchEventsRoute({
-    on: config.searchInsights,
-    record: (query, event) => recordSearch(sql, query, event),
-    allow: createSearchEventLimit({
-      store: (keyPrefix) => createRedisRateLimitStore(kv, { keyPrefix }),
-    }),
-    expectedOrigin,
-  }),
-)
-const invitationRoutes: InvitationsRouteDependencies = {
-  create: (command) => commandBus.execute(command),
-  list: (query) => queryBus.execute(query),
-  cursor: invitationCursor,
-  revoke: (command) => commandBus.execute(command),
-  preview: (query) => queryBus.execute(query),
-  mine: (query) => queryBus.execute(query),
-  accept: (command) => commandBus.execute(command),
-  decline: (command) => commandBus.execute(command),
-  rateLimits: invitationRateLimits,
+mountWorkspaceRoutes(app, {
+  commandBus,
+  queryBus,
+  sql,
+  db,
+  kv,
+  uploads,
+  isGuest,
+  billingProvider: billingSetup.provider,
+  searchInsights: config.searchInsights,
   expectedOrigin,
-}
-app.route("/groups/:groupId/invitations", createGroupInvitationsRoute(invitationRoutes))
-app.route("/invitations", createInvitationsRoute(invitationRoutes))
-app.route(
-  "/groups/:groupId/billing",
-  createBillingRoute({
-    get: (query) => queryBus.execute(query),
-    checkout: (command) => commandBus.execute(command),
-    portal: (command) => commandBus.execute(command),
-    purchase: (command) => commandBus.execute(command),
-    expectedOrigin,
-  }),
-)
-app.route("/billing/trial", createBillingTrialRoute({ trial: (query) => queryBus.execute(query) }))
-app.route(
-  "/billing/personal",
-  createPersonalBillingRoute({
-    checkout: (command) => commandBus.execute(command),
-    portal: (command) => commandBus.execute(command),
-    expectedOrigin,
-  }),
-)
-// No session and no origin check: the provider calls it, and its signature is the only proof.
-app.route(
-  "/webhooks/billing",
-  createBillingWebhookRoute({
-    provider: billingSetup.provider,
-    applyEvent: (event) => db.billing.applyEvent(event),
-    applyDispute: (event) => db.billing.applyDispute(event),
-    applyDisputeCharge: (disputeId, charge) => db.billing.applyDisputeCharge(disputeId, charge),
-    log,
-  }),
-)
-// The Telegram bot (docs/telegram.md): off without TELEGRAM_BOT_TOKEN, and then nothing here
-// calls Telegram. A setting that cannot work stops the API now, not at the first message.
-const telegramNote = telegramOffNote(telegramSetup)
-if (telegramNote) log(telegramNote)
-const telegram = telegramSetup
-  ? createTelegramRuntime({
-    setup: telegramSetup,
-    db,
-    store: await connectTelegramKv(),
-    webAppUrl: config.webAppUrl,
-    product: createTelegramProduct({ queryBus, notes: config.notes }),
-    log,
-  })
-  : null
-app.route(
-  "/telegram",
-  createTelegramRoute({
-    auth: signIn.auth,
-    mutationGuards,
-    limit: rateLimits.normal,
-    codeLimit: rateLimits.strictByUser,
-    telegram: createTelegramAccounts({ db, botUsername: telegramSetup?.username ?? null }),
-  }),
-)
-// No session and no origin check: Telegram calls it, and its secret header is the only proof.
-app.route("/webhooks/telegram", createTelegramWebhookRoute(telegram?.webhook ?? null))
-// Fail-open: a Telegram that is down never holds the API back. Polling runs until the process ends.
-if (telegram) {
-  telegram.start(new AbortController().signal).catch((error) =>
-    log("error: the Telegram bot did not start", error)
-  )
-}
+  log,
+})
+await mountTelegramRoutes(app, {
+  setup: telegramSetup,
+  db,
+  webAppUrl: config.webAppUrl,
+  product: createTelegramProduct({ queryBus, notes: config.notes }),
+  auth: signIn.auth,
+  mutationGuards,
+  rateLimits,
+  log,
+})
+const groupRoutes = createGroupRoutes({
+  commandBus,
+  queryBus,
+  uploads,
+  isGuest,
+  passwordLimit: rateLimits.strictByUser,
+  confirmedByProvider: (state) => signIn.confirmedByProvider(state),
+  expectedOrigin,
+})
 // Before the groups route: it shares `/groups`, and its own routes match none of these paths.
-app.route(
-  "/groups",
-  createGroupFilesRoute({
-    exportGroup: (command) => commandBus.execute(command),
-    check: (query) => queryBus.execute(query),
-    importGroup: (command) => commandBus.execute(command),
-    limits: (query) => queryBus.execute(query),
-    startUpload: (command) => commandBus.execute(command),
-    putPart: (command) => commandBus.execute(command),
-    checkUpload: (query) => queryBus.execute(query),
-    importUpload: (command) => commandBus.execute(command),
-    deleteUpload: (command) => commandBus.execute(command),
-    rateLimits: groupFileRateLimits,
-    uploads,
-    isGuest,
-    expectedOrigin,
-  }),
-)
-app.route(
-  "/groups",
-  createGroupsRoute({
-    create: (command) => commandBus.execute(command),
-    list: (query) => queryBus.execute(query),
-    get: (query) => queryBus.execute(query),
-    select: (command) => commandBus.execute(command),
-    selected: (query) => queryBus.execute(query),
-    rename: (command) => commandBus.execute(command),
-    updateDetails: (command) => commandBus.execute(command),
-    delete: (command) => commandBus.execute(command),
-    restore: (command) => commandBus.execute(command),
-    deleted: (query) => queryBus.execute(query),
-    members: (query) => queryBus.execute(query),
-    changes: (query) => queryBus.execute(query),
-    setRole: (command) => commandBus.execute(command),
-    removeMember: (command) => commandBus.execute(command),
-    leave: (command) => commandBus.execute(command),
-    transfer: (command) => commandBus.execute(command),
-    moveAll: (command) => commandBus.execute(command),
-    passwordLimit: rateLimits.strictByUser,
-    confirmedByProvider: (state) => signIn.confirmedByProvider(state),
-    cursor: groupListCursor,
-    expectedOrigin,
-  }),
-)
-// Public reads share one budget per client IP.
-const publicReadLimit = createPublicReadRateLimit({
-  store: (keyPrefix) => createRedisRateLimitStore(kv, { keyPrefix }),
-  onStoreError: (error) =>
-    log("error: public read rate limit store failed and was let pass", error),
-  onStoreRecovered: (outageMs, letThrough) =>
-    log("public read rate limit store recovered", { outageMs, letThrough }),
-})
-// The public website reads the blog's live posts; drafts and scheduled posts are never answered.
-app.route(
-  "/blog",
-  createPublicBlogRoute(createPublicBlogReads(sql, serverFiles.read, logger), publicReadLimit),
-)
-// A signed-in person writes a comment; it waits for an operator before anyone reads it.
-app.route(
-  "/blog/posts/:slug/comments",
-  createBlogCommentsRoute({
-    auth: signIn.auth,
-    mutationGuards,
-    limit: createBlogCommentRateLimit({
-      store: (keyPrefix) => createRedisRateLimitStore(kv, { keyPrefix }),
-    }),
-    create: (slug, userId, body) => new PostgresBlogComments(sql).create(slug, userId, body),
-  }),
-)
-// The public website names the contact links in its footer and its structured data.
-app.route(
-  "/contact-links",
-  createPublicContactLinksRoute(createPublicContactLinksRead(sql), publicReadLimit),
-)
-app.route(
-  "/testimonials",
-  createPublicTestimonialsRoute(() => db.feedback.publicTestimonials(), publicReadLimit, {
-    picture: (pictureId) => db.pictures.any(pictureId),
-    readFile: serverFiles.read,
-  }),
-)
-// The public website shows how many places each founding rate has left.
-app.route(
-  "/billing/offers",
-  createPublicBillingOffersRoute(
-    createPublicBillingOffersRead(billingSetup.provider && db.founding),
-    publicReadLimit,
-  ),
-)
-// The public website shows the catalog's published items, while the catalog is on.
-mountPublicCatalogRoute(
-  app,
+app.route("/groups", groupRoutes.files)
+app.route("/groups", groupRoutes.groups)
+await mountPublicRoutes(app, {
+  sql,
+  db,
+  kv,
+  readFile: serverFiles.read,
+  founding: billingSetup.provider && db.founding,
   catalogSetup,
-  () =>
-    createPublicCatalogReads(
-      sql,
-      catalogSetup.settings,
-      serverFiles.read,
-      trackingSetup && {
-        setup: trackingSetup,
-        umami: trackingSetup.umami && createUmamiLinks(trackingSetup.umami, { log: logger }),
-      },
-    ),
-  publicReadLimit,
-)
-const subscriberRateLimits = createSubscriberRateLimits({
-  ...config.rateLimiter,
-  store: (keyPrefix) => createRedisRateLimitStore(kv, { keyPrefix }),
-  // Without a setup every subscriber route answers 503 before it spends a budget.
-  recipientKey: subscribersSetup
-    ? await createRecipientLimitKey(subscribersSetup)
-    : () => Promise.reject(new Error("subscriptions are off")),
+  subscribersSetup,
+  rateLimiter: config.rateLimiter,
+  webAppUrl: config.webAppUrl,
+  auth: signIn.auth,
+  mutationGuards,
+  botCheck,
+  emit,
+  getTrace: requestTrace,
+  log,
+  logger,
+  consoleLog,
 })
-// Visitors subscribe to mail. The worker signs and sends every mail; this checks the links.
-app.route(
-  "/subscribers",
-  createSubscribersRoute({
-    setup: subscribersSetup,
-    store: (list, language) => createWelcomingSubscriberStore(sql, list, language, requestTrace()),
-    webAppUrl: config.webAppUrl,
-    rateLimits: subscriberRateLimits,
-    requestConfirmMail: (list, email, language) =>
-      enqueueSubscriberMail(
-        sql,
-        SUBSCRIBER_CONFIRM_MAIL_JOB,
-        list,
-        email,
-        language,
-        requestTrace(),
-      ),
-    rememberLanguage: (list, email, language) =>
-      rememberSubscriberLanguage(sql, list, email, language),
-    log: consoleLog,
-    botCheck,
-  }),
-)
-// The weekly digest's one-click unsubscribe: the worker signs the link, this checks it.
-app.route(
-  "/weekly-digest",
-  createWeeklyDigestRoute({
-    tokens: subscribersSetup ? createWeeklyDigestTokens(subscribersSetup) : null,
-    webAppUrl: config.webAppUrl,
-    tokenByIp: subscriberRateLimits.tokenByIp,
-    turnOff: async (userId) => void await db.weeklyDigest.save(userId, { on: false }),
-    emit,
-  }),
-)
-if (config.isDev) {
-  const { createDevRoute } = await import("./routes/dev.ts")
-  app.route(
-    "/test",
-    createDevRoute({
-      isDev: config.isDev,
-      expectedOrigin,
-      db,
-      sql,
-      billingOn: billingSetup.provider !== null,
-      freePlanAllowsNothing: freePlanAllowsNothing(),
-      closeSockets: (userId) => realtime.closeUser(userId, "closed by a development script", 1012),
-      forgetCodeBudget: async (email, client) => {
-        await createRedisRateLimitStore(kv, { keyPrefix: EMAIL_CODE_STORE })
-          .delete(await emailCodeBudgetKey(email))
-        const signUp = createRedisRateLimitStore(kv, { keyPrefix: SIGN_UP_CODE_STORE })
-        const keys = await signUpCodeBudgetKeys(email, client)
-        await signUp.delete(keys.address)
-        await signUp.delete(keys.client)
-        const signInCodes = createRedisRateLimitStore(kv, { keyPrefix: SIGN_IN_CODE_STORE })
-        const codeKeys = await signInCodeBudgetKeys(email, client)
-        await signInCodes.delete(codeKeys.address)
-        await signInCodes.delete(codeKeys.client)
-      },
-    }),
-  )
-}
+await mountDevRoute(app, {
+  isDev: config.isDev,
+  expectedOrigin,
+  db,
+  sql,
+  kv,
+  billingOn: billingSetup.provider !== null,
+  closeSockets: (userId) => realtime.closeUser(userId, "closed by a development script", 1012),
+})
 
 // Authenticator secrets stored before they were sealed: sealed before the first request.
 await sealStoredTotpSecrets(sql, config.authPepper)

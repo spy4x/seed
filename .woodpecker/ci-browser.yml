@@ -212,6 +212,7 @@ steps:
             *) e2e/mpa/run.sh ;;
           esac
       - SPA_SERVER=nginx e2e/spa/run.sh
+      - deno task admin:build
     depends_on: []
 
   lighthouse:

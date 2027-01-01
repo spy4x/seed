@@ -634,15 +634,17 @@ steps:
     depends_on: [install]
 
   translations:
-    # A release tag requires every translation to be current (i18n/TRANSLATING.md). Pull requests
-    # and main allow English-only edits so parallel agents do not collide on translated catalogs.
-    image: denoland/deno:2.9.7@sha256:fa335acdf6b72106eda2cb6a8cb5f4187e7630e357467489db4b2e7352d5e432
+    # A release tag requires every translation to be current (i18n/TRANSLATING.md), unless an
+    # urgent security or data-loss release carries a `skip-translations: <reason>` tag line. Pull
+    # requests and main allow English-only edits so parallel agents do not collide on translated
+    # catalogs. Uses the browser image because reading tag annotations requires Git.
+    image: antonshubin/template-ci:3@sha256:c4d20a24d925f57ef3c28a407722321310e63ce98c64a116014375ab66016250
     when:
       - event: tag
     depends_on: [install]
     commands:
       - timeout 300 deno cache --frozen i18n/pending.ts || { sleep 10; timeout 300 deno cache --frozen i18n/pending.ts; } || { sleep 30; timeout 300 deno cache --frozen i18n/pending.ts; }
-      - deno task i18n:pending --strict
+      - bash infra/scripts/release-translations.sh
 
 services:
   # The registry that `image-base` pushes the base image to and the app image steps after it pull it

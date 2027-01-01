@@ -27,7 +27,7 @@ export function ReferralLink({ link, copy }: ReferralLinkProps): JSX.Element {
   return (
     <SettingGroup
       title={t.t(`ReferralLink.title`)}
-      description={t.t(`ReferralLink.description`)}
+      description={t.t(`ReferralLink.descriptionCredit`)}
       dataE2E="referral-link"
     >
       <div class="flex flex-col gap-2 sm:flex-row sm:items-end">

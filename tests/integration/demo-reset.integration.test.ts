@@ -83,6 +83,15 @@ Deno.test("the wipe empties every table but the kept ones, keeps the blog, its o
     // Where the posts were shared, seeded twice: the second run adds nothing.
     await seedSampleSharing(sql)
     await seedSampleSharing(sql)
+    const delayedChannelId = uuidV7()
+    await sql`
+      INSERT INTO blog_channels
+        (id, name, kind, address, utm_source, add_utm, languages, auto_post, copy_delay_days)
+      VALUES (
+        ${delayedChannelId}, 'Dev.to delayed', 'devto', 'https://dev.to/seed', 'devto-delayed',
+        true, ${[`en`]}, false, 3
+      )
+    `
     // Where that video was sent: the website's too.
     await sql`
       INSERT INTO post_video_sends (id, video_id, channel_id, cut_version, status)
@@ -183,7 +192,11 @@ Deno.test("the wipe empties every table but the kept ones, keeps the blog, its o
         (SELECT COUNT(*)::int FROM blog_post_shares) AS shares,
         (SELECT COUNT(*)::int FROM blog_share_results) AS results
     `
-    expect(shared).toEqual({ channels: SAMPLE_CHANNELS.length, shares: 2, results: 1 })
+    expect(shared).toEqual({ channels: SAMPLE_CHANNELS.length + 1, shares: 2, results: 1 })
+    const [keptDelay] = await sql<{ copyDelayDays: number }[]>`
+      SELECT copy_delay_days FROM blog_channels WHERE id = ${delayedChannelId}
+    `
+    expect(keptDelay?.copyDelayDays).toBe(3)
     const images = await sql<{ id: string }[]>`SELECT id FROM images`
     expect(images.map((row) => row.id)).toEqual([blogImage])
 

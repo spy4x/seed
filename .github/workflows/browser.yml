@@ -148,6 +148,7 @@ jobs:
             *) e2e/mpa/run.sh ;;
           esac
       - run: SPA_SERVER=nginx e2e/spa/run.sh
+      - run: deno task admin:build
 
   e2e-smoke:
     needs: changes

@@ -54,8 +54,8 @@ export default {
     "One-time purchases, such as a credit pack, through the same Stripe Checkout",
   "FeatureBilling.fact6":
     "Optional Stripe Managed Payments: Stripe sells as the merchant of record and files the tax, once it approves your account",
-  "FeatureBilling.referral":
-    "A referral reward: share your link, and both groups get a free month once the friend pays",
+  "FeatureBilling.referralCredit":
+    "Referral credit: each group gets one member's monthly price on its plan once a friend pays, capped at its first payment",
   "FeatureBilling.notYet1": "Payment providers other than Stripe",
   "FeatureBilling.code": "Read the billing guide",
   "FeaturePrivacy.nav": "Privacy",
@@ -222,7 +222,7 @@ export default {
   "FeatureWebsite.fact3":
     "A newsletter with double opt-in, one-click unsubscribe and mails in the reader's language",
   "FeatureWebsite.fact4":
-    "A blog written in the admin panel, with posts in each language and their translations, topics, interactive figures readers can try, comments that an operator approves before they show under a post, an RSS feed, article structured data, old links that redirect when a post's URL changes, covers in the post lists, images uploaded from the editor, an optional Dev.to cross-post that names the post as the original, automatic posts to Telegram, Mastodon, Bluesky, Hashnode and LinkedIn, and an IndexNow ping, off until you set its key, so Bing and other search engines hear of a new or changed post at once",
+    "A blog written in the admin panel, with posts in each language and their translations, topics, interactive figures readers can try, comments that an operator approves before they show under a post, a published video on the post page with a click-to-load poster and a transcript, an RSS feed, article and VideoObject structured data, old links that redirect when a post's URL changes, covers in the post lists, images uploaded from the editor, an optional Dev.to cross-post that names the post as the original, automatic posts to Telegram, Mastodon, Bluesky, Hashnode and LinkedIn, and an IndexNow ping, off until you set its key, so Bing and other search engines hear of a new or changed post at once",
   "FeatureWebsite.fact5":
     "Contact links set in the admin panel, shown in the footer and the structured data",
   "FeatureWebsite.fact6":

@@ -176,8 +176,10 @@ if (!crosspost && processEnv.get("DEVTO_API_KEY")?.trim()) {
 }
 
 // Sharing results (docs/blog.md): every hour, the numbers of each copy posted to Dev.to, Reddit,
-// Hacker News, Mastodon, Bluesky or Hashnode in the last 90 days are read when due. Dev.to reads
-// with `DEVTO_API_KEY`; Dev.to and Reddit need `MPA_DOMAIN`; the others read public numbers.
+// Hacker News, Mastodon, Bluesky, Hashnode or YouTube in the last 90 days are read when due.
+// Dev.to reads with `DEVTO_API_KEY`; Dev.to and Reddit need `MPA_DOMAIN`; YouTube reads with
+// `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET` and `YOUTUBE_REFRESH_TOKEN`; the others read public
+// numbers.
 const shareResults = readShareResultsSetup(
   processEnv,
   processEnv.get("ENV") === "dev" ? "dev" : "prod",

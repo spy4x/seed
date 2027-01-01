@@ -68,6 +68,7 @@ export function rowOf(
     visits: null,
     posting: false,
     reading: false,
+    scheduledAt: null,
     shortUrl: null,
     ...overrides,
   }
@@ -112,6 +113,10 @@ export const ROWS: AdminBlogShareRow[] = [
       reactions: 4,
       comments: 1,
       score: null,
+      minutesWatched: null,
+      averageViewDurationSeconds: null,
+      subscribersGained: null,
+      trafficSources: null,
     },
     visits: 9,
   }),

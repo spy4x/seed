@@ -1,5 +1,6 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
+import { CHANGES_WINDOW_MAX, DEFAULT_OFFLINE_WINDOW } from "@domain/groups"
 import { billingOn, DEFAULT_RUNTIME_CONFIG, loadRuntimeConfig } from "./runtime-config.ts"
 import { startErrorReporting } from "@platform/error-reporting.ts"
 
@@ -72,6 +73,22 @@ describe("the SPA's runtime configuration", () => {
 
     expect(config).toEqual({ env: "stag", errorReportDsn: "https://k@tracker.example/1" })
     expect(urls).toEqual(["/config.json"])
+  })
+
+  it("reads searchInsights as the API reads SEARCH_INSIGHTS: off only for false", async () => {
+    for (
+      const [body, expected] of [
+        [`{}`, undefined],
+        [`{"searchInsights":"true"}`, true],
+        [`{"searchInsights":"0"}`, true],
+        [`{"searchInsights":"FALSE"}`, true],
+        [`{"searchInsights":"false"}`, false],
+        [`{"searchInsights":" false "}`, false],
+      ] as const
+    ) {
+      const config = await loadRuntimeConfig(serving(body).fetcher)
+      expect(config.searchInsights, body).toBe(expected)
+    }
   })
 
   it("reads the Turnstile site key the bot check runs with", async () => {
@@ -187,25 +204,31 @@ describe("the SPA's runtime configuration", () => {
     expect(warnings).toEqual([])
   })
 
-  it("reads the offline window as a positive count, and 0 for anything else", async () => {
+  it("reads the offline window, keeps every note on 0, and defaults empty or invalid values", async () => {
     for (
       const [value, offlineWindow, warns] of [
         [`"500"`, 500, false],
         [`500`, 500, false],
-        [`"100000"`, 100_000, false],
-        [`""`, 0, false],
+        [`"100000"`, CHANGES_WINDOW_MAX, false],
         [`"0"`, 0, false],
-        [`"abc"`, 0, true],
-        [`"-1"`, 0, true],
-        [`"1.5"`, 0, true],
-        [`"100001"`, 0, true],
+        [`0`, 0, false],
+        [`""`, DEFAULT_OFFLINE_WINDOW, false],
+        [`"abc"`, DEFAULT_OFFLINE_WINDOW, true],
+        [`"-1"`, DEFAULT_OFFLINE_WINDOW, true],
+        [`"1.5"`, DEFAULT_OFFLINE_WINDOW, true],
+        [`"01"`, DEFAULT_OFFLINE_WINDOW, true],
+        [`"00"`, DEFAULT_OFFLINE_WINDOW, true],
+        [`"100001"`, DEFAULT_OFFLINE_WINDOW, true],
       ] as const
     ) {
       const { result, warnings } = await warned(() =>
         loadRuntimeConfig(serving(`{"env":"prod","offlineWindow":${value}}`).fetcher)
       )
-      expect(result).toEqual({ env: "prod", offlineWindow })
-      expect(warnings.length).toBe(warns ? 1 : 0)
+      expect(result, value).toEqual({ env: "prod", offlineWindow })
+      expect(warnings.length, value).toBe(warns ? 1 : 0)
+      if (warns) {
+        expect(String(warnings[0][0])).toContain(`0 or 1 to ${CHANGES_WINDOW_MAX}`)
+      }
     }
     expect(await loadRuntimeConfig(serving(`{}`).fetcher)).toEqual({})
   })

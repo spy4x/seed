@@ -412,6 +412,70 @@ Deno.test(`sharing: channel writes check names, source tags and versions, and a 
   })
 })
 
+Deno.test(`sharing: channel audit records copyDelayDays only for full-copy kinds`, async () => {
+  await withSchema(async (sql) => {
+    const maya = await operator(sql)
+    const sharing = new PostgresSharingRepository(sql)
+    const devtoId = uuidV7()
+    const hashnodeId = uuidV7()
+    const telegramId = uuidV7()
+    await sharing.createChannel(
+      devtoId,
+      channel(`devto-delayed`, {
+        kind: `devto`,
+        address: `https://dev.to/seed`,
+        copyDelayDays: 3,
+      }),
+      maya,
+    )
+    await sharing.updateChannel(
+      devtoId,
+      1,
+      channel(`devto-delayed`, {
+        kind: `devto`,
+        address: `https://dev.to/seed`,
+        copyDelayDays: 5,
+      }),
+      maya,
+    )
+    await sharing.createChannel(
+      hashnodeId,
+      channel(`hashnode-delayed`, {
+        kind: `hashnode`,
+        address: `https://hashnode.com/@seed`,
+        copyDelayDays: 0,
+      }),
+      maya,
+    )
+    await sharing.createChannel(
+      telegramId,
+      channel(`telegram-link`, {
+        kind: `telegram`,
+        address: `https://t.me/seed`,
+        copyDelayDays: 0,
+      }),
+      maya,
+    )
+    const rows = await sql<
+      { eventKind: string; entityId: string; details: Record<string, unknown> }[]
+    >`
+      SELECT event_kind, entity_id, details FROM audit_events
+      WHERE entity_type = 'blog_channel'
+      ORDER BY id
+    `
+    expect(rows.map((row) => [row.eventKind, row.entityId, row.details])).toEqual([
+      [`blog.channel_created`, devtoId, { name: `devto-delayed`, kind: `devto`, copyDelayDays: 3 }],
+      [`blog.channel_updated`, devtoId, { name: `devto-delayed`, kind: `devto`, copyDelayDays: 5 }],
+      [
+        `blog.channel_created`,
+        hashnodeId,
+        { name: `hashnode-delayed`, kind: `hashnode`, copyDelayDays: 0 },
+      ],
+      [`blog.channel_created`, telegramId, { name: `telegram-link`, kind: `telegram` }],
+    ])
+  })
+})
+
 Deno.test(`sharing: the database takes a YouTube channel, whose row is marked posted by hand, and still refuses an unknown kind`, async () => {
   await withSchema(async (sql) => {
     const maya = await operator(sql)

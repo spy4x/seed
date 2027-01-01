@@ -520,3 +520,173 @@ Deno.test(`share results: a read that ends after the operator changed the copy w
     }
   })
 })
+
+Deno.test(`share results: YouTube stores analytics through day 0 and day 1, clears old errors, and postSharing returns them`, async () => {
+  await withSchema(async (sql) => {
+    const post = await livePost(sql, `yt-analytics`)
+    const yt = await channel(sql, `youtube`, `youtube`, {
+      address: `https://www.youtube.com/@seed`,
+    })
+    const id = await share(sql, post, yt, {
+      url: `https://www.youtube.com/watch?v=dQw4w9WgXcQ`,
+      sharedAt: ago(DAY),
+    })
+    await sql`
+      UPDATE blog_post_shares SET read_error = 'old', read_failed_at = ${ago(2 * DAY)}
+      WHERE id = ${id}
+    `
+    const asked: unknown[] = []
+    await run(sql, {
+      siteUrl: null,
+      missing: {},
+      readers: {
+        youtube: (target) => {
+          asked.push(target)
+          return Promise.resolve({
+            success: true,
+            output: {
+              views: 0,
+              reactions: null,
+              comments: null,
+              score: null,
+              minutesWatched: 0,
+              averageViewDurationSeconds: 0,
+              subscribersGained: 0,
+              trafficSources: [],
+            },
+            error: ``,
+          })
+        },
+      },
+    })
+    expect(asked).toEqual([{
+      videoId: `dQw4w9WgXcQ`,
+      sharedAt: new Date(ago(DAY)),
+      now: NOW,
+    }])
+
+    // Simulate day 1 via the one-off read job.
+    await blogShareReadJob({
+      sql,
+      setup: {
+        siteUrl: null,
+        missing: {},
+        readers: {
+          youtube: () =>
+            Promise.resolve({
+              success: true,
+              output: {
+                views: 420,
+                reactions: null,
+                comments: null,
+                score: null,
+                minutesWatched: 1350,
+                averageViewDurationSeconds: 225,
+                subscribersGained: 14,
+                trafficSources: [
+                  { source: `YT_SEARCH`, views: 300 },
+                  { source: `SUBSCRIBER`, views: 120 },
+                ],
+              },
+              error: ``,
+            }),
+        },
+      },
+      log: () => {},
+      now: () => new Date(NOW.getTime() + DAY),
+    })({ id: uuidV7(), eventKind: BLOG_SHARE_READ_JOB, aggregateId: id } as OutboxEvent)
+
+    const [shareRow] =
+      await sql`SELECT read_error, read_failed_at FROM blog_post_shares WHERE id = ${id}`
+    expect(shareRow).toEqual({ readError: null, readFailedAt: null })
+
+    const rows = await sql`
+      SELECT views, minutes_watched, average_view_duration_seconds, subscribers_gained, traffic_sources
+      FROM blog_share_results WHERE share_id = ${id} ORDER BY read_at ASC
+    `
+    expect(rows).toEqual([
+      {
+        views: 0,
+        minutesWatched: 0,
+        averageViewDurationSeconds: 0,
+        subscribersGained: 0,
+        trafficSources: [],
+      },
+      {
+        views: 420,
+        minutesWatched: 1350,
+        averageViewDurationSeconds: 225,
+        subscribersGained: 14,
+        trafficSources: [
+          { source: `YT_SEARCH`, views: 300 },
+          { source: `SUBSCRIBER`, views: 120 },
+        ],
+      },
+    ])
+
+    const repository = new PostgresSharingRepository(sql)
+    const sharing = await repository.postSharing(post)
+    expect(sharing?.results.get(id)).toMatchObject({
+      source: `job`,
+      views: 420,
+      reactions: null,
+      comments: null,
+      score: null,
+      minutesWatched: 1350,
+      averageViewDurationSeconds: 225,
+      subscribersGained: 14,
+      trafficSources: [
+        { source: `YT_SEARCH`, views: 300 },
+        { source: `SUBSCRIBER`, views: 120 },
+      ],
+    })
+  })
+})
+
+Deno.test(`share results: YouTube stores sign-in-expired without a token and enterResults returns null analytics fields`, async () => {
+  await withSchema(async (sql) => {
+    const post = await livePost(sql, `yt-expired`)
+    const yt = await channel(sql, `youtube`, `youtube`, {
+      address: `https://www.youtube.com/@seed`,
+    })
+    const id = await share(sql, post, yt, {
+      url: `https://youtu.be/expiredVideo1`,
+      sharedAt: ago(DAY),
+    })
+    await run(sql, {
+      siteUrl: null,
+      missing: {},
+      readers: {
+        youtube: () => Promise.resolve({ success: false, output: null, error: `sign-in-expired` }),
+      },
+    })
+    const [row] =
+      await sql`SELECT read_error, read_failed_at FROM blog_post_shares WHERE id = ${id}`
+    expect(row).toEqual({ readError: `sign-in-expired`, readFailedAt: NOW })
+
+    // Only average_view_duration_seconds set still satisfies blog_share_results_any_check.
+    await sql`
+      INSERT INTO blog_share_results (id, share_id, source, read_at, average_view_duration_seconds)
+      VALUES (${uuidV7()}, ${id}, 'job', ${ago(2 * DAY)}, 95)
+    `
+
+    const [{ userId }] = await sql<{ userId: number }[]>`SELECT id AS user_id FROM users LIMIT 1`
+    const entered = await new PostgresSharingRepository(sql).enterResults(
+      post,
+      yt,
+      { views: 10, reactions: 1, comments: 0, score: null },
+      { userId, requestId: `req-yt-hand` },
+    )
+    expect(entered).toMatchObject({
+      source: `hand`,
+      views: 10,
+      reactions: 1,
+      comments: 0,
+      score: null,
+      minutesWatched: null,
+      averageViewDurationSeconds: null,
+      subscribersGained: null,
+      trafficSources: null,
+    })
+  })
+})
