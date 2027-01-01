@@ -4,8 +4,12 @@ import { type } from "arktype"
 import {
   foldSearchQuery,
   SEARCH_COUNT_RETENTION_DAYS,
+  SEARCH_INSIGHTS_DEFAULT_PERIOD,
+  SEARCH_INSIGHTS_PERIODS,
+  SEARCH_INSIGHTS_ROW_LIMIT,
   SEARCH_QUERY_MAX_LENGTH,
   searchEventSchema,
+  searchInsightsPeriod,
 } from "./+lib.ts"
 
 describe("foldSearchQuery", () => {
@@ -81,5 +85,22 @@ describe("searchEventSchema", () => {
 
   it("keeps rows for 90 days", () => {
     expect(SEARCH_COUNT_RETENTION_DAYS).toBe(90)
+  })
+})
+
+describe("searchInsightsPeriod", () => {
+  it("accepts 7, 30 and 90", () => {
+    expect(SEARCH_INSIGHTS_PERIODS).toEqual([7, 30, 90])
+    expect(SEARCH_INSIGHTS_DEFAULT_PERIOD).toBe(30)
+    expect(SEARCH_INSIGHTS_ROW_LIMIT).toBe(25)
+    expect(searchInsightsPeriod(`7`)).toBe(7)
+    expect(searchInsightsPeriod(`30`)).toBe(30)
+    expect(searchInsightsPeriod(`90`)).toBe(90)
+  })
+
+  it("falls back to 30 for missing or invalid values", () => {
+    for (const raw of [undefined, null, ``, `0`, `-1`, `14`, `999`, `abc`, `7.5`]) {
+      expect(searchInsightsPeriod(raw), String(raw)).toBe(30)
+    }
   })
 })
