@@ -21,7 +21,9 @@ import type { VideoSender } from "./blog-video-send-job.ts"
 /**
  * The YouTube {@link VideoSender}: uploads an approved long video or Short with YouTube's
  * resumable upload API (`startYoutubeUpload` / `resumeYoutubeUpload`), storing the session URL
- * before any byte is sent and the video id once complete so a retried run leaves one copy.
+ * before any byte is sent and the video id once complete so a retried run leaves one copy. Then
+ * sends captions (`uploadYoutubeCaptions`) and a thumbnail (`setYoutubeThumbnail`), skipping each
+ * asset already marked sent.
  *
  * @module
  */
@@ -219,8 +221,9 @@ function thumbnailMimeType(
   key: string,
 ): `image/jpeg` | `image/png` | `application/octet-stream` {
   if (
-    bytes.length >= 4 &&
-    bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47
+    bytes.length >= 8 &&
+    bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47 &&
+    bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a
   ) {
     return `image/png`
   }
@@ -294,7 +297,9 @@ export function youtubeVideoSender({
       return null
     }
 
-    if (session.externalVideoId === null) {
+    let videoId = session.externalVideoId
+
+    if (videoId === null) {
       if (uploadUrl === null) {
         const info = await files.readRange(video.fileKey, () => null)
         if (info === null) return { problem: FILE_GONE }
@@ -364,7 +369,8 @@ export function youtubeVideoSender({
         })
         if (readProblem !== null) return { problem: readProblem }
         if (uploaded.success) {
-          await session.saveExternalVideoId(uploaded.output.id)
+          videoId = uploaded.output.id
+          await session.saveExternalVideoId(videoId)
           break
         }
         if (uploaded.code === `expired`) return { problem: SESSION_EXPIRED }
@@ -376,8 +382,6 @@ export function youtubeVideoSender({
         return classify(uploaded.error)
       }
     }
-
-    const videoId = session.externalVideoId!
 
     if (needsCaptions()) {
       const maxBytes = POST_VIDEO_ASSETS.captions.maxBytes
@@ -410,7 +414,15 @@ export function youtubeVideoSender({
           if (stopped !== null) return stopped
           continue
         }
-        return classify(uploaded.error)
+        if (/^youtube answered HTTP 429\b/.test(uploaded.error)) {
+          return { retry: scrub(uploaded.error) }
+        }
+        const reason = scrub(uploaded.error)
+        return {
+          problem: isPermanentYoutubeError(uploaded.error)
+            ? reason
+            : `${reason}. Check YouTube's captions before uploading again.`,
+        }
       }
     }
 

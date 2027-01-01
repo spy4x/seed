@@ -75,13 +75,6 @@ function videoInput(
   }
 }
 
-interface TrackedSession extends VideoSendSession {
-  captionsSent: boolean
-  thumbnailSent: boolean
-  markCaptionsSent(): Promise<void>
-  markThumbnailSent(): Promise<void>
-}
-
 function makeSession(
   initial: {
     uploadUrl?: string | null
@@ -91,7 +84,7 @@ function makeSession(
   } = {},
 ) {
   const events: string[] = []
-  const session: TrackedSession = {
+  const session: VideoSendSession = {
     uploadUrl: initial.uploadUrl ?? null,
     externalVideoId: initial.externalVideoId ?? null,
     captionsSent: initial.captionsSent ?? false,
@@ -457,14 +450,14 @@ Deno.test(`refreshes access token on 401 from thumbnail and stops after MAX_TOKE
   expect(events).toHaveLength(0)
 })
 
-Deno.test(`returns retry with scrubbed secrets on transient captions 503`, async () => {
+Deno.test(`returns retry with scrubbed secrets on captions 429`, async () => {
   const { fetch } = makeFetch(standardYoutubeHandler({
     captions: () =>
       new Response(
         JSON.stringify({
-          error: { message: `unavailable ${ACCESS_TOKEN} ${CLIENT_SECRET} ${REFRESH_TOKEN}` },
+          error: { message: `quota ${ACCESS_TOKEN} ${CLIENT_SECRET} ${REFRESH_TOKEN}` },
         }),
-        { status: 503, headers: { "content-type": `application/json` } },
+        { status: 429, headers: { "content-type": `application/json` } },
       ),
   }))
   const { session, events } = makeSession({ externalVideoId: VIDEO_ID })
@@ -476,6 +469,173 @@ Deno.test(`returns retry with scrubbed secrets on transient captions 503`, async
     expect(result.retry).not.toContain(REFRESH_TOKEN)
   }
   expect(events).toHaveLength(0)
+})
+
+Deno.test(`returns problem without retrying on uncertain captions failures`, async () => {
+  const cases: { name: string; respond: () => Response | Promise<Response> }[] = [
+    {
+      name: `503`,
+      respond: () =>
+        new Response(
+          JSON.stringify({
+            error: { message: `unavailable ${ACCESS_TOKEN} ${CLIENT_SECRET} ${REFRESH_TOKEN}` },
+          }),
+          { status: 503, headers: { "content-type": `application/json` } },
+        ),
+    },
+    {
+      name: `408`,
+      respond: () => new Response(`timeout ${ACCESS_TOKEN}`, { status: 408 }),
+    },
+    {
+      name: `network error`,
+      respond: () => Promise.reject(new TypeError(`connection reset ${ACCESS_TOKEN}`)),
+    },
+    {
+      name: `unreadable 200`,
+      respond: () =>
+        new Response(`<html>${ACCESS_TOKEN}</html>`, {
+          status: 200,
+          headers: { "content-type": `text/html` },
+        }),
+    },
+  ]
+  for (const tc of cases) {
+    const { fetch, requests } = makeFetch(standardYoutubeHandler({ captions: tc.respond }))
+    const { session, events } = makeSession({ externalVideoId: VIDEO_ID })
+    const result = await makeSender(defaultFiles(), fetch)(
+      videoInput({ video: { thumbnailKey: null } }),
+      session,
+    )
+    expect(`problem` in result, tc.name).toBe(true)
+    if (`problem` in result) {
+      expect(result.problem, tc.name).toContain(`Check YouTube's captions before uploading again`)
+      expect(result.problem, tc.name).not.toContain(ACCESS_TOKEN)
+      expect(result.problem, tc.name).not.toContain(CLIENT_SECRET)
+      expect(result.problem, tc.name).not.toContain(REFRESH_TOKEN)
+    }
+    expect(requests.filter((r) => r.url.startsWith(CAPTIONS_URL)), tc.name).toHaveLength(1)
+    expect(events, tc.name).toHaveLength(0)
+  }
+})
+
+Deno.test(`stops after MAX_TOKEN_REFRESHES on repeated captions 401`, async () => {
+  let tokenCount = 0
+  const { fetch, requests } = makeFetch(standardYoutubeHandler({
+    token: () => tokenResponse(`${ACCESS_TOKEN}-${++tokenCount}`),
+    captions: () => new Response(`expired`, { status: 401 }),
+  }))
+  const { session, events } = makeSession({ externalVideoId: VIDEO_ID })
+  const result = await makeSender(defaultFiles(), fetch)(
+    videoInput({ video: { thumbnailKey: null } }),
+    session,
+  )
+  expect(`retry` in result).toBe(true)
+  expect(requests.filter((r) => r.url.startsWith(CAPTIONS_URL))).toHaveLength(6)
+  expect(events).toHaveLength(0)
+})
+
+Deno.test(`refreshes access token on 401 from thumbnail and succeeds`, async () => {
+  let tokenCount = 0
+  let thumbCount = 0
+  const { fetch, requests } = makeFetch(standardYoutubeHandler({
+    token: () => tokenResponse(++tokenCount === 1 ? ACCESS_TOKEN : ACCESS_TOKEN_2),
+    thumbnail: () =>
+      ++thumbCount === 1 ? new Response(`expired`, { status: 401 }) : thumbnailResponse(),
+  }))
+  const { session, events } = makeSession({ externalVideoId: VIDEO_ID, captionsSent: true })
+  const result = await makeSender(defaultFiles(), fetch)(videoInput(), session)
+  expect(result).toEqual({ url: WATCH_URL, externalVideoId: VIDEO_ID })
+  expect(requests.filter((r) => r.url.startsWith(THUMBNAIL_URL)).map((r) => r.auth)).toEqual([
+    `Bearer ${ACCESS_TOKEN}`,
+    `Bearer ${ACCESS_TOKEN_2}`,
+  ])
+  expect(events).toEqual([`markThumbnailSent`])
+})
+
+Deno.test(`returns problem when invalid_grant occurs on 401 refresh for captions or thumbnail`, async () => {
+  for (const kind of [`captions`, `thumbnail`] as const) {
+    let tokenCount = 0
+    const { fetch } = makeFetch(standardYoutubeHandler({
+      token: () =>
+        ++tokenCount === 1 ? tokenResponse() : new Response(
+          JSON.stringify({ error: `invalid_grant`, error_description: `revoked ${REFRESH_TOKEN}` }),
+          { status: 400, headers: { "content-type": `application/json` } },
+        ),
+      ...(kind === `captions`
+        ? { captions: () => new Response(`expired`, { status: 401 }) }
+        : { thumbnail: () => new Response(`expired`, { status: 401 }) }),
+    }))
+    const { session, events } = makeSession({
+      externalVideoId: VIDEO_ID,
+      captionsSent: kind === `thumbnail`,
+    })
+    const result = await makeSender(defaultFiles(), fetch)(
+      videoInput({ video: kind === `captions` ? { thumbnailKey: null } : { captionsKey: null } }),
+      session,
+    )
+    expect(`problem` in result, kind).toBe(true)
+    if (`problem` in result) expect(result.problem, kind).not.toContain(REFRESH_TOKEN)
+    expect(events, kind).toHaveLength(0)
+  }
+})
+
+Deno.test(`returns problem on thumbnail 404 and redirect, and retry on 429 and network error`, async () => {
+  const permanent = [
+    { name: `404`, respond: () => new Response(`missing ${ACCESS_TOKEN}`, { status: 404 }) },
+    {
+      name: `redirect`,
+      respond: () =>
+        new Response(null, { status: 302, headers: { location: `https://example.com/other` } }),
+    },
+  ]
+  for (const tc of permanent) {
+    const { fetch } = makeFetch(standardYoutubeHandler({ thumbnail: tc.respond }))
+    const result = await makeSender(defaultFiles(), fetch)(
+      videoInput({ video: { captionsKey: null } }),
+      makeSession({ externalVideoId: VIDEO_ID }).session,
+    )
+    expect(`problem` in result, tc.name).toBe(true)
+    if (`problem` in result) expect(result.problem, tc.name).not.toContain(ACCESS_TOKEN)
+  }
+
+  const transient = [
+    { name: `429`, respond: () => new Response(`quota ${ACCESS_TOKEN}`, { status: 429 }) },
+    {
+      name: `network error`,
+      respond: () => Promise.reject(new TypeError(`reset ${ACCESS_TOKEN}`)),
+    },
+  ]
+  for (const tc of transient) {
+    const { fetch } = makeFetch(standardYoutubeHandler({ thumbnail: tc.respond }))
+    const result = await makeSender(defaultFiles(), fetch)(
+      videoInput({ video: { captionsKey: null } }),
+      makeSession({ externalVideoId: VIDEO_ID }).session,
+    )
+    expect(`retry` in result, tc.name).toBe(true)
+    if (`retry` in result) expect(result.retry, tc.name).not.toContain(ACCESS_TOKEN)
+  }
+})
+
+Deno.test(`thumbnailMimeType falls back by extension, JPEG magic bytes, and octet-stream`, async () => {
+  const raw = new Uint8Array([0x01, 0x02, 0x03, 0x04, 0x05])
+  const cases = [
+    { key: `blog/videos/p/only.png`, bytes: raw, expected: `image/png` },
+    { key: `blog/videos/p/only.jpg`, bytes: raw, expected: `image/jpeg` },
+    { key: `blog/videos/p/jpg-bin`, bytes: JPEG_BYTES, expected: `image/jpeg` },
+    { key: `blog/videos/p/thumb.bin`, bytes: raw, expected: `application/octet-stream` },
+  ]
+  for (const tc of cases) {
+    const { fetch, requests } = makeFetch(standardYoutubeHandler())
+    const result = await makeSender(defaultFiles({ [tc.key]: tc.bytes }), fetch)(
+      videoInput({ video: { captionsKey: null, thumbnailKey: tc.key } }),
+      makeSession({ externalVideoId: VIDEO_ID }).session,
+    )
+    expect(result, tc.key).toEqual({ url: WATCH_URL, externalVideoId: VIDEO_ID })
+    expect(requests.find((r) => r.url.startsWith(THUMBNAIL_URL))?.contentType, tc.key).toBe(
+      tc.expected,
+    )
+  }
 })
 
 Deno.test(`returns retry with scrubbed secrets on transient thumbnail 503`, async () => {

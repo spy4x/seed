@@ -703,7 +703,9 @@ them. `:kind` is `video` or `short`.
   `upload_url` before sending bytes and `external_video_id` once done, and YouTube sends also
   persist `captions_sent_at` and `thumbnail_sent_at` once each asset uploads, so a retry resumes
   the same session, leaves one captions track, skips already-sent assets (or finishes without
-  calling YouTube again) and never uploads a second copy. Settling a
+  calling YouTube again) and never uploads a second copy. Uncertain `captions.insert` failures
+  (`5xx`, `408`, timeout, dropped connection, unreadable `200`) fail for operator inspection
+  instead of retrying, while `429` and `401` retry. Settling a
   send clears `upload_url`, and no API response or admin screen includes it. While an attempted row
   is queued, a withdraw or a replaced caption or thumbnail answers 409 `VIDEO_ALREADY_SENT`, and a
   new cut leaves the row alone.
