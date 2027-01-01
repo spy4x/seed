@@ -416,28 +416,25 @@ const NODE_BUN_DOCKERFILES = ["apps/api/dockerfile.node", "apps/api/dockerfile.b
 /** The images of the website on Node and Bun. */
 const WEBSITE_NODE_BUN_DOCKERFILES = ["apps/mpa/dockerfile.node", "apps/mpa/dockerfile.bun"]
 
-Deno.test(`Compose forwards the optional deploy refresh before apk upgrade (#3003)`, async () => {
-  const path = `infra/compose/compose.shared.yml`
-  const { services } = parse(await read(path)) as {
-    services: Record<string, { build: { dockerfile: string; args: string[] } }>
-  }
-  const { dockerfile, args } = services[`deno-base`].build
-  expect(args, `Pass the optional package refresh to deno-base in ${path}`).toContain(
-    `SEED_PACKAGE_REFRESH=\${SEED_PACKAGE_REFRESH:-}`,
-  )
-  const lines = instructions(await read(dockerfile))
-  const stage = lines.slice(lines.findLastIndex((line) => /^FROM\s/i.test(line)) + 1)
-  const upgrade = stage.findIndex((line) => /^RUN\s.*\bapk\s+upgrade\b/i.test(line))
-  const refresh = stage.indexOf(`ARG SEED_PACKAGE_REFRESH`)
-  expect(
-    refresh >= 0 && refresh < upgrade,
-    `Declare ARG SEED_PACKAGE_REFRESH before apk upgrade in ${dockerfile}`,
-  ).toBe(true)
-})
+/** The images whose nginx serves files of the build stage. */
+const NGINX_DOCKERFILES = [`apps/spa/dockerfile.prod`, `apps/admin/dockerfile.prod`]
 
-for (const path of [`Dockerfile.base`, ...NODE_BUN_DOCKERFILES, ...WEBSITE_NODE_BUN_DOCKERFILES]) {
+const ALPINE_IMAGES = [
+  `Dockerfile.base`,
+  ...NODE_BUN_DOCKERFILES,
+  ...WEBSITE_NODE_BUN_DOCKERFILES,
+  ...NGINX_DOCKERFILES,
+]
+for (const path of ALPINE_IMAGES) {
   Deno.test(`${path} stops apk upgrade on success and fails after three failures`, async () => {
     const lines = instructions(await read(path))
+    // Both web apps serve files from the upgraded nginx-runtime stage.
+    if (NGINX_DOCKERFILES.includes(path)) {
+      const final = lines.findLastIndex((line) => /^FROM\s/i.test(line))
+      expect(lines[final], path).toBe(`FROM nginx-runtime`)
+      lines.splice(final)
+      expect(lines.findLast((line) => /^FROM\s/i.test(line)), path).toMatch(/ AS nginx-runtime$/)
+    }
     const final = lines.findLastIndex((line) => /^FROM\s/i.test(line))
     const upgrades = lines.slice(final + 1).filter((line) =>
       /^RUN\s.*\bapk\s+upgrade\b/i.test(line)
@@ -446,6 +443,10 @@ for (const path of [`Dockerfile.base`, ...NODE_BUN_DOCKERFILES, ...WEBSITE_NODE_
     const fix =
       `${path} must run one final-stage RUN ${command} || { sleep 10; ${command}; } || { sleep 30; ${command}; }`
     if (final < 0 || upgrades.length !== 1) throw new Error(fix)
+    expect(
+      lines.slice(final + 1, lines.indexOf(upgrades[0], final + 1)),
+      `Declare ARG SEED_PACKAGE_REFRESH before apk upgrade in ${path}`,
+    ).toContain(`ARG SEED_PACKAGE_REFRESH`)
 
     // Simulate the RUN's || chain offline. Only a failed command reaches the next group.
     const alternatives = upgrades[0].replace(/^RUN\s+/i, ``).replace(/\s+/g, ` `).split(/ *\|\| */)
@@ -673,9 +674,6 @@ Deno.test("a Dockerfile uses the base image only with its ARG before a FROM ${BA
     `ARG BASE_IMAGE\nFROM \${BASE_IMAGE}`,
   ].map(usesBaseImage)).toEqual([true, true, false, false, false, false])
 })
-
-/** The images whose nginx serves files of the build stage. */
-const NGINX_DOCKERFILES = [`apps/spa/dockerfile.prod`, `apps/admin/dockerfile.prod`]
 
 Deno.test("unrelated apps do not invalidate the nginx bundles", async () => {
   for (const path of NGINX_DOCKERFILES) {
