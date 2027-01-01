@@ -11,6 +11,7 @@ import {
   codeForStatus,
   errorResponse,
   fieldsOf,
+  groupBusyResponse,
   guestRefusalResponse,
   VIEW_ONLY_MESSAGE,
 } from "../../services/error-response.ts"
@@ -112,6 +113,8 @@ const IDEMPOTENCY_CODES: Record<IdempotencyError["code"], GroupFeatureErrorCode>
 }
 
 export function groupErrorResponse(c: Context<APIContext>, error: unknown): Response {
+  const busy = groupBusyResponse(c, error)
+  if (busy) return busy
   const refusedGuest = guestRefusalResponse(c, error)
   if (refusedGuest) return refusedGuest
   // Handing a group over asks for the password, which the account's lock may refuse to check:

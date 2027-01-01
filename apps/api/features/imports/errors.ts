@@ -8,6 +8,7 @@ import {
   codeForStatus,
   errorResponse,
   fieldsOf,
+  groupBusyResponse,
   guestRefusalResponse,
   VIEW_ONLY_MESSAGE,
 } from "../../services/error-response.ts"
@@ -62,6 +63,8 @@ const ERROR_DEFINITIONS: Record<ImportFeatureErrorCode, ErrorDefinition> = {
  * refusal also carries the limit it met, for the client's notice.
  */
 export function importErrorResponse(c: Context<APIContext>, error: unknown): Response {
+  const busy = groupBusyResponse(c, error)
+  if (busy) return busy
   const refusedGuest = guestRefusalResponse(c, error)
   if (refusedGuest) return refusedGuest
   const code: ImportFeatureErrorCode = error instanceof ImportFeatureError ||
