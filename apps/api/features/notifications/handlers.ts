@@ -44,7 +44,7 @@ export function createNotificationMarkAllReadHandler(
   notifications: Pick<NotificationRepository, "markAllRead" | "unreadCount">,
 ): CommandHandler<NotificationMarkAllReadCommand> {
   return async ({ data }) => {
-    await notifications.markAllRead(data.actor.userId)
+    await notifications.markAllRead(data.actor.userId, data.upToId)
     return { unreadCount: await notifications.unreadCount(data.actor.userId) }
   }
 }
