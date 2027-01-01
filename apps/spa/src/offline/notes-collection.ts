@@ -67,6 +67,15 @@ export function notesCollection(
       body,
       ...(kind === "create" ? { tagIds: tagIds ?? [] } : tagIds === undefined ? {} : { tagIds }),
     }),
+    matchesUpdate({ groupId, title, body, tagIds }, server) {
+      // Legacy updates leave tags unchanged, so they cannot confirm the full server state.
+      if (
+        groupId !== server.groupId || title !== server.title || body !== server.body ||
+        !tagIds || tagIds.length !== server.tagIds.length
+      ) return false
+      const tags = tagIds.toSorted()
+      return server.tagIds.toSorted().every((id, i) => id === tags[i])
+    },
     classify(error) {
       const failure = classifyNoteError(error)
       if (failure.kind === `rejected` && error instanceof RealtimeRequestError) {
