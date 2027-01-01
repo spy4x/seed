@@ -120,11 +120,10 @@ the host with it.
 - `check` runs `deno task check`: format, lint, type check and unit tests. On a pull request or
   its title edit, the unit tests and `integration` run only the test files whose imports reach a
   file the pull request changes, since the merge base with its target branch, and the log says how
-  many ran and how many were skipped. A change the imports cannot show (`deno.lock`, a `deno.json`,
-  `.woodpecker/`, the migrations, `db-migrate.ts`, `schema.sql`, fixtures, the test scripts:
-  `RUN_ALL` in `infra/scripts/test.ts`) runs them all; the pre-push hook reads the same list, and
-  runs only the reading tests for the paths in `READERS`
-  (`infra/scripts/test-readers.ts`) ([development.md](development.md)).
+  many ran and how many were skipped. A blog post or a `.woodpecker/` file runs the tests that read
+  it, and a migration or `schema.sql` runs every integration test. `.woodpecker/ci.yml`,
+  `deno.lock`, a `deno.json`, `package.json`, the test scripts and any deleted file of these kinds
+  run them all ([the full list](development.md#which-tests-a-pull-request-runs)).
   A git failure fails the step, so a broken selection shows instead of silently costing a full run.
   Test groups that read the source tree from disk or run a program always run whole. A push to
   `main`, a tag and the nightly run test everything.
@@ -571,6 +570,7 @@ one, belongs to:
 - payments,
 - sign-in, accounts and permissions,
 - the shared API, worker and app code these run on,
+- the file store (`libs/server/files/` and `tests/files/`),
 - dependencies, images, the server's setup or CI itself.
 
 `HIGH_RISK_NAMES` finds such files by the words in their path, and `HIGH_RISK_PATHS` lists the rest.
