@@ -135,4 +135,28 @@ describe("reading a tag from an export file", () => {
       `Tag name must contain 1 to ${TAG_NAME_MAX_LENGTH} characters`,
     )
   })
+
+  it("accepts dates at the export bounds and refuses dates outside them", () => {
+    const min = "1970-01-01T00:00:00.000Z"
+    const max = "2100-01-01T00:00:00.000Z"
+    expect(parseTagExportEntry({ ...entry, createdAt: min, updatedAt: max }).createdAt)
+      .toEqual(new Date(min))
+
+    for (const outOfRange of ["1969-12-31T23:59:59.999Z", "9999-01-01T00:00:00.000Z"]) {
+      expect(problem({ ...entry, createdAt: outOfRange })).toBe(
+        "the creation date must be a date and time",
+      )
+      expect(problem({ ...entry, updatedAt: outOfRange })).toBe(
+        "the last change date must be a date and time",
+      )
+    }
+  })
+
+  it("refuses a tag with 400,000 unknown keys on the first one quickly", () => {
+    const huge: Record<string, unknown> = { ...entry }
+    for (let i = 0; i < 400_000; i++) huge[`k${i}`] = 1
+    const started = performance.now()
+    expect(problem(huge)).toBe(`it holds "k0", which a tag does not have`)
+    expect(performance.now() - started).toBeLessThan(2_000)
+  })
 })

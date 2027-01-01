@@ -118,6 +118,34 @@ describe("required references in group files", () => {
         expect.objectContaining({ place: { part: "targets", index: 1 } }),
       ])
     })
+
+    it(`${path} clears retained ids when a non-batched target list is too long`, async () => {
+      const value = file([], {
+        aggregates: {
+          notes: [first],
+          targets: [first, ...Array(GROUP_IMPORT_ENTRIES_MAX).fill(0)],
+        },
+      })
+      const unbatched = { ...target, inBatches: false }
+      const found = stream
+        ? await checkGroupStream(chunksOf(value, 65_536), [strict, unbatched]).catch(problemsOf)
+        : await Promise.resolve().then(() => parseGroupFile(value, [strict, unbatched])).catch(
+          problemsOf,
+        )
+      expect(found).toEqual(expect.arrayContaining([
+        expect.objectContaining({
+          place: { part: "notes", index: 1 },
+          problem: "missing target",
+        }),
+        expect.objectContaining({
+          place: { part: "targets" },
+          issue: {
+            code: "tooManyEntries",
+            values: { count: GROUP_IMPORT_ENTRIES_MAX + 1, max: GROUP_IMPORT_ENTRIES_MAX },
+          },
+        }),
+      ]))
+    })
   }
 })
 
@@ -128,6 +156,8 @@ describe("checkGroupStream", () => {
     ["another format", { format: "other" }],
     ["a newer version", file([], { version: GROUP_EXPORT_VERSION + 1 })],
     ["an unknown key and a bad date", file([], { extra: 1, exportedAt: "soon" })],
+    ["an out-of-range early date", file([], { exportedAt: "1969-12-31T23:59:59.999Z" })],
+    ["an out-of-range late date", file([], { exportedAt: "9999-01-01T00:00:00.000Z" })],
     ["no group", file([], { group: 4 })],
     ["aggregates that are a list", file([], { aggregates: [] })],
     ["an unknown kind", file([], { aggregates: { notes: [], other: [1] } })],
