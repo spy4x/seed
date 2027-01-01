@@ -295,7 +295,10 @@ describe("SearchPalette onSearched", () => {
   })
 
   it("reports a reopened palette on its own, with nothing left from the opening before", async () => {
-    const { events } = await mount()
+    // The empty query is never answered, so nothing of its own replaces what an opening left.
+    const { events } = await mount((query) =>
+      query === "" ? new Promise(() => {}) : Promise.resolve(NOTES)
+    )
     await open()
     await type(">zzz")
     await close()
