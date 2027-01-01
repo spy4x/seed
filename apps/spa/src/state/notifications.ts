@@ -55,11 +55,15 @@ export function createNotificationsStore(
       const show = (page: NotificationPageResult) => {
         let rows = page.notifications
         if (loadedMore) {
-          // Without overlap there may be a gap. Start again at the server's first page.
-          const fresh = new Set(rows.map((n) => n.id))
-          const older = notifications.value.filter((n) => !fresh.has(n.id))
-          loadedMore = older.length < notifications.value.length
-          if (loadedMore) rows = [...rows, ...older]
+          if (page.nextCursor === null) {
+            loadedMore = false
+          } else {
+            // Without overlap there may be a gap. Start again at the server's first page.
+            const fresh = new Set(rows.map((n) => n.id))
+            const older = notifications.value.filter((n) => !fresh.has(n.id))
+            loadedMore = older.length < notifications.value.length
+            if (loadedMore) rows = [...rows, ...older]
+          }
         }
         notifications.value = rows
         if (!loadedMore) nextCursor.value = page.nextCursor
@@ -122,9 +126,14 @@ export function createNotificationsStore(
     const read = reads
     try {
       const page = await dependencies.list({ cursor: null })
-      if (!watching || read !== reads) return
+      if (read !== reads) return
+      if (!watching) {
+        unreadCount.value = page.unreadCount
+        return
+      }
       const isCurrent = page.unreadCount === unreadCount.value &&
         (!loadedMore || page.notifications.length > 0) &&
+        (page.nextCursor !== null || page.notifications.length === notifications.value.length) &&
         page.notifications.every((row, i) => {
           const shown = notifications.value[i]
           return row.id === shown?.id && (row.readAt === null) === (shown.readAt === null)
