@@ -46,6 +46,9 @@ export function createWeeklyDigestStore(dependencies: WeeklyDigestDependencies) 
   const state = signal<WeeklyDigestState | null>(null)
   const error = signal<Message | null>(null)
   const pending = signal(false)
+  let reads = 0
+  let person = 0
+  let watching = false
 
   /** The server's own sentence when it refused, else the generic one for `fallback`. */
   const failed = (cause: unknown, key: string): Message =>
@@ -54,29 +57,64 @@ export function createWeeklyDigestStore(dependencies: WeeklyDigestDependencies) 
       : failureMessage(cause, { key })
 
   async function load(): Promise<void> {
+    if (pending.value) return
+    const read = ++reads
+    const signedIn = person
     try {
-      state.value = await dependencies.get()
+      const next = await dependencies.get()
+      if (read !== reads || pending.value || signedIn !== person) return
+      state.value = next
       error.value = null
     } catch (cause) {
+      if (read !== reads || pending.value || signedIn !== person) return
       state.value = null
       error.value = failed(cause, `ProfileWeeklyDigest.loadFailed`)
     }
   }
 
+  /** The profile page opened: read, and follow hints until {@link close}. */
+  function open(): Promise<void> {
+    watching = true
+    return load()
+  }
+
+  /** The profile page closed: stop reading on hints. */
+  function close(): void {
+    watching = false
+  }
+
+  /** A hint that the person's setting may have changed elsewhere: read again while open. */
+  function hint(): Promise<void> {
+    return watching ? load() : Promise.resolve()
+  }
+
   async function save(setting: WeeklyDigestSetting): Promise<void> {
     if (pending.value) return
+    const signedIn = person
+    reads++
     pending.value = true
     error.value = null
     try {
-      state.value = await dependencies.save(setting)
+      const next = await dependencies.save(setting)
+      if (signedIn === person) state.value = next
     } catch (cause) {
-      error.value = failed(cause, `ProfileWeeklyDigest.saveFailed`)
+      if (signedIn === person) error.value = failed(cause, `ProfileWeeklyDigest.saveFailed`)
     } finally {
-      pending.value = false
+      if (signedIn === person) pending.value = false
     }
   }
 
-  return { state, error, pending, load, save }
+  /** Session change: forgets the person and drops every read and save still on its way. */
+  function reset(): void {
+    reads++
+    person++
+    watching = false
+    state.value = null
+    error.value = null
+    pending.value = false
+  }
+
+  return { state, error, pending, load, open, close, hint, save, reset }
 }
 
 /** The digest operations over the app's calls port. */
@@ -84,3 +122,6 @@ export const weeklyDigestCalls: WeeklyDigestDependencies = {
   get: () => callQuery(`weekly-digest.get`),
   save: (setting) => callCommand(`weekly-digest.save`, setting),
 }
+
+/** The profile page's own store, over the app's calls port. */
+export const weeklyDigestStore = createWeeklyDigestStore(weeklyDigestCalls)

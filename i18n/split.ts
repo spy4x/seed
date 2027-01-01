@@ -1,7 +1,7 @@
 /// <reference lib="deno.ns" />
 import { importCatalog, NAMESPACES } from "./stamp.ts"
 
-const groups = {
+const app = {
   auth: `AppSignInScreen ApprovalPage AuthScreen CodeStep ConfirmSignUpScreen EmailScreen
     Honeypot OAuthNotice PasswordResetScreen ProviderProof SignInCodeScreen SignInMethods
     SignInReview SignUpCodeScreen SignedInDevices`,
@@ -23,9 +23,27 @@ const groups = {
     `AppShell Benchmark BlogComment Feedback Frame HomeView NotFound OfflineStatus OnboardingCard
     OverviewScreen OverviewView Search Shortcuts SupportView UndoToast`,
 }
-const features = new Map<string, string>()
-for (const [feature, names] of Object.entries(groups)) {
-  for (const name of names.split(/\s+/)) features.set(name, feature)
+const site = {
+  home: `Architecture CtaBand Home HomeStatus Testimonials HomeFaq HomeHero HomeFeatures
+    HomeServer HomeQuickStart HomeWho BuiltOnSeed BuiltWith TwoPaths FeatureTierSettled
+    FeatureTierReady FeatureTierRuntime FeatureTierOperations Loops Hire FeatureVisuals TryEntry`,
+  features: `FeatureSignIn FeatureTeams FeatureOverview FeatureBilling FeaturePrivacy
+    FeatureExport FeatureLanguages FeatureRealtime FeatureFast FeatureOffline FeatureShortcuts
+    FeaturePush FeatureWorker FeatureCatalog FeatureYourFeature FeatureAdmin FeatureDeploy
+    FeatureWebsite FeatureQuality FeaturesFaq Features FeaturesHero FeatureSection`,
+  "feature-pages": `FeaturePage FeaturePageMissing FeaturePageSignIn FeaturePageGroups
+    FeaturePageBilling FeaturePageRealtime FeaturePageOffline FeaturePageShortcuts
+    FeaturePageDeploy`,
+  compare: `Compare CompareRow CompareAlt CompareFaq ComparePage`,
+  launch: `LaunchChecklist LaunchChecklistSource LaunchChecklistSection LaunchChecklistItem`,
+  "admin-tour": `AdminTour AdminVideo`,
+  pricing: `Founding Pricing PricingFaq PricingHero PricingWays DemoPlans DemoPlan Catalog
+    CatalogItem`,
+  blog: `Blog PostFigure Outbox`,
+  newsletter: `FooterNewsletter NewsletterForm SubscribeFailure SubscribeForm SubscriptionConfirm
+    Unsubscribe NewsletterPage NewsletterOff`,
+  pages: `LegalPage ErrorPage ForFounders SearchPage GetApp OnThisPage`,
+  shell: `SiteNav SiteFrame SiteFooter SiteIndex SiteSearchCommand`,
 }
 
 const header = `import type { Catalog } from "@spy4x/platform/universal/i18n"\n`
@@ -35,7 +53,12 @@ const end = `} satisfies Catalog\n`
 /** Split trusted, formatted catalog modules and stamps in memory before replacing any files. */
 export async function splitCatalogs(
   files: Record<string, string>,
+  namespace: (typeof NAMESPACES)[number],
 ): Promise<Record<string, string>> {
+  const features = new Map<string, string>()
+  for (const [feature, names] of Object.entries(namespace === `site` ? site : app)) {
+    for (const name of names.split(/\s+/)) features.set(name, feature)
+  }
   const folders = new Set<string>()
   const parts = new Map<string, string>()
   for (const [file, text] of Object.entries(files)) {
@@ -94,8 +117,9 @@ export async function splitCatalogs(
         continue
       }
       output[path] = moduleStart + (part ? `\n${part}` : ``) + end
-      imports.push(`import ${folder}Texts from "./${path}"`)
-      spreads.push(`  ...${folder}Texts,`)
+      const binding = folder.replace(/-(\w)/g, (_, letter) => letter.toUpperCase()) + `Texts`
+      imports.push(`import ${binding} from "./${path}"`)
+      spreads.push(`  ...${binding},`)
     }
     if (imports.length) {
       output[file] = `${header}${imports.join(`\n`)}\n\nexport default {\n${
@@ -117,7 +141,7 @@ if (import.meta.main) {
     if (!entry.isFile) throw new Error(`Expected flat catalogs in ${dir}.`)
     files[entry.name] = await Deno.readTextFile(`${dir}/${entry.name}`)
   }
-  const output = await splitCatalogs(files)
+  const output = await splitCatalogs(files, namespace)
   const stage = await Deno.makeTempDir({ dir: `i18n` })
   try {
     for (const [path, text] of Object.entries(output)) {
