@@ -26,6 +26,7 @@ import {
   queueFileDeletion,
   reserveUpload,
   settleUpload,
+  unclaimUpload,
   type UploadPurpose,
   type UploadRefusal,
 } from "@server/files/upload-ledger.ts"
@@ -202,6 +203,10 @@ export class PostgresAttachmentRepository implements AttachmentRepository {
     if (!upload) return null
     const { recordKind: _, recordId, ...rest } = upload
     return { ...rest, recordId: recordId! }
+  }
+
+  async unclaimUpload(groupId: string, id: string, userId: number): Promise<void> {
+    await unclaimUpload(this.sql, id, userId, this.purpose(groupId))
   }
 
   /** This kind's uploads to a record of `groupId`, as the ledger filters them. */

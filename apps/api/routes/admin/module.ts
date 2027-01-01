@@ -110,6 +110,8 @@ export interface AdminModuleContext {
   files: Pick<ServerFiles, `put` | `read` | `readRange` | `delete`>
   /** Stats' Umami settings, or which are missing, and the website's item address. */
   websiteStats: WebsiteStatsContext
+  /** Whether search insights collection is on (`SEARCH_INSIGHTS`); left out, it is. */
+  searchInsights?: boolean
 }
 
 /**

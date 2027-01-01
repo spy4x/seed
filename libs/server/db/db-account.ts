@@ -27,10 +27,12 @@ import {
   type StoredPicture,
 } from "@server/auth/profile-pictures.ts"
 import {
+  cancelUpload,
   type LedgerUpload,
   queueFileDeletion,
   reserveUpload,
   settleUpload,
+  unclaimUpload,
 } from "@server/files/upload-ledger.ts"
 import { signUpRequests } from "@server/auth/sign-up-requests.ts"
 import { signInCodeRequests } from "@server/auth/sign-in-codes.ts"
@@ -314,6 +316,8 @@ export function picturesAccess(sql: Sql, cache: RowCache<User>) {
     reserve: (upload: LedgerUpload, budget: AttachmentUploadBudget) =>
       reserveUpload(sql, upload, budget),
     claim: (id: string, userId: number) => settleUpload(sql, id, userId, `picture`),
+    unclaim: (id: string, userId: number): Promise<void> =>
+      unclaimUpload(sql, id, userId, `picture`),
     /** Queues an object for the worker to delete when the store did not answer. */
     queueDeletion: (objectKey: string): Promise<void> => queueFileDeletion(sql, objectKey),
     /** Forgets a queued deletion once its object is gone. */
@@ -321,7 +325,7 @@ export function picturesAccess(sql: Sql, cache: RowCache<User>) {
       await sql`DELETE FROM file_deletions WHERE object_key = ${objectKey}`
     },
     release: async (id: string, userId: number): Promise<void> => {
-      await settleUpload(sql, id, userId, `picture`)
+      await cancelUpload(sql, id, userId, `picture`)
     },
     set: async (userId: number, picture: StoredPicture | null) => {
       const result = await setUserPicture(sql, userId, picture)

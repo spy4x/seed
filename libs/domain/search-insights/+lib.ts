@@ -10,6 +10,73 @@ export const SEARCH_QUERY_MAX_LENGTH = 64
 /** The shortest stored query, in characters, after folding. */
 const SEARCH_QUERY_MIN_LENGTH = 3
 
+/** The period choices on the admin Search insights screen, in days. */
+export const SEARCH_INSIGHTS_PERIODS = [7, 30, 90] as const
+
+/** One of the supported Search insights periods, in days. */
+export type SearchInsightsPeriod = (typeof SEARCH_INSIGHTS_PERIODS)[number]
+
+/** The default Search insights period when the URL omits or mangles `?days=`. */
+export const SEARCH_INSIGHTS_DEFAULT_PERIOD: SearchInsightsPeriod = 30
+
+/** How many rows each table on Search insights shows at most. */
+export const SEARCH_INSIGHTS_ROW_LIMIT = 25
+
+/**
+ * Parses a raw `?days=` query parameter into a supported period, falling back to
+ * {@link SEARCH_INSIGHTS_DEFAULT_PERIOD} for missing or invalid values.
+ */
+export function searchInsightsPeriod(raw: string | undefined | null): SearchInsightsPeriod {
+  if (!raw) return SEARCH_INSIGHTS_DEFAULT_PERIOD
+  const parsed = Number(raw)
+  return (SEARCH_INSIGHTS_PERIODS as readonly number[]).includes(parsed)
+    ? (parsed as SearchInsightsPeriod)
+    : SEARCH_INSIGHTS_DEFAULT_PERIOD
+}
+
+/** One row in the "Found nothing" list on admin Search insights. */
+export interface SearchFoundNothingRow {
+  query: string
+  count: number
+  /** Latest UTC day (`YYYY-MM-DD`) this query found nothing in the period. */
+  lastDay: string
+}
+
+/** One row in the "Top searches" list on admin Search insights. */
+export interface SearchTopRow {
+  query: string
+  count: number
+  picked: number
+}
+
+/** Counts of picked results grouped by their 1-based position in the palette list. */
+export interface SearchPickedPositions {
+  first: number
+  second: number
+  third: number
+  fourthPlus: number
+}
+
+/** Aggregated search palette metrics for one period, with no user or group identifiers. */
+export interface AdminSearchInsightsReport {
+  days: SearchInsightsPeriod
+  totalSessions: number
+  totalEmpty: number
+  totalPicked: number
+  foundNothing: SearchFoundNothingRow[]
+  /** Distinct queries with at least one empty search in the period (before the 25-row cap). */
+  foundNothingTotal: number
+  topSearches: SearchTopRow[]
+  /** Distinct queries with at least one search in the period (before the 25-row cap). */
+  topSearchesTotal: number
+  pickedPositions: SearchPickedPositions
+}
+
+/** Response of `GET /api/admin/search-insights`. */
+export type AdminSearchInsightsResponse =
+  | { state: `off` }
+  | ({ state: `ready` } & AdminSearchInsightsReport)
+
 /**
  * One palette session, as `SiteSearchEvent` of `@spy4x/preact-ui` reports it. The query is capped
  * at 256 characters here, before folding, so a huge one is refused rather than folded.

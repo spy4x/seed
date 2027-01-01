@@ -3,10 +3,9 @@ import { Button } from "@spy4x/preact-ui/button"
 import { EmptyState } from "@spy4x/preact-ui/empty-state"
 import { PageHeader } from "@spy4x/preact-ui/page-header"
 import { IconSearch } from "@spy4x/preact-icons"
-import { ADMIN_PATHS } from "../admin/frame.tsx"
 import { AuthCard } from "../auth/auth-screen.tsx"
 import { useAdminText, useAppText } from "./i18n.ts"
-import { homePath, type Navigate, SCREEN_PATHS } from "./progressive.tsx"
+import { ADMIN_PATHS, homePath, type Navigate, SCREEN_PATHS } from "./progressive.tsx"
 
 /** Who meets the address: a signed-in person, a signed-out visitor of the SPA, or an operator. */
 export type NotFoundAudience = "member" | "visitor" | "operator"

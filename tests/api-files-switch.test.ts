@@ -13,7 +13,7 @@ const read = (path: string) => Deno.readTextFile(new URL(`../${path}`, import.me
 
 Deno.test("the API's file store is the one that refuses every call while files are off", async () => {
   expect(await read(`apps/api/services/files.ts`)).toContain(
-    `config.files ? s3FileStore(config.files) : FILES_OFF_STORE`,
+    `? s3FileStore(config.files, { log: logger })\n  : FILES_OFF_STORE`,
   )
   expect(await read(`apps/api/index.ts`)).toContain(
     `const serverFiles = config.files ? s3ServerFiles(config.files) : FILES_OFF_STORE`,
