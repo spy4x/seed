@@ -8,13 +8,15 @@
 
 import type postgres from "postgres"
 
+type Sql = postgres.Sql | postgres.TransactionSql
+
 /**
  * The receipts of the subscription `s`, joined as `r` for {@link hasPaid}. They match by
  * subscription, never by customer or owner, so a person's own plan never counts for their group.
  * Grouped before the join, because `billing_invoices` has no index on the subscription and a
  * lookup per row would read every receipt each time.
  */
-export function joinReceipts(sql: postgres.Sql) {
+export function joinReceipts(sql: Sql) {
   return sql`
     LEFT JOIN (
       SELECT subscription_id, bool_or(amount > 0) AS paid, MIN(occurred_at) AS first_at
@@ -30,7 +32,7 @@ export function joinReceipts(sql: postgres.Sql) {
  * unless its receipts reach back to its start, because then none of them was a payment. One older
  * than the receipts, or with an unknown start, keeps the provider's word.
  */
-export function hasPaid(sql: postgres.Sql) {
+export function hasPaid(sql: Sql) {
   return sql`(
     COALESCE(r.paid, FALSE)
     OR (s.ever_active AND COALESCE(r.first_at > s.active_since + interval '24 hours', TRUE))
@@ -47,7 +49,7 @@ export function hasPaid(sql: postgres.Sql) {
  * read every receipt again for each group it listed. No branch may answer a null group, which
  * would empty the list.
  */
-export function neverPaid(sql: postgres.Sql) {
+export function neverPaid(sql: Sql) {
   return sql`g.id NOT IN (
     SELECT s.group_id FROM subscriptions s ${joinReceipts(sql)} WHERE ${hasPaid(sql)}
     UNION ALL
