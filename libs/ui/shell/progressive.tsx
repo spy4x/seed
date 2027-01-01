@@ -134,6 +134,19 @@ export const SCREEN_PATHS = {
   subscribe: "/subscribe",
 } as const
 
+/**
+ * The pages of the admin app (`apps/admin`) that its screens link to. It runs on a host of
+ * its own. Its routes and its links name these, never a string of their own; a module's own page
+ * names its path in its module (`apps/admin/src/modules/`).
+ */
+export const ADMIN_PATHS = {
+  dashboard: "/",
+  users: "/users",
+  user: (userId: number) => `/users/${userId}`,
+  signIn: "/sign-in",
+  oneTimeCode: "/one-time-code",
+} as const
+
 /** The profile's sections, in the order its navigation lists them. */
 export const PROFILE_SECTIONS = [
   "account",
