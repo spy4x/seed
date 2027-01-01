@@ -27,6 +27,7 @@ import {
 import { createAdminRoute } from "./+routes.ts"
 import { ADMIN_OUTRANKED, ADMIN_SELF, createAdminUsersRoutes } from "./users.ts"
 import { createAdminStatsRoutes } from "./dashboard.ts"
+import { createAdminSearchInsightsRoutes } from "./search.ts"
 import { createAdminWebsiteStatsRoutes } from "./stats.ts"
 import { ADMIN_API_MODULES } from "./registry.ts"
 import { CATALOG_DEFAULT_SETTINGS } from "@domain/catalog"
@@ -149,6 +150,12 @@ function buildApp(
           readItem:
             () => (calls.push(["website-item-stats"]), Promise.resolve({ state: `failed` })),
         })
+      case `search`:
+        return createAdminSearchInsightsRoutes({
+          limit: passThrough,
+          on: false,
+          read: () => (calls.push(["search-insights"]), Promise.reject(new Error("not used"))),
+        })
       default:
         // The empty modules read nothing, so they never touch the database.
         return module.routes({ ...context, db: null } as unknown as AdminModuleContext)
@@ -220,6 +227,7 @@ const ROUTES = [
   })),
   { method: "GET", path: "/admin/website-stats?days=7" },
   { method: "GET", path: "/admin/website-stats/items/0199f0a0-0000-7000-8000-000000000001" },
+  { method: "GET", path: "/admin/search-insights?days=30" },
 ]
 
 function send(
@@ -326,6 +334,7 @@ describe("operator area routes", () => {
       "contact-links",
       "catalog",
       "feedback",
+      "search",
       "audit",
       "jobs",
       "imports",

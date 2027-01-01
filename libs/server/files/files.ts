@@ -296,16 +296,19 @@ export function createFileStore(
         return { success: false, error: FileRefusal.Missing }
       }
       await internal.copy(bucket, stagingKey, key)
-      // A failed staging delete leaves only a temp object for the nightly clean-up; keep the copy.
-      await internal.delete(bucket, stagingKey).catch(() => {})
+      let result: FileResult<FileFacts>
       try {
         // The checks read the copy: nothing a browser PUTs from here on can change it.
-        return await checkStored(key, signed)
+        result = await checkStored(key, signed)
       } catch (error) {
         // The copy already exists: drop it best-effort so a failure after copy does not strand it.
+        // Keep stagingKey until checkStored returns so a retry after a transient error succeeds.
         await internal.delete(bucket, key).catch(() => {})
         throw error
       }
+      // A failed staging delete leaves only a temp object for the nightly clean-up; keep the copy.
+      await internal.delete(bucket, stagingKey).catch(() => {})
+      return result
     },
     signDownload(key, file) {
       return browser.presignGet(bucket, key, {

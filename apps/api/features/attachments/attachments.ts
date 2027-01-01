@@ -197,13 +197,17 @@ export function createAttachmentConfirmHandler(
     const key = attachmentObjectKey(upload.id)
     const queue = (objectKey: string) => repository.queueDeletion(objectKey)
     let confirmed: FileResult<FileFacts>
+    await repository.forgetDeletion(key)
     try {
       confirmed = await files.confirmUpload(upload.stagingKey, key, {
         contentType: upload.contentType,
         size: upload.size,
       })
     } catch (error) {
-      if (!(error instanceof FilesOffError)) await deleteOrQueue(files, key, queue)
+      if (!(error instanceof FilesOffError)) {
+        await deleteOrQueue(files, key, queue)
+        await repository.unclaimUpload(data.groupId, upload.id, data.actor.userId).catch(() => {})
+      }
       throw error
     }
     if (!confirmed.success) throw refusalError(confirmed.error, rules)

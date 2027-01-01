@@ -162,6 +162,7 @@ Routes come from `apps/admin/src/modules/*/module.tsx`, plus sign-in.
 | `/imports`                                                                                                               | `e2e/imports.e2e.ts`                                                                                   |
 | `/jobs`, `/jobs/:id`                                                                                                     | `e2e/admin-jobs.e2e.ts`                                                                                |
 | `/newsletter`                                                                                                            | `e2e/admin-newsletter.e2e.ts`                                                                          |
+| `/search`                                                                                                                | `e2e/admin-search.e2e.ts`                                                                              |
 | `/stats`                                                                                                                 | —                                                                                                      |
 | `/system`                                                                                                                | `e2e/admin-system.e2e.ts`                                                                              |
 

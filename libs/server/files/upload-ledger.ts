@@ -159,6 +159,24 @@ export async function cancelUpload(
 }
 
 /**
+ * Releases a claimed upload so a retry can settle it again after a transient store error. Never
+ * un-settles a cancelled upload, another person's upload, or another feature's.
+ */
+export async function unclaimUpload(
+  sql: postgres.Sql,
+  id: string,
+  userId: number,
+  purpose: UploadPurpose,
+): Promise<void> {
+  await sql`
+    UPDATE file_uploads
+    SET settled_at = NULL
+    WHERE id = ${id} AND user_id = ${userId} AND settled_at IS NOT NULL AND cancelled_at IS NULL
+      AND ${ofPurpose(sql, purpose)}
+  `
+}
+
+/**
  * Queues `objectKey` in `file_deletions` for the worker to remove later, when an immediate delete
  * could not reach the store. Safe to call more than once for the same key.
  */
