@@ -43,7 +43,7 @@
 # tag runs none of the images: release.yml builds the ones it publishes, and publishes no backup
 # image.
 # In spy4x/seed itself, a pull request's `check`, `integration` and `runtimes` run on GitHub instead
-# (.github/workflows/browser.yml, which reads the last two's `path` lists here). Tags, the nightly
+# (.github/workflows/browser.yml), the last two only for a high-risk change. Tags, the nightly
 # run and every product built on Seed run them here, and `check` runs on a push to `main` too.
 # `android` builds in a temporary copy alongside `check` so its installs never touch the checkout.
 # Steps of one stage share the checkout, so no two of them may write the same file, and none may
