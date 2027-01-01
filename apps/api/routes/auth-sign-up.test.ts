@@ -54,16 +54,22 @@ describe("auth routes sign up with an e-mail address", () => {
     expect(logins).toEqual(["ada@example.com"])
   })
 
-  it("refuses a sign-up with a username instead of an address with 400, before sign-up runs", async () => {
+  it(`names the invalid email before sign-up runs, even for an address browsers accept`, async () => {
     const { app, calls } = buildApp(null)
 
-    const response = await send(
-      app,
-      { ...signUp, body: { ...signUpBody, email: "ada" } },
-      sameOriginWithoutCookieHeaders,
-    )
-
-    expect(response.status).toBe(400)
+    for (const email of [`ada@example`, `ada`, `a`.repeat(321)]) {
+      const response = await send(
+        app,
+        { ...signUp, body: { ...signUpBody, email } },
+        sameOriginWithoutCookieHeaders,
+      )
+      expect(response.status).toBe(400)
+      expect((await apiError(response)).fields).toEqual({
+        email: email.length > 320
+          ? { code: `maxLength`, values: { rule: 320 } }
+          : { code: `email` },
+      })
+    }
     expect(calls).toEqual([])
   })
 

@@ -67,7 +67,7 @@ describe(`a product queue`, () => {
     expect(memory.discarding(15)).toBe(false)
   })
 
-  it(`retries legacy debts unless kept and clears a missing queue only after listing`, async () => {
+  it(`retries recorded discards unless kept and clears a missing queue only after listing`, async () => {
     const memory = createDeviceMemory(() => true)
     const storage = await deviceWithQueue(15)
     localStorage.setItem(`offline:owed-deletion`, `[15,16]`)
@@ -77,7 +77,7 @@ describe(`a product queue`, () => {
     localStorage.setItem(`offline:owed-queues`, `{}`)
     expect(memory.discarding(15)).toBe(true)
     expect(memory.discarding(16)).toBe(false)
-    localStorage.removeItem(`offline:owed-queues`)
+    localStorage.setItem(`offline:owed-queues`, `["offline:user:15:tasks-outbox"]`)
     expect(memory.discarding(15)).toBe(true)
     expect(memory.discarding(16)).toBe(false)
     const databases = { ...storage.databases, list: () => Promise.resolve(undefined) }
@@ -88,6 +88,34 @@ describe(`a product queue`, () => {
   })
 
   const database = `offline:user:15:tasks-outbox`
+  it(`holds all legacy product queues through concurrent retries and a blocked listing`, async () => {
+    const memory = createDeviceMemory(() => true)
+    const storage = createMemoryStorage()
+    localStorage.setItem(`offline:owed-deletion`, `[15,16,17]`)
+    localStorage.setItem(`offline:kept-queue`, `17`)
+    const blocked = { ...storage.databases, list: () => Promise.resolve(undefined) }
+    await Promise.all([
+      memory.retryDeletions(storage, blocked),
+      memory.retryDeletions(storage, blocked),
+    ])
+    const next = createDeviceMemory(() => false)
+    expect(next.holding(15)).toBe(true)
+    expect(next.holding(16)).toBe(true)
+    expect(next.holding(17)).toBe(false)
+    next.resolveQueue(16, `discard`)
+    const deleted: string[] = []
+    const other = `offline:user:16:tasks-outbox`
+    await next.wipeDevice(storage, {
+      list: () => Promise.resolve([database, other]),
+      delete: (name) => {
+        deleted.push(name)
+        return Promise.resolve()
+      },
+    })
+    expect(deleted).toEqual([other])
+    expect(next.holding(15)).toBe(true)
+  })
+
   it(`retries only recognized discards alongside retired queues after an upgrade`, async () => {
     const memory = createDeviceMemory(() => true)
     const storage = createMemoryStorage()

@@ -138,6 +138,7 @@ export default {
   "OverviewView.hidden": "أُخفيت أداة {widget}.",
   "OverviewView.restored": "استُعيد التخطيط الافتراضي.",
   "OverviewView.linkCopied": "تم نسخ الرابط",
+  "OverviewView.copyFailedHint": "منع متصفحك النسخ. انسخ الرابط من شريط العنوان.",
   "Feedback.title": "إرسال ملاحظاتك",
   "Feedback.close": "إغلاق",
   "Feedback.message": "الرسالة",

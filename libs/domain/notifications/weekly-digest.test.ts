@@ -9,6 +9,8 @@ describe(`weeklyDigestSettingSchema`, () => {
   it(`accepts off, and on with a weekday, an hour and a known zone`, () => {
     expect(accepts({ on: false })).toBe(true)
     expect(accepts({ on: true, weekday: 1, hour: 9, timeZone: `Europe/Berlin` })).toBe(true)
+    expect(accepts({ on: true, weekday: 1, hour: 9, timeZone: `Etc/GMT+5` })).toBe(true)
+    expect(accepts({ on: true, weekday: 1, hour: 9, timeZone: `Asia/Kolkata` })).toBe(true)
     expect(accepts({ on: true, weekday: 7, hour: 0, timeZone: `UTC` })).toBe(true)
   })
 
@@ -19,8 +21,17 @@ describe(`weeklyDigestSettingSchema`, () => {
     }
   })
 
+  it(`refuses numeric offsets as weekly digest time zones`, () => {
+    const offsets = [`+05:30`, `-0530`, `+05`]
+    expect(offsets.filter((timeZone) => accepts({ on: true, weekday: 1, hour: 9, timeZone })))
+      .toEqual([])
+  })
+
   it(`refuses an unknown or oversize time zone`, () => {
     const base = { on: true, weekday: 1, hour: 9 }
+    expect(accepts(base)).toBe(false)
+    expect(accepts({ ...base, timeZone: `` })).toBe(false)
+    expect(accepts({ ...base, timeZone: 5 })).toBe(false)
     expect(accepts({ ...base, timeZone: `Mars/Olympus` })).toBe(false)
     expect(accepts({ ...base, timeZone: `Europe/${`x`.repeat(80)}` })).toBe(false)
   })

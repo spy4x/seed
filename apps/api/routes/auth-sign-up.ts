@@ -86,7 +86,10 @@ export function createSignUpRoutes(
       if (refusal) return refusal
       const email = normalizeEmail(validationResult.data.email)
       if (email === null) {
-        return errorResponse(c, `bad_request`, { message: "Enter a valid e-mail address" })
+        return errorResponse(c, `bad_request`, {
+          message: `Enter a valid e-mail address`,
+          fields: { email: { code: `email` } },
+        })
       }
       // Spent for every address, known or not, so a refusal tells nothing about an account. The
       // sign-up budgets, not the account's own: a stranger's sign-ups must not lock its owner out.

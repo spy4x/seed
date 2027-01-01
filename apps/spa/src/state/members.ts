@@ -194,7 +194,9 @@ export function createMembersStore(
       await dependencies.leave({ groupId: id })
       return true
     } catch (cause) {
-      leaveError.value = describeMessage(cause, { key: `GroupMembers.leaveFailed` })
+      if (groupId.value === id) {
+        leaveError.value = describeMessage(cause, { key: `GroupMembers.leaveFailed` })
+      }
       return false
     } finally {
       leaving.value = false
@@ -215,13 +217,17 @@ export function createMembersStore(
     transferDraft.value = { ...transferDraft.value, password: "" }
     try {
       await dependencies.transfer({ groupId: id, userId, name, password })
-      transferDraft.value = EMPTY_TRANSFER_DRAFT
-      await refresh()
+      if (groupId.value === id) {
+        transferDraft.value = EMPTY_TRANSFER_DRAFT
+        await refresh()
+      }
       return true
     } catch (cause) {
-      transferError.value = cause instanceof TransferRefused
-        ? { field: transferErrorField(cause.code), message: cause.reasonMessage }
-        : { field: null, message: { key: `GroupTransfer.failed` } }
+      if (groupId.value === id) {
+        transferError.value = cause instanceof TransferRefused
+          ? { field: transferErrorField(cause.code), message: cause.reasonMessage }
+          : { field: null, message: { key: `GroupTransfer.failed` } }
+      }
       return false
     } finally {
       transferring.value = false
