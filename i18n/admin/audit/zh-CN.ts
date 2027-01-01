@@ -135,6 +135,7 @@ export default {
   "AdminAuditEvent.methodUnlinked": "移除了登录方式",
   "AdminAuditEvent.methodsKept": "重置密码后保留了所有登录方式",
   "AdminAuditEvent.addressTaken": "未验证的邮箱被他人占用",
+  "AdminAuditEvent.emailChanged": "更改了登录邮箱",
   "AdminAuditEvent.userBlocked": "被运营人员封禁",
   "AdminAuditEvent.userUnblocked": "被运营人员解封",
   "AdminAuditEvent.pushDeviceRemoved": "运营人员移除了推送设备",

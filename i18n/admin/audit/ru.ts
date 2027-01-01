@@ -149,6 +149,7 @@ export default {
   "AdminAuditEvent.methodUnlinked": "Удалён способ входа",
   "AdminAuditEvent.methodsKept": "После сброса пароля сохранены все способы входа",
   "AdminAuditEvent.addressTaken": "Неподтверждённый e-mail занят другим аккаунтом",
+  "AdminAuditEvent.emailChanged": "Изменён e-mail для входа",
   "AdminAuditEvent.userBlocked": "Оператор заблокировал аккаунт",
   "AdminAuditEvent.userUnblocked": "Оператор разблокировал аккаунт",
   "AdminAuditEvent.pushDeviceRemoved": "Оператор удалил устройство для push-уведомлений",

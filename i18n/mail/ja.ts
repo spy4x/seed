@@ -90,6 +90,11 @@ export default {
     "{when}に、{host}のアカウントと{provider}の連携が解除されました。今後はこの方法ではログインできません。",
   "SignInMethodMail.unlinkedNotYou":
     "ご自身でない場合は、ログインしてパスワードを変更し、{provider}をもう一度連携してください。",
+  "EmailChangedMail.subject": "ログイン用メールアドレスが変更されました",
+  "EmailChangedMail.changed":
+    "{when}に、{host}のアカウントのログイン用メールアドレスが変更されました。",
+  "EmailChangedMail.notYou":
+    "ご自身でない場合は、別の方法でログインして元のメールアドレスに戻し、パスワードを変更するか、{host}の運営チームまでご連絡ください。",
   "ApiTokenMail.subject": "新しいAPIトークンが作成されました",
   "ApiTokenMail.created":
     "{host}のアカウントで、「{name}」という名前のAPIトークンが作成されました。",

@@ -157,6 +157,7 @@ export default {
   "AdminAuditEvent.methodUnlinked": "أُزيلت طريقة لتسجيل الدخول",
   "AdminAuditEvent.methodsKept": "تم الاحتفاظ بجميع طرق تسجيل الدخول بعد إعادة تعيين كلمة المرور",
   "AdminAuditEvent.addressTaken": "استُخدم بريد إلكتروني غير مؤكَّد في حساب آخر",
+  "AdminAuditEvent.emailChanged": "تغيّر البريد الإلكتروني لتسجيل الدخول",
   "AdminAuditEvent.userBlocked": "حظره مشغّل",
   "AdminAuditEvent.userUnblocked": "ألغى مشغّل حظره",
   "AdminAuditEvent.pushDeviceRemoved": "أزال مشغّل جهازًا من الإشعارات الفورية",

@@ -330,6 +330,8 @@ async function readFile(
           ? new GroupImportError([{ kind: "too_large", maxBytes: GROUP_IMPORT_MAX_BYTES }])
           : status === 415
           ? new GroupFeatureError("INVALID_REQUEST", JSON_BODY_WRONG_TYPE)
+          : status === 408
+          ? new GroupFeatureError("UPLOAD_TIMEOUT", "The upload took too long. Try again.")
           : new GroupImportError([{ kind: "not_export" }]),
     })
   } catch (_error) {

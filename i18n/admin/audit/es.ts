@@ -147,6 +147,7 @@ export default {
   "AdminAuditEvent.methodsKept":
     "Se conservaron todos los métodos de inicio de sesión tras restablecer la contraseña",
   "AdminAuditEvent.addressTaken": "Correo electrónico sin confirmar reclamado por otra cuenta",
+  "AdminAuditEvent.emailChanged": "Correo electrónico de inicio de sesión cambiado",
   "AdminAuditEvent.userBlocked": "Bloqueado por un operador",
   "AdminAuditEvent.userUnblocked": "Desbloqueado por un operador",
   "AdminAuditEvent.pushDeviceRemoved": "Dispositivo de notificaciones push quitado por un operador",

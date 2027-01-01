@@ -138,6 +138,7 @@ export default {
   "AdminAuditEvent.methodUnlinked": "ログイン方法を削除",
   "AdminAuditEvent.methodsKept": "パスワードのリセット後にすべてのログイン方法を維持",
   "AdminAuditEvent.addressTaken": "未確認のメールアドレスを引き継ぎ",
+  "AdminAuditEvent.emailChanged": "ログイン用メールアドレスを変更",
   "AdminAuditEvent.userBlocked": "オペレーターがブロック",
   "AdminAuditEvent.userUnblocked": "オペレーターがブロックを解除",
   "AdminAuditEvent.pushDeviceRemoved": "オペレーターがプッシュ通知のデバイスを削除",

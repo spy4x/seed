@@ -141,6 +141,7 @@ export default {
   "AdminAuditEvent.methodLinked": "Sign-in method added",
   "AdminAuditEvent.methodUnlinked": "Sign-in method removed",
   "AdminAuditEvent.methodsKept": "Kept all sign-in methods after password reset",
+  "AdminAuditEvent.emailChanged": "Sign-in email changed",
   "AdminAuditEvent.addressTaken": "Unconfirmed email taken over",
   "AdminAuditEvent.userBlocked": "Blocked by an operator",
   "AdminAuditEvent.userUnblocked": "Unblocked by an operator",
