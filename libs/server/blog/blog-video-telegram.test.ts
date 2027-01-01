@@ -2,8 +2,15 @@
 import { expect } from "@std/expect"
 import type { TelegramResult } from "@spy4x/integrations/telegram"
 import { PostVideoKind, PostVideoStatus } from "@domain/blog"
-import type { VideoSendInput } from "./blog-video-send-job.ts"
+import type { VideoSendInput, VideoSendSession } from "./blog-video-send-job.ts"
 import { TELEGRAM_VIDEO_MAX, telegramVideoSender } from "./blog-video-telegram.ts"
+
+const NO_SESSION: VideoSendSession = {
+  uploadUrl: null,
+  externalVideoId: null,
+  saveUploadUrl: () => Promise.resolve(),
+  saveExternalVideoId: () => Promise.resolve(),
+}
 
 const TOKEN = `123456:SECRET-token`
 const SITE = `https://example.com`
@@ -24,7 +31,7 @@ function setup(
 ) {
   const calls: Call[] = []
   const reads: string[] = []
-  const send = telegramVideoSender({
+  const sender = telegramVideoSender({
     client: {
       call: <T>(method: string, params: object, options: unknown) => {
         calls.push({ method, params: params as Record<string, unknown>, options })
@@ -40,7 +47,7 @@ function setup(
     siteUrl: SITE,
     token: TOKEN,
   })
-  return { calls, reads, send }
+  return { calls, reads, send: (value: VideoSendInput) => sender(value, NO_SESSION) }
 }
 
 function input(
@@ -64,6 +71,7 @@ function input(
       description: `About it.`,
       intro: null,
       tldr: [`One`],
+      topic: null,
       ...extra.post,
     },
     video: {

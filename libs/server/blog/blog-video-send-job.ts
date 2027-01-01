@@ -12,17 +12,34 @@ import { postVideoSendRows, type VideoSendRow } from "./post-video-sends.ts"
 /** What a sender gets: the channel, the post and the video, read from their rows at send time. */
 export type VideoSendInput = Pick<VideoSendRow, `channel` | `post` | `video`>
 
-/** Where the channel shows the video, or why it did not take it. A problem holds no secret. */
-export type VideoSendResult = { url: string } | { problem: string }
+/**
+ * Where the channel shows the video, why it did not take it, or a transient failure to retry.
+ * Every message holds no secret.
+ */
+export type VideoSendResult =
+  | { url: string; externalVideoId?: string }
+  | { problem: string }
+  | { retry: string }
+
+/** Persisted progress for a resumable sender (such as YouTube's upload session). */
+export interface VideoSendSession {
+  uploadUrl: string | null
+  externalVideoId: string | null
+  saveUploadUrl(uploadUrl: string): Promise<void>
+  saveExternalVideoId(externalVideoId: string): Promise<void>
+}
 
 /**
  * Sends one video to one channel of its kind.
  *
- * The job marks the send before it calls the sender, and fails a marked send instead of calling
- * again, so a sender is called at most once per send and need not be idempotent. A sender that
- * throws leaves the send marked: the retry fails it for the operator to check the channel.
+ * Non-resumable senders are called at most once per send: the job marks the send before calling
+ * and fails a marked send on retry. Resumable senders (`resumable: true`) are called again after
+ * a crash or `{ retry }` result and resume from `session`.
  */
-export type VideoSender = (input: VideoSendInput) => Promise<VideoSendResult>
+export interface VideoSender {
+  (input: VideoSendInput, session: VideoSendSession): Promise<VideoSendResult>
+  resumable?: true
+}
 
 /** What the job needs. */
 export interface BlogVideoSendJobDeps {
@@ -36,11 +53,11 @@ const CUT_OFF = `An earlier run stopped before the channel answered and may have
 
 /**
  * The job, about one `post_video_sends` row, in two short transactions around the call, so no row
- * lock is held while a large file uploads. The first fails a queued row an earlier run already
- * marked attempted, before any other check. It marks withdrawn a queued row whose video is no
- * longer approved at the same cut, or whose channel is archived, and marks any other row attempted
- * before the call. The second settles the row as sent or failed. A sender that throws fails the
- * run, and the retry fails the send (docs/jobs.md).
+ * lock is held while a large file uploads. For non-resumable senders, the first fails a queued row
+ * an earlier run already marked attempted, before any other check. A resumable sender with saved
+ * progress (`uploadUrl` or `externalVideoId`) resumes even if the video or channel changed; with
+ * no saved progress it still withdraws an ineligible send. The second settles the row as sent or
+ * failed, or throws on `{ retry }` so the outbox retries while keeping `upload_url`.
  */
 export function blogVideoSendJob({ sql, senders }: BlogVideoSendJobDeps): JobHandler {
   return async (event) => {
@@ -48,35 +65,62 @@ export function blogVideoSendJob({ sql, senders }: BlogVideoSendJobDeps): JobHan
       const rows = postVideoSendRows(tx)
       const send = await rows.lockSend(event.aggregateId)
       if (!send || send.status !== PostVideoSendStatus.QUEUED) return null
-      // Checked first: a send that may be on the channel is never quietly withdrawn.
-      if (send.attemptedAt) {
+      const { channel, post, video } = send
+      const sender = senders[channel.kind]
+      const resumable = sender?.resumable === true
+      const hasProgress = send.uploadUrl !== null || send.externalVideoId !== null
+      // Checked first for non-resumable senders: a send that may be on the channel is never
+      // quietly withdrawn.
+      if (send.attemptedAt && !resumable) {
         await rows.settle(send.id, PostVideoSendStatus.FAILED, { error: CUT_OFF })
         return null
       }
-      const { channel, post, video } = send
       if (
-        video.status === PostVideoStatus.DRAFT || video.cutVersion !== send.cutVersion ||
-        channel.archived
+        !hasProgress && (
+          video.status === PostVideoStatus.DRAFT || video.cutVersion !== send.cutVersion ||
+          channel.archived
+        )
       ) {
         await rows.settle(send.id, PostVideoSendStatus.WITHDRAWN)
         return null
       }
-      const sender = senders[channel.kind]
       if (!sender) {
         await rows.settle(send.id, PostVideoSendStatus.FAILED, {
           error: `No sender for ${channel.kind} channels`,
         })
         return null
       }
-      await rows.markAttempted(send.id)
-      return { id: send.id, sender, input: { channel, post, video } }
+      if (!send.attemptedAt) await rows.markAttempted(send.id)
+      return {
+        id: send.id,
+        sender,
+        input: { channel, post, video },
+        uploadUrl: send.uploadUrl,
+        externalVideoId: send.externalVideoId,
+      }
     })
     if (!claimed) return
-    const result = await claimed.sender(claimed.input)
+    const session: VideoSendSession = {
+      uploadUrl: claimed.uploadUrl,
+      externalVideoId: claimed.externalVideoId,
+      async saveUploadUrl(uploadUrl) {
+        await postVideoSendRows(sql).saveUploadUrl(claimed.id, uploadUrl)
+        session.uploadUrl = uploadUrl
+      },
+      async saveExternalVideoId(externalVideoId) {
+        await postVideoSendRows(sql).saveExternalVideoId(claimed.id, externalVideoId)
+        session.externalVideoId = externalVideoId
+      },
+    }
+    const result = await claimed.sender(claimed.input, session)
+    if (`retry` in result) throw new Error(result.retry)
     await sql.begin(async (tx) => {
       const rows = postVideoSendRows(tx)
       if (`url` in result) {
-        await rows.settle(claimed.id, PostVideoSendStatus.SENT, { url: result.url })
+        await rows.settle(claimed.id, PostVideoSendStatus.SENT, {
+          url: result.url,
+          externalVideoId: result.externalVideoId,
+        })
       } else {
         await rows.settle(claimed.id, PostVideoSendStatus.FAILED, { error: result.problem })
       }
