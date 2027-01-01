@@ -65,6 +65,8 @@ The deploy stops when one of the first two is empty.
 - It refuses `MPA_DOMAIN` without the `mpa` profile in `COMPOSE_PROFILES`, since the links the app
   mails would lead nowhere, and the profile without `MPA_DOMAIN`, since the website would not
   start.
+- It refuses `admin` in `COMPOSE_PROFILES` without `ADMIN_DOMAIN`, since the admin app has no host
+  to answer on, and warns when `ADMIN_DOMAIN` is set without `admin`.
 - It copies your checkout to a staging directory beside the app's, `<PATH_ON_SERVER>.next`, and the
   env file to `infra/envs/.env` in it, readable by the deploy user only. The staging directory
   stays between deploys, so each copy sends only what changed; it costs one more copy of the source
@@ -106,6 +108,8 @@ The deploy stops when one of the first two is empty.
   healthy, so PgBouncer never keeps a cached failed DNS lookup for `db`. The migration service
   checks history again under the migration lock before applying pending files. A failure here
   stops the deploy after the switch and can leave the API down.
+- Once the product is healthy and live traffic is restored, it stops and removes running containers
+  whose profile was removed from `COMPOSE_PROFILES` while keeping `.volumes/*`.
 - When the product does not start (say the API stops once while it boots), the deploy starts it
   again every 10 seconds for up to 2 minutes. It does not retry after a failed migration or build.
   After a failed migration, or when the 2 minutes are over, it starts the website, the SPA and the
