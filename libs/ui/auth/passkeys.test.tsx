@@ -13,7 +13,7 @@ import { render, type VNode } from "preact"
 import { act } from "preact/test-utils"
 import type { SignInMethod } from "@domain/identity"
 import { AuthScreen, type AuthScreenProps } from "./auth-screen.tsx"
-import { providerOnlyNames } from "../profile/profile-screen.tsx"
+import { providerOnlyNames } from "../profile/+lib.ts"
 import { ProviderProofNotice, providerProofOf } from "./provider-proof.tsx"
 import {
   PASSKEY_RENAME_FAILURE,

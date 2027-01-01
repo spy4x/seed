@@ -42,7 +42,7 @@ import {
   AppearanceSection,
   type PreferencesProps,
   RegionSection,
-} from "../profile/preferences.tsx"
+} from "../profile/+lib.ts"
 
 const window = new Window({ url: "http://app.localhost/" })
 const own = {

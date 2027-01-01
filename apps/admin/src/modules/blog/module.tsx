@@ -306,12 +306,13 @@ function BlogChannelView(
   useEffect(() => {
     if (known) state.openChannel(id)
   }, [id, known])
+  useEffect(() => () => state.closeChannel(), [state])
   const form = state.form.value
   const channel = id === null ? null : state.find(id)
   return (
     <>
       <AdminBlogChannelScreen
-        channel={channel}
+        channel={form.id === id ? channel : null}
         loading={!known || form.id !== id}
         notFound={id !== null && list !== null && channel === null}
         value={form.value}

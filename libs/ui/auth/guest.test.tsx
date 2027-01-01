@@ -26,7 +26,7 @@ import {
   TryItNow,
   TryScreen,
 } from "./guest-screens.tsx"
-import { GuestAccountDelete, GuestRefusalDialog } from "../profile/guest-profile.tsx"
+import { GuestAccountDelete, GuestRefusalDialog } from "../profile/+lib.ts"
 import { onboardingSteps } from "../overview/+lib.ts"
 import { ENGLISH } from "../shell/i18n-testing.ts"
 

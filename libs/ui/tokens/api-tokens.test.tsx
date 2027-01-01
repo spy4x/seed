@@ -15,7 +15,7 @@ import { I18nContext } from "@spy4x/preact-ui/i18n"
 import { FormatContext } from "@spy4x/preact-ui/format"
 import { createFormatters } from "@spy4x/time/format"
 import { englishLeft, PSEUDO } from "../shell/i18n-testing.ts"
-import { ProfileScreen } from "../profile/profile-screen.tsx"
+import { ProfileScreen } from "../profile/+lib.ts"
 
 const window = new Window({ url: "http://app.localhost/" })
 const own = {

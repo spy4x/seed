@@ -352,19 +352,24 @@ class Product(unittest.TestCase):
             if method == "GET":
                 return issues if "/issues" in path else []
             writes.append((method, path))
-            issues[:] = [dict(payload, number=3, user={"login": "owner"})]
+            # Like GitHub, a PATCH keeps every field it does not send.
+            kept = issues[0] if method == "PATCH" else {"number": 3, "user": {"login": "owner"}}
+            issues[:] = [{**kept, **payload}]
             return issues[0]
 
         for _ in range(2):
             sync["run"](api, wait=False)
         self.assertEqual(writes, [("POST", "repos/owner/app/issues")])
+        self.assertEqual(issues[0]["labels"], ["p1-tooling"])
+        issues[0]["labels"] = ["p2-high", "in-progress"]
         for value in (self.base, self.tip, "    a"):
             self.assertIn(value, issues[0]["body"])
         self.assertNotIn("automation/seed-sync", git("branch"))
         git("--git-dir=upstream.git", "update-ref", "refs/heads/main",
             git("--git-dir=upstream.git", "commit-tree", self.tip+"^{tree}", "-p", self.tip, "-m", "later"))
         sync["run"](api, wait=False)
-        self.assertEqual(writes[-1], ("PATCH", "repos/owner/app/issues/3"))
+        self.assertEqual(writes[1:], [("PATCH", "repos/owner/app/issues/3")])
+        self.assertEqual(issues[0]["labels"], ["p2-high", "in-progress"])
         git("--git-dir=upstream.git", "update-ref", "refs/heads/main", self.base)
         sync["run"](api, wait=False)
         self.assertEqual(issues[0]["state"], "closed")
