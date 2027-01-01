@@ -292,7 +292,11 @@ export default {
   "AdminBlogEditor.groupSummary": "Summary",
   "AdminBlogEditor.groupCover": "Cover",
   "AdminBlogEditor.groupLinks": "Links",
-  "AdminBlogEditor.coverOf": "Uses the cover of: {title}",
+  "AdminBlogEditor.coverCopiedFrom":
+    "Copied once from <title>{title}</title>. Later changes there don't update this post.",
+  "AdminBlogEditor.coverOriginalOf":
+    "Original cover on <title>{title}</title>. Choosing an original copies its cover image URL once; later changes don't update this post.",
+  "AdminBlogEditor.coverHosted": "Hosted on this site.",
   "AdminBlogEditor.coverBroken": "This picture did not load.",
   "AdminBlogEditor.coverPrivacy":
     "An image hosted on another site lets that site see your readers' IP addresses.",
@@ -331,7 +335,7 @@ export default {
     "Saving moves the post to <path>{path}</path>. Its old address redirects there.",
   "AdminBlogEditor.translationOf": "Translation of",
   "AdminBlogEditor.translationOfHint":
-    "The post this one translates. The website links the two as language versions once both are live.",
+    "The post this one translates. Choosing one copies its cover image URL once; later changes don't update it. Both link as language versions once live.",
   "AdminBlogEditor.translationNone": "None: an original post",
   "AdminBlogHistory.title": "History",
   "AdminBlogHistory.versions": "Earlier versions",
