@@ -219,7 +219,8 @@ that table.
 
 Every step of the pipeline is in [the CI guide](woodpecker-ci-setup.md). In Seed's own
 repository, a pull request's `browser`, `lighthouse` and `e2e-smoke` run
-[on GitHub](woodpecker-ci-setup.md#pull-request-steps-on-github).
+[on GitHub](woodpecker-ci-setup.md#pull-request-steps-on-github), and only for a high-risk change:
+any other is tested by the hourly run after the merge, a changed spec too.
 
 | When                  | Step           | Specs                                                    |
 | --------------------- | -------------- | -------------------------------------------------------- |
