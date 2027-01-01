@@ -40,6 +40,7 @@ import { scheduleStarterData } from "@server/jobs/starter-data.ts"
 import { enqueueApiTokenCreatedMail } from "@server/jobs/api-token-mail.ts"
 import { enqueueAppCredentialsMail } from "@server/jobs/app-credentials-mail.ts"
 import { requestTrace } from "./request-trace.ts"
+import { scheduleEmailChangedMail } from "@server/jobs/email-changed-mail.ts"
 import {
   scheduleSignInMethodMail,
   type SignInMethodChange,
@@ -419,6 +420,20 @@ export class AppDbBase extends DbServiceBase {
       /** Records the change of `method` on user `userId` and queues the worker job that mails it. */
       queue: (userId: number, change: SignInMethodChange, method: string): Promise<void> =>
         scheduleSignInMethodMail(sql, userId, change, method),
+    }
+  }
+
+  /**
+   * The mail that tells a person's old proven address their sign-in email changed
+   * (`@server/jobs/email-changed-mail.ts`). Built per access, like `group`: `queue` belongs inside
+   * the change's `begin()`, beside its audit row.
+   */
+  get emailChangedMail() {
+    const sql = this.sql
+    return {
+      /** Stores `oldEmail` for user `userId` and queues the worker job that mails it. */
+      queue: (userId: number, oldEmail: string): Promise<void> =>
+        scheduleEmailChangedMail(sql, userId, oldEmail, requestTrace()),
     }
   }
 
