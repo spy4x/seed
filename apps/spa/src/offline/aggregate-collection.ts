@@ -165,7 +165,17 @@ export function aggregateOps<
     id: string,
   ): Promise<S> {
     if (outcome.kind === "failed") throw outcome.error
+    const collection = o.parts(layer).collection
+    const entry = collection.outbox.entries().find((e) => e.entityId === id)
+    // A delete discovered during submit absorbs the edit. Leave the text in the editor.
+    if (entry?.kind === "delete") throw new Error(`The delete blocked the ${o.label} save`)
     const item = await find(layer, groupId, id)
+    // A gone conflict removed the cached row. Render the queued edit without changing its kind
+    // in storage or losing the version it was based on.
+    if (!item && outcome.kind === "queued" && entry?.kind === "update") {
+      const [queued] = collection.applyQueued([], [{ ...entry, kind: "create" }], groupId)
+      if (queued) return { ...queued, version: entry.baseVersion }
+    }
     if (!item) throw new Error(`The ${o.label} is not in the local store`)
     return item
   }

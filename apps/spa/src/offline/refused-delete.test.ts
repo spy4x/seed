@@ -21,6 +21,7 @@ import {
 const kinds = [
   {
     kind: "note",
+    failed: NOTE_MESSAGES.save,
     gone: NOTE_MESSAGES.gone,
     stale: NOTE_MESSAGES.conflict,
     async held() {
@@ -34,6 +35,7 @@ const kinds = [
   },
   {
     kind: "tag",
+    failed: TAG_MESSAGES.save,
     gone: TAG_MESSAGES.gone,
     stale: TAG_MESSAGES.conflict,
     async held() {
@@ -185,20 +187,74 @@ describe("writing a row again after its delete was refused (spy4x/seed#3821)", (
       expect(person.outbox.entries()).toEqual([])
     })
 
-    it(`reports a failed edit of a ${of.kind} whose delete found it gone`, async () => {
-      const person = await of.queued()
-      person.dev.others()
-      person.dev.net.up = true
-      const { query } = person.dev.calls
-      person.dev.calls.query = () => Promise.resolve({})
-      expect(await person.remove()).toBe(false)
-      expect(person.outbox.entries()).toMatchObject([{ conflict: { reason: "gone" } }])
-      person.dev.calls.query = query
-      person.lose()
+    // https://github.com/spy4x/seed/issues/3823
+    for (const other of [true, false]) {
+      const when = other ? "another tab's delete was refused" : "saving flushes a refused delete"
+      it(`reports an unsaved ${of.kind} edit when ${when}`, async () => {
+        const person = await of.held()
+        await person.reopen()
+        const { dev } = person
+        const tab = other ? dev.tab() : dev.layer
+        dev.net.up = false
+        if (of.kind === "note") {
+          await tab.notes.outbox.submit({
+            kind: "delete",
+            entityId: note.id,
+            version: note.version,
+            payload: note,
+          })
+        } else {
+          await tab.tags.outbox.submit({
+            kind: "delete",
+            entityId: tag.id,
+            version: tag.version,
+            payload: tag,
+          })
+        }
+        dev.others()
+        dev.net.up = true
+        if (other) {
+          await (of.kind === "note" ? tab.notes : tab.tags).outbox.flush()
+          expect(person.outbox.entries()).toEqual([])
+        }
 
-      expect(await person.save("Typed after")).toBe(false)
-      expect(person.error()).toBe(of.gone)
-    })
+        expect(await person.save("Typed after")).toBe(false)
+        expect(person.error()).toBe(of.failed)
+        expect(person.typed()).toBe("Typed after")
+        expect(person.outbox.entries()).toMatchObject([{ kind: "delete", status: "conflict" }])
+      })
+    }
+
+    for (const offline of [true, false]) {
+      const result = offline ? "queues an offline" : "reports a failed"
+      it(`${result} edit of a ${of.kind} whose delete found it gone`, async () => {
+        const person = await of.queued()
+        person.dev.others()
+        person.dev.net.up = true
+        const { query } = person.dev.calls
+        person.dev.calls.query = () => Promise.resolve({})
+        expect(await person.remove()).toBe(false)
+        expect(person.outbox.entries()).toMatchObject([{ conflict: { reason: "gone" } }])
+        person.dev.calls.query = query
+        person.lose()
+
+        if (offline) {
+          person.dev.net.up = false
+          expect(await person.save("Typed after")).toBe(true)
+          expect(person.error()).toBeNull()
+          expect(person.typed()).toBe("Typed after")
+          expect(person.outbox.entries()).toMatchObject([{ kind: "update", status: "pending" }])
+          await person.dev.reconnect()
+          expect(person.outbox.entries()).toMatchObject([
+            { kind: "update", status: "conflict", conflict: { reason: "gone" } },
+          ])
+          expect(JSON.stringify(person.outbox.entries()[0].payload)).toContain("Typed after")
+          return
+        }
+        expect(await person.save("Typed after")).toBe(false)
+        expect(person.error()).toBe(of.gone)
+      })
+    }
 
     it(`reports a failed edit of a ${of.kind} whose delete was rejected`, async () => {
       const person = await of.queued()
