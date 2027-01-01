@@ -3,7 +3,12 @@ import { describe, it } from "@std/testing/bdd"
 import type { MiddlewareHandler } from "hono"
 import type { RateLimitStore } from "@spy4x/platform/rate-limit"
 import { NOTES_OFF, type NotesSetup } from "@server/notes/setup.ts"
-import { ADMIN_GROUP_NO_FILTER, type AdminGroupDetail, type AdminGroupFiles } from "@domain/groups"
+import {
+  ADMIN_GROUP_NO_FILTER,
+  type AdminGroupDetail,
+  type AdminGroupFiles,
+  GroupRole,
+} from "@domain/groups"
 import { UserRole } from "@domain/identity"
 import { AdminGroupActOutcome, type AdminGroupStoredFile } from "@server/groups/admin-groups.ts"
 import type { APIContext } from "../../_types.ts"
@@ -130,6 +135,8 @@ function buildApp(
     notes,
     attachments,
     rateLimits,
+    groupDetail = detail,
+    publicDemo = false,
   }: {
     outcome?: AdminGroupActOutcome
     stored?: boolean
@@ -137,6 +144,8 @@ function buildApp(
     notes?: NotesSetup
     attachments?: boolean
     rateLimits?: AuthRateLimits
+    groupDetail?: AdminGroupDetail
+    publicDemo?: boolean
   } = {},
 ) {
   const calls: unknown[][] = []
@@ -145,8 +154,10 @@ function buildApp(
     list: (
       filter,
     ) => (calls.push([`list`, filter]),
-      Promise.resolve({ groups: [detail.group], total: 1, page: filter.page, pageSize: 25 })),
-    detail: (id) => (calls.push([`detail`, id]), Promise.resolve(id === GROUP_ID ? detail : null)),
+      Promise.resolve({ groups: [groupDetail.group], total: 1, page: filter.page, pageSize: 25 })),
+    detail: (
+      id,
+    ) => (calls.push([`detail`, id]), Promise.resolve(id === GROUP_ID ? groupDetail : null)),
     revokeInvitation: (actor, groupId, invitationId) => (
       calls.push([`revoke`, actor, groupId, invitationId]), Promise.resolve(outcome)
     ),
@@ -189,6 +200,7 @@ function buildApp(
       notes,
       attachments,
     })],
+    isPublicDemoAdmin: () => Promise.resolve(publicDemo),
   })
   return { app: mountRoute(`/admin`, route, auth), calls, requestIds }
 }
@@ -707,5 +719,60 @@ describe(`admin group thumbnails: their own budget (#536)`, () => {
 
     expect((await send(app, thumbnail)).status).toBe(200)
     expect(errors.map((error) => (error as Error).message)).toEqual([`valkey is down`])
+  })
+})
+
+describe(`group members' profile pictures on the public demo`, () => {
+  const PICTURE = `0199c3a0-0000-7000-8000-0000000000b1`
+  const member = (
+    id: number,
+    name: string,
+    role: GroupRole,
+    extra: { pictureId?: string | null },
+  ) => ({
+    id,
+    name,
+    email: `${name.split(` `)[0].toLowerCase()}@example.com`,
+    role,
+    userRole: UserRole.VIEWER,
+    guest: false,
+    blocked: false,
+    waiting: false,
+    joinedAt: `2026-10-01T10:00:00.000Z`,
+    ...extra,
+  })
+  const picturedDetail: AdminGroupDetail = {
+    ...detail,
+    members: [
+      member(42, `Ada Lovelace`, GroupRole.OWNER, { pictureId: PICTURE }),
+      member(43, `Grace Hopper`, GroupRole.EDITOR, { pictureId: null }),
+      member(44, `Alan Turing`, GroupRole.VIEWER, {}),
+    ],
+  }
+  const picturesOf = (group: AdminGroupDetail) => group.members.map((m) => [m.id, m.pictureId])
+
+  it(`hides members' pictureId from the public demo admin on detail and every action response`, async () => {
+    const { app } = buildApp(operator(), { groupDetail: picturedDetail, publicDemo: true })
+    const expected = [[42, null], [43, null], [44, null]]
+    expect(picturesOf(await (await send(app, ROUTES[2])).json())).toEqual(expected)
+    for (const route of [ROUTES[3], ROUTES[4], ROUTES[5]]) {
+      const body: { group: AdminGroupDetail } = await (await send(app, route)).json()
+      expect(picturesOf(body.group), route.path).toEqual(expected)
+    }
+  })
+
+  it(`keeps members' pictureId for a private operator on detail and every action response`, async () => {
+    const { app } = buildApp(operator(), { groupDetail: picturedDetail, publicDemo: false })
+    const expected = [[42, PICTURE], [43, null], [44, undefined]]
+    expect(picturesOf(await (await send(app, ROUTES[2])).json())).toEqual(expected)
+    for (const route of [ROUTES[3], ROUTES[4], ROUTES[5]]) {
+      const body: { group: AdminGroupDetail } = await (await send(app, route)).json()
+      expect(picturesOf(body.group), route.path).toEqual(expected)
+    }
+  })
+
+  it(`handles an empty members list cleanly for the public demo admin`, async () => {
+    const { app } = buildApp(operator(), { groupDetail: detail, publicDemo: true })
+    expect((await (await send(app, ROUTES[2])).json() as AdminGroupDetail).members).toEqual([])
   })
 })

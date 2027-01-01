@@ -193,15 +193,28 @@ function operatorOf(c: Context<APIContext>): AdminGroupOperator {
 }
 
 /**
+ * A group detail as the public demo's admin account may read it: no members' profile pictures, so
+ * the admin app shows initials.
+ */
+function forPublicDemo(detail: AdminGroupDetail): AdminGroupDetail {
+  return {
+    ...detail,
+    members: detail.members.map((member) => ({ ...member, pictureId: null })),
+  }
+}
+
+/**
  * The group routes of the operator area, mounted at `/api/admin` behind the gate in
  * `+routes.ts`: only an operator with a full session reaches them.
  *
  * - `GET /groups?q=&status=&sort=&page=` lists groups: `{ groups, total, page, pageSize }`.
  * - `GET /groups/:id` is one group: its counts, subscription, members, invitations and activity.
- *   Never a note's text, a tag's name, the description, or a title from the activity log.
+ *   Never a note's text, a tag's name, the description, or a title from the activity log. For the
+ *   public demo's admin account, every member's `pictureId` is `null`.
  * - `POST /groups/:id/invitations/:invitationId/revoke` and `/groups/:id/members/:userId/remove`
  *   take no body; `POST /groups/:id/transfer` takes `{ userId }`. Each answers the group's page,
- *   `{ group }`, as it reads after the change, and writes the group's audit row naming the
+ *   `{ group }`, as it reads after the change (with every member's `pictureId` as `null` for the
+ *   public demo's admin account), and writes the group's audit row naming the
  *   operator. Like the people actions they ask for no password (owner's decision, 2026-10-15).
  * - `GET /groups/:id/files?q=&page=` is one page of the group's files whose name holds `q`, newest
  *   first, with the group's room: `AdminGroupFiles`. Each file's name, type, size, uploader, date
@@ -231,7 +244,7 @@ export function createAdminGroupsRoutes(
     }
     const group = await groups.detail(groupId)
     if (!group) return errorResponse(c, `not_found`, { message: ADMIN_GROUP_NOT_FOUND })
-    return c.json({ group })
+    return c.json({ group: c.get(`publicDemoAdmin`) ? forPublicDemo(group) : group })
   }
 
   /**
@@ -307,7 +320,7 @@ export function createAdminGroupsRoutes(
       const groupId = c.req.param(`id`)
       const detail = isUuid(groupId) ? await groups.detail(groupId) : null
       if (!detail) return errorResponse(c, `not_found`, { message: ADMIN_GROUP_NOT_FOUND })
-      return c.json(detail)
+      return c.json(c.get(`publicDemoAdmin`) ? forPublicDemo(detail) : detail)
     })
     .get(`/groups/:id/widgets/:widgetId`, limit, async (c) => {
       const { id: groupId, widgetId } = c.req.param()
