@@ -1,6 +1,6 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
-import { Hono } from "hono"
+import { type Context, Hono } from "hono"
 import { ApiTokenAccess } from "@domain/api-tokens"
 import {
   ADMIN_JOB_SEARCH_MAX,
@@ -16,6 +16,8 @@ import type { AdminJobRecord } from "@server/jobs/admin-jobs.ts"
 import type { APIContext } from "../../_types.ts"
 import { createTokenRateLimits } from "../../middlewares/token-rate-limits.ts"
 import { memoryKv } from "../../_testing/token-api-app.ts"
+import { AdminActionKind, AdminActOutcome, createAdmin } from "../../services/admin.ts"
+import type { AppDbBase } from "@server/db/db-base.ts"
 import { createOperatorMcpRoute } from "./operator-mcp.ts"
 import { createOperatorMcpTools, USER_CONTENT_NOTICE } from "./operator-mcp-tools.ts"
 // Imported as text: this test group may not read docs/ at run time.
@@ -78,7 +80,9 @@ function build(options: {
   role?: UserRole
   outcome?: AdminJobActionOutcome
   retryFails?: boolean
+  reset?: AdminActOutcome
 } = {}) {
+  const actions: unknown[] = []
   const retries: unknown[] = []
   const audits: string[] = []
   const jobFilters: AdminJobFilter[] = []
@@ -136,6 +140,11 @@ function build(options: {
       },
     },
     users: {
+      act: (c, actor, id, action) => {
+        actions.push([c.get(`requestId`), actor, id, action])
+        if (!options.reset) return failedRead()
+        return Promise.resolve({ outcome: options.reset, user: ADA, retryAfterMs: 5000 })
+      },
       list: (filter) => {
         userFilters.push(filter)
         return Promise.resolve({ users: [ADA], total: 1, page: filter.page, pageSize: 25 })
@@ -151,7 +160,7 @@ function build(options: {
       await next()
     })
     .route(`/api/admin/mcp`, route)
-  return { app, audits, jobFilters, userFilters, reported, retries }
+  return { app, audits, jobFilters, userFilters, reported, retries, actions }
 }
 
 function post(
@@ -274,7 +283,110 @@ describe(`operator MCP server`, () => {
     expect(reported).toHaveLength(1)
   })
 
-  it(`lists only retry_job as a write and audits no list`, async () => {
+  const reset = call(`send_password_reset`, { userId: ADA.id })
+  const resetAudit = `writer ${MCP_CALL} tool=send_password_reset request=req-test-1`
+
+  it(`keeps a supervisor's operator token from resetting another operator`, async () => {
+    const admin: Pick<AppDbBase[`admin`], `lockTarget` | `resetAddress`> = {
+      lockTarget: (id) =>
+        Promise.resolve({
+          blocked: false,
+          role: id === 7 ? UserRole.SUPERVISOR : UserRole.OPERATOR,
+        }),
+      resetAddress: () => Promise.resolve(null),
+    }
+    const db = {
+      begin: <T>(run: (tx: AppDbBase) => Promise<T>) => run(db),
+      admin,
+    } as AppDbBase
+    const users = createAdmin({ db, pageSize: 25, resetByAddress: () => Promise.reject() })
+    const actor = { user: { id: 7, role: UserRole.OPERATOR }, tokenId: `writer` }
+    const result = await users.act({} as Context, actor, ADA.id, AdminActionKind.SendPasswordReset)
+    expect(result.outcome).toBe(AdminActOutcome.Outranked)
+  })
+
+  it(`queues a reset as the token's operator and returns only confirmation`, async () => {
+    const { app, audits, actions } = build({ reset: AdminActOutcome.Done })
+    const { isError, text } = await toolResult(await post(app, WRITE, reset))
+    expect(isError).toBe(false)
+    expect(JSON.parse(text)).toEqual({ queued: true })
+    expect(actions).toEqual([[
+      `req-test-1`,
+      { user: { id: 7, role: UserRole.OPERATOR }, tokenId: `writer` },
+      ADA.id,
+      AdminActionKind.SendPasswordReset,
+    ]])
+    expect(audits).toEqual([resetAudit])
+  })
+
+  for (const [token, options, reason] of denied) {
+    it(`audits a reset refused for ${reason} before acting`, async () => {
+      const { app, audits, actions } = build(options)
+      expect((await toolResult(await post(app, token, reset))).isError).toBe(true)
+      expect(actions).toEqual([])
+      const id = token === LIVE ? `token-live` : `writer`
+      expect(audits).toEqual([
+        `${id} ${MCP_CALL} tool=send_password_reset request=req-test-1`,
+        `${id} ${AuthAuditEventType.OPERATOR_TOKEN_REFUSED} tool=send_password_reset reason=${reason}`,
+      ])
+    })
+  }
+
+  it(`runs no reset without a valid token or a call audit`, async () => {
+    const { app, actions } = build({ auditFails: true })
+    expect((await post(app, REVOKED, reset)).status).toBe(401)
+    expect((await post(app, WRITE, reset)).status).toBe(500)
+    expect(actions).toEqual([])
+  })
+
+  for (const args of [{}, { userId: `42` }, { userId: 42, email: `other@example.com` }]) {
+    it(`rejects reset arguments ${JSON.stringify(args)} before acting`, async () => {
+      const { app, actions, audits } = build()
+      const request = call(`send_password_reset`, args)
+      expect((await toolResult(await post(app, WRITE, request))).isError).toBe(true)
+      expect(actions).toEqual([])
+      expect(audits).toEqual([resetAudit])
+    })
+  }
+
+  for (const outcome of [AdminActOutcome.Self, AdminActOutcome.Outranked]) {
+    it(`audits a reset denied by Users for ${AdminActOutcome[outcome]}`, async () => {
+      const { app, audits } = build({ reset: outcome })
+      expect((await toolResult(await post(app, WRITE, reset))).isError).toBe(true)
+      expect(audits).toEqual([
+        resetAudit,
+        `writer ${AuthAuditEventType.OPERATOR_TOKEN_REFUSED} tool=send_password_reset reason=target`,
+      ])
+    })
+  }
+
+  for (const outcome of [AdminActOutcome.NoPassword, AdminActOutcome.NotFound]) {
+    it(`reports a reset error for ${AdminActOutcome[outcome]}`, async () => {
+      const { app, audits } = build({ reset: outcome })
+      expect((await toolResult(await post(app, WRITE, reset))).isError).toBe(true)
+      expect(audits).toEqual([resetAudit])
+    })
+  }
+
+  it(`returns the Users reset cooldown`, async () => {
+    const { app } = build({ reset: AdminActOutcome.TooManyResets })
+    const { isError, text } = await toolResult(await post(app, WRITE, reset))
+    expect(isError).toBe(true)
+    expect(JSON.parse(text).retryAfterMs).toBe(5000)
+  })
+
+  it(`hides private details when the reset store fails`, async () => {
+    const { app, reported } = build()
+    const { isError, text } = await toolResult(await post(app, WRITE, reset))
+    expect(isError).toBe(true)
+    expect(JSON.parse(text)).toEqual({
+      error: `Request failed. Request id: req-test-1`,
+      requestId: `req-test-1`,
+    })
+    expect(reported).toHaveLength(1)
+  })
+
+  it(`lists both writes and audits no list`, async () => {
     const { app, audits } = build()
     const response = await post(app, LIVE, LIST_TOOLS)
     const { result } = await response.json() as {
@@ -289,6 +401,7 @@ describe(`operator MCP server`, () => {
       [`recent_audit`, true],
       [`get_stats`, true],
       [`retry_job`, false],
+      [`send_password_reset`, false],
     ])
     expect(audits).toEqual([])
   })

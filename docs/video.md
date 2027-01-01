@@ -24,12 +24,12 @@ deno task video:cut <recording> <slug> [--out <dir>] [--layout <file>] [--no-cla
 
 ## What it needs
 
-| Tool          | Install                                                                                          |
-| ------------- | ------------------------------------------------------------------------------------------------ |
-| `ffmpeg`, `ffprobe` | `sudo dnf install ffmpeg` (Fedora) or `sudo apt install ffmpeg` (Debian, Ubuntu)           |
-| `whisper-cli` | build [whisper.cpp](https://github.com/ggml-org/whisper.cpp) and copy `build/bin/whisper-cli` to `~/.local/bin/` |
-| a model       | `ggml-small.en.bin` in `~/.local/share/whisper.cpp/models/`, or any model path in `WHISPER_MODEL` |
-| `claude`      | Claude Code, signed in with your subscription. Not needed with `--no-claude`                     |
+| Tool                | Install                                                                                                          |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `ffmpeg`, `ffprobe` | `sudo dnf install ffmpeg` (Fedora) or `sudo apt install ffmpeg` (Debian, Ubuntu)                                 |
+| `whisper-cli`       | build [whisper.cpp](https://github.com/ggml-org/whisper.cpp) and copy `build/bin/whisper-cli` to `~/.local/bin/` |
+| a model             | `ggml-small.en.bin` in `~/.local/share/whisper.cpp/models/`, or any model path in `WHISPER_MODEL`                |
+| `claude`            | Claude Code, signed in with your subscription. Not needed with `--no-claude`                                     |
 
 A missing tool or model stops the command with its name and the line that installs it.
 

@@ -8,6 +8,7 @@ import {
   GroupRole,
 } from "@domain/groups"
 import { UserRole } from "@domain/identity"
+import { findPlan, PRO_PLAN_ID } from "@domain/billing"
 import type { AdminApiResult, AdminFetch } from "../../state.ts"
 import { createGroupsState, type GroupsFilePorts } from "./state.ts"
 
@@ -174,6 +175,7 @@ it(`reads a page of files with its search, and drops an answer for a search the 
     filter,
     files: page,
     error: null,
+    refused: false,
     notice: null,
   })
 })
@@ -219,6 +221,29 @@ it(`keeps the files' own message when they fail to load`, async () => {
   expect(state.group.value.detail).toBe(detail)
   expect(state.files.value.files).toBe(null)
   expect(state.files.value.error).toBe(`The files did not load`)
+  expect(state.files.value.refused).toBe(false)
+})
+
+it(`marks files the public demo refuses, until another group's files are read`, async () => {
+  const message = `The public demo's admin account can't do this.`
+  const page = { files: [file], total: 1, page: 1, pageSize: 25, query: ``, usage }
+  const { request } = fakeRequest((path) =>
+    path.includes(`${GROUP_ID}/files`)
+      ? Promise.resolve(
+        { ok: false, status: 403, error: { message, reason: `DEMO_REFUSED` } } as AdminApiResult<
+          unknown
+        >,
+      )
+      : Promise.resolve(ok(page))
+  )
+  const state = createGroupsState(request, createToastStore(), stayed)
+  await state.loadFiles(GROUP_ID, { query: ``, page: 1 })
+  expect(state.files.value).toMatchObject({ files: null, error: message, refused: true })
+
+  const next = state.loadFiles(`another-group`, { query: ``, page: 1 })
+  expect(state.files.value.refused).toBe(false)
+  await next
+  expect(state.files.value).toMatchObject({ files: page, error: null, refused: false })
 })
 
 /** Download ports that answer `response` (or throw) and record what was fetched and saved. */
@@ -404,7 +429,7 @@ it(`gives a gift with the dialog's key, kept for a retry and fresh for the next 
   expect(state.gift.value).toEqual({ groupId: GROUP_ID, gift: GIFT })
   expect(state.dialog.value).toEqual({ dialog: null, error: null, pending: false })
   expect(toasts.list.value.map((toast) => toast.body)).toContain(
-    `⁨Family⁩ has the Pro plan free now.`,
+    `⁨Family⁩ has the ${findPlan(PRO_PLAN_ID)!.name} plan free now.`,
   )
 })
 

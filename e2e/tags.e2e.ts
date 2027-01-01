@@ -21,8 +21,6 @@ async function signInOnline(page: Page, email: string): Promise<void> {
 test.use({ viewport: { width: 1280, height: 1600 } })
 
 test.describe("tags", () => {
-  test.describe.configure({ timeout: 90_000 })
-
   test("a person makes, renames and recolours tags, puts them on notes, filters the list by them and deletes one", async ({ browser, request }) => {
     const user = "e2e_tags_manage@example.com"
     await cleanup(request, user)
@@ -180,6 +178,63 @@ test.describe("tags", () => {
     } finally {
       await context.close()
       await cleanup(request, user)
+    }
+  })
+
+  test("an empty name is refused under the field, and a viewer reads the tag's details with no form", async ({ browser, request }) => {
+    const owner = "e2e_tags_read_owner@example.com"
+    const viewer = "e2e_tags_read_viewer@example.com"
+    await cleanup(request, owner)
+    await cleanup(request, viewer)
+    const baseURL = test.info().project.use.baseURL
+    const context = await browser.newContext({ baseURL })
+    const other = await browser.newContext({ baseURL })
+    try {
+      await signUp(request, owner)
+      await signUp(request, viewer)
+      const page = await context.newPage()
+      await signInOnline(page, owner)
+      const groupId = await selectedGroup(page, "Tag team")
+      const name = page.locator("[data-e2e=tag-name]")
+      const save = page.locator("[data-e2e=tag-save]")
+      await gotoApp(page, "/tags/new", name)
+      await save.click()
+      await expect(page.getByText("Enter a name.")).toBeVisible()
+      await expect(name).toHaveAttribute("aria-required", "true")
+      await expect(name).toHaveAttribute("aria-invalid", "true")
+      await expect(name).toHaveAccessibleDescription(/Enter a name\./)
+      await expect(name).toBeFocused()
+      await save.focus()
+      await save.click()
+      await expect(name).toBeFocused()
+      await name.fill("Urgent")
+      await expect(page.getByText("Enter a name.")).toBeHidden()
+      await name.press("Enter")
+      await expect(page).toHaveURL(/\/tags\/[0-9a-f-]{36}$/)
+      await expect(page.locator("[data-e2e=tag-title]")).toHaveText("Urgent")
+      await expect(page.getByText("Enter a name.")).toBeHidden()
+
+      const path = new URL(page.url()).pathname
+      const added = await request.post(`${new URL(String(baseURL)).origin}/api/test/add-member`, {
+        data: { login: viewer, groupId, role: 1 },
+      })
+      expect(added.status(), await added.text()).toBe(200)
+      const seen = await other.newPage()
+      await signInOnline(seen, viewer)
+      await gotoApp(seen, `/groups/${groupId}`, seen.locator("[data-e2e=group-general-name]"))
+      await seen.locator("[data-e2e=group-picker]").click()
+      await seen.getByRole("menuitemradio", { name: /Tag team/ }).click()
+      await gotoApp(seen, path, seen.locator("[data-e2e=tag-read-only]"))
+      await expect(seen.locator("[data-e2e=tag-read-name] dd")).toHaveText("Urgent")
+      await expect(seen.locator("[data-e2e=tag-read-color] bdi[dir=ltr]")).toHaveText(/^#/)
+      await expect(seen.locator("[data-e2e=tag-name]")).toHaveCount(0)
+      await expect(seen.getByRole("radio")).toHaveCount(0)
+      await expect(seen.locator("[data-e2e=tag-save]")).toHaveCount(0)
+    } finally {
+      await context.close()
+      await other.close()
+      await cleanup(request, owner)
+      await cleanup(request, viewer)
     }
   })
 })

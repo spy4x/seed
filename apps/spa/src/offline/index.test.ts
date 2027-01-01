@@ -1,5 +1,6 @@
 import { expect } from "@std/expect"
 import { afterEach, beforeEach, describe, it } from "@std/testing/bdd"
+import { DEFAULT_OFFLINE_WINDOW } from "@domain/groups"
 import {
   configureModules,
   forgetModules,
@@ -298,7 +299,7 @@ describe("the version of the notes on the device", () => {
     const put = changed()
     await layer.copy.pull("g-1").catch(() => {})
     const pulled = changed()
-    await layer.copy.notes.remove(`n-1`)
+    await layer.copy.notes.remove(`n-1`, `g-1`)
     const removed = changed()
     await layer.copy.drop(`g-1`)
     const dropped = changed()
@@ -444,6 +445,7 @@ describe("what the device keeps", () => {
       "preferences:kept-zone": "Europe/Berlin",
       "auth:sign-out-owed": "1",
       "offline:owed-deletion": "[7]",
+      "offline:owed-queues": '["offline:user:7:outbox"]',
       "theme": "dark",
       "language": "de",
       "install-prompt-dismissed": "1",
@@ -620,7 +622,8 @@ describe("what the device keeps", () => {
     const session = webStorage({ "draft": "Private text" })
     const restore = installWebStorage(local, session)
     try {
-      rememberUser(user(8), createMemoryStorage())
+      const storage = createMemoryStorage()
+      rememberUser(user(8), storage, storage.databases)
       await settle()
     } finally {
       restore()
@@ -778,6 +781,7 @@ describe("what the device keeps", () => {
     const { storage, device } = await deviceInUse()
     server()
     kept.setItem(OWED, "[7]")
+    kept.setItem("offline:owed-queues", "[]")
 
     startPage(7, storage)
     // No layer yet: a list read now goes to the server alone, so no owed copy can be shown.
@@ -1170,6 +1174,7 @@ describe("two people on one device", () => {
     const second = await used(storage, 8)
     server()
     kept.setItem(OWED, "[7]")
+    kept.setItem("offline:owed-queues", '["offline:user:7:outbox"]')
 
     startPage(8, storage)
     expect(currentLayer()).toBeNull()
@@ -1251,5 +1256,26 @@ describe("two people on one device", () => {
     expect(tried).toBe(2)
     expect(warned.length).toBe(1)
     expect(kept.getItem(OWED)).toBe("[7]")
+  })
+
+  it("defaults the offline layer window to DEFAULT_OFFLINE_WINDOW and honours 0 and explicit counts", async () => {
+    visiblePage()
+    for (
+      const [config, expected] of [
+        [{ realtime: false, offline: true }, DEFAULT_OFFLINE_WINDOW],
+        [{ realtime: false, offline: true, offlineWindow: 0 }, 0],
+        [{ realtime: false, offline: true, offlineWindow: 500 }, 500],
+      ] as const
+    ) {
+      configureModules(config)
+      startModules(
+        7,
+        { pull: () => {}, check: () => Promise.resolve() },
+        { storage: createMemoryStorage() },
+      )
+      expect(currentLayer()?.window).toBe(expected)
+      stopChanges()
+      await stopOffline()
+    }
   })
 })

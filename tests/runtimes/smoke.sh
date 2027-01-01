@@ -9,7 +9,8 @@
 # as `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASS`, `DB_NAME`, `KV_HOSTNAME`, `KV_PORT` and
 # `KV_PASSWORD`. Like e2e/mpa/run.sh it runs in a database of its own, `template_runtimes_<id>`,
 # created for the run and dropped at the end. `RUNTIMES` picks the runtimes, by default
-# `deno node bun`. `API_PORT` and `MPA_PORT` default to 8000 and 8001.
+# `deno node bun`. `API_PORT`, `MPA_PORT` and `API_WS_PORT` default to 8000,
+# 8001 and 8002.
 #
 # It runs in a copy of the checkout (the tracked and untracked files, not the ignored ones), made
 # in a scratch folder: the builds and vapid.json it writes would otherwise clash with CI steps that
@@ -27,14 +28,17 @@ if [ -z "${RUNTIMES_SMOKE_COPY:-}" ]; then
   # them, and other steps read the checkout's), so the install below extracts no npm package again.
   if [ -d node_modules ]; then cp -a node_modules "$COPY"/; fi
   cd "$COPY"
-  # It still verifies node_modules against the lock and fetches the JSR modules. A dropped
-  # connection failed two nightly runs in a row, so it gets three tries.
-  for try in 1 2 3; do
-    deno install --frozen && break
-    [ "$try" = 3 ] && exit 1
-    echo "deno install failed (try $try of 3); retrying in 10 s"
-    sleep 10
-  done
+  if [ -f linked.txt ]; then
+    # linked.sh already retries the install.
+    sh infra/scripts/linked.sh install
+  else
+    for try in 1 2 3; do
+      deno install --frozen && break
+      [ "$try" = 3 ] && exit 1
+      echo "deno install failed (try $try of 3); retrying in 10 s"
+      sleep 10
+    done
+  fi
   RUNTIMES_SMOKE_COPY=1 bash tests/runtimes/smoke.sh
   exit
 fi
@@ -42,6 +46,7 @@ fi
 RUNTIMES=${RUNTIMES:-deno node bun}
 API_PORT=${API_PORT:-8000}
 MPA_PORT=${MPA_PORT:-8001}
+API_WS_PORT=${API_WS_PORT:-8002}
 
 # The API and the worker read vapid.json from their working directory. Reuse existing keys; never
 # replace them, and
@@ -66,16 +71,21 @@ stop_all() {
   PIDS=()
 }
 cleanup() {
+  local status=$?
   set +e
   trap - EXIT
   trap '' INT TERM
   stop_all
   if [ -n "$STACK_DB" ]; then
-    DB_NAME=$ADMIN_DB_NAME timeout 60 deno run --allow-net --allow-env tests/stack-database.ts \
-      drop "$STACK_DB" >/dev/null 2>&1
+    if ! DB_NAME=$ADMIN_DB_NAME timeout 60 deno run --allow-net --allow-env tests/stack-database.ts \
+      drop "$STACK_DB" >/dev/null 2>&1; then
+      echo "Failed to drop the runtime smoke database. Check for a leftover database." >&2
+      if [ "$status" -eq 0 ]; then status=1; fi
+    fi
   fi
   find "$SCRATCH" -delete
   find vapid.json -delete 2>/dev/null
+  exit "$status"
 }
 # `deno task` forwards a signal the script also gets from its process group, so it arrives twice:
 # the first one switches both off, and `exit` runs `cleanup` once.
@@ -109,7 +119,7 @@ export DEV_EMAIL=dev@example.com
 export RATE_LIMITER_WINDOW_MS=60000 RATE_LIMITER_STRICT_LIMIT=1000 RATE_LIMITER_LIMIT=5000
 export RATE_LIMITER_OTP_WINDOW_MS=900000 RATE_LIMITER_OTP_LIMIT=1000
 export API_URL="http://127.0.0.1:$API_PORT"
-export API_HOST=127.0.0.1 API_PORT MPA_HOST=127.0.0.1 MPA_PORT
+export API_HOST=127.0.0.1 API_PORT API_WS_PORT MPA_HOST=127.0.0.1 MPA_PORT
 
 STACK_DB=$(deno run --allow-net --allow-env tests/stack-database.ts create template_runtimes)
 export DB_NAME=$STACK_DB
@@ -146,7 +156,8 @@ for runtime in $RUNTIMES; do
   "${api[@]}" >"$SCRATCH/api.log" 2>&1 &
   PIDS+=($!)
   wait_for api "${PIDS[-1]}" "$API_URL/api/health"
-  deno run --allow-net=127.0.0.1 tests/runtimes/check.ts api "$API_URL" "http://$DOMAIN" ||
+  deno run --allow-net=127.0.0.1 tests/runtimes/check.ts api \
+    "$API_URL" "ws://127.0.0.1:$API_WS_PORT" "http://$DOMAIN" ||
     { cat "$SCRATCH/api.log"; exit 1; }
   echo "API: health, guest and WebSocket"
 

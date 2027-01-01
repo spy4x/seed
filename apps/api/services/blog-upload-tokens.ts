@@ -11,7 +11,7 @@ import { apiTokenExpiresAt } from "@domain/api-tokens"
 import { hashApiToken, mintApiToken } from "@server/api-tokens/api-tokens.ts"
 import type { BlogUploadTokenRefusalReason } from "@server/blog/upload-tokens.ts"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
-import type { AppDbBase } from "./db-base.ts"
+import type { AppDbBase } from "@server/db/db-base.ts"
 import { type ApiTokensOptions, PASSWORD_NOT_SET_MESSAGE, requestOf } from "./api-tokens.ts"
 
 /** Options for {@link createBlogUploadTokens}: the personal tokens' own, with the same meaning. */

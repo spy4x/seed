@@ -1,3 +1,4 @@
+import { seedGroup } from "./fixtures/commands.ts"
 import { type APIRequestContext, type Page } from "@playwright/test"
 import { expect, test } from "./fixtures/stack.ts"
 import { gotoApp, signIn } from "./fixtures/app.ts"
@@ -29,9 +30,6 @@ const settingsReady = (page: Page) => page.locator("[data-e2e=group-general-name
 
 test.describe("group invitations", () => {
   test("an admin creates a link that a signed-out person follows, signs in and accepts with its role", async ({ page, browser, request }) => {
-    // Three sign-ups, two browsers and a dozen page loads: close to the default 30 s on a busy
-    // machine, so the test has room; every step still waits for the state it needs.
-    test.setTimeout(60_000)
     const id = uuidV7().slice(-8)
     const owner = `e2e-invite-owner-${id}@example.com`
     const admin = `e2e-invite-admin-${id}@example.com`
@@ -42,11 +40,7 @@ test.describe("group invitations", () => {
       // The owner makes the group through the API; the admin is the one who invites.
       await signUp(request, owner)
       const groupId = uuidV7()
-      const created = await request.post(`${apiBase}/api/groups`, {
-        headers,
-        data: { id: groupId, name: "Team" },
-      })
-      expect(created.status(), await created.text()).toBe(201)
+      await seedGroup(request, headers, { id: groupId, name: "Team" })
       await signUp(request, admin)
       await signUp(request, invitee)
       const added = await request.post(`${apiBase}/api/test/add-member`, {
@@ -157,13 +151,9 @@ test.describe("group invitations", () => {
       // The owner invites the guest's address to two groups, and makes a link to a third.
       await signUp(request, owner)
       const tokens: string[] = []
-      for (const [name, email] of [["Team", guest], ["Family", guest], ["Club", null]]) {
+      for (const [name, email] of [["Team", guest], ["Family", guest], ["Club", null]] as const) {
         const groupId = uuidV7()
-        const created = await request.post(`${apiBase}/api/groups`, {
-          headers,
-          data: { id: groupId, name },
-        })
-        expect(created.status(), await created.text()).toBe(201)
+        await seedGroup(request, headers, { id: groupId, name })
         // A person may own only so many Free groups, counting the one sign-up made: a paid group
         // leaves room for the next.
         const upgraded = await request.post(

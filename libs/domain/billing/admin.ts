@@ -1,5 +1,6 @@
 import { type } from "arktype"
 import { ONE_DAY_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constants"
+import type { FoundingCount, FoundingOffer } from "./founding.ts"
 import { BillingPeriod, type Plan, PLANS, priceOf } from "./plans.ts"
 import {
   accessEndsAt,
@@ -11,6 +12,7 @@ import {
   type StoredSubscription,
 } from "./subscription.ts"
 import type { AdminBillingGift } from "./gift.ts"
+import type { GroupPurchase } from "./purchases.ts"
 import type { AdminReferrals } from "./referral.ts"
 import { ADMIN_BILLING_NOTE_MAX_LENGTH, adminBillingIdempotencyKey } from "./admin-fields.ts"
 
@@ -75,7 +77,7 @@ export const BILLING_AUDIT_EVENT_TYPES: readonly BillingAuditEvent[] = Object.va
   BILLING_AUDIT_EVENTS,
 ).sort((a, b) => a - b)
 
-/** The list's status chips. `paying` (active and past due) is the default. */
+/** The list's status chips. `paying` (active or past due, and has paid) is the default. */
 export type AdminBillingStatusFilter =
   | "paying"
   | "trial"
@@ -158,13 +160,21 @@ export interface AdminBillingCustomer {
   quantity: number | null
   /** How often the subscription bills, or `null` for a price no plan maps to. */
   period: BillingPeriod | null
+  /** The subscription is on the founding rate, which prices it. */
+  founding: boolean
   currentPeriodEnd: string | null
   cancelAtPeriodEnd: boolean
   /** The date the subscription ends on by itself, or `null` when none is set. */
   cancelAt: string | null
   trialEnd: string | null
   pastDueSince: string | null
+  /** The provider once reported it active, which decides the group's plan, not whether it paid. */
   everActive: boolean
+  /**
+   * The subscription has paid, by its receipts. One from before receipts were kept counts as paid
+   * once it was ever active.
+   */
+  hasPaid: boolean
   /**
    * The subscription's customer was handed over by a transfer of ownership, so the subscription
    * belongs to, and is paid by, the group's previous owner.
@@ -220,9 +230,9 @@ export type AdminBillingListResponse =
 
 /** The figures above the list. */
 export interface AdminBillingFigures {
-  /** List price × seats of every active and past-due subscription, one entry per currency. */
+  /** List price × seats of every subscription in {@link paying}, one entry per currency. */
   monthlyRevenue: Money[]
-  /** Active and past-due subscriptions. */
+  /** Active and past-due subscriptions that have paid. */
   paying: number
   /** The past-due ones among {@link paying}. */
   pastDue: number
@@ -234,6 +244,8 @@ export interface AdminBillingFigures {
   ending: number
   /** When the last provider event arrived, or `null` when none has. */
   lastEventAt: string | null
+  /** Each plan's founding rate: how many places it has, and how many are used and left. */
+  foundingOffers: (FoundingOffer & FoundingCount & { planId: string })[]
 }
 
 /** `GET /api/admin/billing/figures`. */
@@ -272,6 +284,8 @@ export interface AdminBillingDetail {
   graceDays: number
   /** The group's active gift of a paid plan, or `null`. */
   gift: AdminBillingGift | null
+  /** The newest `PURCHASE_LIST_LIMIT` one-time purchases, newest first. */
+  purchases: GroupPurchase[]
   referrals: AdminReferrals
 }
 
@@ -343,7 +357,9 @@ export function seatsOf(customer: Pick<AdminBillingCustomer, "quantity">): numbe
 }
 
 /** The fields of a customer its price is read from. */
-type PricedCustomer = Pick<AdminBillingCustomer, "planId" | "quantity" | "period">
+type PricedCustomer = Pick<AdminBillingCustomer, "planId" | "quantity" | "period"> & {
+  founding?: boolean
+}
 
 /**
  * What the subscription's plan costs for one of its periods at its list price, a month or a year:
@@ -358,7 +374,7 @@ export function billedPriceOf(
 ): Money | null {
   const plan = catalog.find((candidate) => candidate.id === customer.planId) ?? null
   if (plan === null || plan.amount === 0) return null
-  const price = priceOf(plan, customer.period ?? BillingPeriod.Monthly)
+  const price = priceOf(plan, customer.period ?? BillingPeriod.Monthly, customer.founding)
   if (price === null) return null
   const seats = plan.perSeat ? seatsOf(customer) : 1
   return { amount: price * seats, currency: plan.currency }
@@ -379,24 +395,24 @@ export function listPriceOf(
 }
 
 /**
- * What the subscription adds to monthly recurring revenue: its list price while active or past due,
- * zero during a trial (time at no charge is a trial too) and after it ends. `null` for a price no
- * plan maps to.
+ * What the subscription adds to monthly recurring revenue: its list price while active or past due
+ * once it has paid, whatever the discount. Zero before its first payment, during a trial (time at
+ * no charge is a trial too) and after it ends. `null` for a price no plan maps to.
  */
 export function monthlyRevenueOf(
-  customer: PricedCustomer & Pick<AdminBillingCustomer, "status">,
+  customer: PricedCustomer & Pick<AdminBillingCustomer, "status" | "hasPaid">,
   catalog: readonly Plan[] = PLANS,
 ): Money | null {
   const price = listPriceOf(customer, catalog)
   if (price === null) return null
-  const counts = customer.status === BillingStatus.Active ||
-    customer.status === BillingStatus.PastDue
+  const counts = customer.hasPaid &&
+    (customer.status === BillingStatus.Active || customer.status === BillingStatus.PastDue)
   return counts ? price : { amount: 0, currency: price.currency }
 }
 
 /** Monthly recurring revenue over `customers`, one sum per currency, never mixed, by currency. */
 export function monthlyRevenue(
-  customers: readonly (PricedCustomer & Pick<AdminBillingCustomer, "status">)[],
+  customers: readonly (PricedCustomer & Pick<AdminBillingCustomer, "status" | "hasPaid">)[],
   catalog: readonly Plan[] = PLANS,
 ): Money[] {
   const sums = new Map<string, number>()
@@ -489,10 +505,10 @@ export function adminBillingStatus(
 ): AdminBillingStatusView {
   switch (customer.status) {
     case BillingStatus.Trialing: {
-      const end = accessEndsAt(storedOf(customer))
+      const end = cancellationEndsAt(customer)?.toISOString() ?? customer.trialEnd
       return {
         state: AdminBillingState.Trial,
-        date: end === null ? null : { kind: `trial_ends`, at: end.toISOString() },
+        date: end === null ? null : { kind: `trial_ends`, at: end },
       }
     }
     case BillingStatus.Active: {

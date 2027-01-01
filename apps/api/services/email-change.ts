@@ -19,7 +19,13 @@ import { SecondFactorStatus } from "@spy4x/server/sign-in"
 import { AuthConflictError, normalizeEmail } from "@spy4x/server/auth"
 import { EmailCodeError } from "@spy4x/server/auth/email-code"
 import { PASSWORD_METHOD } from "@spy4x/server/auth/password"
-import { type EmailStatus, emailToVerify, UserMFAStatus } from "@domain/identity"
+import { maskEmail } from "@spy4x/platform/universal/text"
+import {
+  AuthAuditEventType,
+  type EmailStatus,
+  emailToVerify,
+  UserMFAStatus,
+} from "@domain/identity"
 import {
   dropCodeKeys,
   passwordKeyOf,
@@ -89,8 +95,17 @@ export interface EmailChangeOperations {
 
 /** Builds the address operations over the sign-in's own parts. */
 export function createEmailChangeOperations(own: SignInParts): EmailChangeOperations {
-  const { db, hasher, cookie, sessionsOver, signOutOthers, countedPasswordCheck, oauth, deviceOf } =
-    own
+  const {
+    db,
+    hasher,
+    cookie,
+    sessionsOver,
+    signOutOthers,
+    countedPasswordCheck,
+    oauth,
+    deviceOf,
+    auditRow,
+  } = own
   return {
     async emailStatus({ user }) {
       return await readEmailStatus(db.emailChange, db.authStore, user.id)
@@ -135,6 +150,7 @@ export function createEmailChangeOperations(own: SignInParts): EmailChangeOperat
       const result = await db.begin(async (tx) => {
         // Taken before the password hash is read, so a reset in flight lands first and its new
         // hash is the one that moves, or waits until the move is done.
+        await tx.lockAuthUser(user.id)
         await tx.lockPasswordKey({ userId: user.id })
         // An account without a password has no key to lock there: a first password takes this
         // lock, so it lands before the address is read or waits until the move is done.
@@ -160,6 +176,18 @@ export function createEmailChangeOperations(own: SignInParts): EmailChangeOperat
           throw error
         }
         if (status.pending === null) return { outcome: EmailVerifyOutcome.Verified }
+
+        const identifier = status.email !== null
+          ? `from=${maskEmail(status.email, { domain: true })} to=${
+            maskEmail(target, { domain: true })
+          }`
+          : `to=${maskEmail(target, { domain: true })}`
+        await tx.authAudit.insert(
+          auditRow(c, user.id, AuthAuditEventType.EMAIL_CHANGED, identifier),
+        )
+        if (status.proven && status.email !== null) {
+          await tx.emailChangedMail.queue(user.id, status.email)
+        }
 
         // No password to move: the key `proveAddress` just proved holds the new address.
         // An address held that way before goes, and a provider key that carried the old address

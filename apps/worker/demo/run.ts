@@ -10,8 +10,9 @@ import type { SubscribersSetup } from "@server/subscribers/subscribers.ts"
 import type { NotesSetup } from "@server/notes/setup.ts"
 import type { ServerFiles } from "@server/files/files.ts"
 import type { FileSystemPort } from "@spy4x/platform/server"
-import { AppDbBase } from "../../api/services/db-base.ts"
+import { AppDbBase } from "@server/db/db-base.ts"
 import type { DemoAdmins } from "./options.ts"
+import { seedCatalogPhotos } from "./catalog-photos.ts"
 import { demoDataSeed } from "./reset.ts"
 import { createAdmin, seedDemo } from "./seed.ts"
 import { seedDemoVideos } from "./videos.ts"
@@ -87,7 +88,7 @@ export async function mayWipeForDemo(sql: postgres.Sql): Promise<boolean> {
  * day looks a little different. With `admins`, the visitors' administrator ({@link PUBLIC_DEMO_ADMIN})
  * is created first, and the owner's private one when its password is set, each hashed with the
  * API's pepper so it signs in; the seed adds no operator history or backup for them, so the admin
- * panel shows the demo as it is. The wipe empties the outbox too, so
+ * panel shows the demo as it is. The wipe drops recurring jobs, so
  * the nightly cleanup is scheduled again. A failure part-way is tried again on the next check. The
  * last step writes the `demo_seeds` row of the date's data seed, so a worker that restarts in
  * between finds no row and seeds again at once ({@link isDemoSeeded}). With `notes` off
@@ -99,8 +100,11 @@ export async function resetDemo(
     subscribers: SubscribersSetup | null
     admins: DemoAdmins | null
     notes?: NotesSetup
-    /** The file store and file system for the demo's video; without a store, no video. */
-    files?: Pick<ServerFiles, `put`> | null
+    /**
+     * The file store for the demo's catalog photos and video, and the file system the video is
+     * read from; without a store, neither.
+     */
+    files?: Pick<ServerFiles, `put` | `delete`> | null
     fs?: Pick<FileSystemPort, `readBytes`>
   },
   now = new Date(),
@@ -122,7 +126,7 @@ export async function resetDemo(
     await createAdmin(db, sql, admins.pepper, PUBLIC_DEMO_ADMIN.password, PUBLIC_DEMO_ADMIN)
     if (admins.privatePassword) await createAdmin(db, sql, admins.pepper, admins.privatePassword)
   }
-  await seedDemo(db, sql, {
+  await seedDemo(sql, {
     // Nobody signs in as a fake person, so the pepper that hashes their passwords is random too.
     pepper: randomBase64Url(32),
     adminPassword: null,
@@ -131,11 +135,12 @@ export async function resetDemo(
     now,
     notes: options.notes,
   })
+  if (options.files) await seedCatalogPhotos(sql, options.files)
   if (options.files && options.fs) await seedDemoVideos(sql, options.files, options.fs)
   await startRepeatingJobs(sql, now)
-  // The wipe keeps the blog but empties the job table: scheduled posts get their jobs back.
+  // Fill gaps without duplicating the publishing jobs the wipe preserved.
   await queueDueBlogJobs(sql)
-  // ...and a blog image the worker had not finished gets its processing job back.
+  // Image processing jobs are shared with demo data and need to be queued again.
   await queueUnfinishedBlogImages(sql)
   await sql`INSERT INTO demo_seeds (data_seed) VALUES (${demoDataSeed(now)}) ON CONFLICT DO NOTHING`
 }

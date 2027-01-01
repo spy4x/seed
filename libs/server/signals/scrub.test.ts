@@ -105,11 +105,173 @@ Deno.test(`redacts Stripe's restricted keys and webhook secrets by their prefix`
 })
 
 Deno.test(`scrubs the longest log message in well under a second, whatever it repeats`, () => {
-  for (const part of [`key.`, `token-`, `a.`, `a@`, `eyJa.`, `a://b:c`]) {
+  for (
+    const part of [
+      `key.`,
+      `token-`,
+      `a.`,
+      `a@`,
+      `eyJa.`,
+      `a://b:c`,
+      `tpl_`,
+      `Authorization":`,
+      `Authorization\\":\\"[`,
+      `Authorization\\",\\"value\\":\\"`,
+      `Authorization: `,
+    ]
+  ) {
     const start = performance.now()
     scrubText(part.repeat(4_096).slice(0, 4_096))
     expect(performance.now() - start, part).toBeLessThan(1_000)
   }
+})
+
+Deno.test(`redacts standalone API, operator and upload tokens through their last character`, () => {
+  for (const prefix of [`tpl_`, `tpo_`, `tpu_`]) {
+    const short = prefix + `a`.repeat(21)
+    expect(scrubText(`${prefix} ${short}`)).toBe(`${prefix} ${short}`)
+    for (const end of [`Q`, `-`, `_`]) {
+      const token = short + end
+      expect(scrubText(`(${token}), ${token}!`)).toBe(`(<REDACTED:SECRET>), <REDACTED:SECRET>!`)
+      expect(scrubText(`Bearer ${token}`)).toBe(`Bearer <REDACTED:BEARER>`)
+      expect(scrubText(`secret=${token}/tail`)).toBe(`secret=<REDACTED:SECRET>`)
+    }
+  }
+  const overlap = `tpl_a-sk_live_${`b`.repeat(12)}`
+  expect(scrubText(overlap)).toBe(`<REDACTED:SECRET>`)
+  expect(scrubText(`Authorization: Basic ${overlap}/tail`)).toBe(
+    `Authorization: Basic <REDACTED:BASIC>`,
+  )
+  expect(scrubText(``)).toBe(``)
+})
+
+Deno.test(`redacts Basic credentials in quoted and plain authorization fields`, () => {
+  for (
+    const field of [`Authorization: `, `authorization=`, `"AUTHORIZATION": "`, `'Authorization'='`]
+  ) {
+    expect(scrubText(`${field}bAsIc ab+/cd==`)).toBe(`${field}Basic <REDACTED:BASIC>`)
+  }
+})
+
+Deno.test(`redacts Basic credentials in double-encoded JSON, header pairs and array-valued headers`, () => {
+  const basic = `YW5uOmh1bnRlcjI=`
+  const cases: [string, string][] = [
+    [
+      JSON.stringify(JSON.stringify({ Authorization: `Basic ${basic}` })),
+      JSON.stringify(JSON.stringify({ Authorization: `Basic <REDACTED:BASIC>` })),
+    ],
+    [
+      JSON.stringify({ name: `Authorization`, value: `Basic ${basic}` }),
+      JSON.stringify({ name: `Authorization`, value: `Basic <REDACTED:BASIC>` }),
+    ],
+    [
+      JSON.stringify(JSON.stringify({ name: `Authorization`, value: `Basic ${basic}` })),
+      JSON.stringify(JSON.stringify({ name: `Authorization`, value: `Basic <REDACTED:BASIC>` })),
+    ],
+    [
+      JSON.stringify({ name: `authorization`, value: `bAsIc ${basic}` }),
+      JSON.stringify({ name: `authorization`, value: `Basic <REDACTED:BASIC>` }),
+    ],
+    [
+      JSON.stringify({ Authorization: [`Basic ${basic}`] }),
+      JSON.stringify({ Authorization: [`Basic <REDACTED:BASIC>`] }),
+    ],
+    [
+      JSON.stringify(JSON.stringify({ Authorization: [`Basic ${basic}`] })),
+      JSON.stringify(JSON.stringify({ Authorization: [`Basic <REDACTED:BASIC>`] })),
+    ],
+    [
+      `{"Authorization": [ "Basic ${basic}" ]}`,
+      `{"Authorization": [ "Basic <REDACTED:BASIC>" ]}`,
+    ],
+    [
+      JSON.stringify({ Authorization: `Basic ${basic}` }),
+      JSON.stringify({ Authorization: `Basic <REDACTED:BASIC>` }),
+    ],
+  ]
+  for (const [text, expected] of cases) {
+    const once = scrubText(text)
+    expect(once, text).toBe(expected)
+    expect(scrubText(once), text).toBe(once)
+  }
+})
+
+Deno.test(`leaves non-header Basic prose unchanged`, () => {
+  for (
+    const text of [`Basic auth failed`, `Basic plan expired`, `Authorization failed. Basic ok`]
+  ) {
+    expect(scrubText(text), text).toBe(text)
+  }
+})
+
+Deno.test(`redacts native tokens after encoded delimiters, identifiers and other tokens`, () => {
+  const body = `aB9-_`.repeat(4) + `_Q`
+  const [api, operator, upload] = [`tpl_`, `tpo_`, `tpu_`].map((p) => p + body)
+  const cases: [string, string][] = [
+    [`x%3D${api}`, `x%3D<REDACTED:SECRET>`],
+    [`x%3D${operator}`, `x%3D<REDACTED:SECRET>`],
+    [`x%3D${upload}`, `x%3D<REDACTED:SECRET>`],
+    [`Bearer%20${api}`, `Bearer%20<REDACTED:SECRET>`],
+    [`id_${api}`, `id_<REDACTED:SECRET>`],
+    [`id_${operator}`, `id_<REDACTED:SECRET>`],
+    [`id_${upload}`, `id_<REDACTED:SECRET>`],
+    [`${api}${operator}`, `<REDACTED:SECRET><REDACTED:SECRET>`],
+    [`${operator}${upload}`, `<REDACTED:SECRET><REDACTED:SECRET>`],
+  ]
+  for (const [text, expected] of cases) {
+    const once = scrubText(text)
+    expect(once, text).toBe(expected)
+    expect(scrubText(once), text).toBe(once)
+  }
+  const shortJoined = `id_tpl_${`a`.repeat(21)}`
+  expect(scrubText(shortJoined)).toBe(shortJoined)
+})
+
+Deno.test(`serialized nested signals retain no native or Basic credentials after one scrub`, () => {
+  const [api, operator, upload] = [`tpl_`, `tpo_`, `tpu_`].map((p) => p + `aB9-_`.repeat(4) + `_Q`)
+  const bundle = {
+    rows: [{ [api]: [operator, upload, `{"Authorization":"Basic YWJjZA=="}`] }],
+  }
+  const clean = scrub(bundle)
+  expect(JSON.stringify(clean)).toBe(
+    JSON.stringify({
+      rows: [{
+        "<REDACTED:SECRET>": [
+          `<REDACTED:SECRET>`,
+          `<REDACTED:SECRET>`,
+          `{"Authorization":"Basic <REDACTED:BASIC>"}`,
+        ],
+      }],
+    }),
+  )
+  expect(scrub(clean)).toEqual(clean)
+})
+
+Deno.test(`serialized bundle with nested Basic headers and joined tokens retains no credentials`, () => {
+  const basic = `YW5uOmh1bnRlcjI=`
+  const [api, operator] = [`tpl_`, `tpo_`].map((p) => p + `aB9-_`.repeat(4) + `_Q`)
+  const bundle = {
+    doubleEncoded: JSON.stringify(JSON.stringify({ Authorization: `Basic ${basic}` })),
+    headerPair: JSON.stringify({ name: `Authorization`, value: `Basic ${basic}` }),
+    arrayHeader: JSON.stringify({ Authorization: [`Basic ${basic}`] }),
+    encodedEq: `x%3D${api}`,
+    joinedId: `id_${api}`,
+    joinedTokens: `${api}${operator}`,
+  }
+  const clean = scrub(bundle)
+  const serialized = JSON.stringify(clean)
+  for (const secret of [basic, api, operator]) {
+    expect(serialized).not.toContain(secret)
+  }
+  expect(clean).toEqual({
+    doubleEncoded: JSON.stringify(JSON.stringify({ Authorization: `Basic <REDACTED:BASIC>` })),
+    headerPair: JSON.stringify({ name: `Authorization`, value: `Basic <REDACTED:BASIC>` }),
+    arrayHeader: JSON.stringify({ Authorization: [`Basic <REDACTED:BASIC>`] }),
+    encodedEq: `x%3D<REDACTED:SECRET>`,
+    joinedId: `id_<REDACTED:SECRET>`,
+    joinedTokens: `<REDACTED:SECRET><REDACTED:SECRET>`,
+  })
+  expect(scrub(clean)).toEqual(clean)
 })
 
 Deno.test(`leaves a token prefix with too short a body alone`, () => {

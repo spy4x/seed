@@ -9,7 +9,7 @@ tldr:
   - Sichern Sie Datenbank, hochgeladene Dateien und jeden Schlüssel, den es nur auf dem Server gibt, in einen Bucket bei einem anderen Anbieter.
   - Erst eine Wiederherstellung beweist ein Backup. Spielen Sie eine in eine Ersatzdatenbank ein; in Seed sind das vier Befehle.
   - Seed sichert täglich einen pg_dump, die Dateien und die Web-Push-Schlüssel mit restic und warnt, wenn das letzte Backup zwei Tage alt ist.
-  - Eine Wiederherstellung auf einen Zeitpunkt gibt es nicht, bis zu einem Tag an Schreibvorgängen kann verloren gehen, und die gespeicherten Daten prüft es nicht selbst.
+  - Ohne zeitpunktgenaue Wiederherstellung können bis zu einem Tag an Änderungen verloren gehen.
 topic: Anleitungen
 intro: "Ein SaaS auf dem eigenen Server ist günstig, bis die Platte stirbt. Hier steht, was Sie sichern, wo Sie es ablegen und wie Sie beweisen, dass die Wiederherstellung klappt, am Beispiel des Backups, das Seed mitbringt."
 relatedFeature: deploy
@@ -132,8 +132,8 @@ weiterläuft. In Seed auf dem Server, im Ordner der App (`<db>` ist Ihr `DB_NAME
 
 ```sh
 deno task compose exec db psql -d postgres -c 'CREATE DATABASE "<db>_restore_test"'
-deno task compose run --rm backup restore
-deno task compose run --rm -e PGDATABASE=<db>_restore_test backup restore <snapshot id>
+deno task compose run --build --rm backup restore
+deno task compose run --build --rm -e PGDATABASE=<db>_restore_test backup restore <snapshot id>
 deno task compose exec db psql -d <db>_restore_test -c '\dt'
 ```
 
@@ -182,11 +182,12 @@ billiger zu haben.
   also bis zu einem Tag an Schreibvorgängen kosten, und für die meisten Produkte auf einem Server
   ist das der richtige Tausch. Seed archiviert kein WAL. Ist eine Stunde verlorener Bestellungen
   für Ihr Produkt zu viel, brauchen Sie das zusätzlich.
-- Es liest die gespeicherten Daten nicht selbst zurück. `restic check` prüft die Struktur des
-  Repositorys, `--read-data` liest jedes gespeicherte Pack
-  ([restic-Dokumentation](https://restic.readthedocs.io/en/stable/045_working_with_repos.html)),
-  aber das Skript startet keins von beiden. Von Hand geht es so:
-  `deno task compose run --rm backup restic check --read-data-subset=10%`.
+- Seed liest nicht jede Woche alle Packs. Es prüft die Struktur des Repositorys und liest
+  reihum einen von 20 Teilen mit
+  `restic check --read-data-subset`
+  ([restic-Dokumentation](https://restic.readthedocs.io/en/stable/045_working_with_repos.html)).
+  Für alle Packs auf einmal starten Sie
+  `deno task compose run --rm backup restic check --read-data`.
 - Es probt die Wiederherstellung nicht für Sie. Die CI testet das Skript, Ihren Bucket müssen Sie
   selbst prüfen.
 - Es sichert die Env-Datei nicht, mit Absicht.

@@ -1,12 +1,13 @@
 // Seed's own site: see docs/start-a-product.md
-import { IconSprout } from "@spy4x/preact-icons"
+import { h } from "preact"
+import { type IconProps, IconSprout } from "@spy4x/preact-icons"
 import { PRODUCT_NAME } from "../../libs/domain/brand.ts"
 
 /** The product this website promotes, as every page names it: `PRODUCT_NAME`, defined once. */
 export const SITE_NAME = PRODUCT_NAME
 
 /** The product's icon, drawn beside `SITE_NAME` in every brand mark of the website. */
-export const SITE_ICON = IconSprout
+export const SITE_ICON = (props: IconProps) => h(IconSprout, props)
 
 /**
  * Where the source lives: the "View on GitHub" links and the footer point here.
@@ -15,7 +16,8 @@ export const REPOSITORY_URL = `https://github.com/spy4x/seed`
 
 /**
  * The website's way into the app: every "try" button opens the app's `/try`, which starts
- * a guest account with one click. `label` is the button, a key of the `site` catalog
+ * a guest account after confirmation on the public demo and immediately elsewhere.
+ * `label` is the button, a key of the `site` catalog
  * (`i18n/site`). A product built on Seed without the public demo says `Try it now` there.
  */
 export const TRY_ENTRY = {

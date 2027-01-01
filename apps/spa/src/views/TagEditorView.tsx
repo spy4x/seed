@@ -8,6 +8,7 @@ import { DEFAULT_TAG_COLOR } from "@domain/tags"
 import { TagEditorScreen, tagMenuActions } from "@ui/notes/tag-editor-screen.tsx"
 import { TAG_PATHS } from "@ui/shell/progressive.tsx"
 import { groupsStore } from "../state/groups.ts"
+import { leaveGuard } from "../state/leave.ts"
 import { reviewChanges } from "./review-changes.ts"
 import { notesStore } from "../state/notes.ts"
 import { selectionStore } from "../state/selection.ts"
@@ -16,6 +17,7 @@ import { toasts } from "../state/toasts.ts"
 import { currentLayer, notesOn, OfflineStatus } from "../modules.ts"
 import { isSpaPath } from "./spa-paths.ts"
 import { deleteAndAnnounce } from "./tag-delete.ts"
+import { announceSave } from "./editor-save.ts"
 import { useAppText } from "@ui/shell/i18n.ts"
 import { isolate } from "@spy4x/preact-ui/bdi"
 import { afterPalette } from "./palette-attach.ts"
@@ -61,6 +63,7 @@ export function TagEditorView({ tagId = null }: { tagId?: string | null }) {
   }, [tagId, tag, form === null])
 
   const editing = tagId !== null && form?.id === tagId ? form : null
+  const savedName = tag?.name ?? editing?.base.name
   const creating = tagId === null && form?.id === null ? form : null
   const value = editing ?? creating ?? tag ?? { name: "", color: DEFAULT_TAG_COLOR }
   const listLoading = store.loading.value || store.groupId.value !== groupId
@@ -117,7 +120,7 @@ export function TagEditorView({ tagId = null }: { tagId?: string | null }) {
           const result = await store.save()
           if (!result) return
           const name = result.name
-          toasts.success({
+          announceSave(t, `tag`, result.groupId, result.id, {
             title: created ? t.t(`TagEditorView.createdTitle`) : t.t(`TagEditorView.savedTitle`),
             body: created
               ? t.t(`TagEditorView.created`, { name: isolate(name) })
@@ -146,10 +149,11 @@ export function TagEditorView({ tagId = null }: { tagId?: string | null }) {
         when={writable && store.unsaved.value}
         owns={(url) => isSpaPath(url.pathname)}
         navigate={navigate}
+        leaveGuard={leaveGuard}
         labels={{
           title: t.t(`TagEditorView.discardTitle`),
-          message: tag
-            ? t.t(`TagEditorView.discard`, { name: isolate(tag.name) })
+          message: savedName !== undefined
+            ? t.t(`TagEditorView.discard`, { name: isolate(savedName) })
             : t.t(`TagEditorView.discardNew`),
           leave: t.t(`TagEditorView.discardLeave`),
           stay: t.t(`TagEditorView.discardStay`),

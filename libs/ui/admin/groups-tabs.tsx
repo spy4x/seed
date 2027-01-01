@@ -3,9 +3,7 @@ import { IconEllipsisVertical } from "@spy4x/preact-icons"
 import { Avatar } from "@spy4x/preact-ui/avatar"
 import { Badge } from "@spy4x/preact-ui/badge"
 import { buttonClasses } from "@spy4x/preact-ui/button"
-import { Card } from "@spy4x/preact-ui/card"
 import { Dropdown, DropdownItem } from "@spy4x/preact-ui/dropdown"
-import { EmptyState } from "@spy4x/preact-ui/empty-state"
 import { Cluster } from "@spy4x/preact-ui/layout"
 import { Link } from "@spy4x/preact-ui/link"
 import { Timeline, type TimelineTone } from "@spy4x/preact-ui/timeline"
@@ -22,13 +20,14 @@ import { ADMIN_PICTURE_PATH, pictureUrl } from "@domain/identity"
 import { ADMIN_PATHS } from "./frame.tsx"
 import { adminGroupPersonName, groupRoleLabel } from "./groups-list.tsx"
 import { roleLabel, roleTone } from "./users-screen.tsx"
-import { ActivitySentence } from "../groups/group-activity-panel.tsx"
+import { ActivitySentence } from "../groups/+lib.ts"
 import { When } from "@spy4x/preact-ui/format"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { useAdminText, useAppText } from "../shell/i18n.ts"
 import { Isolated } from "@spy4x/preact-ui/bdi"
 import type { AdminGroupOperatorView, AdminGroupScreenProps } from "./groups-detail.tsx"
+import { PANEL_ROW, PanelRows } from "./detail-parts.tsx"
 
 /** Each invitation state's word (a catalog key) and colour. */
 const INVITATION_STATES: Record<
@@ -67,30 +66,6 @@ export function canActOnMember(
   return operator.id !== member.id && member.userRole < operator.role
 }
 
-const ROW = `flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3`
-
-/** A list in the page's bordered style, or a card with one quiet line when it is empty. */
-function Rows(
-  { empty, dataE2E, children }: { empty: string; dataE2E: string; children: JSX.Element[] },
-): JSX.Element {
-  if (children.length === 0) {
-    return (
-      // The list's card with one quiet line in its body's place: no dashed box inside the page.
-      <Card data-e2e={dataE2E}>
-        <EmptyState inset description={empty} />
-      </Card>
-    )
-  }
-  return (
-    <ul
-      class="divide-y divide-subtle rounded-lg border border-subtle bg-surface"
-      data-e2e={dataE2E}
-    >
-      {children}
-    </ul>
-  )
-}
-
 /** One row's menu: a single labelled button that opens its actions. */
 function RowMenu(
   { label, dataE2E, children }: { label: string; dataE2E: string; children: ComponentChildren },
@@ -118,13 +93,13 @@ export function Members(
 ): JSX.Element {
   const t = useAdminText()
   return (
-    <Rows empty={t.t(`AdminGroup.noMembers`)} dataE2E="admin-group-members">
+    <PanelRows empty={t.t(`AdminGroup.noMembers`)} dataE2E="admin-group-members">
       {detail.members.map((member) => {
         const name = adminGroupPersonName(t, member)
         const removable = !deleted && member.role !== GroupRole.OWNER &&
           canActOnMember(operator, member)
         return (
-          <li key={member.id} class={ROW} data-e2e={`admin-group-member-${member.id}`}>
+          <li key={member.id} class={PANEL_ROW} data-e2e={`admin-group-member-${member.id}`}>
             <Avatar name={name} src={pictureUrl(member.pictureId, ADMIN_PICTURE_PATH)} size="sm" />
             <div class="flex min-w-0 flex-1 basis-48 flex-col">
               <Link
@@ -184,7 +159,7 @@ export function Members(
           </li>
         )
       })}
-    </Rows>
+    </PanelRows>
   )
 }
 
@@ -201,12 +176,16 @@ export function Invitations(
 ): JSX.Element {
   const t = useAdminText()
   return (
-    <Rows empty={t.t(`AdminGroup.noInvitations`)} dataE2E="admin-group-invitations">
+    <PanelRows empty={t.t(`AdminGroup.noInvitations`)} dataE2E="admin-group-invitations">
       {detail.invitations.map((invitation) => {
         const state = INVITATION_STATES[invitation.state]
         const title = invitationTitle(t, invitation)
         return (
-          <li key={invitation.id} class={ROW} data-e2e={`admin-group-invitation-${invitation.id}`}>
+          <li
+            key={invitation.id}
+            class={PANEL_ROW}
+            data-e2e={`admin-group-invitation-${invitation.id}`}
+          >
             <div class="flex min-w-0 flex-1 basis-48 flex-col">
               <span
                 class="font-medium wrap-anywhere"
@@ -261,7 +240,7 @@ export function Invitations(
           </li>
         )
       })}
-    </Rows>
+    </PanelRows>
   )
 }
 
@@ -283,9 +262,9 @@ export function Exports(
       <h2 id="admin-group-exports-title" class="text-base font-semibold">
         {t.t(`AdminGroup.exports`)}
       </h2>
-      <Rows empty={t.t(`AdminGroup.noExports`)} dataE2E="admin-group-exports">
+      <PanelRows empty={t.t(`AdminGroup.noExports`)} dataE2E="admin-group-exports">
         {exports.map((entry) => (
-          <li key={entry.id} class={ROW} data-e2e="admin-group-export-row">
+          <li key={entry.id} class={PANEL_ROW} data-e2e="admin-group-export-row">
             <div class="flex min-w-0 flex-col">
               <span class={entry.format ? `font-medium` : `text-muted`}>
                 {exportFormatLabel(t, entry.format)}
@@ -301,7 +280,7 @@ export function Exports(
             </div>
           </li>
         ))}
-      </Rows>
+      </PanelRows>
       {more && (
         <p class="text-sm text-muted" data-e2e="admin-group-exports-more">
           {t.t(`AdminGroup.exportsNewest`, { count: exports.length })}

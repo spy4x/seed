@@ -11,6 +11,7 @@ import {
   createNotificationsStore,
   type NotificationDependencies,
   type NotificationPageResult,
+  notificationsHttp,
 } from "./notifications.ts"
 
 function row(id: number, read = false): NotificationRow {
@@ -26,8 +27,12 @@ function row(id: number, read = false): NotificationRow {
 
 function deferred<T>() {
   let resolve!: (value: T) => void
-  const promise = new Promise<T>((r) => (resolve = r))
-  return { promise, resolve }
+  let reject!: (reason?: unknown) => void
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res
+    reject = rej
+  })
+  return { promise, resolve, reject }
 }
 
 function dependencies(overrides: Partial<NotificationDependencies> = {}): NotificationDependencies {
@@ -119,10 +124,76 @@ describe("notifications store", () => {
         server.read.add(Number(id))
         return Promise.resolve(unread())
       },
+      markAllRead: () => {
+        server.read = new Set(server.ids)
+        return Promise.resolve(unread())
+      },
     }))
     await store.open()
     return { store, server, shown: () => store.notifications.value.map((n) => n.id) }
   }
+
+  it("a hint after Load more updates known rows and keeps older rows and their cursor", async () => {
+    const { store, server, shown } = await openInbox([5, 4, 3, 2, 1])
+    await store.loadMore()
+    server.ids.unshift(6)
+    server.read.add(5)
+    server.read.add(1)
+
+    await store.refresh()
+
+    expect(store.notifications.value).toEqual([row(6), row(5, true), row(4), row(3), row(2)])
+    expect(store.unreadCount.value).toBe(4)
+    expect(store.nextCursor.value).toBe("2")
+    await store.loadMore()
+    expect(shown()).toEqual(["6", "5", "4", "3", "2", "1"])
+  })
+
+  it("a hint after Mark all as read keeps every loaded row read", async () => {
+    const { store, shown } = await openInbox([3, 2, 1])
+    await store.loadMore()
+    await store.markAllRead()
+
+    await store.refresh()
+
+    expect(shown()).toEqual(["3", "2", "1"])
+    expect(store.notifications.value.every((n) => n.readAt !== null)).toBe(true)
+    expect(store.unreadCount.value).toBe(0)
+    expect(store.nextCursor.value).toBeNull()
+  })
+
+  it("a hint with no overlap starts over and later hints replace the first page", async () => {
+    const { store, server, shown } = await openInbox([3, 2, 1])
+    await store.loadMore()
+    server.ids.unshift(6, 5, 4)
+    await store.refresh()
+    expect(shown()).toEqual(["6", "5"])
+    expect(store.nextCursor.value).toBe("5")
+
+    server.ids.unshift(7)
+    await store.refresh()
+    expect(shown()).toEqual(["7", "6"])
+    expect(store.nextCursor.value).toBe("6")
+  })
+
+  it("an empty check clears loaded pages even when the unread count stays zero", async () => {
+    const { store, server, shown } = await openInbox([3, 2, 1])
+    await store.loadMore()
+    await store.markAllRead()
+    server.ids = []
+    await store.check()
+    expect(shown()).toEqual([])
+    expect(store.nextCursor.value).toBeNull()
+  })
+
+  it("reopening the inbox starts at the first page again", async () => {
+    const { store, shown } = await openInbox([3, 2, 1])
+    await store.loadMore()
+    store.close()
+    await store.open()
+    expect(shown()).toEqual(["3", "2"])
+    expect(store.nextCursor.value).toBe("2")
+  })
 
   it("a check of the open page keeps the loaded pages while nothing changed", async () => {
     const { store, shown } = await openInbox([3, 2, 1])
@@ -143,14 +214,15 @@ describe("notifications store", () => {
     expect(store.unreadCount.value).toBe(4)
   })
 
-  it("a check shows a notification that came before older ones were loaded", async () => {
+  it("a check adds a new notification above the older ones just loaded", async () => {
     const { store, server, shown } = await openInbox([3, 2, 1])
     server.ids = [4, 3, 2, 1]
     await store.loadMore()
 
     await store.check()
 
-    expect(shown()).toEqual(["4", "3"])
+    expect(shown()).toEqual(["4", "3", "2", "1"])
+    expect(store.nextCursor.value).toBeNull()
   })
 
   it("a check shows a new notification listed below the first one", async () => {
@@ -179,7 +251,134 @@ describe("notifications store", () => {
 
     await store.check()
 
-    expect(store.notifications.value.find((n) => n.id === "2")?.readAt).not.toBeNull()
+    const updated = store.notifications.value.find((n) => n.id === "2")
+    expect(updated).toBeDefined()
+    expect(updated?.readAt).not.toBeNull()
+  })
+
+  it("drops a deleted tail row from a one-page open inbox even when unread count is unchanged", async () => {
+    const { store, server, shown } = await openInbox([2, 1])
+    await store.markAllRead()
+    server.ids = [2]
+
+    await store.check()
+
+    expect(shown()).toEqual(["2"])
+    expect(store.unreadCount.value).toBe(0)
+  })
+
+  it("clears a one-page open inbox when all rows are deleted and unread count stays zero", async () => {
+    const { store, server, shown } = await openInbox([2, 1])
+    await store.markAllRead()
+    server.ids = []
+
+    await store.check()
+
+    expect(shown()).toEqual([])
+    expect(store.unreadCount.value).toBe(0)
+  })
+
+  it("drops deleted tail rows when a paginated inbox shrinks to one page and does not refetch again", async () => {
+    let listCalls = 0
+    const server = { ids: [3, 2, 1], read: new Set<number>([3, 2, 1]) }
+    const store = createNotificationsStore(dependencies({
+      list: ({ cursor }) => {
+        listCalls++
+        const rest = server.ids.slice(cursor === null ? 0 : server.ids.indexOf(Number(cursor)) + 1)
+        return Promise.resolve({
+          notifications: rest.slice(0, 2).map((id) => row(id, server.read.has(id))),
+          nextCursor: rest.length > 2 ? String(rest[1]) : null,
+          unreadCount: server.ids.filter((id) => !server.read.has(id)).length,
+        })
+      },
+    }))
+    await store.open()
+    await store.loadMore()
+    expect(store.notifications.value.map((n) => n.id)).toEqual(["3", "2", "1"])
+
+    server.ids = [3, 2]
+    listCalls = 0
+    await store.check()
+    expect(store.notifications.value.map((n) => n.id)).toEqual(["3", "2"])
+    expect(store.nextCursor.value).toBeNull()
+    expect(listCalls).toBe(2)
+
+    listCalls = 0
+    await store.check()
+    expect(store.notifications.value.map((n) => n.id)).toEqual(["3", "2"])
+    expect(listCalls).toBe(1)
+  })
+
+  it("updates the bell without refetching when the inbox closes during a check", async () => {
+    let listCalls = 0
+    const answer = deferred<NotificationPageResult>()
+    const store = createNotificationsStore(dependencies({
+      list: () =>
+        ++listCalls === 1
+          ? Promise.resolve({ notifications: [row(1)], nextCursor: null, unreadCount: 1 })
+          : answer.promise,
+    }))
+    await store.open()
+
+    const checking = store.check()
+    store.close()
+    answer.resolve({ notifications: [row(2), row(1)], nextCursor: null, unreadCount: 2 })
+    await checking
+
+    expect(store.unreadCount.value).toBe(2)
+    expect(store.notifications.value.map((n) => n.id)).toEqual(["1"])
+    expect(listCalls).toBe(2)
+  })
+
+  it("drops a check answer when signed out during the check", async () => {
+    const { store, server } = await openInbox([2, 1])
+    const answer = deferred<void>()
+    server.answer = answer.promise
+
+    const checking = store.check()
+    store.reset()
+    server.answer = Promise.resolve()
+    answer.resolve()
+    await checking
+
+    expect(store.unreadCount.value).toBe(0)
+    expect(store.notifications.value).toEqual([])
+  })
+
+  it("drops a stale check answer when the inbox closes and refreshes during the check", async () => {
+    const answer = deferred<NotificationPageResult>()
+    let listCalls = 0
+    const store = createNotificationsStore(dependencies({
+      list: () =>
+        ++listCalls === 1
+          ? Promise.resolve({ notifications: [row(1)], nextCursor: null, unreadCount: 1 })
+          : answer.promise,
+      unreadCount: () => Promise.resolve(5),
+    }))
+    await store.open()
+
+    const checking = store.check()
+    store.close()
+    await store.refresh()
+    answer.resolve({ notifications: [row(2), row(1)], nextCursor: null, unreadCount: 2 })
+    await checking
+
+    expect(store.unreadCount.value).toBe(5)
+    expect(listCalls).toBe(2)
+  })
+
+  it("keeps the last bell count and no error when a check fails offline after close", async () => {
+    const { store, server } = await openInbox([2, 1])
+    const answer = deferred<void>()
+    server.answer = answer.promise
+
+    const checking = store.check()
+    store.close()
+    answer.reject(new TypeError("Failed to fetch"))
+    await checking
+
+    expect(store.unreadCount.value).toBe(2)
+    expect(store.error.value).toBeNull()
   })
 
   it("drops a check's answer when a notification was marked read meanwhile", async () => {
@@ -295,6 +494,115 @@ describe("notifications store", () => {
     expect(store.unreadCount.value).toBe(0)
   })
 
+  it("sends the newest shown id as upToId and keeps remaining unread count", async () => {
+    const sent: (string | undefined)[] = []
+    let listCalls = 0
+    const store = createNotificationsStore(dependencies({
+      list: () => {
+        listCalls++
+        return Promise.resolve(
+          listCalls === 1
+            ? { notifications: [row(2), row(1)], nextCursor: null, unreadCount: 2 }
+            : {
+              notifications: [row(3), row(2, true), row(1, true)],
+              nextCursor: null,
+              unreadCount: 1,
+            },
+        )
+      },
+      markAllRead: (upToId) => {
+        sent.push(upToId)
+        return Promise.resolve(1)
+      },
+    }))
+    await store.open()
+
+    await store.markAllRead()
+
+    expect(sent).toEqual(["2"])
+    expect(store.unreadCount.value).toBe(1)
+    expect(store.notifications.value.map((n) => n.id)).toEqual(["3", "2", "1"])
+  })
+
+  it("sends undefined upToId when no notifications are loaded", async () => {
+    const sent: (string | undefined)[] = []
+    const store = createNotificationsStore(dependencies({
+      markAllRead: (upToId) => {
+        sent.push(upToId)
+        return Promise.resolve(0)
+      },
+    }))
+
+    await store.markAllRead()
+
+    expect(sent).toEqual([undefined])
+  })
+
+  for (const method of [`markRead`, `markAllRead`] as const) {
+    for (const outcome of [`success`, `failure`]) {
+      const mark = () =>
+        outcome === `success` ? Promise.resolve(7) : Promise.reject(new Error(`refused`))
+
+      it(`ignores a late ${method} ${outcome} after sign-out`, async () => {
+        const store = createNotificationsStore(dependencies({
+          list: () =>
+            Promise.resolve({ notifications: [row(1)], nextCursor: null, unreadCount: 1 }),
+          [method]: mark,
+        }))
+        await store.open()
+
+        const marking = store[method](`1`)
+        store.reset()
+        await marking
+
+        expect(store.notifications.value).toEqual([])
+        expect(store.unreadCount.value).toBe(0)
+        expect(store.error.value).toBeNull()
+      })
+
+      it(`keeps the next inbox intact after a late ${method} ${outcome}`, async () => {
+        const first = deferred<NotificationPageResult>()
+        const done = deferred<void>()
+        let reads = 0
+        const store = createNotificationsStore(dependencies({
+          list: () =>
+            ++reads === 1
+              ? first.promise
+              : Promise.resolve({ notifications: [row(2)], nextCursor: null, unreadCount: 1 }),
+          [method]: () => done.promise.then(mark),
+        }))
+        const opening = store.open()
+        const marking = store[method](`1`)
+        store.reset()
+        await store.open()
+        done.resolve()
+        await marking
+        first.resolve({ notifications: [row(1)], nextCursor: null, unreadCount: 7 })
+        await opening
+
+        expect(reads).toBe(2)
+        expect(store.notifications.value).toEqual([row(2)])
+        expect(store.unreadCount.value).toBe(1)
+        expect(store.error.value).toBeNull()
+      })
+    }
+  }
+
+  it(`applies both counts when marks overlap in one session`, async () => {
+    const answer = deferred<number>()
+    const store = createNotificationsStore(dependencies({
+      markRead: () => Promise.resolve(2),
+      markAllRead: () => answer.promise,
+    }))
+    const one = store.markRead(`1`)
+    const all = store.markAllRead()
+    await one
+    expect(store.unreadCount.value).toBe(2)
+    answer.resolve(1)
+    await all
+    expect(store.unreadCount.value).toBe(1)
+  })
+
   it("drops a page that answers after the person signed out", async () => {
     const late = deferred<NotificationPageResult>()
     const store = createNotificationsStore(dependencies({ list: () => late.promise }))
@@ -403,5 +711,37 @@ describe("notifications store", () => {
     await store.open()
 
     expect(store.error.value).toBe(NOTIFICATION_MESSAGES.load)
+  })
+})
+
+describe("notificationsHttp.markAllRead", () => {
+  it("sends JSON upToId with application/json when provided and no body when omitted", async () => {
+    const calls: { url: string; init?: RequestInit }[] = []
+    const originalFetch = globalThis.fetch
+    globalThis.fetch = (input, init) => {
+      calls.push({ url: String(input), init })
+      return Promise.resolve(
+        new Response(JSON.stringify({ unreadCount: 0 }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
+      )
+    }
+    try {
+      await notificationsHttp.markAllRead("42")
+      await notificationsHttp.markAllRead()
+    } finally {
+      globalThis.fetch = originalFetch
+    }
+
+    expect(calls).toHaveLength(2)
+    expect(calls[0].url).toBe("/api/notifications/read-all")
+    expect(calls[0].init?.method).toBe("POST")
+    expect(new Headers(calls[0].init?.headers).get("content-type")).toBe("application/json")
+    expect(calls[0].init?.body).toBe(JSON.stringify({ upToId: "42" }))
+
+    expect(calls[1].url).toBe("/api/notifications/read-all")
+    expect(calls[1].init?.method).toBe("POST")
+    expect(calls[1].init?.body).toBeUndefined()
   })
 })

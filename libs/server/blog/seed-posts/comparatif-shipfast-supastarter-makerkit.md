@@ -4,7 +4,7 @@ language: fr
 translationOf: shipfast-vs-supastarter-vs-makerkit
 title: "ShipFast vs Supastarter vs MakerKit : comparatif et une alternative gratuite"
 seoTitle: "ShipFast vs Supastarter vs MakerKit : prix, licences, stack"
-description: "ShipFast, Supastarter et MakerKit côte à côte : prix, licence, stack, connexion, facturation, équipes et hébergement, chaque fait sourcé. Quand chacun gagne, et une option gratuite."
+description: "ShipFast, Supastarter et MakerKit : prix, licence, stack, facturation, équipes et hébergement, avec sources. Quand chacun gagne, et une option gratuite."
 tldr:
   - ShipFast coûte de 199 à 299 dollars en une fois et convient à un produit Next.js payé par des particuliers.
   - Supastarter (de 249 à 1 499 dollars) et MakerKit (349 ou 649) visent les équipes, avec organisations, rôles et facturation par siège.
@@ -48,6 +48,9 @@ corrige.
 | Hébergement      | Vercel cité comme option gratuite             | Vercel et serverless, ou Docker                                 | Vercel, Cloudflare, Docker, un VPS ou Railway, selon le kit       | Un serveur Linux, Docker Compose                                         |
 | Code source      | Dépôt privé                                   | Dépôt privé                                                     | Dépôt privé ; le kit gratuit Lite est public                      | Dépôt public                                                             |
 | Étoiles GitHub   | Dépôt privé                                   | Dépôt privé                                                     | Dépôt privé (Lite : 469)                                          | 33                                                                       |
+
+Lemon Squeezy n'accepte plus de nouvelles inscriptions et
+[ferme le 31 mars 2027](https://www.lemonsqueezy.com/).
 
 Vérifié le 18 décembre 2026. « Non mentionné » veut dire que l'éditeur n'en parle pas sur ses
 pages, pas que c'est impossible à ajouter. Les lignes de licence résument la
@@ -132,8 +135,8 @@ Gratuit ne veut pas dire sans défauts. Ceux de Seed :
 
 - Il est jeune et surtout développé par une seule personne : moi. 33 étoiles sur GitHub, c'est peu
   face aux milliers d'acheteurs de ShipFast.
-- La facturation passe uniquement par Stripe. Pas de Lemon Squeezy, de Polar ni de Paddle, et pas
-  de forfaits à l'usage.
+- La facturation passe uniquement par Stripe. Pas de Polar ni de Paddle, et pas de
+  forfaits à l'usage.
 - Il lui faut un serveur à vous. Ni Vercel ni fonctions serverless.
 - C'est Hono et Preact, pas Next.js. Si votre équipe vit dans Next.js, n'importe quelle autre
   colonne du tableau lui sera plus familière.

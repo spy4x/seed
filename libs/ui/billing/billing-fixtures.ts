@@ -23,21 +23,27 @@ export const FREE_OWNER: GroupBilling = {
   cancelAt: null,
   trialEnd: null,
   notice: null,
+  owned: false,
   canManage: true,
   subscribed: false,
   hasCustomer: false,
   seatPrice: null,
+  founding: false,
+  foundingOffer: null,
   period: null,
   gift: null,
   referralCode: null,
+  products: [],
+  purchases: [],
   notesUsed: null,
+  membersUsed: null,
 }
 
-/** A group with no subscription that an operator gave Pro until 30 November. */
+/** A group with no subscription given Pro until 15 January at midnight in Bangkok. */
 export const GIFT_OWNER: GroupBilling = {
   ...FREE_OWNER,
   planId: PRO_PLAN_ID,
-  gift: { planId: PRO_PLAN_ID, endsAt: new Date("2026-11-30T00:00:00Z") },
+  gift: { planId: PRO_PLAN_ID, endsAt: new Date("2027-01-14T17:00:00Z") },
 }
 
 export const PRO_OWNER: GroupBilling = {
@@ -72,9 +78,9 @@ export const PAST_DUE_OWNER: GroupBilling = {
   },
 }
 
-/** The same billing as a member who is not the owner reads it: no notice, no way to change it. */
+/** The same billing as a member who is not the owner reads it: no notice, no way to change or buy. */
 export function asMember(billing: GroupBilling): GroupBilling {
-  return { ...billing, canManage: false, notice: null }
+  return { ...billing, canManage: false, notice: null, products: [] }
 }
 
 /** A yearly subscriber at €40.00 a member a year. */

@@ -21,8 +21,9 @@
 # browser Playwright can start. Run it from the repository root.
 # The tests do not run in `DB_NAME`: the script connects there, creates its own database
 # `template_e2e_spa_<id>` (one per run), runs the stack against that and drops it at the end.
-# `FRONT_PORT` and `API_PORT` default to 8090 and 8000. `SITE_PORT`, where nginx answers, defaults
-# to 8002 for the container; the installed nginx listens on 8080, as `nginx.conf` says.
+# `FRONT_PORT`, `API_PORT` and `API_WS_PORT` default to 8090, 8000 and 8001. `SITE_PORT`, where
+# nginx answers, defaults to 8002 for the container; the installed nginx listens on 8080, as
+# `nginx.conf` says.
 # Arguments go to `playwright test` as they are: `e2e/spa/run.sh --repeat-each 5 preferences`.
 # A killed run removes nothing itself; the next one first removes what finished runs left
 # (infra/scripts/e2e-local-reclaim.sh), not its database.
@@ -31,6 +32,7 @@ set -euo pipefail
 SPA_SERVER=${SPA_SERVER:-container}
 FRONT_PORT=${FRONT_PORT:-8090}
 API_PORT=${API_PORT:-8000}
+API_WS_PORT=${API_WS_PORT:-8001}
 case "$SPA_SERVER" in
   container) SITE_PORT=${SITE_PORT:-8002} ;;
   nginx)
@@ -40,7 +42,7 @@ case "$SPA_SERVER" in
     ;;
   *) echo "SPA_SERVER is \"$SPA_SERVER\"; it must be container or nginx"; exit 1 ;;
 esac
-export FRONT_PORT API_PORT SITE_PORT
+export FRONT_PORT API_PORT API_WS_PORT SITE_PORT
 
 DENO_VERSION=${DENO_VERSION:-2.9.7}
 CONTAINER=${CONTAINER_PROVIDER:-podman}
@@ -183,13 +185,16 @@ if [ "$SPA_SERVER" = container ]; then
   # Podman keeps every step of a build, the SPA's build stage included, as an untagged image that
   # the cleanup above cannot name. Switched off, nothing untagged stays behind. Docker with
   # BuildKit keeps no such images and does not know the option.
-  LAYERS=()
-  if "$CONTAINER" build --help 2>/dev/null | grep -q -- --layers; then LAYERS=(--layers=false); fi
-  "$CONTAINER" build --quiet "${LAYERS[@]}" "${LABELS[@]}" \
+  # On the host network Podman needs no pasta helper, which SELinux can keep alive after a build.
+  BUILD_OPTIONS=(--network=host "${LABELS[@]}")
+  if "$CONTAINER" build --help 2>/dev/null | grep -q -- --layers; then
+    BUILD_OPTIONS+=(--layers=false)
+  fi
+  "$CONTAINER" build --quiet "${BUILD_OPTIONS[@]}" \
     --build-arg "DENO_VERSION=$DENO_VERSION" \
     --tag "$BASE_IMAGE" --file Dockerfile.base . >"$SCRATCH/base-image.log" 2>&1 ||
     { echo "the base image did not build"; tail -n 40 "$SCRATCH/base-image.log"; exit 1; }
-  "$CONTAINER" build --quiet "${LAYERS[@]}" "${LABELS[@]}" --build-arg "BASE_IMAGE=$BASE_IMAGE" \
+  "$CONTAINER" build --quiet "${BUILD_OPTIONS[@]}" --build-arg "BASE_IMAGE=$BASE_IMAGE" \
     --tag "$SPA_IMAGE" --file apps/spa/dockerfile.prod . >"$SCRATCH/spa-image.log" 2>&1 ||
     { echo "the SPA image did not build"; tail -n 40 "$SCRATCH/spa-image.log"; exit 1; }
   without_inherited_fds "$CONTAINER" run --detach --name "$SPA_CONTAINER" "${LABELS[@]}" \

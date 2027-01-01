@@ -71,6 +71,42 @@ export interface SeedBotDeps {
   webAppUrl: string
   links: TelegramLinkService
   product: TelegramProduct
+  /** Receives warnings when a reply is refused or the store fails. */
+  log?: (message: string, detail?: unknown) => void
+}
+
+/**
+ * Wraps a conversation store so a cache outage never blocks bot commands or updates.
+ * Each failing call logs a warning and degrades (`get` returns `null`, `set` and `del` drop).
+ */
+export function failOpenStore(
+  store: TelegramConversationStore,
+  log: (message: string, detail?: unknown) => void,
+): TelegramConversationStore {
+  return {
+    get: async (key) => {
+      try {
+        return await store.get(key)
+      } catch (error) {
+        log(`warn: Telegram store get failed`, error)
+        return null
+      }
+    },
+    set: async (key, value, ttlSec) => {
+      try {
+        await store.set(key, value, ttlSec)
+      } catch (error) {
+        log(`warn: Telegram store set failed`, error)
+      }
+    },
+    del: async (key) => {
+      try {
+        await store.del(key)
+      } catch (error) {
+        log(`warn: Telegram store del failed`, error)
+      }
+    },
+  }
 }
 
 /** The `callback_data` prefix of the "Link" button. */
@@ -164,27 +200,46 @@ function isPrivate(ctx: TelegramContext): boolean {
  * @throws {Error} When the product registers conversations and no store is given.
  */
 export function createSeedBot(deps: SeedBotDeps): TelegramBot {
-  const { client, links, product } = deps
+  const { client, links, product, log = () => {} } = deps
   const settingsUrl = new URL(TELEGRAM_SETTINGS_PATH, deps.webAppUrl).href
   const app = new URL(deps.webAppUrl).host
   const conversations = product.conversations ?? {}
   const bot = new TelegramBot({
     client,
     username: deps.username,
-    conversations: deps.store ? { store: deps.store } : undefined,
+    conversations: deps.store ? { store: failOpenStore(deps.store, log) } : undefined,
   })
+
+  async function sendReply(
+    ctx: TelegramContext,
+    text: string,
+    extra?: Parameters<TelegramContext[`reply`]>[1],
+  ) {
+    const result = await ctx.reply(text, extra)
+    if (!result.ok) {
+      log(`warn: a Telegram reply was refused: ${result.code} (${result.message})`, {
+        code: result.code,
+        status: result.status,
+      })
+    }
+    return result
+  }
+
+  function withLoggedReply(ctx: TelegramContext): TelegramContext {
+    return { ...ctx, reply: (text, extra) => sendReply(ctx, text, extra) }
+  }
 
   /** The linked person behind `ctx`, or `null` after telling them why not. */
   async function accountOf(ctx: TelegramContext): Promise<TelegramAccount | null> {
     if (!ctx.from) return null
     const text = textOf(ctx)
     if (!isPrivate(ctx)) {
-      await ctx.reply(text.privateOnly)
+      await sendReply(ctx, text.privateOnly)
       return null
     }
     const found = await links.account(ctx.from.id)
     if (!found) {
-      await ctx.reply(`${text.notLinked} ${text.howToLink(settingsUrl)}`)
+      await sendReply(ctx, `${text.notLinked} ${text.howToLink(settingsUrl)}`)
       return null
     }
     return {
@@ -200,7 +255,7 @@ export function createSeedBot(deps: SeedBotDeps): TelegramBot {
 
   const asAccount = (handler: TelegramAccountHandler) => async (ctx: TelegramContext) => {
     const account = await accountOf(ctx)
-    if (account) await handler(ctx, account)
+    if (account) await handler(withLoggedReply(ctx), account)
   }
 
   /** Checks a code and asks for a "Link" press that names the account; never links at once. */
@@ -209,11 +264,11 @@ export function createSeedBot(deps: SeedBotDeps): TelegramBot {
     const text = textOf(ctx)
     if (!isPrivate(ctx)) {
       await links.spend(code)
-      return void await ctx.reply(text.codeSpent)
+      return void await sendReply(ctx, text.codeSpent)
     }
     const prepared = await links.prepare(code, ctx.from.id)
-    if (!prepared) return void await ctx.reply(text.invalid)
-    await ctx.reply(text.confirm(prepared, app), {
+    if (!prepared) return void await sendReply(ctx, text.invalid)
+    await sendReply(ctx, text.confirm(prepared, app), {
       reply_markup: {
         inline_keyboard: [[{
           text: text.linkButton,
@@ -238,6 +293,12 @@ export function createSeedBot(deps: SeedBotDeps): TelegramBot {
   }
 
   for (const command of product.commands) bot.command(command.name, asAccount(command.handler))
+  for (const kind of [`voice`, `photo`] as const) {
+    const handler = product[kind]
+    if (!handler) continue
+    const run = asAccount(handler)
+    bot[kind]((ctx) => isPrivate(ctx) ? run(ctx) : undefined)
+  }
   for (const [prefix, handler] of Object.entries(product.callbacks ?? {})) {
     bot.callback(prefix, asAccount(handler))
   }
@@ -247,7 +308,7 @@ export function createSeedBot(deps: SeedBotDeps): TelegramBot {
       wrapped[step] = async (ctx, data) => {
         const account = await accountOf(ctx)
         if (!account) return { done: true }
-        return await handler(ctx, data, account)
+        return await handler(withLoggedReply(ctx), data, account)
       }
     }
     bot.conversation(name, wrapped)
@@ -257,7 +318,7 @@ export function createSeedBot(deps: SeedBotDeps): TelegramBot {
     .callback(LINK_CALLBACK, async (ctx) => {
       if (!ctx.from || !isPrivate(ctx)) return
       const result = await links.link(ctx.args, ctx.from.id)
-      await ctx.reply(textOf(ctx)[result])
+      await sendReply(ctx, textOf(ctx)[result])
       await removeButton(ctx)
     })
     .command(`start`, async (ctx) => {
@@ -266,21 +327,27 @@ export function createSeedBot(deps: SeedBotDeps): TelegramBot {
       if (!ctx.from || !isPrivate(ctx)) return
       const account = await links.account(ctx.from.id)
       const text = textOf(ctx)
-      await ctx.reply(account ? text.hello(account.firstName) : text.howToLink(settingsUrl))
+      await sendReply(ctx, account ? text.hello(account.firstName) : text.howToLink(settingsUrl))
     })
     .command(`link`, async (ctx) => {
       if (ctx.args) return await prepare(ctx, ctx.args)
-      await ctx.reply(textOf(ctx).howToLink(settingsUrl))
+      await sendReply(ctx, textOf(ctx).howToLink(settingsUrl))
     })
     .command(`unlink`, async (ctx) => {
       if (!ctx.from) return
       const text = textOf(ctx)
-      if (!isPrivate(ctx)) return void await ctx.reply(text.privateOnly)
-      await ctx.conversation.end()
-      await ctx.reply((await links.unlink(ctx.from.id)) ? text.unlinked : text.notLinked)
+      if (!isPrivate(ctx)) return void await sendReply(ctx, text.privateOnly)
+      const unlinked = await links.unlink(ctx.from.id)
+      try {
+        await ctx.conversation.end()
+      } catch (error) {
+        log(`warn: ending Telegram conversation during /unlink failed`, error)
+      }
+      await sendReply(ctx, unlinked ? text.unlinked : text.notLinked)
     })
     .command(`help`, async (ctx) => {
-      await ctx.reply(
+      await sendReply(
+        ctx,
         menuCommands(product).map(({ command, description }) => `/${command} - ${description}`)
           .join(`\n`),
       )

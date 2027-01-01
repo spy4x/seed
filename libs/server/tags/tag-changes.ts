@@ -10,7 +10,7 @@ export const tagChanges: ChangesAggregate = {
   kind: "tags",
   sequences: (sql, groupId, after) =>
     sql`
-      SELECT change_sequence AS sequence FROM tags
+      SELECT change_sequence AS sequence, 0 AS bytes FROM tags
       WHERE group_id = ${groupId} AND change_sequence > ${after}
     `,
   rows: (sql, groupId, after, through) =>

@@ -5,7 +5,7 @@ import postgres from "postgres"
 import * as OTPAuth from "@hectorm/otpauth"
 import { generateTotpSecret, SecondFactorStatus } from "@spy4x/server/sign-in"
 import { UserMFAStatus } from "@domain/identity"
-import { AppDbBase } from "../../apps/api/services/db-base.ts"
+import { AppDbBase } from "@server/db/db-base.ts"
 import { createSignIn, type SignIn } from "../../apps/api/services/sign-in.ts"
 import { EmailChangeOutcome, EmailVerifyOutcome } from "../../apps/api/services/email-change.ts"
 import { TOTP_NEEDS_PROVEN_EMAIL } from "../../apps/api/services/totp.ts"
@@ -17,6 +17,7 @@ import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 import { notified, subscribeNewest } from "./push-rows.ts"
+import { waitUntilBlockedBy } from "./wait-until-blocked.ts"
 
 /**
  * Proving an address with a code, through the exact `createSignIn` and `AppDbBase` the API
@@ -37,7 +38,7 @@ async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<v
     ...settings,
     max: 10,
     transform: postgres.camel,
-    // Names the connections so a lock count sees only this test's, not a parallel file's.
+    // Scope waitUntilBlockedBy to this test's connections.
     database: schema,
     connection: { application_name: schema },
     onnotice: () => {},
@@ -83,7 +84,7 @@ function client(signIn: SignIn) {
   })
   app.post("/totp/finish", signIn.auth.isAuthenticated1FA, async (c) => {
     const { otp } = await c.req.json()
-    return c.json({ ok: await signIn.connectTotpFinish(c.get("auth")!, otp) })
+    return c.json({ ok: await signIn.connectTotpFinish(c.get("auth")!, otp) !== false })
   })
 
   const cookies = new Map<string, string>()
@@ -486,39 +487,41 @@ Deno.test("a password reset and an address move of one account", async (t) => {
       return { account, code, link }
     }
 
-    /** How many statements of this test wait for a lock. */
-    const waiting = async () =>
-      (await sql<{ n: number }[]>`
-        SELECT count(*)::int AS n FROM pg_stat_activity
-        WHERE wait_event_type = 'Lock' AND datname = current_database()
-          AND application_name = current_setting('application_name')
-      `)[0].n
-    const untilWaiting = async (n: number) => {
-      for (let poll = 0; poll < 100 && (await waiting()) < n; poll++) {
-        await new Promise((resolve) => setTimeout(resolve, 50))
-      }
-      expect(await waiting()).toBe(n)
-    }
-
-    /**
-     * Holds the password key of `email` while `first` and then `second` start, so both wait on it
-     * in that order, then lets them go. Returns what each answered.
-     */
+    /** Holds the password key until both operations queue in the requested order. */
     async function inFlight<A, B>(
       email: string,
+      firstName: "reset" | "move",
       first: () => Promise<A>,
       second: () => Promise<B>,
     ): Promise<[A, B]> {
-      let started: [Promise<A>, Promise<B>] | null = null
-      await sql.begin(async (hold) => {
-        await hold`SELECT 1 FROM auth_keys WHERE subject = ${email} FOR UPDATE`
-        const a = first()
-        await untilWaiting(1)
-        const b = second()
-        await untilWaiting(2)
-        started = [a, b]
-      })
-      const [a, b] = started!
+      const drains: Promise<unknown>[] = []
+      async function queued(request: Promise<unknown>, pid: number, expected: string) {
+        // Handle rejection even while the observer is still connecting.
+        drains.push(Promise.allSettled([request]))
+        try {
+          return await waitUntilBlockedBy(sql, pid, request)
+        } catch (cause) {
+          throw new Error(`Expected ${expected} (backend ${pid})`, { cause })
+        }
+      }
+
+      let a!: Promise<A>
+      let b!: Promise<B>
+      try {
+        await sql.begin(async (hold) => {
+          const [{ pid }] = await hold<{ pid: number }[]>`
+            SELECT pg_backend_pid() AS pid FROM auth_keys WHERE subject = ${email} FOR UPDATE
+          `
+          a = first()
+          const firstPid = await queued(a, pid, `${firstName} to wait for the password key`)
+          b = second()
+          const secondName = firstName === "reset" ? "move" : "reset"
+          await queued(b, firstPid, `${secondName} to wait for ${firstName} on the auth user`)
+        })
+      } finally {
+        // Release the key before draining either operation, including on a failed wait.
+        await Promise.all(drains)
+      }
       return [await a, await b]
     }
 
@@ -537,6 +540,7 @@ Deno.test("a password reset and an address move of one account", async (t) => {
 
       const [reset, moved] = await inFlight(
         "bea@example.com",
+        "reset",
         () => signIn.resetPassword("bea@example.com", link, NEW_PASSWORD),
         () => account("POST", "/email/verify", { code }),
       )
@@ -554,6 +558,7 @@ Deno.test("a password reset and an address move of one account", async (t) => {
 
         const [moved, reset] = await inFlight(
           "cat@example.com",
+          "move",
           () => account("POST", "/email/verify", { code }),
           () => signIn.resetPassword("cat@example.com", link, NEW_PASSWORD),
         )

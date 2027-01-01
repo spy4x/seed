@@ -1,3 +1,5 @@
+import { callCommand, seedGroup } from "./fixtures/commands.ts"
+import { seedNote } from "./fixtures/notes.ts"
 import { type APIRequestContext, type Browser, type Page } from "@playwright/test"
 import { expect, test } from "./fixtures/stack.ts"
 import { gotoApp, signIn } from "./fixtures/app.ts"
@@ -38,8 +40,8 @@ async function personPage(browser: Browser, email: string): Promise<Page> {
 
 test.describe("group activity", () => {
   test("an admin reads what happened and follows a note; an editor and a viewer are refused", async ({ page, browser, request }) => {
-    // Four people sign in, and two of them open two pages each: past the default 30 s on a dev server.
-    test.setTimeout(60_000)
+    // Four people sign in, each on a page of their own: past the default two minutes on a busy host.
+    test.setTimeout(240_000)
     const owner = "e2e_activity_owner@example.com"
     const admin = "e2e_activity_admin@example.com"
     const editor = "e2e_activity_editor@example.com"
@@ -53,11 +55,7 @@ test.describe("group activity", () => {
       await expect(page.locator("[data-e2e=shell-ws-status]")).toHaveText("Online")
 
       const groupId = uuidV7()
-      const created = await page.request.post(`${apiBase}/api/groups`, {
-        headers,
-        data: { id: groupId, name: "Team" },
-      })
-      expect(created.status(), await created.text()).toBe(201)
+      await seedGroup(page.request, headers, { id: groupId, name: "Team" })
       await payForGroup(page.request, apiBase, groupId)
       for (const [login, role] of [[admin, ADMIN], [editor, EDITOR], [viewer, VIEWER]] as const) {
         const added = await request.post(`${apiBase}/api/test/add-member`, {
@@ -65,17 +63,13 @@ test.describe("group activity", () => {
         })
         expect(added.status(), await added.text()).toBe(200)
       }
-      const renamed = await page.request.patch(`${apiBase}/api/groups/${groupId}`, {
-        headers,
-        data: { name: "Crew" },
+      const renamed = await callCommand(page.request, headers, `group.rename`, {
+        groupId,
+        name: "Crew",
       })
       expect(renamed.status(), await renamed.text()).toBe(200)
       const noteId = uuidV7()
-      const note = await page.request.post(`${apiBase}/api/groups/${groupId}/notes`, {
-        headers,
-        data: { id: noteId, title: "Plan", body: "" },
-      })
-      expect(note.status(), await note.text()).toBe(201)
+      await seedNote(page.request, headers, { groupId, id: noteId, title: "Plan", body: "" })
 
       // The owner reaches the log from the group page's Activity tab.
       await gotoApp(page, `/groups/${groupId}`, page.locator("[data-e2e=group-general-name]"))

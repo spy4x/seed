@@ -47,6 +47,7 @@ describe("admin host gate", () => {
       const path of [
         "/api/auth/password/sign-up",
         "/api/auth/google/start",
+        "/api/auth/totp/recover",
         "/api/auth/account/delete",
         "/api/auth/email/change",
         "/api/groups",

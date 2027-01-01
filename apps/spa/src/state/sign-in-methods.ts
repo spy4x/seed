@@ -16,6 +16,7 @@ import type {
 } from "@domain/identity"
 import type { ErrorAnswer, Message } from "@ui/shell/message.ts"
 import type { PasskeyAddStatus } from "@ui/auth/sign-in-methods.tsx"
+import { track } from "../analytics.ts"
 import { apiFetch } from "./api.ts"
 import { signInWithPasskey } from "./auth.ts"
 
@@ -129,6 +130,7 @@ export const signInMethodsHttp: SignInMethodsHttp = {
       body: JSON.stringify(credential),
     })
     if (!result.ok) return { ok: false, error: result.error.message, refusal: result.error }
+    if (result.data.kept) track(`signed-up`)
     return { ok: true, keyId: result.data.keyId, name: result.data.name }
   },
   async renamePasskey(methodId, name) {

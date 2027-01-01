@@ -79,6 +79,7 @@ const groups: AdminGroupListResponse = {
     memberCount: 3,
     noteCount: 12,
     planId: `free`,
+    planOwned: false,
     createdAt: `2026-10-01T10:00:00.000Z`,
     lastActivityAt: `2026-10-14T10:00:00.000Z`,
     deletedAt: null,

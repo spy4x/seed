@@ -11,8 +11,8 @@ import { render, type VNode } from "preact"
 import { act } from "preact/test-utils"
 import { FormatContext } from "@spy4x/preact-ui/format"
 import { createFormatters } from "@spy4x/time/format"
-import { seedAutomaticLocale } from "@platform/i18n.ts"
-import { ReferralStatus } from "@domain/billing"
+import { seedAutomaticLocale } from "@platform/automatic-locale.ts"
+import { cancellationEndsAt, ReferralStatus } from "@domain/billing"
 import {
   ADMIN_GROUP_NO_FILTER,
   ADMIN_GROUP_SEARCH_MAX_LENGTH,
@@ -34,6 +34,7 @@ import {
 } from "./groups-detail.tsx"
 import { AdminUserScreen, type AdminUserScreenProps } from "./user-screen.tsx"
 import { ADMIN_SEARCH_DELAY } from "./frame.tsx"
+import { subscriptionDates } from "./subscription-dates.testing.ts"
 
 import { I18nContext } from "@spy4x/preact-ui/i18n"
 import { ADMIN_ENGLISH, ADMIN_PSEUDO, englishLeft, ZONE_LABEL } from "../shell/i18n-testing.ts"
@@ -41,6 +42,7 @@ import { ADMIN_ENGLISH, ADMIN_PSEUDO, englishLeft, ZONE_LABEL } from "../shell/i
 const window = new Window({ url: `http://admin.localhost/` })
 const own = {
   document: globalThis.document,
+  location: globalThis.location,
   FormData: globalThis.FormData,
   getComputedStyle: globalThis.getComputedStyle,
 }
@@ -48,6 +50,7 @@ const own = {
 beforeAll(() => {
   Object.assign(globalThis, {
     document: window.document,
+    location: window.location,
     FormData: window.FormData,
     getComputedStyle: window.getComputedStyle.bind(window),
   })
@@ -173,6 +176,7 @@ const family: AdminGroupRow = {
   memberCount: 3,
   noteCount: 12,
   planId: `free`,
+  planOwned: false,
   createdAt: `2026-10-01T10:00:00.000Z`,
   lastActivityAt: `2026-10-14T10:00:00.000Z`,
   deletedAt: null,
@@ -349,6 +353,20 @@ describe(`the admin group list`, () => {
     expect(rows[1].querySelector(`[data-e2e=admin-group-deleted]`) !== null).toBe(true)
   })
 
+  it(`shows an initial tile for a group with neither colour nor emoji`, async () => {
+    const styled = { ...family, id: INVITATION_ID, emoji: `🏠` }
+    await mount(
+      <AdminGroupsListScreen
+        {...listProps([], { list: { groups: [family, styled], total: 2, page: 1, pageSize: 25 } })}
+      />,
+    )
+    const rows = document.querySelectorAll(`[data-e2e=admin-groups-list] tbody tr`)
+    expect(rows[0].querySelector(`[data-e2e=group-initial]`)?.textContent).toBe(`F`)
+    expect(rows[0].querySelector(`[data-e2e=group-mark]`) === null).toBe(true)
+    expect(rows[1].querySelector(`[data-e2e=group-initial]`) === null).toBe(true)
+    expect(rows[1].querySelector(`[data-e2e=group-mark]`) !== null).toBe(true)
+  })
+
   it(`keeps a long owner name on one line, with the full name in its tooltip`, async () => {
     const long = `${`a`.repeat(60)}@example.com`
     const nameless = { ...family, owner: { id: 7, name: ``, email: long } }
@@ -508,6 +526,7 @@ const detail: AdminGroupDetail = {
     fileBytes: 2_500_000,
   },
   billing: null,
+  purchases: [],
   referrals: { referredBy: null, referrals: [] },
   members: [owner, colleague, editor],
   invitations: [
@@ -592,6 +611,7 @@ function groupProps(calls: unknown[][], props: Partial<AdminGroupScreenProps> = 
     error: null,
     files,
     filesError: null,
+    filesRefused: false,
     fileFilter: { query: ``, page: 1 },
     onFileFilter: (filter) => void calls.push([`filter`, filter]),
     onRetryFiles: () => void calls.push([`retry`]),
@@ -704,9 +724,30 @@ describe(`one group in the admin app`, () => {
     }
   })
 
+  it(`shows a group's purchases here only while it has no billing page to show them`, async () => {
+    const purchases = [{
+      id: INVITATION_ID,
+      productId: `credits`,
+      quantity: 1,
+      amount: 500,
+      currency: `eur`,
+      purchasedAt: `2026-12-24T10:00:00.000Z`,
+      refundedAt: null,
+    }]
+    await mount(<AdminGroupScreen {...groupProps([], { detail: { ...detail, purchases } })} />)
+    expect(find(`[data-e2e=purchase]`).textContent).toContain(`€5.00`)
+    await act(() => render(null, root!))
+
+    await mount(
+      <AdminGroupScreen {...groupProps([], { detail: { ...detail, purchases: null } })} />,
+    )
+    expect(has(`[data-e2e=admin-purchases]`)).toBe(false)
+  })
+
   it(`links only a group with a subscription to its customer in Billing`, async () => {
     await mount(<AdminGroupScreen {...groupProps([])} />)
     expect(has(`[data-e2e=admin-group-billing]`)).toBe(false)
+    expect(find(`[data-e2e=admin-group-counts]`).textContent).toContain(`RenewsNo subscription`)
     await act(() => render(null, root!))
     const paying = {
       ...detail,
@@ -725,24 +766,21 @@ describe(`one group in the admin app`, () => {
       .toBe(`/billing/${family.id}`)
   })
 
-  it(`labels the period end by whether the subscription ends or renews`, async () => {
-    const end = `2026-11-04T00:00:00.000Z`
-    const later = `2026-12-24T00:00:00.000Z`
-    const row = async (cancelAtPeriodEnd: boolean | null, cancelAt: string | null = null) => {
-      const billing = cancelAtPeriodEnd === null
-        ? null
-        : { planId: `pro`, status: 2, currentPeriodEnd: end, cancelAtPeriodEnd, cancelAt }
-      await mount(<AdminGroupScreen {...groupProps([], { detail: { ...detail, billing } })} />)
+  for (const { name, billing, groupLabel, planOwned = false } of subscriptionDates) {
+    it(`shows the group period for ${name}`, async () => {
+      const group = { ...family, planOwned }
+      const data = { ...detail, group, billing: { planId: `pro`, ...billing } }
+      await mount(<AdminGroupScreen {...groupProps([], { detail: data })} />)
       const term = [...find(`[data-e2e=admin-group-counts]`).querySelectorAll(`dt`)]
-        .find((each) => /^(Renews|Ends)$/.test(each.textContent ?? ``))
-      return [term?.textContent, term?.nextElementSibling?.textContent]
-    }
-
-    expect(await row(true)).toEqual([`Ends`, FORMAT.date(end)])
-    expect(await row(false, later)).toEqual([`Ends`, FORMAT.date(later)])
-    expect(await row(false)).toEqual([`Renews`, FORMAT.date(end)])
-    expect(await row(null)).toEqual([`Renews`, `No subscription`])
-  })
+        .find((each) => /^(Renews|Ends|Subscription ends)$/.test(each.textContent ?? ``))
+      expect(term?.textContent ?? null).toBe(groupLabel)
+      if (groupLabel) {
+        const end = cancellationEndsAt(billing) ?? billing.currentPeriodEnd
+        const value = end ? FORMAT.date(end) : `No subscription`
+        expect(term?.nextElementSibling?.textContent).toBe(value)
+      }
+    })
+  }
 
   it(`draws the counts as plain facts, with no bordered box but badges inside the header card`, async () => {
     await mount(<AdminGroupScreen {...groupProps([])} />)
@@ -940,6 +978,26 @@ describe(`one group in the admin app`, () => {
     expect(find(`[data-e2e=admin-group-files-usage]`).textContent).toBe(`0 files · 0 B`)
   })
 
+  it(`opens the uploader's account from the file menu`, async () => {
+    const visits: string[] = []
+    const props = groupProps([], { tab: `files`, navigate: (href) => visits.push(href) })
+    await mount(<AdminGroupScreen {...props} />)
+    await click(`button[aria-label='Actions for receipt.pdf']`)
+    const link = `[data-e2e=admin-group-files] a[role=menuitem]`
+    expect(find(link).textContent).toContain(`Open uploader`)
+    expect(find(link).getAttribute(`href`)).toBe(`/users/43`)
+    await click(link)
+    expect(visits).toEqual([`/users/43`])
+  })
+
+  it(`omits the uploader link when the account was deleted`, async () => {
+    await mount(<AdminGroupScreen {...groupProps([], { tab: `files` })} />)
+    await click(`button[aria-label='Actions for IMG_0001.png']`)
+    const menu = find(`[data-e2e=admin-group-files] li:nth-child(2) [role=menu]`)
+    expect(menu.textContent).toContain(`Download`)
+    expect(menu.querySelector(`a`) === null).toBe(true)
+  })
+
   it(`downloads a file from its row and from its menu`, async () => {
     const calls: unknown[][] = []
     await mount(<AdminGroupScreen {...groupProps(calls, { tab: `files` })} />)
@@ -1046,6 +1104,32 @@ describe(`one group in the admin app`, () => {
     expect(has(`[role=search]`)).toBe(true)
     await press(`[data-e2e=admin-group-files-error]`, `Try again`)
     expect(calls).toEqual([[`retry`]])
+  })
+
+  it(`says files are hidden in the public demo, with nothing to retry or search`, async () => {
+    for (const count of [detail.counts.files, 0]) {
+      await mount(
+        <AdminGroupScreen
+          {...groupProps([], {
+            tab: `files`,
+            detail: { ...detail, counts: { ...detail.counts, files: count } },
+            files: null,
+            filesError: null,
+            filesRefused: true,
+          })}
+        />,
+      )
+      const refused = find(`[data-e2e=admin-group-files-refused]`)
+      expect(refused.querySelector(`[role=status]`)?.textContent)
+        .toBe(`Files are hidden in the public demo.`)
+      expect(has(`[role=status] [role=status]`)).toBe(false)
+      expect(has(`[data-e2e=admin-group-files-error]`)).toBe(false)
+      expect(has(`[role=search]`)).toBe(false)
+      expect(has(`[aria-label='Loading the files']`)).toBe(false)
+      expect(has(`[data-e2e=admin-group-files-count]`)).toBe(false)
+      expect(has(`[data-e2e=admin-group-files-usage]`)).toBe(false)
+      expect(document.body.textContent).not.toContain(`No files yet.`)
+    }
   })
 
   it(`shows why a download failed above the list`, async () => {

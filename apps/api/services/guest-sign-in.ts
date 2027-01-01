@@ -29,7 +29,7 @@ import {
 } from "@domain/identity"
 import type { RateLimitDecision } from "@spy4x/platform/rate-limit"
 import { firstGroupName } from "@server/groups/group-store.ts"
-import type { AppDbBase } from "./db-base.ts"
+import type { AppDbBase } from "@server/db/db-base.ts"
 import { checkCounted } from "./totp-failures.ts"
 import { signUpLanguage } from "./sign-up-language.ts"
 import type { AppAuthState, SignedIn } from "./sign-in.ts"
@@ -52,7 +52,8 @@ export enum GuestStartOutcome {
 /** The answer of {@link GuestOperations.start}. */
 export type GuestStart =
   | { outcome: GuestStartOutcome.Started; signedIn: SignedIn }
-  | { outcome: GuestStartOutcome.AlreadyGuest | GuestStartOutcome.SignedIn | GuestStartOutcome.Off }
+  | { outcome: GuestStartOutcome.AlreadyGuest; userId: number }
+  | { outcome: GuestStartOutcome.SignedIn | GuestStartOutcome.Off }
 
 /** What {@link GuestOperations.switchTo} did. */
 export enum GuestSwitchOutcome {
@@ -233,11 +234,9 @@ export function createGuestOperations(own: GuestInternals): GuestOperations {
 
     async start(c, current, firstGroupId = uuidV7()) {
       if (current) {
-        return {
-          outcome: current.user.guestSince
-            ? GuestStartOutcome.AlreadyGuest
-            : GuestStartOutcome.SignedIn,
-        }
+        return current.user.guestSince
+          ? { outcome: GuestStartOutcome.AlreadyGuest, userId: current.user.id }
+          : { outcome: GuestStartOutcome.SignedIn }
       }
       if (!own.enabled) return { outcome: GuestStartOutcome.Off }
       const created = await db.begin(async (tx) => {
@@ -253,7 +252,7 @@ export function createGuestOperations(own: GuestInternals): GuestOperations {
         const language = signUpLanguage(null, c.req.header("accept-language"))
         await tx.group.createFirst({ id: firstGroupId, name: firstGroupName(language) }, user.id)
         // The same starter data as a sign-up: the worker writes the welcome note.
-        await tx.starterData.queue(user.id)
+        await tx.starterData.queue(user.id, language)
         await tx.guests.event(GuestEventKind.Created)
         await tx.authAudit.insert(own.auditRow(c, user.id, AuthAuditEventType.GUEST_STARTED))
         const started = await own.sessionsOver(tx.sessionStore, GUEST_SESSION_MINUTES).create({

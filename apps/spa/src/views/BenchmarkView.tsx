@@ -22,6 +22,8 @@ import {
   type Measures,
   pendingSteps,
   runBenchmark,
+  SCROLL_MS,
+  scrollPosition,
   StepFailure,
   stoppedRun as readStoppedRun,
 } from "../state/benchmark.ts"
@@ -45,9 +47,6 @@ const GENERATOR = `deno task load:group M --member`
 
 /** A frame interval this much over 60 Hz counts the frames it skipped as dropped. */
 const FRAME_MS = 1_000 / 60
-
-/** How long the scroll measure scrolls. */
-const SCROLL_MS = 2_000
 
 /** What the browser says about this device. */
 function readDevice(): BenchmarkDevice {
@@ -95,6 +94,38 @@ async function noteCounts(
 /** Fails a frame measure the tab could not paint, because it left the screen. */
 function assertShown(): void {
   if (document.hidden) throw new StepFailure(`hidden`, `The tab was hidden during the measure`)
+}
+
+/** Reset the virtual list and let it paint before timing either scroll. */
+async function measureScroll(id: `steadyScroll` | `scroll`, signal: AbortSignal) {
+  const area = document.querySelector<HTMLElement>(`[data-e2e="benchmark-test-area"]`)
+  if (!area) throw new Error(`The test area is not on the page`)
+  let frames = 0
+  let dropped = 0
+  // The notes list draws the rows in view, which it learns from the window's scroll. This
+  // area scrolls on its own, so its scrolls are passed on while the measure runs.
+  const passOn = () => dispatchEvent(new Event(`scroll`))
+  area.addEventListener(`scroll`, passOn)
+  try {
+    area.scrollTop = 0
+    await nextPaint()
+    assertShown()
+    const available = area.scrollHeight - area.clientHeight
+    const start = performance.now()
+    let last = start
+    while (last - start < SCROLL_MS && !signal.aborted) {
+      await new Promise((resolve) => requestAnimationFrame(resolve))
+      const at = performance.now()
+      dropped += Math.max(0, Math.round((at - last) / FRAME_MS) - 1)
+      frames++
+      last = at
+      area.scrollTop = scrollPosition(id, available, at - start)
+      assertShown()
+    }
+  } finally {
+    area.removeEventListener(`scroll`, passOn)
+  }
+  return { value: frames + dropped === 0 ? 0 : (dropped / (frames + dropped)) * 100 }
 }
 
 /** The page: picks a group, runs the measures and keeps the outcome. */
@@ -165,11 +196,12 @@ export function BenchmarkView() {
         await local.pullFresh({
           userId,
           groupId,
-          async readPage(group, after) {
+          async readPage(group, after, { full: _full, ...continuation }) {
             signal.throwIfAborted()
             const page = await callQuery<{ upserts?: { notes?: unknown[] } }>(`group.changes`, {
               groupId: group,
               after,
+              ...continuation,
             })
             rows += page.upserts?.notes?.length ?? 0
             lastPage = performance.now()
@@ -200,33 +232,8 @@ export function BenchmarkView() {
         assertShown()
         return { value: performance.now() - start }
       },
-      async scroll({ signal }) {
-        const area = document.querySelector<HTMLElement>(`[data-e2e="benchmark-test-area"]`)
-        if (!area) throw new Error(`The test area is not on the page`)
-        const distance = Math.max(0, area.scrollHeight - area.clientHeight)
-        let frames = 0
-        let dropped = 0
-        const start = performance.now()
-        let last = start
-        // The notes list draws the rows in view, which it learns from the window's scroll. This
-        // area scrolls on its own, so its scrolls are passed on while the measure runs.
-        const passOn = () => dispatchEvent(new Event(`scroll`))
-        area.addEventListener(`scroll`, passOn)
-        try {
-          while (performance.now() - start < SCROLL_MS && !signal.aborted) {
-            await new Promise((resolve) => requestAnimationFrame(resolve))
-            const at = performance.now()
-            dropped += Math.max(0, Math.round((at - last) / FRAME_MS) - 1)
-            frames++
-            last = at
-            area.scrollTop = distance * Math.min(1, (at - start) / SCROLL_MS)
-            assertShown()
-          }
-        } finally {
-          area.removeEventListener(`scroll`, passOn)
-        }
-        return { value: frames + dropped === 0 ? 0 : (dropped / (frames + dropped)) * 100 }
-      },
+      steadyScroll: ({ signal }) => measureScroll(`steadyScroll`, signal),
+      scroll: ({ signal }) => measureScroll(`scroll`, signal),
       async search() {
         // A word of a note in the middle of the list, so the search finds some notes, not all.
         const sample = notes[Math.floor(notes.length / 2)]?.title ?? ``

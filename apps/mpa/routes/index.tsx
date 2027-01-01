@@ -10,7 +10,6 @@ import {
   IconUsers,
   IconZap,
 } from "@spy4x/preact-icons"
-import { Avatar } from "@spy4x/preact-ui/avatar"
 import { Button } from "@spy4x/preact-ui/button"
 import { FaqList } from "@spy4x/preact-ui/faq-list"
 import { FeatureCard } from "@spy4x/preact-ui/feature-card"
@@ -20,10 +19,12 @@ import { Band } from "../components/band.tsx"
 import { BuiltOnSeed } from "../components/built-on-seed.tsx"
 import { CtaBand } from "../components/cta-band.tsx"
 import { TwoPaths } from "../components/two-paths.tsx"
+import { WhoBuilds } from "../components/who-builds.tsx"
 import { SectionIntro } from "../components/section-intro.tsx"
+import { readTestimonials, type Testimonial, Testimonials } from "../components/testimonials.tsx"
 import { HeroDemo } from "../islands/videos.tsx"
 import { shotSrcset } from "../components/shot.tsx"
-import { asset, Head } from "@spy4x/preact-server"
+import { asset, Head, page } from "@spy4x/preact-server"
 import { organizationId, organizationJsonLd } from "../contact-links.ts"
 import { HIRE_PRICES, hirePrice } from "../hire.ts"
 import {
@@ -36,9 +37,8 @@ import {
   type SitePageHead,
   softwareId,
   softwareJsonLd,
+  type SpaLinks,
   spaLinks,
-  TRY_ENTRY,
-  TRY_REL,
 } from "../site.tsx"
 import { SITE_LANGUAGES } from "../languages.ts"
 import { plainText, useSite } from "../use-site.tsx"
@@ -55,7 +55,7 @@ export function homeHead(t: Translator<string>): { title: string; description: s
 }
 
 /** The day the home page's content last changed: the sitemap's `lastmod`. Change it with it. */
-export const HOME_UPDATED = `2026-12-03`
+export const HOME_UPDATED = `2026-12-30`
 
 /** The home page's head in English, for the page list and `llms.txt`. */
 export const HOME_HEAD = homeHead(siteEnglishText())
@@ -101,8 +101,8 @@ function faqValues(t: Translator<string>) {
 }
 
 /** The questions in the language of `t`, each answer as plain text for the structured data. */
-function faqItems(t: Translator<string>) {
-  return FAQ.map(({ id, question, answer }) => ({
+function faqItems(t: Translator<string>, faq: readonly (typeof FAQ)[number][]) {
+  return faq.map(({ id, question, answer }) => ({
     id,
     question: t.t(question),
     answerText: plainText(t, answer, faqValues(t)),
@@ -117,6 +117,7 @@ function homeJsonLd(
   t: Translator<string>,
   origin: string,
   contactLinks: readonly PublicContactLink[],
+  faq: readonly (typeof FAQ)[number][],
 ): unknown[] {
   const organization = organizationJsonLd(origin, contactLinks)
   const video = homeVideoText(t)
@@ -146,7 +147,7 @@ function homeJsonLd(
       about: { "@id": softwareId(origin) },
     },
     PERSON_JSON_LD,
-    faqPageJsonLd(faqItems(t)),
+    faqPageJsonLd(faqItems(t, faq)),
     ...(organization ? [organization] : []),
   ]
 }
@@ -188,7 +189,7 @@ function HeroPosterPreload(): JSX.Element {
 /** A text link in the primary colour, underlined. */
 const TEXT_LINK = `text-primary underline`
 
-function Hero({ demoHref }: { demoHref: string }): JSX.Element {
+function Hero({ spa }: { spa: SpaLinks }): JSX.Element {
   const { t, rich, href } = useSite()
   return (
     <section id="hero" aria-labelledby="hero-title" class="relative overflow-hidden">
@@ -204,16 +205,17 @@ function Hero({ demoHref }: { demoHref: string }): JSX.Element {
               {t.t(`HomeHero.title`)}
             </h1>
             <p class="text-lg text-muted text-pretty">{t.t(`HomeHero.lead`)}</p>
+            {!spa.try && !spa.signUp && (
+              <p class="text-sm text-muted text-pretty">{t.t(`CtaBand.invitation`)}</p>
+            )}
             <div class="flex w-full flex-col gap-4 sm:w-auto sm:flex-row">
               <Button
-                href={demoHref}
-                rel={TRY_REL}
+                {...spa.primary}
                 size="lg"
-                data-e2e="home-try-demo"
-                data-umami-event="try-demo"
+                data-e2e={spa.try ? "home-try-demo" : undefined}
                 data-umami-event-from="hero"
               >
-                {t.t(TRY_ENTRY.label)}
+                {t.t(spa.label)}
               </Button>
               <Button
                 href={REPOSITORY_URL}
@@ -372,53 +374,9 @@ function Features(): JSX.Element {
   )
 }
 
-// Seed's own site: see docs/start-a-product.md
-/** Who builds Seed: the owner's photo, a few sentences and four links. */
-function WhoBuilds(): JSX.Element {
-  const { t, href } = useSite()
-  return (
-    <Band id="who" labelledBy="who-title" width="3xl">
-      <div class="flex flex-col gap-6">
-        <div class="flex items-center gap-4">
-          {/* 48 px drawn, so the 64 px file covers it on most screens. */}
-          <Avatar src="/anton/photo-64.webp" name={SITE_AUTHOR.name} alt="" size="lg" />
-          <SectionIntro
-            id="who-title"
-            eyebrow={t.t(`HomeWho.eyebrow`)}
-            title={t.t(`HomeWho.title`)}
-          />
-        </div>
-        <p class="text-lg text-muted text-pretty">{t.t(`HomeWho.text`)}</p>
-        <ul class="flex flex-wrap gap-x-6 gap-y-2 font-medium">
-          <li>
-            <a
-              href={href(`/for-founders`)}
-              class={TEXT_LINK}
-              data-e2e="home-who-founders"
-              data-umami-event="founders-page"
-              data-umami-event-from="who"
-            >
-              {t.t(`HomeWho.build`)}
-            </a>
-          </li>
-          <li>
-            <a href={`${AUTHOR_URL}/about`} class={TEXT_LINK}>{t.t(`HomeWho.about`)}</a>
-          </li>
-          <li>
-            <a href="https://www.upwork.com/freelancers/ashubin" class={TEXT_LINK}>
-              {t.t(`HomeWho.upwork`)}
-            </a>
-          </li>
-          <li>
-            <a href={`${REPOSITORY_URL}/issues`} class={TEXT_LINK}>{t.t(`HomeWho.issues`)}</a>
-          </li>
-        </ul>
-      </div>
-    </Band>
-  )
-}
-
-function Questions(): JSX.Element {
+function Questions(
+  { faq, tone }: { faq: readonly (typeof FAQ)[number][]; tone: "plain" | "alt" },
+): JSX.Element {
   const { t, href, rich } = useSite()
   const link = (to: string, from?: string) => (text: string) => (
     <a
@@ -430,7 +388,7 @@ function Questions(): JSX.Element {
     </a>
   )
   return (
-    <Band id="faq" labelledBy="faq-title" width="3xl" tone="alt">
+    <Band id="faq" labelledBy="faq-title" width="3xl" tone={tone}>
       <div class="flex flex-col gap-8">
         <SectionIntro
           id="faq-title"
@@ -438,7 +396,7 @@ function Questions(): JSX.Element {
           title={t.t(`HomeFaq.title`)}
         />
         <FaqList
-          items={FAQ.map(({ id, question, answer }) => ({
+          items={faq.map(({ id, question, answer }) => ({
             id,
             question: t.t(question),
             answer: (
@@ -459,31 +417,62 @@ function Questions(): JSX.Element {
   )
 }
 
+interface Data {
+  testimonials: Testimonial[]
+}
+
+export const handler = define.handlers<Data>({
+  async GET(ctx) {
+    return page<Data>({ testimonials: await readTestimonials(ctx.state.api) })
+  },
+})
+
 /**
  * The home page: what Seed is and the way into the demo first, then the products that run on it,
- * the two ways to start, the features, who builds it and the questions. One filled button
- * throughout: try the demo. `/` in the default language and `/<language>` in every other
+ * the two ways to start, the features, who builds it, the approved quotes while there are any,
+ * and the questions. One filled button throughout: try the demo. `/` in the default language and `/<language>` in every other
  * (`routes/[lang]/index.tsx`). How fast it is, how it runs and the full status list are on
  * `/features` (`#fast`, `#deploy`, `#status`); the newsletter form is the footer's.
  */
-export default define.page(function Home({ state }) {
-  const { t } = useSite()
+export default define.page<Data | undefined>(function Home({ state, data }) {
+  const { t, href } = useSite()
+  const testimonials = data?.testimonials ?? []
   const spa = spaLinks(state)
+  const faq = spa.try ? FAQ : FAQ.filter(({ id }) => id !== `faq-try`)
   const head: SitePageHead = {
     ...homeHead(t),
     og: `home`,
-    jsonLd: homeJsonLd(t, state.webAppOrigin, state.contactLinks ?? []),
+    jsonLd: homeJsonLd(t, state.webAppOrigin, state.contactLinks ?? [], faq),
   }
   return (
     <SiteFrame state={state} path="/" head={head}>
-      <Hero demoHref={spa.try} />
+      <Hero spa={spa} />
       {/* Seed's own site: see docs/start-a-product.md */}
       <BuiltOnSeed id="status" />
       <TwoPaths />
       <Features />
-      <WhoBuilds />
-      <Questions />
-      <CtaBand demoHref={spa.try} />
+      {/* Seed's own site: see docs/start-a-product.md */}
+      <WhoBuilds
+        photo={{ src: `/anton/photo-64.webp`, name: SITE_AUTHOR.name }}
+        eyebrow={t.t(`HomeWho.eyebrow`)}
+        title={t.t(`HomeWho.title`)}
+        text={t.t(`HomeWho.text`)}
+        links={[
+          {
+            label: t.t(`HomeWho.build`),
+            href: href(`/for-founders`),
+            "data-e2e": `home-who-founders`,
+            "data-umami-event": `founders-page`,
+            "data-umami-event-from": `who`,
+          },
+          { label: t.t(`HomeWho.about`), href: `${AUTHOR_URL}/about` },
+          { label: t.t(`HomeWho.upwork`), href: `https://www.upwork.com/freelancers/ashubin` },
+          { label: t.t(`HomeWho.issues`), href: `${REPOSITORY_URL}/issues` },
+        ]}
+      />
+      {testimonials.length > 0 && <Testimonials testimonials={testimonials} />}
+      <Questions faq={faq} tone={testimonials.length > 0 ? `plain` : `alt`} />
+      <CtaBand {...spa.cta} lead={spa.try ? t.t(`CtaBand.seedLead`) : undefined} />
     </SiteFrame>
   )
 })

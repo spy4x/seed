@@ -177,6 +177,11 @@ const FULL: PlanRefusal = {
 }
 
 describe("the New note dialog", () => {
+  it("sets automatic direction on the new note title", async () => {
+    await draw()
+    expect(find("[data-e2e=new-note-title]").getAttribute("dir")).toBe("auto")
+  })
+
   it("opens with the title focused and names the one group in a hint", async () => {
     await draw()
     expect(focused()).toBe("new-note-title")
@@ -322,11 +327,14 @@ describe("the New note dialog", () => {
     expect(calls.adds).toEqual([false])
   })
 
-  it("replaces the full group's notice with the refusal of an add", async () => {
+  it("replaces the full group's notice with the refusal of an add and focuses it", async () => {
     const calls = await draw({ full: FULL })
+    await draw({ full: FULL, pending: true }, calls)
     await draw({ full: FULL, errors: { plan: FULL } }, calls)
     expect(document.querySelectorAll("[data-e2e=plan-refusal]")).toHaveLength(1)
     expect(before(find("[data-e2e=new-note-title]"), notice()!)).toBe(true)
+    expect(focused()).toBe("plan-refusal")
+    expect(notice()!.querySelector('[role="status"]')).not.toBeNull()
   })
 
   it("shows no early notice while an add is sent, so a retry moves no field", async () => {

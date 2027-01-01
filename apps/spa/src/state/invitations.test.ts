@@ -255,6 +255,131 @@ describe("invitations store", () => {
     expect(store.revokingIds.value.size).toBe(0)
   })
 
+  it("loads the next page, deduplicates overlapping rows and guards duplicate calls", async () => {
+    let release!: () => void
+    const pending = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const calls: string[] = []
+    const fetch: InvitationFetch = async (url) => {
+      calls.push(url)
+      if (url.includes("cursor=c-1")) {
+        await pending
+        return new Response(
+          JSON.stringify({
+            invitations: [{ ...row, id: "i-2" }, { ...row, id: "i-3" }],
+            nextCursor: null,
+          }),
+          { status: 200 },
+        )
+      }
+      return new Response(
+        JSON.stringify({
+          invitations: [row, { ...row, id: "i-2" }],
+          nextCursor: "c-1",
+        }),
+        { status: 200 },
+      )
+    }
+    const store = createInvitationsStore({ fetch, origin: () => "https://app.example.com" })
+    await store.open("g-1")
+    expect(store.nextCursor.value).toBe("c-1")
+
+    const first = store.loadMore()
+    const duplicate = store.loadMore()
+    expect(store.loadingMore.value).toBe(true)
+    release()
+    await Promise.all([first, duplicate])
+
+    expect(calls).toEqual([
+      "/api/groups/g-1/invitations",
+      "/api/groups/g-1/invitations?cursor=c-1",
+    ])
+    expect(store.invitations.value?.map((one) => one.id)).toEqual(["i-1", "i-2", "i-3"])
+    expect(store.nextCursor.value).toBeNull()
+    expect(store.loadingMore.value).toBe(false)
+  })
+
+  it("drops a late loadMore response after closing the group", async () => {
+    let release!: () => void
+    const pending = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const fetch: InvitationFetch = async (url) => {
+      if (url.includes("cursor=c-1")) {
+        await pending
+        return new Response(
+          JSON.stringify({ invitations: [{ ...row, id: "i-2" }], nextCursor: null }),
+          { status: 200 },
+        )
+      }
+      return new Response(
+        JSON.stringify({ invitations: [row], nextCursor: "c-1" }),
+        { status: 200 },
+      )
+    }
+    const store = createInvitationsStore({ fetch, origin: () => "https://app.example.com" })
+    await store.open("g-1")
+
+    const loading = store.loadMore()
+    store.closeGroup()
+    release()
+    await loading
+
+    expect(store.invitations.value).toBeNull()
+    expect(store.nextCursor.value).toBeNull()
+    expect(store.loadingMore.value).toBe(false)
+  })
+
+  it("replenishes the 101st invitation after revoking the newest 100 without reloading", async () => {
+    const firstPage = Array.from({ length: 100 }, (_, i) => ({ ...row, id: `i-${i + 1}` }))
+    const oldest = { ...row, id: "i-101" }
+    const { store, calls } = harness({
+      "GET /api/groups/g-1/invitations": [200, { invitations: firstPage, nextCursor: "c-1" }],
+      "GET /api/groups/g-1/invitations?cursor=c-1": [200, {
+        invitations: [oldest],
+        nextCursor: null,
+      }],
+      ...Object.fromEntries(
+        [...firstPage, oldest].map((item) => [
+          `DELETE /api/groups/g-1/invitations/${item.id}`,
+          [200, { revoked: true }],
+        ]),
+      ),
+    })
+
+    await store.open("g-1")
+    for (const item of firstPage) {
+      expect(await store.revoke(item.id)).toBe(true)
+    }
+
+    expect(store.invitations.value?.map((one) => one.id)).toEqual(["i-101"])
+    expect(store.nextCursor.value).toBeNull()
+    expect(calls.filter((call) => call.method === "GET").map((call) => call.url)).toEqual([
+      "/api/groups/g-1/invitations",
+      "/api/groups/g-1/invitations?cursor=c-1",
+    ])
+
+    expect(await store.revoke("i-101")).toBe(true)
+    expect(store.invitations.value).toEqual([])
+    expect(store.nextCursor.value).toBeNull()
+  })
+
+  it("keeps nextCursor and records loadMoreError when replenishing fails", async () => {
+    const { store } = harness({
+      "GET /api/groups/g-1/invitations": [200, { invitations: [row], nextCursor: "c-1" }],
+      "GET /api/groups/g-1/invitations?cursor=c-1": [500, { error: { message: "boom" } }],
+      "DELETE /api/groups/g-1/invitations/i-1": [200, { revoked: true }],
+    })
+
+    await store.open("g-1")
+    expect(await store.revoke("i-1")).toBe(true)
+
+    expect(store.invitations.value).toEqual([])
+    expect(store.nextCursor.value).toBe("c-1")
+    expect(english(store.loadMoreError.value)).toBe("Could not load more invitations")
+  })
+
   it("previews a link and says why it no longer works, worded by its reason", async () => {
     const { store, calls } = harness({
       "POST /api/invitations/preview": [410, {
@@ -273,6 +398,20 @@ describe("invitations store", () => {
       "This invitation has expired. Ask for a new one.",
     )
     expect(store.preview.value).toBeNull()
+  })
+
+  it("forgets a failed incoming read and ignores a late reply after reset", async () => {
+    const { store, goOffline } = harness({})
+    goOffline()
+    await store.loadMine()
+    expect(english(store.mineError.value)).toMatch(/reach/)
+    const retry = store.loadMine()
+    expect(store.mineLoading.value).toBe(true)
+    store.reset()
+    expect(store.mineLoading.value).toBe(false)
+    expect(store.mineError.value).toBeNull()
+    await retry
+    expect(store.mineError.value).toBeNull()
   })
 
   it("accepts an invitation sent to the person by its id and drops it from their list", async () => {

@@ -44,6 +44,7 @@ jobs:
       - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
         with:
           deno-version: v2.9.7
+      - run: if [ -f linked.txt ]; then sh infra/scripts/linked.sh fetch; fi
       - id: plan
         run: >-
           deno run --node-modules-dir=none --allow-read=.woodpecker --allow-run=git
@@ -51,9 +52,9 @@ jobs:
 
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     container:
-      image: antonshubin/template-ci:1@sha256:6d174ea92c9434daf036f0d9b25cffa7b60c0b56c8563e9f6e8bae200215000d
+      image: antonshubin/template-ci:3@sha256:c4d20a24d925f57ef3c28a407722321310e63ce98c64a116014375ab66016250
     env:
       # Woodpecker sets these two: `test:runtime` then runs only the test files whose imports reach
       # a change, where it can tell.
@@ -68,7 +69,12 @@ jobs:
           persist-credentials: false
       # The job runs as another user than the checkout's owner, so git would refuse it.
       - run: git config --global --add safe.directory "$PWD"
-      - run: timeout 300 deno install --frozen || { sleep 10; timeout 300 deno install --frozen; } || { sleep 30; timeout 300 deno install --frozen; }
+      - run: &install |
+          if [ -f linked.txt ]; then
+            sh infra/scripts/linked.sh install
+          else
+            timeout 300 deno install --frozen || { sleep 10; timeout 300 deno install --frozen; } || { sleep 30; timeout 300 deno install --frozen; }
+          fi
       - run: timeout 300 deno cache --frozen apps e2e infra/scripts libs tests/*.test.ts tests/integration || { sleep 10; timeout 300 deno cache --frozen apps e2e infra/scripts libs tests/*.test.ts tests/integration; } || { sleep 30; timeout 300 deno cache --frozen apps e2e infra/scripts libs tests/*.test.ts tests/integration; }
       - run: deno task check
 
@@ -78,7 +84,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     container:
-      image: antonshubin/template-ci:1@sha256:6d174ea92c9434daf036f0d9b25cffa7b60c0b56c8563e9f6e8bae200215000d
+      image: antonshubin/template-ci:3@sha256:c4d20a24d925f57ef3c28a407722321310e63ce98c64a116014375ab66016250
     env:
       CI_PIPELINE_EVENT: pull_request
     steps:
@@ -86,7 +92,7 @@ jobs:
         with:
           persist-credentials: false
       - run: deno --version
-      - run: timeout 300 deno install --frozen || { sleep 10; timeout 300 deno install --frozen; } || { sleep 30; timeout 300 deno install --frozen; }
+      - run: *install
       - run: test -f apps/mpa/dist/server.js || deno task mpa:build
       # One step, so the variable reaches the task.
       - run: |
@@ -100,7 +106,7 @@ jobs:
     timeout-minutes: 30
     # The CI image, which holds Deno, Chromium and nginx.
     container:
-      image: antonshubin/template-ci:1@sha256:6d174ea92c9434daf036f0d9b25cffa7b60c0b56c8563e9f6e8bae200215000d
+      image: antonshubin/template-ci:3@sha256:c4d20a24d925f57ef3c28a407722321310e63ce98c64a116014375ab66016250
     env:
       DB_HOST: postgres
       DB_PORT: "5432"
@@ -135,13 +141,14 @@ jobs:
         with:
           persist-credentials: false
       - run: deno --version
-      - run: timeout 300 deno install --frozen || { sleep 10; timeout 300 deno install --frozen; } || { sleep 30; timeout 300 deno install --frozen; }
+      - run: *install
       - run: |
           case "${CI_PIPELINE_EVENT}" in
             pull_request | pull_request_metadata) e2e/mpa/run.sh --workers=2 ;;
             *) e2e/mpa/run.sh ;;
           esac
       - run: SPA_SERVER=nginx e2e/spa/run.sh
+      - run: deno task admin:build
 
   e2e-smoke:
     needs: changes
@@ -149,7 +156,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     container:
-      image: antonshubin/template-ci:1@sha256:6d174ea92c9434daf036f0d9b25cffa7b60c0b56c8563e9f6e8bae200215000d
+      image: antonshubin/template-ci:3@sha256:c4d20a24d925f57ef3c28a407722321310e63ce98c64a116014375ab66016250
     env:
       DB_HOST: postgres
       DB_PORT: "5432"
@@ -186,6 +193,7 @@ jobs:
           persist-credentials: false
       - run: deno --version
       - run: echo "127.0.0.1 app.localhost" >> /etc/hosts
+      - run: if [ -f linked.txt ]; then sh infra/scripts/linked.sh fetch; fi
       - run: deno task e2e:local --smoke --changed --workers=2 --max-failures=3
       - run: deno task e2e:switched --changed
 
@@ -195,7 +203,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     container:
-      image: antonshubin/template-ci:1@sha256:6d174ea92c9434daf036f0d9b25cffa7b60c0b56c8563e9f6e8bae200215000d
+      image: antonshubin/template-ci:3@sha256:c4d20a24d925f57ef3c28a407722321310e63ce98c64a116014375ab66016250
     env:
       DB_HOST: postgres
       DB_PORT: "5432"
@@ -234,9 +242,10 @@ jobs:
           persist-credentials: false
       # The job runs as another user than the checkout's owner, so git would refuse it.
       - run: git config --global --add safe.directory "$PWD"
-      - run: timeout 300 deno install --frozen || { sleep 10; timeout 300 deno install --frozen; } || { sleep 30; timeout 300 deno install --frozen; }
+      - run: *install
       - run: timeout 300 deno cache --frozen tests/integration || { sleep 10; timeout 300 deno cache --frozen tests/integration; } || { sleep 30; timeout 300 deno cache --frozen tests/integration; }
       - run: DENO_JOBS=4 deno task test:integration --parallel
+      - run: bash infra/scripts/blog-site-languages.sh
 
   runtimes:
     needs: changes
@@ -280,15 +289,27 @@ jobs:
       - run: git config --global --add safe.directory "$PWD"
       - run: tests/runtimes/smoke.sh
 
-  # The tests of Seed's own merge scripts, which need jq: GitHub's machine has it and the CI image
-  # does not.
+  # The tests of Seed's own merge scripts, which need jq, and of the deploy's copies, which need
+  # rsync and Deno: GitHub's machine has jq and rsync, and the CI image does not.
   shell-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        id: checkout
+        timeout-minutes: 1
+        continue-on-error: true
         with:
           persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.checkout.outcome == 'failure'
+        timeout-minutes: 1
+        with:
+          persist-credentials: false
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: v2.9.7
+      - run: if [ -f linked.txt ]; then sh infra/scripts/linked.sh fetch; fi
       - run: bash infra/scripts/shell-tests.sh
 
   # The file store against a real Garage, which tests/files/run.sh starts in a container: GitHub's
@@ -305,7 +326,7 @@ jobs:
       - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
         with:
           deno-version: v2.9.7
-      - run: timeout 300 deno install --frozen || { sleep 10; timeout 300 deno install --frozen; } || { sleep 30; timeout 300 deno install --frozen; }
+      - run: *install
       - run: deno task test:files
 
   # The check branch protection requires. It runs whatever happened before it: a skipped job would

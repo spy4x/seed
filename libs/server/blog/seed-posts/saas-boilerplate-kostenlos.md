@@ -4,7 +4,7 @@ language: de
 translationOf: free-saas-boilerplate
 title: Gibt es ein kostenloses Open-Source-SaaS-Boilerplate? Sieben im ehrlichen Vergleich
 seoTitle: "SaaS Boilerplate kostenlos: 7 Open-Source-Starter im Vergleich"
-description: Ja. Seed, Open SaaS, Next.js SaaS Starter, ixartz, Apptension, BoxyHQ und Makerkit Lite sind kostenlos und quelloffen. Was jedes kann, wo die Daten liegen, und wann welches passt.
+description: Ja. Seed, Open SaaS, Next.js SaaS Starter, ixartz, Apptension, BoxyHQ und Makerkit Lite sind kostenlos und quelloffen. Was jedes kann und wann es passt.
 tldr:
   - Ja, es gibt mehrere kostenlose Open-Source-SaaS-Boilerplates mit Login, Zahlungen und Dashboard.
   - Kostenlose Editionen bezahlter Kits lassen oft genau Zahlungen oder Teams weg.
@@ -41,6 +41,8 @@ ein anderes Kit besser passt, sage ich es.
 | [BoxyHQ SaaS Starter Kit][boxy]    | Apache-2.0 | Next.js, Prisma, Postgres    | Teams mit Rollen                                | Stripe-Abos pro Team             | Buttons für Vercel, Heroku, DigitalOcean        |
 | [Makerkit Lite][mk]                | MIT        | Next.js, Supabase            | Nicht in Lite                                   | Nicht in Lite                    | Jeder Host mit Next.js                          |
 
+Lemon Squeezy nimmt keine neuen Anmeldungen mehr an und [schließt am 31. März 2027][lemon].
+
 „Nicht genannt“ heißt: Die Projektseite erwähnt es nicht. Vielleicht steckt es irgendwo im Code,
 beworben wird es jedenfalls nicht.
 
@@ -65,8 +67,8 @@ aber mit dieser Landkarte gehen Sie besser vorbereitet ins Gespräch.
 
 ## Wann ein anderes Kit besser passt
 
-- Open SaaS, wenn Sie an Einzelpersonen verkaufen und neben Stripe auch Polar oder Lemon Squeezy
-  wollen. Dafür nehmen Sie das Framework Wasp in Kauf.
+- Open SaaS, wenn Sie an Einzelpersonen verkaufen und neben Stripe auch Polar wollen.
+  Dafür nehmen Sie das Framework Wasp in Kauf.
 - Next.js SaaS Starter, wenn Sie eine kleine, gut lesbare Basis auf Next.js suchen und den Rest
   selbst bauen.
 - ixartz, wenn Clerk für Sie passt und Sie Teams und Übersetzungen gratis wollen. Zahlungen gibt es
@@ -108,6 +110,7 @@ Wenn die Antworten „Teams“ und „auf meinem Server“ lauten, testen Sie di
 [seed]: https://github.com/spy4x/seed
 [runtime]: /blog/seed-laeuft-auf-deno-node-und-bun
 [opensaas]: https://github.com/wasp-lang/open-saas
+[lemon]: https://www.lemonsqueezy.com/
 [next]: https://github.com/nextjs/saas-starter
 [ix]: https://github.com/ixartz/SaaS-Boilerplate
 [app]: https://github.com/apptension/saas-boilerplate

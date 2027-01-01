@@ -22,7 +22,7 @@ import { Link } from "@spy4x/preact-ui/link"
 import { LanguageButton } from "@spy4x/preact-ui/language-picker"
 import type { AccountMenuLanguage } from "@spy4x/preact-system/account-menu"
 import { PRODUCT_NAME } from "./brand.ts"
-import { GroupPicker, type GroupPickerData, GroupSheet } from "../groups/group-picker.tsx"
+import { GroupPicker, type GroupPickerData, GroupSheet } from "../groups/+lib.ts"
 import {
   GROUP_PATHS,
   type Navigate,
@@ -36,7 +36,7 @@ import { openSearch, searchHotkeys } from "./search-palette.tsx"
 import { entryKeys, ShortcutsList, type ShortcutsProps } from "./shortcuts.tsx"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { useAppText } from "./i18n.ts"
-import { useSelling } from "../billing/selling.ts"
+import { useSelling } from "../billing/+lib.ts"
 
 /**
  * The daily destinations, in the order the rail and the phone tab bar show them. Four at most, so

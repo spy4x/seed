@@ -17,6 +17,7 @@ import {
   newGroup,
   password,
   removeAccount,
+  waitForClient,
 } from "./fixtures/approval.ts"
 
 const appBase = "http://app.localhost"
@@ -47,6 +48,11 @@ const PAGES = [
   { kind: "claude-ai", url: approval(CLAUDE_AI), hook: "approval-approve" },
   { kind: "this-computer", url: approval(CLAUDE_CODE), hook: "approval-approve" },
   { kind: "dead-end", url: approval(), hook: "approval-unknown" },
+  {
+    kind: "untrusted",
+    url: approval("https://other.example.org/client.json"),
+    hook: "approval-untrusted",
+  },
 ]
 
 /** Runs `check` for a person with two groups, one with a long name, in a browser of their own. */
@@ -85,6 +91,8 @@ test("axe-core finds nothing on the page that approves an app, a refused passwor
       return violations.map(({ id, nodes }) => `${at}: ${id} at ${nodes[0].target.join(" ")}`)
     }
     const found: string[] = []
+    await waitForClient(api, approval(CLAUDE_AI))
+    await waitForClient(api, approval(CLAUDE_CODE))
     for (const colorScheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme })
       for (const width of [390, 1440]) {
@@ -134,6 +142,8 @@ test("no language pushes the page past a 360 px screen", async ({ browser }) => 
     await enrolTotp(api, appBase, password)
     const { id } = await (await api.get(`${appBase}/api/auth/me`)).json()
     const outside: string[] = []
+    await waitForClient(api, approval(CLAUDE_AI))
+    await waitForClient(api, approval(CLAUDE_CODE))
     for (const language of LANGUAGES) {
       const call = async (name: string, data?: unknown) => {
         const response = await api.post(`${appBase}/api/call/${name}`, {

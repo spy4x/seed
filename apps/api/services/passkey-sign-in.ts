@@ -20,6 +20,7 @@ import {
   type SessionCookie,
   type SessionDevice,
   type SessionManager,
+  SessionStatus,
   type SessionStore,
 } from "@spy4x/server/sign-in"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
@@ -31,7 +32,7 @@ import {
   type User,
 } from "@domain/identity"
 import { PASSKEY_METHOD, passkeyIdentifier, uniqueName } from "@server/auth/passkeys.ts"
-import type { AppDbBase } from "./db-base.ts"
+import type { AppDbBase } from "@server/db/db-base.ts"
 import type { AppAuthState, SignedIn, SignInOptions } from "./sign-in.ts"
 import type { GuestKeeper, KeptGuest } from "./guest-sign-in.ts"
 import { waitingCookie } from "./sign-in-codes.ts"
@@ -131,7 +132,7 @@ export interface PasskeyOperations {
     c: Context,
     state: AppAuthState,
     response: RegistrationResponse,
-  ): Promise<{ outcome: PasskeyAddOutcome; keyId?: number; name?: string }>
+  ): Promise<{ outcome: PasskeyAddOutcome; keyId?: number; name?: string; kept?: true }>
   /**
    * Renames passkey `keyId` of the person and writes the audit row that names both names. `false`
    * when they have no such passkey.
@@ -145,8 +146,8 @@ export interface PasskeyOperations {
    */
   signInOptions(c: Context, current?: AppAuthState): Promise<PublicKeyCredentialRequestOptionsJSON>
   /**
-   * Checks a passkey sign-in and starts a session for the passkey's owner. With `current`, the
-   * passkey must be that person's, and the new session replaces the current one.
+   * Checks a passkey sign-in and starts a session for the passkey's owner, which replaces the
+   * session this browser held before, if any. With `current`, the passkey must be that person's.
    */
   signIn(
     c: Context,
@@ -253,6 +254,11 @@ export function createPasskeyOperations(
         const added = await db.begin(async (tx) => {
           // Two adds at once would both pick the same default name; the lock orders them.
           await tx.lockUser(user.id)
+          // As when a provider is linked: the session is read again once the lock is held.
+          const current = await tx.sessionStore.findById(session.id)
+          if (current?.status !== SessionStatus.Active) {
+            return { outcome: PasskeyAddOutcome.Expired }
+          }
           const existing = await tx.authStore.findKey(PASSKEY_METHOD, credential.id)
           if (existing) {
             return {
@@ -300,7 +306,12 @@ export function createPasskeyOperations(
             AuthAuditEventType.SIGN_IN_METHOD_LINKED,
             PASSKEY_METHOD,
           )
-          return { outcome: PasskeyAddOutcome.Added, keyId: key.id, name }
+          return {
+            outcome: PasskeyAddOutcome.Added,
+            keyId: key.id,
+            name,
+            kept: kept ? true as const : undefined,
+          }
         })
         // The guest's sessions ended with the keep: this browser goes on with the new one.
         if (kept) await own.cookie.set(c, kept.session, kept.cookieValue)
@@ -388,6 +399,7 @@ export function createPasskeyOperations(
       const secondFactor = await own.admit(c, stored.userId)
       if (secondFactor === null) return { kind: "refused" }
       const waiting = await own.waitingForCode(stored.userId)
+      const previous = current ?? c.get("auth") as AppAuthState | null | undefined
       const created = await db.begin(async (tx) => {
         // An operator's block locks this row too, so a block that committed since `admit` is
         // seen here, and one that comes later waits and then ends the new session.
@@ -410,7 +422,7 @@ export function createPasskeyOperations(
           own.auditRow(c, user.id, AuthAuditEventType.SIGNED_IN, passkeyIdentifier(stored.name)),
         )
         // The cookie now names the new session; the one this browser had would only linger.
-        if (current) await own.endReplaced(tx, current, started.session)
+        if (previous) await own.endReplaced(tx, previous, started.session)
         return { user, ...started }
       })
       if (!created) return { kind: "refused" }

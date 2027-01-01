@@ -73,7 +73,8 @@ export class WebPushService {
   /**
    * Stores the subscription for session `sessionId` of `userId` and sends it a welcome push.
    * Throws `AccessError` when the session has ended by the time the row would be written, as
-   * after a password reset.
+   * after a password reset, and `PushRegistrationLimitError`, sending nothing, past the hourly
+   * limit on new devices.
    */
   public async subscribe(
     subscription: PushSubscribeRequest["subscription"],
@@ -160,6 +161,14 @@ export async function createWebPushService(
     sender,
     log,
   )
+}
+
+/**
+ * Where the API and the worker read their web push keys: `VAPID_KEYS_PATH`, or `./vapid.json` in
+ * the working directory when it is unset or empty, which is where compose bind-mounts the file.
+ */
+export function vapidKeysPath(env: { VAPID_KEYS_PATH?: string }): string {
+  return env.VAPID_KEYS_PATH || `./vapid.json`
 }
 
 /**

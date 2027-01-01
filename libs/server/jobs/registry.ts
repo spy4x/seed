@@ -21,11 +21,12 @@ import { stepsJob } from "@spy4x/server/outbox"
 import { describeCron, parseCron } from "@spy4x/time/cron"
 import type { BillingProvider } from "@spy4x/billing"
 import { ONE_DAY_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constants"
-import { BillingNoticeKind, type Plan } from "@domain/billing"
+import { BillingNoticeKind, type Plan, type Product } from "@domain/billing"
 import {
   BLOG_CROSSPOST_JOB,
   BLOG_INDEXNOW_JOB,
   BLOG_POST_JOBS,
+  BLOG_PUBLISH_DUE_JOB,
   BLOG_PUBLISH_JOB,
   BLOG_SHARE_READ_JOB,
   BLOG_SHARE_RESULTS_JOB,
@@ -34,15 +35,19 @@ import {
   type BlogPostJobKind,
 } from "@domain/blog"
 import { BILLING_NOTICE_JOBS } from "../billing/billing-notices.ts"
+import { DISPUTE_ALERT_JOB, disputeAlertJob } from "../billing/dispute-alerts.ts"
 import { GIFT_ENDING_MAIL_JOB, GIFT_ENDINGS_JOB } from "../billing/billing-gifts.ts"
 import { REFERRAL_REWARDS_JOB, referralRewardsJob } from "../billing/referral-rewards.ts"
 import { SEAT_SYNC_JOB, seatSyncJob } from "../billing/seat-sync.ts"
+import { FOUNDING_RELEASES_JOB, releaseFoundingPlaces } from "../billing/founding-releases.ts"
 import { HANDOVER_CANCEL_JOB, handoverCancelJob } from "../billing/handover-cancel.ts"
 import {
   DUPLICATE_SUBSCRIPTION_JOB,
   duplicateSubscriptionJob,
 } from "../billing/duplicate-subscriptions.ts"
-import { blogPublishJob } from "../blog/blog-publish-job.ts"
+import { OWNED_PLAN_CANCEL_JOB, ownedPlanCancelJob } from "../billing/owned-plans.ts"
+import type { Notifier } from "../signals/notify.ts"
+import { blogPublishJob, queueDueBlogJobs } from "../blog/blog-publish-job.ts"
 import { blogIndexNowJob } from "../blog/blog-indexnow-job.ts"
 import type { IndexNowSetup } from "./indexnow.ts"
 import { CATALOG_DEFAULT_SETTINGS, CATALOG_INDEXNOW_JOB } from "@domain/catalog"
@@ -79,6 +84,7 @@ import {
 } from "./data-export.ts"
 import { billingNoticeMailJob, giftEndingMailJob, giftEndingsJob } from "./billing-notice-mail.ts"
 import { cleanupSteps } from "./cleanup.ts"
+import { EMAIL_CHANGED_MAIL_JOB, emailChangedMailJob } from "./email-changed-mail.ts"
 import { EMAIL_CODE_MAIL_JOB, emailCodeMailJob } from "./email-code-mail.ts"
 import { FEEDBACK_REPLY_MAIL_JOB, feedbackReplyMailJob } from "./feedback-reply-mail.ts"
 import { type JobHandler, OUTBOX_CLEANUP_JOB } from "./jobs.ts"
@@ -145,6 +151,8 @@ export interface JobDeps {
   files: ServerFiles | null
   /** Sends to Telegram, or `null` while the bot is off. */
   telegram: TelegramNotificationDeps["client"]
+  /** Sends the operators' alerts, or `null` while `SIGNALS_NOTIFY` is empty. */
+  operatorNotifier: Notifier | null
   /** Sends web pushes, or `null` without a push service. */
   push: PushNotificationDeps["push"]
   /** Where image processing works on disk, or `null` when the worker has none. */
@@ -164,14 +172,16 @@ export interface JobDeps {
   autoPost?: AutoPostSetup
   /**
    * The sender of each channel kind that takes a post's video (`blog.video-send`); none when left
-   * out, so every send fails with a clear error. The worker adds the Telegram one with the bot,
-   * file storage and the website's address (spy4x/seed#1134).
+   * out, so every send fails with a clear error. The worker adds Telegram and YouTube when their
+   * keys, file storage and the website's address are set (spy4x/seed#1134, spy4x/seed#1778).
    */
   videoSenders?: Partial<Record<BlogChannelKind, VideoSender>>
   /** How jobs ask the public website something, such as whether a post is live. */
   fetch: typeof fetch
   /** The plan catalog the billing jobs read, `PLANS` unless a test passes its own. */
   plans?: readonly Plan[]
+  /** The products that say what a group bought, `PRODUCTS` unless a test passes its own. */
+  products?: readonly Product[]
   /**
    * The notes example's switch (`readNotesSetup`), left out on. Off, a data export holds no notes,
    * the imports offer no notes kind, and a new account gets no welcome note.
@@ -292,15 +302,19 @@ export const JOBS: readonly JobDefinition[] = [
     kind: OUTBOX_CLEANUP_JOB,
     label: `Nightly cleanup`,
     repeat: { cron: `0 3 * * *` },
-    handler: ({ sql, provider, mail, files, plans }) =>
-      stepsJob(`nightly cleanup`, cleanupSteps(sql, provider, mail.log, files, plans), mail.log),
+    handler: ({ sql, provider, mail, files, plans, products }) =>
+      stepsJob(
+        `nightly cleanup`,
+        cleanupSteps(sql, provider, mail.log, files, plans, products),
+        mail.log,
+      ),
   }),
   defineJob({
     kind: SEAT_SYNC_JOB,
     label: `Seat count sync`,
     about: { group: true },
-    handler: ({ sql, provider, plans }) =>
-      provider ? seatSyncJob({ sql, provider, plans }) : async () => {},
+    handler: ({ sql, provider, plans, products }) =>
+      provider ? seatSyncJob({ sql, provider, plans, products }) : async () => {},
   }),
   defineJob({
     kind: HANDOVER_CANCEL_JOB,
@@ -317,6 +331,23 @@ export const JOBS: readonly JobDefinition[] = [
       `Cancel and refund it in Stripe first.`,
     handler: ({ sql, provider, mail }) =>
       provider ? duplicateSubscriptionJob({ sql, provider, log: mail.log }) : async () => {},
+  }),
+  defineJob({
+    kind: DISPUTE_ALERT_JOB,
+    label: `Chargeback alert`,
+    handler: ({ sql, operatorNotifier, mail }) =>
+      disputeAlertJob({ sql, notifier: operatorNotifier, log: mail.log }),
+  }),
+  defineJob({
+    kind: OWNED_PLAN_CANCEL_JOB,
+    label: `Owned plan subscription cancel`,
+    about: { group: true },
+    cannotCancel: `Cancelling it would leave the owner paying for a plan they bought. ` +
+      `Cancel their subscription at its period's end in Stripe first.`,
+    handler: ({ sql, provider, mail, plans, products }) =>
+      provider
+        ? ownedPlanCancelJob({ sql, provider, plans, products, log: mail.log })
+        : async () => {},
   }),
   defineJob({
     kind: PASSWORD_RESET_MAIL_JOB,
@@ -349,6 +380,13 @@ export const JOBS: readonly JobDefinition[] = [
     sendsMail: true,
     about: { userIn: `sign_in_method_changes` },
     handler: (deps) => signInMethodMailJob(mailDeps(deps)),
+  }),
+  defineJob({
+    kind: EMAIL_CHANGED_MAIL_JOB,
+    label: `Sign-in email change email`,
+    sendsMail: true,
+    about: { userIn: `email_change_notices` },
+    handler: (deps) => emailChangedMailJob(mailDeps(deps)),
   }),
   defineJob({
     kind: API_TOKEN_CREATED_MAIL_JOB,
@@ -388,15 +426,15 @@ export const JOBS: readonly JobDefinition[] = [
     kind: IMAGE_PROCESS_JOB,
     label: `Image processing: preview`,
     about: { image: true },
-    handler: ({ sql, files, imageScratch }) =>
-      imageProcessJob({ sql, files, scratch: imageScratch }),
+    handler: ({ sql, files, imageScratch, log }) =>
+      imageProcessJob({ sql, files, scratch: imageScratch, log }),
   }),
   defineJob({
     kind: IMAGE_WIDTHS_JOB,
     label: `Image processing: larger sizes`,
     about: { image: true },
-    handler: ({ sql, files, imageScratch }) =>
-      imageWidthsJob({ sql, files, scratch: imageScratch }),
+    handler: ({ sql, files, imageScratch, log }) =>
+      imageWidthsJob({ sql, files, scratch: imageScratch, log }),
   }),
   defineJob({
     kind: DATA_EXPORT_BUILD_JOB,
@@ -466,8 +504,15 @@ export const JOBS: readonly JobDefinition[] = [
         label: BILLING_NOTICE_LABELS[notice],
         sendsMail: true,
         about: { group: true },
-        handler: ({ sql, mail, graceDays, trialRequiresCard, plans }) =>
-          billingNoticeMailJob(notice, { sql, ...mail, graceDays, trialRequiresCard, plans }),
+        handler: ({ sql, mail, graceDays, trialRequiresCard, plans, products }) =>
+          billingNoticeMailJob(notice, {
+            sql,
+            ...mail,
+            graceDays,
+            trialRequiresCard,
+            plans,
+            products,
+          }),
       })
     ),
   // Marks each gift it warns or closes in the same transaction: a rerun does nothing twice.
@@ -476,6 +521,15 @@ export const JOBS: readonly JobDefinition[] = [
     label: `Gift endings`,
     repeat: { cron: `30 3 * * *` },
     handler: ({ sql }) => giftEndingsJob({ sql }),
+  }),
+  // Frees only a place whose checkouts were never paid, on a condition: a rerun changes nothing.
+  defineJob({
+    kind: FOUNDING_RELEASES_JOB,
+    label: `Founding place releases`,
+    repeat: { cron: `*/5 * * * *` },
+    handler: ({ sql, provider, mail }) => async () => {
+      if (provider) await releaseFoundingPlaces(sql, provider, { log: mail.log })
+    },
   }),
   // Each reward has a row and an idempotency key of its own: a rerun credits nobody twice.
   defineJob({
@@ -490,7 +544,8 @@ export const JOBS: readonly JobDefinition[] = [
     label: `Gift ending email`,
     sendsMail: true,
     about: { group: true },
-    handler: ({ sql, mail, plans }) => giftEndingMailJob({ sql, ...mail, plans }),
+    handler: ({ sql, mail, plans, products }) =>
+      giftEndingMailJob({ sql, ...mail, plans, products }),
   }),
   defineJob({
     kind: FEEDBACK_REPLY_MAIL_JOB,
@@ -538,8 +593,8 @@ export const JOBS: readonly JobDefinition[] = [
     handler: ({ sql, mail, crosspost }) =>
       blogCrosspostJob({ sql, setup: crosspost, log: mail.log }),
   }),
-  // Sends once: the job marks the send before calling the sender, and a retry fails a marked send
-  // (libs/server/blog/blog-video-send-job.ts).
+  // Sends once for non-resumable senders; resumable senders (YouTube) save session progress and
+  // resume on retry (libs/server/blog/blog-video-send-job.ts).
   defineJob({
     kind: BLOG_VIDEO_SEND_JOB,
     label: `Send an approved blog video to a channel`,
@@ -578,6 +633,15 @@ export const JOBS: readonly JobDefinition[] = [
           { itemPath: DEFAULT_ITEM_PATH, languages: CATALOG_DEFAULT_SETTINGS.languages },
         log: mail.log,
       }),
+  }),
+  // Mails no one itself, and a second run queues nothing while the first one's jobs wait.
+  defineJob({
+    kind: BLOG_PUBLISH_DUE_JOB,
+    label: `Queue due blog posts`,
+    repeat: { cron: `29 * * * *` },
+    handler: ({ sql }) => async () => {
+      await queueDueBlogJobs(sql, { givenUpOnly: true })
+    },
   }),
   // Reads only: a run that is repeated or retried stores one more reading, never a second post.
   defineJob({
@@ -623,13 +687,13 @@ export const JOBS: readonly JobDefinition[] = [
 export const SLOW_JOB_KINDS: readonly string[] = [IMAGE_PROCESS_JOB, IMAGE_WIDTHS_JOB]
 
 /**
- * The bulk job kinds, which the worker runs in the bulk lane (docs/jobs.md, "Lanes"): long work
- * (a whole mailing list, a person's whole data, an import file, a video upload, the referral
- * credits, a nightly sweep) that would hold a sign-in code mail back for minutes. A new job that
- * runs for seconds and is not an image belongs here.
+ * The bulk lane (docs/jobs.md, "Lanes") keeps long jobs, batches of mail such as weekly digests
+ * and jobs that wait for other websites from delaying sign-in codes. Image jobs have their own
+ * lane.
  */
 export const BULK_JOB_KINDS: readonly string[] = [
   SUBSCRIBER_SEND_ISSUE_JOB,
+  WEEKLY_DIGEST_MAIL_JOB,
   DATA_EXPORT_BUILD_JOB,
   IMPORT_READ_JOB,
   IMPORT_COMMIT_JOB,
@@ -638,6 +702,11 @@ export const BULK_JOB_KINDS: readonly string[] = [
   BLOG_VIDEO_SEND_JOB,
   REFERRAL_REWARDS_JOB,
   OUTBOX_CLEANUP_JOB,
+  BLOG_PUBLISH_JOB,
+  BLOG_CROSSPOST_JOB,
+  ...Object.values(BLOG_POST_JOBS),
+  BLOG_INDEXNOW_JOB,
+  CATALOG_INDEXNOW_JOB,
 ]
 
 /** The job of `kind`, or `undefined` for a kind no entry has (an old row, a group change). */

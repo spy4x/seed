@@ -46,11 +46,11 @@ screens were redesigned against these rules in October 2026.
    through `Page` (`max-w-3xl py-6 sm:py-8`); 64 rem (`max-w-5xl`) only for a data table, through
    `AppFrame`'s `wide`; signed-out pages 28 rem (`max-w-md`, `PublicFrame`). Screens never set
    their own width. Inputs never stretch across a wide column.
-7. **One page header on every signed-in page** (`PageHeader` from `@spy4x/preact-ui/page-header`): the page
-   title (h1) on the left; the primary action and, if needed, one overflow `Dropdown` ("More
-   actions", a three-dots icon button with that accessible name) on the right. On a phone the title
-   takes at most two lines, and the actions keep their labels beside it, moving together to a row
-   of their own when they would leave a long title too little room. The signed-out screens
+7. **One page header on every signed-in page** (`PageHeader` from `@spy4x/preact-ui/page-header`):
+   the page title (h1) on the left; the primary action and, if needed, one overflow `Dropdown`
+   ("More actions", a three-dots icon button with that accessible name) on the right. On a phone the
+   title takes at most two lines, and the actions keep their labels beside it, moving together to a
+   row of their own when they would leave a long title too little room. The signed-out screens
    (sign-in, sign-up, password reset, the newsletter) are a centred card with the `h1` inside its
    header instead.
 8. **Mobile first.** Design the 375 px layout first; touch targets at least 44 px; nothing scrolls
@@ -101,7 +101,9 @@ All on the theme scale (`tests/spacing.test.ts`):
 - `gap-2` inside a list or a card, or `divide-y` rows with `px-4 py-3 sm:px-6`.
 
 The e-mail banner and any other notice above the page sit at the top of the same column, never in
-a width of their own.
+a width of their own. A page shows one of them at a time: the support view's, then the guest's, then
+the review of other ways in after a password reset, then the e-mail banner. In a support view the
+banner is on every signed-in page and the install offer is hidden.
 
 ## Lists, chips and empty states
 

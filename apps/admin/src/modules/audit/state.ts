@@ -1,4 +1,5 @@
 import { signal } from "@preact/signals"
+import { createReadGuard } from "@spy4x/preact-signals/guarded-read"
 import {
   type AdminAuditEntry,
   type AdminAuditFilter,
@@ -44,6 +45,7 @@ export function auditPath(base: string, filter: AdminAuditFilter, cursor?: strin
  */
 export function createAuditState(request: AdminFetch) {
   const log = signal<AuditLogState>(EMPTY)
+  const logGuard = createReadGuard()
   const operators = signal<AdminAuditOperator[]>([])
   let operatorsRead = false
 
@@ -53,10 +55,11 @@ export function createAuditState(request: AdminFetch) {
 
     /** Reads the newest page of `filter`, replacing what the page showed. */
     async load(filter: AdminAuditFilter): Promise<void> {
+      const isCurrent = logGuard.start()
       log.value = { ...EMPTY, filter, entries: null, pending: true }
       const result = await request<AdminAuditPage>(auditPath(`/api/admin/audit`, filter))
-      // An answer for a filter the page has left is dropped.
-      if (log.value.filter !== filter) return
+      // An answer from a superseded read is dropped.
+      if (!isCurrent()) return
       log.value = result.ok
         ? { ...EMPTY, filter, entries: result.data.entries, next: result.data.next }
         : { ...EMPTY, filter, error: result.error.message }
@@ -66,9 +69,10 @@ export function createAuditState(request: AdminFetch) {
     async more(): Promise<void> {
       const { filter, next, entries, loadingMore } = log.value
       if (!filter || !next || !entries || loadingMore) return
+      const isCurrent = logGuard.start()
       log.value = { ...log.value, loadingMore: true, error: null }
       const result = await request<AdminAuditPage>(auditPath(`/api/admin/audit`, filter, next))
-      if (log.value.filter !== filter) return
+      if (!isCurrent()) return
       log.value = result.ok
         ? {
           ...log.value,

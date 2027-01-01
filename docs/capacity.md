@@ -18,8 +18,8 @@ scenario opens its sockets over 30 seconds and holds them until 150 seconds have
 Before a scenario starts, it signs its people up the way a person does, with a mailed code. At the
 end it deletes them. Neither part is in the numbers.
 
-The requests go to the API's REST routes (`/api/groups/:groupId/notes`) and its socket (`/api/ws`).
-The SPA makes the same reads and writes over the socket, which runs the same handlers.
+The scenarios read note lists and individual notes over REST, search and write notes through
+`POST /api/call/note.<operation>`, and listen for changes on `/api/ws`.
 [Run the load tests](load-tests.md) says how to run them.
 
 ## Results
@@ -33,13 +33,13 @@ back on one machine, each twice, with everything else the same: Postgres 18.6 fr
 one change to build: Alpine 3.22 no longer has the `libheif-aom` package that `Dockerfile.base`
 installs, so the runs dropped it (it writes AVIF, which the scenarios never do).
 
-| Part     | What ran                                                                                         |
-| -------- | ------------------------------------------------------------------------------------------------ |
-| Machine  | AMD Ryzen 9 8945HS (8 cores, 16 threads), 91 GB RAM, Docker 29.10.1. Other work ran too.         |
-| Postgres | 18.6 and 19.0, each held to 2 CPUs and 2 GB, `max_connections=30`, behind PgBouncer.             |
-| API      | Held to 1 CPU and 512 MB, in development mode, without Traefik.                                  |
-| Worker   | Held to half a CPU.                                                                              |
-| k6       | 2.3.0 in its container, on the same machine.                                                     |
+| Part     | What ran                                                                                 |
+| -------- | ---------------------------------------------------------------------------------------- |
+| Machine  | AMD Ryzen 9 8945HS (8 cores, 16 threads), 91 GB RAM, Docker 29.10.1. Other work ran too. |
+| Postgres | 18.6 and 19.0, each held to 2 CPUs and 2 GB, `max_connections=30`, behind PgBouncer.     |
+| API      | Held to 1 CPU and 512 MB, in development mode, without Traefik.                          |
+| Worker   | Held to half a CPU.                                                                      |
+| k6       | 2.3.0 in its container, on the same machine.                                             |
 
 The machine is shared with CI agents and other stacks, so its load differed from run to run. The
 1-minute load average, in 16 threads, when each run started: 17.2 and 8.7 for Postgres 19, and
@@ -120,11 +120,13 @@ cause.
 A single group stays within budget up to 10,000 notes (tier M). At 100,000 notes (L), a person
 joining it reads the whole group in about 2 seconds of server time (#595 fixed the 10 seconds), and
 a search for a common word passes 100 ms. On a device, a 10,000-note list broke first, long before
-the server did, while it drew every note; it now draws only the rows in view and is to be measured
-again ([#596](https://github.com/spy4x/seed/issues/596)).
-A device may keep only the newest notes (`SPA_OFFLINE_WINDOW`, off by default: every device keeps
-a full copy until it is set); the list past the window and tag counts come in
-[#2198](https://github.com/spy4x/seed/issues/2198).
+the server did, while it drew every note. It now draws only the rows in view and
+[meets its first-notes, scrolling and search budgets on a
+desktop](large-group.md#browser-at-cpu-priority-2026-12-30) when the browser gets the CPU time it
+asks for.
+By default a device keeps the newest 10,000 notes (`SPA_OFFLINE_WINDOW`; `0` keeps every note,
+`1` to `100000` sets the window). Online, the list loads older notes as you scroll and `/tags` shows
+whole-group counts; offline, `/tags` shows counts for the notes saved on the device with a hint.
 [One large group](large-group.md) holds the measurements and what to fix.
 
 ## Next

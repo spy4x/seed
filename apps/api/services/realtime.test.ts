@@ -1,6 +1,6 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
-import { drainMicrotasks, FakeClock, FakeSocket } from "@spy4x/realtime/testing"
+import { drainMicrotasks, FakeSocket } from "@spy4x/realtime/testing"
 import { RealtimeRequestError } from "@spy4x/realtime"
 import { GroupError } from "@domain/groups"
 import { AttachmentError } from "@domain/attachments"
@@ -20,58 +20,8 @@ import type { OperationCall } from "@spy4x/realtime/operations"
 import { IdempotencyError } from "@spy4x/server/idempotency"
 import { FILES_OFF_MESSAGE, FilesOffError } from "@server/files/files.ts"
 import { buildAuthData } from "../_testing/fake-auth.ts"
-import { POLICY_CLOSE_CODE, Realtime, type RealtimeOptions, toRequestError } from "./realtime.ts"
-import type { AppAuthState } from "./sign-in.ts"
-
-interface Harness {
-  realtime: Realtime
-  clock: FakeClock
-  /** Sessions that may still act, by id. Delete one to revoke it. */
-  sessions: Map<number, AppAuthState>
-  calls: OperationCall<Actor>[]
-  logged: unknown[][]
-}
-
-function harness(overrides: Partial<RealtimeOptions> = {}, members: number[] = []): Harness {
-  const clock = new FakeClock()
-  const sessions = new Map<number, AppAuthState>()
-  const calls: OperationCall<Actor>[] = []
-  const logged: unknown[][] = []
-  const realtime = new Realtime({
-    clock,
-    entitledSession: (sessionId) => Promise.resolve(sessions.get(sessionId) ?? null),
-    memberUserIds: () => Promise.resolve(members),
-    operations: {
-      "group.create": {
-        kind: "command",
-        handle: (call) => {
-          calls.push(call)
-          return Promise.resolve({ created: true })
-        },
-      },
-      "group.list": {
-        kind: "query",
-        handle: (call) => {
-          calls.push(call)
-          return Promise.resolve({ groups: [] })
-        },
-      },
-    },
-    log: (...data) => logged.push(data),
-    ...overrides,
-  })
-  return { realtime, clock, sessions, calls, logged }
-}
-
-/** Signs a user in on a new socket: the session exists, and the socket is attached and open. */
-function connect(h: Harness, userId: number, sessionId = userId * 10): FakeSocket {
-  const auth = buildAuthData({ user: { id: userId }, session: { id: sessionId, userId } })
-  h.sessions.set(sessionId, auth)
-  const socket = new FakeSocket("wss://app.example.com/api/ws")
-  socket.openFromPeer()
-  expect(h.realtime.attach(socket, auth)).toBe(true)
-  return socket
-}
+import { connect, harness } from "../_testing/realtime-harness.ts"
+import { POLICY_CLOSE_CODE, toRequestError } from "./realtime.ts"
 
 /** The closes the service asked for. The registry adds its own clean close once the socket is gone. */
 function policyCloses(socket: FakeSocket) {
@@ -535,7 +485,7 @@ describe("toRequestError", () => {
     expect(code(new GroupError("USER_NOT_ACTIVE", "x"))).toBe("unauthorized")
     expect(code(new AccessError("MFA_REQUIRED", "x"))).toBe("unauthorized")
     expect(code(new AccessError("VIEW_ONLY", "x"))).toBe("forbidden")
-    expect(code(new IdempotencyError("KEY_REUSED", "x"))).toBe("conflict")
+    expect(code(new IdempotencyError("KEY_REUSED", "x"))).toBe("bad_request")
     expect(code(new IdempotencyError("IN_PROGRESS", "x"))).toBe("conflict")
     expect(code(new IdempotencyError("INVALID_KEY", "x"))).toBe("bad_request")
     expect(toRequestError(new IdempotencyError("INVALID_COMMAND", "x"))).toBeNull()

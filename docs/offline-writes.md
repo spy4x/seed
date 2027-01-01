@@ -25,8 +25,10 @@ Its rules:
 - **Idempotency.** Each entry carries its own idempotency key, so a send repeated after a dropped
   connection runs once. The server keeps keys for 7 days. An older replay shows as a conflict, never
   as a silent duplicate.
-- **One entry per note.** A second edit before the send replaces the first. Create then delete
-  before any send sends nothing.
+- **One entry per note.** Saving again replaces the queued draft only if the editor started
+  from that draft's title, text and tags. Otherwise the queued draft stays put and the editor
+  keeps the new text in conflict. “Load the latest version” then opens the queued draft, even
+  offline. Create then delete before any send sends nothing.
 - **A new key after an unknown outcome.** An edit made after a send whose result is unknown gets a
   new key. Otherwise the server would answer the old key with the first result and drop the new
   text.
@@ -36,8 +38,9 @@ Its rules:
   server refuses it when the note moved on. When the queue has sent the person's own write since,
   and the device's row still says what the edit started from, Save and Delete send that row's
   version instead.
-- **Undo.** Undo of an unsent delete takes it off the queue, with no network. Once the send started,
-  Undo restores the note on the server.
+- **Undo.** If a note was created and deleted before its first send, Undo queues the create again
+  with its latest text and tags. Undo of an unsent delete takes it off the queue. Once the delete
+  started sending, Undo restores the note on the server.
 - **Keeping the data.** The layer asks the browser to keep the site's storage, so a browser short of
   space, or Safari after a week, does not drop the queue.
 
@@ -68,8 +71,12 @@ A note can name tags, so a tag is the **parent** of the notes that name it. Four
 
 ## Conflicts
 
-When the server refuses a queued write, the entry stays in the outbox, marked as a conflict. The
-notes screen shows both sides:
+If a note save reached the server but its reply was lost, a later edit may use an old version.
+When the server refuses that edit, the queue checks whether the server is exactly one version ahead
+and its group, title, body and tags match the unanswered save. If so, it retries the latest edit
+on that version. Older entries without tag IDs cannot establish a match.
+
+An unresolved refusal stays in the outbox as a conflict. The notes screen shows both sides:
 
 | Why                                 | What the person can do                                                       |
 | ----------------------------------- | ---------------------------------------------------------------------------- |
@@ -77,6 +84,11 @@ notes screen shows both sides:
 | The note was deleted on the server  | **Use the server's** removes it locally. Their text stays until they choose. |
 | The note was moved to another group | The same as deleted. The message says "deleted, or moved".                   |
 | The server refused the write (role) | **Discard mine**.                                                            |
+
+Editing or deleting a row again after its delete was refused replaces the refused delete.
+If the editor learns of the delete only while saving, it reports the failed save and keeps the
+typed text. An offline edit queued after the row disappeared stays on the device for resolution
+on reconnect.
 
 The server's side shows the server's copy of a changed note or tag. A deleted one reads "The note is
 no longer in this group." Any other conflict without a copy reads "The server's version isn't

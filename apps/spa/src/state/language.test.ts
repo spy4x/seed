@@ -13,7 +13,8 @@ import {
   type Preferences,
   preferencesDefinition,
 } from "@domain/identity"
-import { syncLanguage } from "./language.ts"
+import { keptLanguage } from "@platform/i18n.ts"
+import { adoptLinkedLanguage, syncLanguage } from "./language.ts"
 import { createPreferencesState } from "./preferences.ts"
 
 /** A preferences slice, a device copy and a page switch, all recorded. */
@@ -266,5 +267,95 @@ describe(`a new account on a device that kept a language and a theme`, () => {
     await signInAll()
     expect(backend.row()).toMatchObject({ version: 4, value: { theme: `dark`, language: null } })
     expect(storage.language()).toBeNull()
+  })
+})
+
+describe(`adoptLinkedLanguage`, () => {
+  const app = `https://app.example.com`
+
+  /** Follows a link to `path` on a device that keeps `kept`. */
+  function follow(path: string, kept: string | null = null) {
+    const device = { value: kept }
+    const writes: (string | null)[] = []
+    const replaced: unknown[][] = []
+    adoptLinkedLanguage(
+      `${app}${path}`,
+      { state: { from: `router` }, replaceState: (...args: unknown[]) => replaced.push(args) },
+      {
+        read: () => device.value,
+        write: (language) => {
+          writes.push(language)
+          device.value = language
+        },
+      },
+    )
+    return { kept: device.value, writes, replaced }
+  }
+  const replacedWith = (path: string) => [[{ from: `router` }, ``, `${app}${path}`]]
+
+  it(`keeps the link's language on a device with no choice and takes it out of the address`, () => {
+    const { kept, replaced } = follow(`/sign-up?lang=de`)
+    expect(kept).toBe(`de`)
+    expect(replaced).toEqual(replacedWith(`/sign-up`))
+  })
+
+  for (
+    const [name, value] of [
+      [`an unlisted tag`, `xx`],
+      [`an empty value`, ``],
+      [`another case`, `DE`],
+      [`5000 characters`, `d`.repeat(5000)],
+    ]
+  ) {
+    it(`keeps nothing for ${name}, and still takes it out of the address`, () => {
+      const { writes, replaced } = follow(`/sign-up?lang=${value}`)
+      expect(writes).toEqual([])
+      expect(replaced).toEqual(replacedWith(`/sign-up`))
+    })
+  }
+
+  it(`leaves the device's own choice, and still takes the parameter out`, () => {
+    const { kept, writes, replaced } = follow(`/sign-up?lang=de`, `es`)
+    expect(kept).toBe(`es`)
+    expect(writes).toEqual([])
+    expect(replaced).toEqual(replacedWith(`/sign-up`))
+  })
+
+  it(`replaces a kept value that is off the list`, () => {
+    expect(follow(`/sign-up?lang=de`, `xx`).kept).toBe(`de`)
+  })
+
+  it(`touches nothing on an address without the parameter`, () => {
+    const { writes, replaced } = follow(`/try?next=%2Fprofile#top`)
+    expect(writes).toEqual([])
+    expect(replaced).toEqual([])
+  })
+
+  it(`keeps the other parameters and the hash`, () => {
+    const { replaced } = follow(`/try?next=%2Fprofile%2Fsecurity&lang=de#passkeys`)
+    expect(replaced).toEqual(replacedWith(`/try?next=%2Fprofile%2Fsecurity#passkeys`))
+  })
+
+  it(`takes the first of a repeated parameter and removes them all`, () => {
+    const { kept, replaced } = follow(`/sign-up?lang=de&lang=ru`)
+    expect(kept).toBe(`de`)
+    expect(replaced).toEqual(replacedWith(`/sign-up`))
+  })
+
+  it(`keeps the host of a path that starts with two slashes`, () => {
+    const { replaced } = follow(`//other.example.com/x?lang=de`)
+    expect(replaced).toEqual(replacedWith(`//other.example.com/x`))
+  })
+
+  it(`does not throw on a device whose storage is blocked`, () => {
+    const replaced: unknown[] = []
+    adoptLinkedLanguage(
+      `${app}/sign-up?lang=de`,
+      { state: null, replaceState: (...args: unknown[]) => replaced.push(args[2]) },
+      keptLanguage(() => {
+        throw new Error(`blocked`)
+      }),
+    )
+    expect(replaced).toEqual([`${app}/sign-up`])
   })
 })

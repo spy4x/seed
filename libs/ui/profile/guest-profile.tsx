@@ -14,42 +14,70 @@ import { SettingGroup, SettingList, SettingRow } from "@spy4x/preact-ui/setting-
 import { GUEST_DELETE_WORD, type GuestLimitedAction } from "@domain/identity"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import { ACCOUNT_DELETE_BUTTON_ID } from "./account-delete.tsx"
-import { GUEST_PATHS } from "../auth/guest-screens.tsx"
+import { GUEST_PATHS } from "../auth/+lib.ts"
 import { useAppText } from "../shell/i18n.ts"
 import { type Navigate, ScreenForm } from "../shell/progressive.tsx"
 
 /** The Profile's parts for a guest account: what it is, its missing ways in, deleting it. */
 
-/** The first row of the Account group for a guest; a full account shows none. */
-export function GuestAccountRow({ navigate }: { navigate?: Navigate }): JSX.Element {
+export interface GuestActionProps {
+  demo?: boolean
+  signUpUrl?: string | null
+  navigate?: Navigate
+}
+
+/** A real signup leaves the demo. Only ordinary guests can keep their current work. */
+function useGuestAction({ demo, signUpUrl, navigate }: GuestActionProps) {
   const t = useAppText()
+  if (!demo) {
+    return { href: GUEST_PATHS.keep, navigate, label: t.t(`GuestScreens.keep`) }
+  }
+  const reset = t.t(`GuestScreens.dailyWipe`)
+  return {
+    href: signUpUrl,
+    label: t.t(`GuestScreens.createRealAccount`),
+    explanation: signUpUrl ? `${reset} ${t.t(`GuestScreens.noTransfer`)}` : reset,
+  }
+}
+
+/** The first row of the Account group for a guest; a full account shows none. */
+export function GuestAccountRow(props: GuestActionProps): JSX.Element {
+  const t = useAppText()
+  const link = useGuestAction(props)
   return (
     <SettingRow
       label={t.t(`GuestProfile.accountType`)}
       dataE2E="profile-account-type"
-      value={t.t(`GuestProfile.guestAccount`)}
-      action={
+      stack={props.demo}
+      value={
+        <>
+          {t.t(`GuestProfile.guestAccount`)}
+          {link.explanation && <p>{link.explanation}</p>}
+        </>
+      }
+      action={link.href && (
         <Button
-          href={GUEST_PATHS.keep}
-          navigate={navigate}
+          href={link.href}
+          navigate={link.navigate}
           variant="secondary"
           size="sm"
           class={TOUCH_TARGET}
-          data-e2e="profile-keep"
+          data-e2e={props.demo ? undefined : "profile-keep"}
         >
-          {t.t(`GuestScreens.keep`)}
+          {link.label}
         </Button>
-      }
+      )}
     />
   )
 }
 
 /**
  * In place of the Security group and the sign-in methods for a guest, who has neither a password
- * nor a method to list: one empty state that leads to `/keep`.
+ * nor a method to list: one empty state with the available next step.
  */
-export function GuestSignInMethods({ navigate }: { navigate?: Navigate }): JSX.Element {
+export function GuestSignInMethods(props: GuestActionProps): JSX.Element {
   const t = useAppText()
+  const link = useGuestAction(props)
   return (
     <SettingGroup title={t.t(`GuestProfile.methods`)}>
       <Card>
@@ -58,17 +86,17 @@ export function GuestSignInMethods({ navigate }: { navigate?: Navigate }): JSX.E
           title={t.t(`GuestProfile.noMethods`)}
           headingLevel={3}
           inset
-          description={t.t(`GuestProfile.noMethodsText`)}
-          action={
+          description={link.explanation ?? t.t(`GuestProfile.noMethodsText`)}
+          action={link.href && (
             <Button
-              href={GUEST_PATHS.keep}
-              navigate={navigate}
+              href={link.href}
+              navigate={link.navigate}
               variant="secondary"
-              data-e2e="methods-keep"
+              data-e2e={props.demo ? undefined : "methods-keep"}
             >
-              {t.t(`GuestScreens.keep`)}
+              {link.label}
             </Button>
-          }
+          )}
         />
       </Card>
     </SettingGroup>
@@ -189,17 +217,17 @@ export const GUEST_REFUSALS: Record<GuestLimitedAction | "other", { title: strin
 
 /**
  * The refusal of an action a guest cannot take yet, shown where the person pressed it, with
- * "Keep your account" as the way forward and Close to stay.
+ * the available account action and Close to stay.
  */
 export function GuestRefusalDialog(
-  { action, onClose, navigate }: {
+  { action, onClose, ...props }: GuestActionProps & {
     action: GuestLimitedAction | "other"
     onClose: () => void
-    navigate?: Navigate
   },
 ): JSX.Element {
   const t = useAppText()
   const copy = GUEST_REFUSALS[action]
+  const link = useGuestAction(props)
   return (
     <Modal
       open
@@ -213,18 +241,20 @@ export function GuestRefusalDialog(
           <Button type="button" variant="ghost" onClick={onClose} data-e2e="guest-refusal-close">
             {t.t(`GuestProfile.notNow`)}
           </Button>
-          <Button
-            href={GUEST_PATHS.keep}
-            navigate={navigate}
-            onClick={onClose}
-            data-e2e="guest-refusal-keep"
-          >
-            {t.t(`GuestScreens.keep`)}
-          </Button>
+          {link.href && (
+            <Button
+              href={link.href}
+              navigate={link.navigate}
+              onClick={props.demo ? undefined : onClose}
+              data-e2e={props.demo ? undefined : "guest-refusal-keep"}
+            >
+              {link.label}
+            </Button>
+          )}
         </>
       }
     >
-      <p id="guest-refusal-text">{t.t(copy.text)}</p>
+      <p id="guest-refusal-text">{link.explanation ?? t.t(copy.text)}</p>
     </Modal>
   )
 }

@@ -13,9 +13,11 @@
 # `template_e2e_<id>` (one per run), runs the stack against that and drops it at the end, so it
 # never shares a database with another test run on the same Postgres (CI runs it beside the
 # integration tests).
-# `FRONT_PORT`, `API_PORT`, `MPA_PORT` and `SPA_PORT` default to 8080, 8000, 8001 and 8002.
+# `FRONT_PORT`, `API_PORT`, `MPA_PORT`, `SPA_PORT` and `API_WS_PORT` default to 8080, 8000, 8001,
+# 8002 and 8005.
 # A second MPA from the same build runs on `BOT_CHECK_MPA_PORT` (8003) with the bot check on, for
 # `bot-check.mpa.ts`; the first one and the API keep the check off.
+# A third runs on `NO_ANALYTICS_MPA_PORT` (8004) with analytics off for `security-headers.mpa.ts`.
 # Arguments go to `playwright test` as they are: `e2e/mpa/run.sh mvp.mpa.ts`.
 # A killed run removes nothing itself; the next one first removes what finished runs left
 # (infra/scripts/e2e-local-reclaim.sh), not its database.
@@ -23,12 +25,14 @@ set -euo pipefail
 
 FRONT_PORT=${FRONT_PORT:-8080}
 API_PORT=${API_PORT:-8000}
+API_WS_PORT=${API_WS_PORT:-8005}
 MPA_PORT=${MPA_PORT:-8001}
 SPA_PORT=${SPA_PORT:-8002}
 BOT_CHECK_MPA_PORT=${BOT_CHECK_MPA_PORT:-8003}
+NO_ANALYTICS_MPA_PORT=${NO_ANALYTICS_MPA_PORT:-8004}
 # The proxy sends everything but /api to SITE_PORT: the SPA's stand-in.
 SITE_PORT=$SPA_PORT
-export FRONT_PORT API_PORT MPA_PORT SPA_PORT SITE_PORT
+export FRONT_PORT API_PORT API_WS_PORT MPA_PORT SPA_PORT SITE_PORT
 
 source infra/scripts/close-fds.sh
 source infra/scripts/e2e-local-reclaim.sh
@@ -178,15 +182,26 @@ PIDS+=($!)
 wait_for mpa "${PIDS[-1]}" "$MPA_BASE_URL/health"
 
 # The same build with the bot check on, under Cloudflare's always-passing test site key. It has its
-# own host, so its posts carry its own origin.
+# own host, so its posts carry its own origin. It calls the API through the proxy, which refuses one
+# token as the API would with its check on.
 export BOT_CHECK_MPA_BASE_URL="http://127.0.0.1:$BOT_CHECK_MPA_PORT"
 (
   close_inherited_fds
   exec env "$E2E_RUN_MARK=$RUN_ID" MPA_DOMAIN="127.0.0.1:$BOT_CHECK_MPA_PORT" \
-    TURNSTILE_SITE_KEY=1x00000000000000000000AA \
+    API_URL="$SPA_BASE_URL" TURNSTILE_SITE_KEY=1x00000000000000000000AA \
     deno serve --allow-all --port "$BOT_CHECK_MPA_PORT" --host 127.0.0.1 apps/mpa/dist/server.js
 ) >"$SCRATCH/mpa-bot-check.log" 2>&1 &
 PIDS+=($!)
 wait_for mpa-bot-check "${PIDS[-1]}" "$BOT_CHECK_MPA_BASE_URL/health"
+
+export NO_ANALYTICS_MPA_BASE_URL="http://127.0.0.1:$NO_ANALYTICS_MPA_PORT"
+(
+  close_inherited_fds
+  exec env "$E2E_RUN_MARK=$RUN_ID" MPA_DOMAIN="127.0.0.1:$NO_ANALYTICS_MPA_PORT" \
+    MPA_UMAMI_ORIGIN= MPA_UMAMI_WEBSITE_ID= TURNSTILE_SITE_KEY= \
+    deno serve --allow-all --port "$NO_ANALYTICS_MPA_PORT" --host 127.0.0.1 apps/mpa/dist/server.js
+) >"$SCRATCH/mpa-no-analytics.log" 2>&1 &
+PIDS+=($!)
+wait_for mpa-no-analytics "${PIDS[-1]}" "$NO_ANALYTICS_MPA_BASE_URL/health"
 
 without_inherited_fds env "$E2E_RUN_MARK=$RUN_ID" deno task --cwd apps/mpa e2e "$@"

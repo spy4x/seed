@@ -16,7 +16,9 @@ import { type PlanRefusalSources, usePlanRefusals } from "./plan-refusals.ts"
  * come back, and follows hints only while it is on the page. After Dismiss the card leaves
  * and focus moves to the page's `<h1>`, the element a route change moves focus to.
  *
- * In the public demo (docs/demo.md) the invitation step starts done: every account owns a sample
+ * In the public demo (docs/demo.md) a guest's card starts collapsed and has no "Keep your
+ * account" step, since the account is deleted that night; with no step left (no note step), only
+ * the tour offer shows. There too the invitation step starts done: every account owns a sample
  * group whose members are already in it, so "Invite someone" would read as a task left undone.
  *
  * A step the selected group's plan refuses outright is left out (`usePlanRefusals`): the note step
@@ -47,6 +49,7 @@ export function OnboardingView(
       groupId={selectionStore.groupId.value}
       navigate={navigate}
       guest={isGuestSession()}
+      demo={demoMode.value}
       notes={notesOn()}
       refused={refused}
       onDismiss={() => {

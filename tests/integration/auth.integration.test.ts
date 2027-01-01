@@ -12,7 +12,7 @@ import {
   SessionStatus,
 } from "@spy4x/server/sign-in"
 import { AuthAuditEventType, UserMFAStatus } from "@domain/identity"
-import { AppDbBase } from "../../apps/api/services/db-base.ts"
+import { AppDbBase } from "@server/db/db-base.ts"
 import { createSignIn, type SignIn } from "../../apps/api/services/sign-in.ts"
 import { createUserProfileUpdateHandler } from "../../apps/api/features/profile/handlers.ts"
 import { UserProfileUpdateCommand } from "../../apps/api/cqrs/commands.ts"
@@ -885,7 +885,11 @@ Deno.test("a new password ends an unfinished authenticator set-up and keeps a fi
         const before = await secondFactorOf(sql, account.id)
         expect(before).toEqual({
           mfa: UserMFAStatus.CONFIGURED,
-          rows: [{ secret: account.secret, confirmed: true, step: expect.any(Number) }],
+          rows: [{
+            secret: expect.stringMatching(/^sealed:/),
+            confirmed: true,
+            step: expect.any(Number),
+          }],
         })
 
         await give(sql, signIn, account)
@@ -906,11 +910,11 @@ Deno.test("finishing a set-up whose secret was replaced meanwhile changes nothin
     const newer = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP"
     expect(await userTotp.savePending(id, newer)).toBe(true)
 
-    expect(await userTotp.confirm(id, secret, 1)).toBe(false)
+    expect(await userTotp.confirm(id, secret, 1, [])).toBe(false)
 
     const pending = { secret: newer, confirmed: false, step: null }
     expect((await secondFactorOf(sql, id)).rows).toEqual([pending])
-    expect(await userTotp.confirm(id, newer, 1)).toBe(true)
+    expect(await userTotp.confirm(id, newer, 1, [])).toBe(true)
   })
 })
 

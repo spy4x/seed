@@ -4,7 +4,7 @@ language: es
 translationOf: shipfast-vs-supastarter-vs-makerkit
 title: "ShipFast vs Supastarter vs MakerKit: comparativa y una alternativa gratis"
 seoTitle: "ShipFast vs Supastarter vs MakerKit: precios, licencias y stack"
-description: "ShipFast, Supastarter y MakerKit frente a frente: precio, licencia, stack, login, cobros, equipos y hosting, cada dato con su fuente. Cuándo gana cada uno, y una opción gratis."
+description: "ShipFast, Supastarter y MakerKit comparados: precio, licencia, stack, cobros, equipos y hosting, con fuentes. Cuándo gana cada uno, y una opción gratis."
 tldr:
   - ShipFast cuesta de 199 a 299 dólares en un solo pago y encaja con un producto en Next.js que pagan personas sueltas.
   - Supastarter (de 249 a 1499 dólares) y MakerKit (349 o 649) están hechos para equipos, con organizaciones, roles y cobro por puesto.
@@ -47,6 +47,9 @@ más que el mío. Revisé todas las páginas el 18 de diciembre de 2026. Si algo
 | Hosting          | Vercel como opción gratuita                  | Vercel y serverless, o Docker                               | Vercel, Cloudflare, Docker, un VPS o Railway, según el kit          | Un servidor Linux, Docker Compose                                       |
 | Código fuente    | Repositorio privado                          | Repositorio privado                                         | Repositorio privado; el kit gratuito Lite es público                | Repositorio público                                                     |
 | Estrellas GitHub | Repositorio privado                          | Repositorio privado                                         | Repositorio privado (Lite: 469)                                     | 33                                                                      |
+
+Lemon Squeezy ya no admite registros nuevos y
+[cierra el 31 de marzo de 2027](https://www.lemonsqueezy.com/).
 
 Revisado el 18 de diciembre de 2026. «No aparece» quiere decir que el vendedor no lo menciona en
 sus páginas, no que sea imposible añadirlo. Las filas de licencia resumen la
@@ -131,7 +134,7 @@ Seed es gratis, pero nadie regala nada sin letra pequeña. Esta es la mía:
 
 - Es joven y lo desarrolla sobre todo una persona, que soy yo. 33 estrellas en GitHub son pocas al
   lado de los miles de clientes de ShipFast.
-- Solo cobra con Stripe. Nada de Lemon Squeezy, Polar o Paddle, ni planes por consumo.
+- Solo cobra con Stripe. Nada de Polar o Paddle, ni planes por consumo.
 - Necesitas un servidor propio. No vale Vercel ni funciones serverless.
 - Es Hono y Preact, no Next.js. Si tu equipo vive en Next.js, cualquier otra columna de la tabla
   le resultará más familiar.

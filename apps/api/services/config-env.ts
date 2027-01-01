@@ -47,12 +47,21 @@ export const envSchema = type({
   S3_SECRET_ACCESS_KEY: "string > 0",
   /** `https://<key>@<host>/<project>` of an error tracker; unset or empty turns reporting off. */
   "ERROR_REPORT_DSN?": "string",
-  /** The web push keys file (`vapidKeysPath`); unset or empty: `./vapid.json`. */
+  /** The web push keys file (`vapidKeysPath` in `@server/push/web-push-service.ts`); unset or empty: `./vapid.json`. */
   "VAPID_KEYS_PATH?": "string",
   /** Guest accounts (docs/guests.md): on unless `false`, and off whenever `SIGN_UP=invite`. */
   "GUEST_MODE?": "string",
   /** The public demo (docs/demo.md): on only when `true`. */
   "DEMO_MODE?": "string",
+  /** The real product's sign-up page, which the demo's guest banner links to; empty: no link. */
+  "DEMO_SIGN_UP_URL?": type(HTTP_URL).narrow((url, ctx) =>
+    URL.canParse(url) || ctx.mustBe("an http(s) address")
+  ),
+  /**
+   * Imports of any size (docs/billing-plans.md): `true` or `false`; unset or empty, on only with
+   * billing and the demo off. Anything else stops the API at start.
+   */
+  "LARGE_IMPORTS?": "'' | 'true' | 'false'",
   /**
    * Who may make an account (docs/deploy.md, "Who may sign up"): `open`, anyone, or `invite`, only
    * people a member invited. Unset or empty: `open`. Anything else stops the API at start.
@@ -135,14 +144,6 @@ export function readApiEnv(reader: EnvReader = systemEnv) {
  */
 export function isSpaOn(env: { SPA?: string }): boolean {
   return env.SPA !== "false"
-}
-
-/**
- * Where the API reads its web push keys: `VAPID_KEYS_PATH`, or `./vapid.json` in the working
- * directory when it is unset or empty, which is where compose bind-mounts the file.
- */
-export function vapidKeysPath(env: { VAPID_KEYS_PATH?: string }): string {
-  return env.VAPID_KEYS_PATH || `./vapid.json`
 }
 
 /** A setting that is a whole number, or `fallback` when it is unset or empty. */

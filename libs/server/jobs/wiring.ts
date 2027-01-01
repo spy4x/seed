@@ -16,6 +16,7 @@ import { SeatSyncPublisher } from "../billing/seat-sync.ts"
 import { GroupChangeNotifier } from "../groups/group-change-notify.ts"
 import type { StarterDataPlan } from "./starter-data.ts"
 import type { PasswordResetMailDeps } from "./password-reset-mail.ts"
+import { PUSH_NOTIFICATION_JOB } from "./push-notification.ts"
 import type { SubscribersSetup } from "../subscribers/subscribers.ts"
 import { JOB_RETRY } from "./job-failures.ts"
 import { JOB_AGGREGATE, JOB_AGGREGATE_ID, jobTrace, LEGACY_JOB_AGGREGATE_ID } from "./jobs.ts"
@@ -32,15 +33,46 @@ import { NOTES_ON } from "../notes/setup.ts"
 
 /**
  * The worker's outbox lanes, one processor each (docs/jobs.md, "Lanes"): the image jobs, the bulk
- * jobs, and every other row, group changes included. Each lane runs one row at a time, so a batch
- * of photos or a newsletter send never holds a sign-in code back. Together they claim every kind
- * exactly once.
+ * jobs, every other row, group changes included, and the web pushes. Each lane runs one row at a
+ * time, so a batch of photos, a newsletter send or a slow push service never holds a sign-in code
+ * back. Together they claim every kind exactly once.
  */
 export const OUTBOX_LANES: readonly OutboxKindFilter[] = [
   { only: SLOW_JOB_KINDS },
   { only: BULK_JOB_KINDS },
-  { except: [...SLOW_JOB_KINDS, ...BULK_JOB_KINDS] },
+  { except: [...SLOW_JOB_KINDS, ...BULK_JOB_KINDS, PUSH_NOTIFICATION_JOB] },
+  { only: [PUSH_NOTIFICATION_JOB] },
 ]
+
+/** Dependencies and settings for one outbox processor. */
+interface OutboxProcessorOptions {
+  sql: postgres.Sql
+  mail: Omit<PasswordResetMailDeps, "sql">
+  provider?: BillingProvider | null
+  subscribers?: SubscribersSetup | null
+  graceDays?: number
+  trialRequiresCard?: boolean
+  sampleData?: StarterDataPlan["sampleData"]
+  jobs?: readonly JobDefinition[]
+  files?: ServerFiles | null
+  telegram?: JobDeps["telegram"]
+  operatorNotifier?: JobDeps["operatorNotifier"]
+  imageScratch?: JobDeps["imageScratch"]
+  indexNow?: JobDeps["indexNow"]
+  crosspost?: JobDeps["crosspost"]
+  fetcher?: JobDeps["fetch"]
+  shareResults?: JobDeps["shareResults"]
+  autoPost?: JobDeps["autoPost"]
+  catalogPages?: JobDeps["catalogPages"]
+  notes?: JobDeps["notes"]
+  push?: JobDeps["push"]
+  lane?: OutboxKindFilter
+  log?: Logger
+  videoSenders?: JobDeps["videoSenders"]
+  referrals?: JobDeps["referrals"]
+  leaseSeconds?: number
+  leaseRenewIntervalMs?: number
+}
 
 /**
  * The worker's outbox processor: group changes go to the notifier, and jobs to the handlers of
@@ -51,8 +83,9 @@ export const OUTBOX_LANES: readonly OutboxKindFilter[] = [
  *
  * With a billing `provider`, a change to a group's members queues a seat sync, which sets a
  * per-member subscription's quantity to the member count, and the nightly cleanup queues one for
- * every group whose stored quantity has drifted. Without one, a seat sync left in the table does
- * nothing.
+ * every group whose stored quantity has drifted. It also queues a cancel for every group whose
+ * subscription still renews for a plan it owns. Without one, a seat sync left in the table
+ * does nothing.
  *
  * With a `provider`, the welcome note of a new account respects the group's plan cap, counting the
  * plan with `graceDays`; without one, nothing caps it. The billing notice mails say what
@@ -73,7 +106,8 @@ export const OUTBOX_LANES: readonly OutboxKindFilter[] = [
  * `jobs` is {@link JOBS} unless a test passes its own list. `files` is where the data export jobs
  * keep the person's file; without it they fail and are retried (docs/data-export.md). With
  * `telegram`, a notification also goes to the person's linked Telegram chat; without it,
- * those jobs send nothing. With `push`, a notification written with `{ push: true }` goes to every
+ * those jobs send nothing. With `operatorNotifier`, the operators are told when a chargeback opens
+ * or closes; without it, that job only logs a warning. With `push`, a notification written with `{ push: true }` goes to every
  * device of its person; without it, those jobs send nothing. `imageScratch` is where image processing writes its files;
  * without it, those jobs fail and are retried. With `indexNow`, the `blog.indexnow` job tells
  * IndexNow that a post's addresses changed, and the `catalog.indexnow` job those of an item, named
@@ -90,31 +124,34 @@ export const OUTBOX_LANES: readonly OutboxKindFilter[] = [
  *
  * @throws Error when two jobs share a kind: one handler would silently replace the other.
  */
-export function createOutboxProcessor(
-  sql: postgres.Sql,
-  mail: Omit<PasswordResetMailDeps, "sql">,
-  provider: BillingProvider | null = null,
-  subscribers: SubscribersSetup | null = null,
+export function createOutboxProcessor({
+  sql,
+  mail,
+  provider = null,
+  subscribers = null,
   graceDays = 0,
   trialRequiresCard = true,
-  sampleData: StarterDataPlan["sampleData"] = null,
-  jobs: readonly JobDefinition[] = JOBS,
-  files: ServerFiles | null = null,
-  telegram: JobDeps["telegram"] = null,
-  imageScratch: JobDeps["imageScratch"] = null,
-  indexNow: JobDeps["indexNow"] = null,
-  crosspost: JobDeps["crosspost"] = null,
-  fetcher: JobDeps["fetch"] = globalThis.fetch,
-  shareResults: JobDeps["shareResults"] = null,
-  autoPost: JobDeps["autoPost"] = undefined,
-  catalogPages: JobDeps["catalogPages"] = undefined,
-  notes: JobDeps["notes"] = NOTES_ON,
-  push: JobDeps["push"] = null,
-  lane?: OutboxKindFilter,
-  log: Logger = createLogger({ fields: { service: `worker` } }),
-  videoSenders: JobDeps["videoSenders"] = undefined,
-  referrals: JobDeps["referrals"] = false,
-): OutboxProcessor {
+  sampleData = null,
+  jobs = JOBS,
+  files = null,
+  telegram = null,
+  operatorNotifier = null,
+  imageScratch = null,
+  indexNow = null,
+  crosspost = null,
+  fetcher = globalThis.fetch,
+  shareResults = null,
+  autoPost,
+  catalogPages,
+  notes = NOTES_ON,
+  push = null,
+  lane,
+  log = createLogger({ fields: { service: `worker` } }),
+  videoSenders,
+  referrals = false,
+  leaseSeconds,
+  leaseRenewIntervalMs,
+}: OutboxProcessorOptions): OutboxProcessor {
   const notifier = new GroupChangeNotifier(sql)
   const deps: JobDeps = {
     sql,
@@ -127,6 +164,7 @@ export function createOutboxProcessor(
     sampleData,
     files,
     telegram,
+    operatorNotifier,
     push,
     imageScratch,
     indexNow,
@@ -158,6 +196,8 @@ export function createOutboxProcessor(
       repeatAfterGiveUp: true,
       onAttemptFailed: (failure) => logAttemptFailure(sql, log, failure),
       ...JOB_RETRY,
+      ...(leaseSeconds === undefined ? {} : { leaseSeconds }),
+      ...(leaseRenewIntervalMs === undefined ? {} : { leaseRenewIntervalMs }),
     },
   )
 }

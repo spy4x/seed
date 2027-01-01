@@ -25,13 +25,13 @@ To build or remove a tier, see [Run the load tests](load-tests.md#one-large-grou
 
 ## Where the budgets break
 
-| Measure                            | Budget | First tier over it                                                                                                                                     |
-| ---------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Full read, one reader              | 10 s   | XL: 22 to 26 s (#595 cut L from 9.65 s to 1.3 to 2.2 s and XL from 14 minutes; both measured on the server's function, not through the API).             |
-| Page of the list                   | 200 ms | None: 13.5 ms at XL.                                                                                                                                   |
-| Search                             | 100 ms | None: 12.9 ms in Postgres at XL for a common word, 21.3 ms for a pair (#2189 ranks only the newest 2,000 matches; the API's 52.8 ms is from before).   |
-| Write                              | 200 ms | None: 88.6 ms at XL.                                                                                                                                   |
-| Requests' p95, parallel full reads | 1 s    | L at 16 readers; XL at 2. S and M stay under it at 32.                                                                                                 |
+| Measure                            | Budget | First tier over it                                                                                                                                   |
+| ---------------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Full read, one reader              | 10 s   | XL: 22 to 26 s (#595 cut L from 9.65 s to 1.3 to 2.2 s and XL from 14 minutes; both measured on the server's function, not through the API).         |
+| Page of the list                   | 200 ms | None: 13.5 ms at XL.                                                                                                                                 |
+| Search                             | 100 ms | None: 12.9 ms in Postgres at XL for a common word, 21.3 ms for a pair (#2189 ranks only the newest 2,000 matches; the API's 52.8 ms is from before). |
+| Write                              | 200 ms | None: 88.6 ms at XL.                                                                                                                                 |
+| Requests' p95, parallel full reads | 1 s    | L at 16 readers; XL at 2. S and M stay under it at 32.                                                                                               |
 
 A whole full read passes 1 s sooner: at M with 8 readers, and at S with 32.
 
@@ -44,24 +44,34 @@ A whole full read passes 1 s sooner: at M with 8 readers, and at S with 32.
    and Postgres reads 501 index entries per branch. The boundary takes under 1.2 ms at every tier,
    and a full read of the server's function (`readGroupChanges`, page after page, no HTTP) takes
    1.3 to 2.2 s at L and 22 to 26 s at XL, measured on a loaded host. The rest of an XL read is the
-   500 rows of each page, 2,001 pages.
+   500 rows of each page, 2,001 pages. Since then a page also ends at about 1 MiB of text
+   (`CHANGES_PAGE_BYTES`), so the same query adds up the size of each note's text and stops at the
+   first sequence that passes either limit. These times are from before that: with 3,000 notes of
+   about 8 KB it read 135 of them and took 1.7 ms.
 2. **Fixed (#2189): search ranked every match.** At XL "budget" matches 309,000 notes, and ranking
    them took 580 ms; the index held every group's notes, so its cost grew with the whole database.
    The index now starts with the group (`btree_gin`'s `(group_id, search_vector)`), and the search
    ranks only the newest 2,000 matches (`SEARCH_CANDIDATES`): Postgres walks the group's notes
    newest first, as the list does, and stops at 2,000 matches, so "budget" takes 13 ms at XL. The
    trade-off: a note older than the newest 2,000 notes with a word is never found by that word
-   alone, even when the word is in its title; a second or rarer word finds it.
-3. **A million-note first read is 780 MB.** Even with item 1 fixed, a phone joining an XL group
-   downloads every note body. A group past L needs its first read to bring the recent notes first,
-   which is a product decision as much as a query. The server now answers a full read for only the
-   newest N notes (`window`, [offline data](offline-data.md#a-window-of-the-newest-notes)); it is
-   off by default (`SPA_OFFLINE_WINDOW`). The list past the window and tag counts come in
-   [#2198](https://github.com/spy4x/seed/issues/2198).
-4. **Deleting a large group slows search for everyone until autovacuum runs.** After an XL group
-   was removed, a common-word search in a 1,000-note group took 1.4 to 3.3 s until the tables were
-   vacuumed. The generator vacuums after `--remove`; the app's own group deletion does not.
-5. **More CPU is not the answer yet.** At S and M the API's one core fills first, from 8 readers.
+   alone, even when the word is in its title; a second or rarer word finds it. Since then the
+   search ranks by its words joined with OR and cuts the snippets in the API; 2,000 notes of full
+   length took 0.13 to 0.27 s on a loaded 16-core host. Postgres stops a search after 3 s
+   (`SEARCH_TIMEOUT_MS`).
+3. **Fixed (#2199): a million-note first read is 780 MB.** Even with item 1 fixed, a phone joining
+   an XL group downloaded every note body. Devices now default to keeping the newest 10,000 notes
+   (`SPA_OFFLINE_WINDOW=10000`, [offline data](offline-data.md#a-window-of-the-newest-notes)); set
+   `SPA_OFFLINE_WINDOW=0` to keep every note. The online list pages past the window on scroll, and
+   `/tags` shows whole-group counts online (local counts with a hint offline). Measured on
+   `readGroupChanges` page after page against tier XL in Postgres 19 held to 2 CPUs and 2 GB on a
+   loaded 16-thread host:
+
+   - `window=10000` (default): 21 pages, 7.81 MB (7,813,706 bytes), 353 ms (`floor()` 5.8 ms)
+   - `window=20000`: 41 pages, 15.6 MB (15,588,991 bytes), 792 ms
+   - `window=50000`: 102 pages, 39.0 MB (38,953,023 bytes), 3.0 s (2,951 ms)
+   - `window=100000`: 202 pages, 77.8 MB (77,847,379 bytes), 10.9 s (10,944 ms; `floor()` 48.4 ms
+     per page)
+4. **More CPU is not the answer yet.** At S and M the API's one core fills first, from 8 readers.
    From L on, Postgres's two cores fill with one or two readers. Item 1 (fixed) should move L and
    XL back to the S and M pattern; the parallel reads were not measured again.
 
@@ -108,20 +118,22 @@ the times move with the cache, the plans do not. The two page-boundary rows were
 after #595 (each tier on a fresh Postgres 19 database, on a host with a load above its core count);
 the three search rows were measured again after #2189 on 2026-12-20 (each tier built fresh on
 Postgres 19.0 held to 2 CPUs and 2 GB, the second of two runs, on a 16-core host with a load average
-of 40 to 64); the other rows are from the run above.
+of 40 to 64); the other rows are from the run above. Those three rows and the two search plans below
+were taken while Postgres still cut the snippets and ranked by AND: today's plan reads the same
+notes, without the outer `Subquery Scan on notes`.
 
-| Query                                      | S   | M   | L   | XL    |
-| ------------------------------------------ | --- | --- | --- | ----- |
-| Changes pull: page boundary, first page    | 0.6 | 0.6 | 0.8 | 0.7   |
-| Changes pull: page boundary, middle page   | 0.9 | 0.7 | 1.1 | 0.8   |
-| Changes pull: the notes of one page        | 2.4 | 1.4 | 1.2 | 1.9   |
-| Notes list, first page of 100              | 1.5 | 0.3 | 0.3 | 0.5   |
-| Search "budget" (31 % of notes match)      | 2.7 | 19  | 9.3 | 12.9  |
-| Search "budget invoice"                    | 1.6 | 12  | 91  | 21.3  |
-| Search "zeppelin" (0.1 % match)            | 0.8 | 9.4 | 2.5 | 11.9  |
-| Write: next change sequence, insert        | 1.0 | 0.7 | 0.7 | 1.9   |
-| Activity, first page of 100                | 1.0 | 6.4 | 67  | 0.4   |
-| Notifications, first page and unread count | 0.4 | 2.6 | 7.9 | 14    |
+| Query                                      | S   | M   | L   | XL   |
+| ------------------------------------------ | --- | --- | --- | ---- |
+| Changes pull: page boundary, first page    | 0.6 | 0.6 | 0.8 | 0.7  |
+| Changes pull: page boundary, middle page   | 0.9 | 0.7 | 1.1 | 0.8  |
+| Changes pull: the notes of one page        | 2.4 | 1.4 | 1.2 | 1.9  |
+| Notes list, first page of 100              | 1.5 | 0.3 | 0.3 | 0.5  |
+| Search "budget" (31 % of notes match)      | 2.7 | 19  | 9.3 | 12.9 |
+| Search "budget invoice"                    | 1.6 | 12  | 91  | 21.3 |
+| Search "zeppelin" (0.1 % match)            | 0.8 | 9.4 | 2.5 | 11.9 |
+| Write: next change sequence, insert        | 1.0 | 0.7 | 0.7 | 1.9  |
+| Activity, first page of 100                | 1.0 | 6.4 | 67  | 0.4  |
+| Notifications, first page and unread count | 0.4 | 2.6 | 7.9 | 14   |
 
 At XL the `notes` table holds 1.23 GB of rows and 361 MB of indexes. Removing the group and
 vacuuming frees that space for new rows, but only `VACUUM FULL` gives it back to the disk.
@@ -160,7 +172,8 @@ Execution Time: 0.822 ms
 
 Each part stops at 501 rows, so the index reads 501 notes to find the 501st, not 500,000. At L's
 first page the plan is the same shape (0.8 ms); before, it read all 100,000 notes through the
-search index (143 ms).
+search index (143 ms). Today's plan has one more step, a `WindowAgg` over the `Merge Append`, which
+counts the changes and their text.
 
 </details>
 
@@ -235,10 +248,50 @@ slowed 6 times.
 | Storage used on this device   | 17.9 MB    | 26.3 MB                |
 
 Bold is over budget. These numbers predate the windowed list: the notes list then drew every note
-at once, so the first notes, scrolling and search broke first on every device. It now draws only the
-rows in view, and the measures are to be taken again
-([#596](https://github.com/spy4x/seed/issues/596)). Real phones, tablets and laptops are not
-measured yet.
+at once, so the first notes, scrolling and search broke first on every device.
+
+### Windowed list, 2026-12-27
+
+The production build now draws only the rows in view. We ran the benchmark three times on the
+same tier M group (9,984 notes) in headless Chromium 143. The two desktop runs used 1440 × 900.
+The third run emulated a phone at 390 × 844 with touch and a 6× CPU slowdown.
+
+| Measure (budget)            | Desktop 1 | Desktop 2 | Emulated phone |
+| --------------------------- | --------- | --------- | -------------- |
+| First notes (1 s)           | 81 ms     | 74 ms     | 595 ms         |
+| Steady scroll (under 5%)    | **10.4%** | **19.3%** | **93.9%**      |
+| Full sweep (stress test)    | 54.1%     | 65.8%     | 95.4%          |
+| Search (100 ms)             | 5.2 ms    | 23.2 ms   | 42 ms          |
+| Filter (100 ms)             | 1.7 ms    | 6.9 ms    | 29.9 ms        |
+| Host load (one-minute mean) | 44.3      | 58.5      | 58.5           |
+
+Both scroll rows show the percentage of frames dropped over two seconds. Steady scrolling moves
+at up to 3,000 px/s: a shorter list takes the same two seconds. The full sweep crosses the entire
+list in that time, so it gets faster as the list grows. Only the steady run counts toward the
+scroll budget.
+
+All three steady runs missed the budget on a busy host (16 logical CPUs). The runs below show that
+on a desktop the host caused it, not the list. The emulated phone has not been repeated.
+
+### Browser at CPU priority, 2026-12-30
+
+We measured the same tier M group again on the production build, in headless Chromium 143 at
+1440 × 900. The host was still busy, so in five of the seven runs the browser's processes had
+real-time CPU priority (`chrt --rr 1`) and did not wait behind the other work. The other two runs
+had normal priority, for comparison.
+
+| Measure (budget)            | Priority, 5 runs | Normal, 2 runs     |
+| --------------------------- | ---------------- | ------------------ |
+| First notes (1 s)           | 56–73 ms         | 73 ms, 193 ms      |
+| Steady scroll (under 5%)    | 0–0.8%           | **19%**, **54.1%** |
+| Full sweep (stress test)    | 48.4–51.6%       | 58.9%, 72.5%       |
+| Search (100 ms)             | 3.8–5.9 ms       | 4.7 ms, 7.4 ms     |
+| Filter (100 ms)             | 2–5.8 ms         | 3 ms, 1.9 ms       |
+| Host load (one-minute mean) | 29.7–84          | 34.8, 45.7         |
+
+On a desktop, the first notes, steady scrolling and search meet their budgets at 9,984 notes when
+the browser gets the CPU time it asks for. A computer busy with other work still drops frames. We
+have yet to repeat the emulated phone this way, or to test real phones, tablets and laptops.
 
 ## Next
 

@@ -98,6 +98,10 @@ export default {
     "{provider} foi desvinculado da sua conta em {host} em {when}. Você não pode mais entrar com ele.",
   "SignInMethodMail.unlinkedNotYou":
     "Se não foi você, entre, troque sua senha e vincule {provider} de novo.",
+  "EmailChangedMail.subject": "Seu e-mail para entrar foi alterado",
+  "EmailChangedMail.changed": "O e-mail para entrar da sua conta em {host} foi alterado em {when}.",
+  "EmailChangedMail.notYou":
+    "Se não foi você, entre com outra forma de entrar para alterá-lo de volta e troque sua senha, ou entre em contato com a equipe responsável por {host}.",
   "ApiTokenMail.subject": "Um novo token de API foi criado",
   "ApiTokenMail.created": "Um token de API chamado “{name}” foi criado para sua conta em {host}.",
   "ApiTokenMail.readUntil": "Ele pode ler o grupo “{group}” e expira em {date}.",
@@ -119,6 +123,21 @@ export default {
   "AppCredentialsMail.sendsBackTo": "O app vai levar você de volta para {host}.",
   "AppCredentialsMail.notYou":
     "Se não foi você, troque sua senha e exclua as credenciais no seu perfil.",
+  "PersonalBillingMail.trialWhat":
+    "Seu teste grátis do plano {plan} termina em <strong>{date}</strong>.",
+  "PersonalBillingMail.trialWithCard":
+    "Depois disso, a assinatura começa e o seu cartão é cobrado. Para evitar a cobrança, cancele antes dessa data no seu perfil.",
+  "PersonalBillingMail.trialWithoutCard":
+    "Para manter o plano, adicione um cartão no seu perfil antes dessa data. Quando o período de teste terminar, a assinatura começa e o cartão é cobrado. Sem cartão, você passa para o plano gratuito.",
+  "PersonalBillingMail.paymentWhat": "Um pagamento do seu plano {plan} falhou.",
+  "PersonalBillingMail.paymentKept":
+    "Você mantém o plano até <strong>{date}</strong> enquanto tentamos cobrar de novo. Para continuar com ele depois disso, atualize o cartão no seu perfil.",
+  "PersonalBillingMail.paymentFree":
+    "Agora você está no plano gratuito. Para recuperar o plano, atualize o cartão no seu perfil.",
+  "PersonalBillingMail.planWhat":
+    "Seu plano {plan} foi cancelado e termina em <strong>{date}</strong>. Depois disso, você passa para o plano gratuito.",
+  "PersonalBillingMail.planNext": "Mudou de ideia? Renove no seu perfil antes dessa data.",
+
   "BillingNoticeMail.paidPlan": "pago",
   "BillingNoticeMail.trialSubject": "Seu teste grátis do plano {plan} termina em {date}",
   "BillingNoticeMail.trialWhat":

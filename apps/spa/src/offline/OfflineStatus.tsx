@@ -57,6 +57,7 @@ function theirsUnknown(
 
 function noteView(t: Translator<string>, entry: NoteEntry): ConflictView {
   const server = entry.conflict?.server
+  const atLimit = entry.kind === `create` && entry.conflict?.message === `NoteSync.limit`
   return {
     kind: "note",
     seq: entry.seq!,
@@ -65,7 +66,7 @@ function noteView(t: Translator<string>, entry: NoteEntry): ConflictView {
       : entry.payload.title || t.t(`OfflineStatus.untitledNote`),
     reason: entry.conflict?.reason ?? "version",
     message: entry.conflict?.message
-      ? entry.conflict.reason === "rejected"
+      ? entry.conflict.reason === "rejected" && !atLimit
         ? { text: entry.conflict.message }
         : entry.conflict.message
       : null,
@@ -122,7 +123,12 @@ function Sides({ view }: { view: ConflictView }) {
       {said && <p class="text-sm sm:col-span-2" data-e2e="conflict-message">{said}</p>}
       <div>
         <h3 class="text-sm font-semibold">{t.t(`OfflineStatus.mine`)}</h3>
-        <p class="whitespace-pre-wrap text-sm" data-e2e="conflict-mine" translate={false}>
+        <p
+          class="whitespace-pre-wrap text-sm"
+          data-e2e="conflict-mine"
+          dir="auto"
+          translate={false}
+        >
           {view.mine}
         </p>
       </div>
@@ -131,6 +137,7 @@ function Sides({ view }: { view: ConflictView }) {
         <p
           class={`whitespace-pre-wrap text-sm${view.theirsUnknown ? " text-muted" : ""}`}
           data-e2e="conflict-theirs"
+          dir="auto"
           translate={false}
         >
           {view.theirs}
@@ -276,10 +283,11 @@ export function OfflineStatus(
   }
 
   return (
-    // Under the page header, in the screen's `intro` slot: the page's own gap spaces it.
+    // Under the page header, in the screen's `intro` slot. `-my-4` leaves a section's 16 px of the
+    // page's 32 px gap on each side; here, since the slot's other content keeps the whole gap.
     <section
       ref={strip}
-      class="w-full"
+      class="-my-4 w-full"
       aria-label={t.t(`OfflineStatus.sync`)}
       data-e2e="offline-status"
     >

@@ -17,15 +17,18 @@ import { createNoteListCursor } from "@server/notes/note-list-cursor.ts"
 import { createActivityCursor } from "@server/groups/activity-cursor.ts"
 import { API_TOKEN_USE_RESOLUTION_MS, mintApiToken } from "@server/api-tokens/api-tokens.ts"
 import { purgeExpiredApiTokens } from "@server/api-tokens/purge-expired-api-tokens.ts"
+import { countApiCall } from "@server/api-tokens/api-call-counts.ts"
 import { blogUploadTokenRows } from "@server/blog/upload-tokens.ts"
 import { operatorTokenRows } from "@server/api-tokens/operator-tokens.ts"
 import { API_TOKEN_CREATED_MAIL_JOB, apiTokenCreatedMailJob } from "@server/jobs/api-token-mail.ts"
 import { BOT_CHECK_OFF } from "../../apps/api/_testing/bot-check.ts"
-import { AppDbBase } from "../../apps/api/services/db-base.ts"
+import { MailTransport } from "@server/mail/mail.ts"
+import { AppDbBase } from "@server/db/db-base.ts"
 import { createSignIn } from "../../apps/api/services/sign-in.ts"
 import { createApiTokens, PASSWORD_NOT_SET_MESSAGE } from "../../apps/api/services/api-tokens.ts"
 import { createMcpGrants } from "../../apps/api/services/mcp-grants.ts"
 import { createMutationGuards } from "../../apps/api/middlewares/mutation-guards.ts"
+import { OpenReads } from "../../apps/api/middlewares/open-reads.ts"
 import { NOTES_ON } from "@server/notes/setup.ts"
 import { createSessionGate } from "../../apps/api/cqrs/session-gate.ts"
 import { tokenMessagesOf } from "../../apps/api/cqrs/token-scope.ts"
@@ -224,6 +227,7 @@ async function buildApp(sql: postgres.Sql) {
       signIn,
       emit: () => {},
       botCheck: BOT_CHECK_OFF,
+      mail: { transport: MailTransport.Console },
       mutationGuards: createMutationGuards(WEB_APP_URL),
       rateLimits: openAuthLimits,
       totpFailures: openLockout,
@@ -258,10 +262,12 @@ async function buildApp(sql: postgres.Sql) {
       queryBus: queries,
       limitByIp: passThrough,
       limitByToken: passThrough,
+      openReads: new OpenReads(),
       auditRefusal: (c, tokenId, reason) => tokens.auditRefusal(c, tokenId, reason),
       reportError: (_c, error) => {
         throw error
       },
+      countCall: (_c, groupId) => countApiCall(sql, groupId),
     }, resources),
   )
   return { app, clock, groups, sql, db, signIn, logged, hooks }
@@ -475,6 +481,11 @@ Deno.test("a revoked token and an expired token are refused on the very next req
     expect((await listNotes(app, ada.groupId, expiring.secret)).status).toBe(401)
     // Neither is in the owner's list any more.
     expect(await listed(app, ada)).toBe(0)
+    // Only the two requests made while the tokens were live count.
+    const counts = await sql<{ calls: number }[]>`
+      SELECT calls FROM api_calls_daily WHERE group_id = ${ada.groupId}
+    `
+    expect(counts.map((row) => row.calls)).toEqual([2])
   })
 })
 

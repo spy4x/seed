@@ -19,7 +19,7 @@ import {
   type InvitationPlan,
   type PostgresInvitationRepository,
 } from "@server/groups/postgres-invitation-repository.ts"
-import type { AppDbBase } from "./db-base.ts"
+import type { AppDbBase } from "@server/db/db-base.ts"
 
 export type { SignUpMode }
 

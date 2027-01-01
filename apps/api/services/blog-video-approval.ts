@@ -19,7 +19,7 @@ import type { Refused, VideoRefusal } from "@server/blog/post-video-sends.ts"
 import { deleteOrQueue, type ServerFiles } from "@server/files/files.ts"
 import { queueFileDeletion } from "@server/files/upload-ledger.ts"
 import type postgres from "postgres"
-import type { AppDbBase } from "./db-base.ts"
+import type { AppDbBase } from "@server/db/db-base.ts"
 
 /** A cut's captions or thumbnail as the route read and checked it. */
 export interface PostVideoAssetFile {
@@ -233,18 +233,13 @@ export function createBlogVideoApproval(
       // bytes the kept row points at.
       const key = `blog/videos/${postId}/${uuidV7()}.${EXTENSIONS[file.contentType]}`
       await files.put(key, file.bytes)
-      // Nothing points at the new object unless the transaction kept it.
+      // Nothing points at the new object when the transaction refuses; ambiguous database errors
+      // leave the object alone.
       const forget = () =>
         deleteOrQueue(files, key, (objectKey) => queueFileDeletion(sql, objectKey))
-      let result: PostVideoDetail | Refused
-      try {
-        result = await db.begin((tx) =>
-          tx.postVideoSends.replaceAsset(postId, kind, asset, key, actor)
-        )
-      } catch (error) {
-        await forget()
-        throw error
-      }
+      const result: PostVideoDetail | Refused = await db.begin((tx) =>
+        tx.postVideoSends.replaceAsset(postId, kind, asset, key, actor)
+      )
       if (`refused` in result) await forget()
       return answer(result)
     },

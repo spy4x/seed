@@ -2,6 +2,8 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import {
   type AutoPostChannel,
+  BLOG_COPY_DELAY_MAX_DAYS,
+  BLOG_FULL_COPY_KINDS,
   blogAutoPostTargets,
   blogChannelHref,
   blogShareState,
@@ -149,6 +151,22 @@ describe(`parseBlogChannelFields`, () => {
     }
     return null
   }
+
+  it(`keeps a copy delay only for full articles and clears it on a change to links`, () => {
+    expect([...BLOG_FULL_COPY_KINDS]).toEqual([`devto`, `hashnode`])
+    expect(BLOG_COPY_DELAY_MAX_DAYS).toBe(365)
+    const fields = { ...FIELDS, address: `https://example.com` }
+    for (const kind of BLOG_FULL_COPY_KINDS) {
+      expect(parseBlogChannelFields({ ...fields, kind, copyDelayDays: 3 }))
+        .toMatchObject({ copyDelayDays: 3 })
+      expect(parseBlogChannelFields({ ...fields, kind, copyDelayDays: BLOG_COPY_DELAY_MAX_DAYS }))
+        .toMatchObject({ copyDelayDays: BLOG_COPY_DELAY_MAX_DAYS })
+      expect(parseBlogChannelFields({ ...fields, kind }).copyDelayDays).toBeUndefined()
+    }
+    expect(parseBlogChannelFields(FIELDS)).toMatchObject({ copyDelayDays: 0 })
+    expect(() => parseBlogChannelFields({ ...fields, kind: `telegram`, copyDelayDays: 3 }))
+      .toThrow(BlogSharingError)
+  })
 
   it(`trims the fields and fills Hacker News' address in`, () => {
     expect(parseBlogChannelFields(FIELDS).name).toBe(`r/selfhosted`)

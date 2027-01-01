@@ -1,6 +1,7 @@
 /// <reference lib="deno.ns" />
 import { expect } from "@std/expect"
 import postgres from "postgres"
+import { createPostgresAuthStore } from "@spy4x/server/auth/postgres"
 import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
@@ -37,6 +38,7 @@ import {
 } from "@server/blog/blog-post-bluesky-job.ts"
 import { type HashnodePostClient, hashnodePoster } from "@server/blog/blog-post-hashnode-job.ts"
 import { type LinkedinPostClient, linkedinPoster } from "@server/blog/blog-post-linkedin-job.ts"
+import { createOutboxProcessor } from "@server/jobs/wiring.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
@@ -313,6 +315,39 @@ Deno.test(`auto-post: a translation is never queued where its original was poste
   })
 })
 
+Deno.test(`auto-post: the worker delivers a queued post only to the configured channel`, async () => {
+  await withSchema(async (sql) => {
+    const telegram = await channel(sql, `telegram`)
+    const mastodon = await channel(sql, `mastodon`)
+    const postId = await livePost(sql, await operator(sql), `worker`)
+    await queue(sql, postId)
+    const fake = posters()
+    const processor = createOutboxProcessor({
+      sql,
+      mail: {
+        store: createPostgresAuthStore(sql),
+        sender: null,
+        brand: { webAppUrl: SITE },
+        log: () => {},
+      },
+      fetcher: () => Promise.resolve(new Response(`Post worker`)),
+      autoPost: { siteUrl: SITE, posters: { telegram: fake.made.telegram } },
+    })
+
+    expect((await processor.drainOnce()).failed).toBe(0)
+
+    expect(fake.posts(`telegram`)).toHaveLength(1)
+    expect(await rowOf(sql, postId, telegram)).toMatchObject({
+      status: `posted`,
+      url: `https://t.me/seednews/42`,
+    })
+    expect(await rowOf(sql, postId, mastodon)).toMatchObject({
+      status: `todo`,
+      error: BLOG_AUTO_POST_KEY_MISSING,
+    })
+  })
+})
+
 Deno.test(`auto-post: each kind posts once, records the copy's address, and a second run posts nothing`, async () => {
   for (const kind of KINDS) {
     await withSchema(async (sql) => {
@@ -493,6 +528,39 @@ Deno.test(`auto-post: after a Telegram or LinkedIn failure that may have posted,
       expect((await rowOf(sql, postId, channelId)).error).toBe(row.error)
     })
   }
+})
+
+Deno.test(`auto-post: after a Hashnode failure and a refused retry, the next retry finds the original copy`, async () => {
+  await withSchema(async (sql) => {
+    const { postId, channelId, shareId } = await queued(sql, `hashnode`, `hashnode-refused`)
+    const fake = posters()
+    const copy = `https://seed.hashnode.dev/hashnode-refused`
+    fake.script[`hashnode.post`] = [
+      failed(`Hashnode answered 502; the article may exist`),
+      failed(`Hashnode answered 400`),
+    ]
+    fake.script[`hashnode.find`] = [ok(null), ok({ url: copy })]
+    const job = jobOf(sql, `hashnode`, fake.made.hashnode)
+    const event = eventOf(`hashnode`, shareId)
+
+    await expect(job(event)).rejects.toThrow(AutoPostError)
+    expect(await rowOf(sql, postId, channelId)).toMatchObject({ status: `todo`, attempted: true })
+    await expect(job(event)).rejects.toThrow(AutoPostError)
+    expect(await rowOf(sql, postId, channelId)).toMatchObject({
+      status: `todo`,
+      attempted: true,
+      error: `Hashnode answered 400`,
+    })
+    await job(event)
+
+    expect(fake.calls.map((call) => call.method)).toEqual([`post`, `find`, `post`, `find`])
+    expect(await rowOf(sql, postId, channelId)).toMatchObject({
+      status: `posted`,
+      url: copy,
+      attempted: false,
+      error: null,
+    })
+  })
 })
 
 Deno.test(`auto-post: a Telegram refusal fails the run for a retry, which posts`, async () => {

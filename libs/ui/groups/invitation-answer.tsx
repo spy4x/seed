@@ -15,7 +15,7 @@ import type { GroupRole } from "@domain/groups"
 import { roleName } from "./groups-screen.tsx"
 import { useAppText } from "../shell/i18n.ts"
 import { type Message, messageText } from "../shell/message.ts"
-import { PlanRefusalNotice } from "../billing/plan-refusal.tsx"
+import { PlanRefusalNotice } from "../billing/+lib.ts"
 import { type Navigate, SCREEN_PATHS } from "../shell/progressive.tsx"
 
 /** An invitation as the person invited sees it. */
@@ -176,8 +176,11 @@ export function InvitationScreen(
 }
 
 export interface MyInvitationsSectionProps {
-  /** Pending invitations sent to an address the person proved; the section hides when empty. */
+  /** Pending invitations sent to an address the person proved. */
   invitations: readonly InvitationPreviewRow[]
+  loadError?: Message | null
+  loading?: boolean
+  onRetry?: () => void
   /** The invitation whose accept or decline is in flight, or `null`. */
   answeringId?: string | null
   /** The last refused answer, shown under that invitation, or `null`. */
@@ -193,10 +196,11 @@ export interface MyInvitationsSectionProps {
  * the first link or button of the page around the section ("New group" on the groups page).
  */
 export function MyInvitationsSection(
-  { invitations, answeringId = null, answerError = null, onAccept, onDecline, navigate }:
-    MyInvitationsSectionProps,
+  props: MyInvitationsSectionProps,
 ): JSX.Element | null {
+  const { invitations, answeringId = null, answerError, onAccept, onDecline, navigate } = props
   const t = useAppText()
+  const error = messageText(t, props.loadError)
   const list = useRef<HTMLUListElement>(null)
   // The section goes with its last row, so what holds it is remembered while it is drawn.
   const around = useRef<Element | null>(null)
@@ -207,10 +211,38 @@ export function MyInvitationsSection(
   useFocusAfterRemoval(list, invitations.map((invitation) => invitation.id), answeringId, {
     fallback: () => around.current?.querySelector<HTMLElement>("a[href], button"),
   })
-  if (invitations.length === 0) return null
+  const retry = useRef<HTMLElement | null>(null)
+  useEffect(() => {
+    if (!retry.current || props.loading) return
+    const doc = retry.current.ownerDocument
+    if (!error && doc.activeElement === doc.body) {
+      const target = list.current ?? around.current
+      target?.querySelector<HTMLElement>("a[href], button")?.focus()
+    }
+    retry.current = null
+  }, [error, props.loading])
+  if (!error && invitations.length === 0) return null
   return (
     <SettingGroup title={t.t(`GroupInvitations.forYou`)} dataE2E="my-invitations">
       <Card>
+        {error && (
+          <div class="flex flex-col items-center gap-3 p-4">
+            <ErrorState message={error} />
+            <Button
+              type="button"
+              variant="secondary"
+              class="min-h-11 sm:min-h-9"
+              busy={props.loading}
+              onClick={(event) => {
+                retry.current = event.currentTarget
+                props.onRetry?.()
+              }}
+              data-e2e="my-invitations-retry"
+            >
+              {t.t(`Groups.retry`)}
+            </Button>
+          </div>
+        )}
         <ul ref={list} class="divide-y divide-subtle">
           {invitations.map((invitation) => {
             const failed = answerError?.invitationId === invitation.id ? answerError : null

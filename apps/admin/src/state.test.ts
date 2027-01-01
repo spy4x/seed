@@ -88,6 +88,7 @@ it("a session that owes its code asks for it, and a missing one asks for the pas
   )
   await none.start()
   expect(none.session.value.step).toBe("credentials")
+  expect(none.session.value.error).toBeNull()
 })
 
 it("a refused sign-in stays on the password step and shows the API's message", async () => {
@@ -112,6 +113,24 @@ it("a 401 from any module's call signs the page out, as when the operator was bl
   expect(result.ok).toBe(false)
   expect(store.session.value.step).toBe("credentials")
   expect(store.session.value.user).toBe(null)
+  expect(store.session.value.error).toBe(`Your session expired. Sign in again.`)
+})
+
+it(`late module and export failures cannot expire the next session`, async () => {
+  const late = Promise.withResolvers<AdminApiResult<never>>()
+  const store = createAdminStore(fakeApi({ fetch: () => late.promise }).api)
+  await store.start()
+  const expired = store.signedOut
+  const request = store.request(`/api/admin/stats`)
+  expired()
+  expect(store.session.value.error).toBe(`Your session expired. Sign in again.`)
+  expired()
+  expect(store.session.value.error).toBe(`Your session expired. Sign in again.`)
+  await store.signIn({ login: `ops@example.com`, password: `right` })
+  late.resolve(fail(401, `Expired`))
+  await request
+  expired()
+  expect(store.session.value.step).toBe(`signed-in`)
 })
 
 it("a module's failed call keeps the session and answers the API's message", async () => {
@@ -251,6 +270,68 @@ it("an owed sign-out that names nobody, or cannot be read, is sent with no user"
     await createAdminStore(api, forgetNothing, flags).start()
     expect(calls).toEqual([["signOut", undefined]])
     expect(flags.getItem(OWED)).toBe(null)
+  }
+})
+
+it(`retries an owed sign-out on online, keeps it on failure, and stops after cleanup`, async () => {
+  const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
+  let answer = () => Promise.resolve(fail<unknown>(503, `Service Unavailable`))
+  const flags = memoryStorage({ [OWED]: `{"userId":7}` })
+  const { api, calls } = fakeApi({ signOut: () => answer() })
+  const store = createAdminStore(api, forgetNothing, flags)
+  const stop = store.watchOwedSignOut()
+  try {
+    globalThis.dispatchEvent(new Event(`online`))
+    await flush()
+    expect(calls).toEqual([[`signOut`, 7]])
+    expect(flags.getItem(OWED)).toBe(`{"userId":7}`)
+
+    answer = () => Promise.reject(new TypeError(`Failed to fetch`))
+    globalThis.dispatchEvent(new Event(`online`))
+    await flush()
+    expect(calls).toEqual([[`signOut`, 7], [`signOut`, 7]])
+    expect(flags.getItem(OWED)).toBe(`{"userId":7}`)
+
+    answer = () => Promise.resolve(ok({}))
+    globalThis.dispatchEvent(new Event(`online`))
+    await flush()
+    expect(calls).toEqual([[`signOut`, 7], [`signOut`, 7], [`signOut`, 7]])
+    expect(flags.getItem(OWED)).toBe(null)
+  } finally {
+    stop()
+  }
+
+  flags.setItem(OWED, `{"userId":7}`)
+  globalThis.dispatchEvent(new Event(`online`))
+  await flush()
+  expect(calls).toHaveLength(3)
+})
+
+it(`clears a refused owed sign-out on online without disturbing the signed-in operator`, async () => {
+  const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
+  const flags = memoryStorage()
+  const other = { ...operator, id: 9 }
+  const { api, calls } = fakeApi({
+    me: () => Promise.resolve(ok(other)),
+    signIn: () => Promise.resolve(ok(other)),
+    signOut: () => Promise.resolve(fail(401, `Unauthorized`)),
+  })
+  const store = createAdminStore(api, forgetNothing, flags)
+  await store.signIn({ login: `other@example.com`, password: `right` })
+  flags.setItem(OWED, `{"userId":7}`)
+  const stop = store.watchOwedSignOut()
+  try {
+    globalThis.dispatchEvent(new Event(`online`))
+    await flush()
+    expect(calls).toEqual([[`signIn`, { login: `other@example.com`, password: `right` }], [
+      `signOut`,
+      7,
+    ]])
+    expect(flags.getItem(OWED)).toBe(null)
+    expect(store.session.value.step).toBe(`signed-in`)
+    expect(store.session.value.user?.id).toBe(9)
+  } finally {
+    stop()
   }
 })
 

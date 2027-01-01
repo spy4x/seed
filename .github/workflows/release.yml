@@ -1,0 +1,116 @@
+# Creates the GitHub release of a v<digit>* tag with the two files a self-hoster downloads, once
+# Woodpecker has published the tag's images (.woodpecker/release.yml). It uses the job's own
+# short-lived token, so nobody creates or renews one. It checks nothing out and runs no repository
+# code: the token can write to the repository.
+name: Release
+
+on:
+  push:
+    tags: ["v[0-9]*"]
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    # A little above the three hours the first step waits.
+    timeout-minutes: 190
+    permissions:
+      contents: write
+      statuses: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      SHA: ${{ github.sha }}
+      TAG: ${{ github.ref_name }}
+      PUSHED_AT: ${{ github.event.repository.pushed_at }}
+    steps:
+      - name: Wait for the images
+        run: |
+          set -euo pipefail
+          # No jq: the CI image that tests this script has none.
+          since=$PUSHED_AT
+          if [[ $since =~ ^[0-9]{10}$ ]]; then since=$(date -u -d "@$since" +%FT%TZ); fi
+          if ! [[ $since =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$ ]]; then
+            echo "::error::Cannot read the time of the tag's push: '$PUSHED_AT'."
+            exit 1
+          fi
+          while true; do
+            verdict=waiting seen=" "
+            # A failed read counts as no answer, so the next poll tries again.
+            if statuses=$(gh api "repos/$REPO/commits/$SHA/statuses?per_page=100" \
+              --jq '.[] | "\(.created_at) \(.state) \(.context)"'); then
+              # GitHub lists the newest status first, so only the first of each context counts. A
+              # status belongs to the commit, so an earlier tag on it left statuses of the same names.
+              while read -r created state context; do
+                context=${context#ci/woodpecker/tag/}
+                [[ $context =~ ^(ci|ci-browser|release)$ && $seen != *" $context "* && ! $created < $since ]] || continue
+                seen+="$context "
+                case "$context $state" in
+                  "release success") [ "$verdict" != waiting ] || verdict=published ;;
+                  *" success" | *" pending") ;;
+                  *) verdict="failed $context" ;;
+                esac
+              done <<< "$statuses"
+            fi
+            case "$verdict" in
+              published) exit 0 ;;
+              failed*)
+                echo "::error::Woodpecker's tag workflow ${verdict#failed } failed. Restart its pipeline, then re-run this job."
+                exit 1
+                ;;
+            esac
+            if [ "$SECONDS" -ge 10800 ]; then
+              echo "::error::Woodpecker did not publish the images within three hours. Check its pipeline, then re-run this job."
+              exit 1
+            fi
+            sleep 60
+          done
+      - name: Fill in the downloads
+        run: |
+          set -euo pipefail
+          read_file() {
+            gh api -H "Accept: application/vnd.github.raw+json" "repos/$REPO/contents/$1?ref=$SHA"
+          }
+          case "$TAG" in
+            *[!a-zA-Z0-9_.-]* | '')
+              echo "::error::The tag '$TAG' may hold only letters, digits, '.', '_' and '-'."
+              exit 1
+              ;;
+          esac
+          prefix=$(read_file .woodpecker/release.yml | sed -n 's/^ *IMAGE_PREFIX: *//p')
+          # Two lines leave a newline in the value, which no prefix may hold.
+          case "$prefix" in
+            *[!a-z0-9_./-]* | '')
+              echo "::error::.woodpecker/release.yml needs exactly one line 'IMAGE_PREFIX: <Docker Hub name>'."
+              exit 1
+              ;;
+          esac
+          mkdir release-assets
+          read_file infra/compose/compose.images.yml |
+            sed -e 's|${IMAGE_PREFIX:?Set IMAGE_PREFIX}|'"$prefix"'|g' \
+              -e 's|${TAG:?Set TAG}|'"$TAG"'|g' > release-assets/compose.images.yml
+          read_file infra/envs/images.env.example |
+            sed -e "s|^IMAGE_PREFIX=.*|IMAGE_PREFIX=$prefix|" \
+              -e "s|^TAG=.*|TAG=$TAG|" > release-assets/images.env.example
+          for file in release-assets/*; do
+            if [ ! -s "$file" ]; then
+              echo "::error::$file is empty."
+              exit 1
+            fi
+          done
+      - name: Publish the release
+        run: |
+          set -euo pipefail
+          if ! gh release view "$TAG" --repo "$REPO" >/dev/null; then
+            gh release create "$TAG" --repo "$REPO" --verify-tag --draft --notes "$TAG"
+          fi
+          gh release upload "$TAG" --repo "$REPO" --clobber \
+            release-assets/compose.images.yml release-assets/images.env.example
+          set --
+          case "$TAG" in *-*) set -- --prerelease --latest=false ;; esac
+          gh release edit "$TAG" --repo "$REPO" --draft=false "$@"

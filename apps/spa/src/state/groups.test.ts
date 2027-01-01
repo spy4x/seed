@@ -1,6 +1,8 @@
 import { effect } from "@preact/signals"
+import type { User } from "@domain/identity"
+import { sessionState } from "./session.ts"
 import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { afterEach, beforeEach, describe, it } from "@std/testing/bdd"
 import { RealtimeRequestError } from "@spy4x/realtime"
 import { ENGLISH } from "@ui/shell/i18n-testing.ts"
 import { messageText } from "@ui/shell/message.ts"
@@ -12,6 +14,7 @@ import {
   createGroupsStore,
   type DeletedGroupItem,
   EMPTY_GROUP_DRAFT,
+  type GroupDraft,
   type GroupItem,
   type GroupPage,
   type GroupsDependencies,
@@ -49,20 +52,23 @@ const UNUSED = {
 
 function deferred<T>() {
   let resolve!: (value: T) => void
-  const promise = new Promise<T>((r) => (resolve = r))
-  return { promise, resolve }
+  let reject!: (reason?: unknown) => void
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res
+    reject = rej
+  })
+  return { promise, resolve, reject }
 }
 
 function harness(
   overrides: {
     pages?: GroupPage[]
-    create?: () => Promise<{ group: GroupItem }>
+    create?: (input: { id: string; name: string }) => Promise<{ group: GroupItem }>
     read?: () => Promise<GroupPage>
+    readLocal?: GroupsDependencies["readLocal"]
     fetchDeleted?: () => Promise<{ groups: DeletedGroupItem[] }>
     rename?: (input: { groupId: string; name: string }) => Promise<{ group: GroupItem }>
-    updateDetails?: (
-      input: { groupId: string } & GroupDetails,
-    ) => Promise<{ group: GroupItem }>
+    updateDetails?: GroupsDependencies["updateDetails"]
     remove?: (input: { groupId: string }) => Promise<{ group: DeletedGroupItem }>
     restore?: (input: { groupId: string }) => Promise<{ group: GroupItem }>
     moveAll?: (
@@ -75,8 +81,10 @@ function harness(
   const reads: { cursor: string | null; via: ReadChannel }[] = []
   const advanced: [string, number][] = []
   const created: ({ id: string; name: string } & GroupDetails)[] = []
+  let ids = 0
   const store = createGroupsStore({
     ...UNUSED,
+    readLocal: overrides.readLocal,
     ...(overrides.fetchDeleted && { fetchDeleted: overrides.fetchDeleted }),
     ...(overrides.rename && { rename: overrides.rename }),
     ...(overrides.updateDetails && { updateDetails: overrides.updateDetails }),
@@ -90,10 +98,11 @@ function harness(
     },
     create(input) {
       created.push(input)
-      return overrides.create?.() ?? Promise.resolve({ group: item(input.id, "1", input.name) })
+      return overrides.create?.(input) ??
+        Promise.resolve({ group: item(input.id, "1", input.name) })
     },
     advance: (groupId, sequence) => advanced.push([groupId, sequence]),
-    newId: () => "new-id",
+    newId: () => ++ids === 1 ? "new-id" : `new-id-${ids}`,
     ...(overrides.viewerTimeZone && { viewerTimeZone: overrides.viewerTimeZone }),
   })
   return { store, reads, advanced, created }
@@ -118,7 +127,7 @@ describe("groups store", () => {
     expect(store.loadError.value).toBeNull()
   })
 
-  it("reads every page and moves the cursor of each group to its change sequence", async () => {
+  it("reads every page without claiming to have read the groups' contents", async () => {
     const { store, reads, advanced } = harness({
       pages: [
         { groups: [item("a", "3")], nextCursor: "c1" },
@@ -130,7 +139,96 @@ describe("groups store", () => {
 
     expect(store.groups.value.map((group) => group.id)).toEqual(["a", "b"])
     expect(reads).toEqual([{ cursor: null, via: "rest" }, { cursor: "c1", via: "rest" }])
-    expect(advanced).toEqual([["a", 3], ["b", 7]])
+    expect(advanced).toEqual([["a", 0], ["b", 0]])
+  })
+
+  it("registers a group joined from an invitation for reconnect without consuming its hint", async () => {
+    const { store, advanced } = harness({ pages: [{ groups: [item("b", "7")], nextCursor: null }] })
+    await store.refreshFromUser()
+    expect(advanced).toEqual([["b", 0]])
+  })
+
+  describe("switching accounts during a read", () => {
+    let before: typeof sessionState.value
+    function signIn(id: number) {
+      sessionState.value = { ...before, user: { id } as User }
+    }
+    beforeEach(() => {
+      before = sessionState.value
+      signIn(7)
+    })
+    afterEach(() => {
+      sessionState.value = before
+    })
+
+    it("does not register the previous account's groups on a new socket", async () => {
+      const page = deferred<GroupPage>()
+      const { store, advanced } = harness({ read: () => page.promise })
+      const pending = store.refresh()
+      signIn(8)
+      page.resolve({ groups: [item("b", "7")], nextCursor: null })
+      await pending
+      expect(advanced).toEqual([])
+    })
+
+    it("ignores deleted groups from the previous account", async () => {
+      const started = deferred<void>()
+      const restore = deferred<{ groups: DeletedGroupItem[] }>()
+      const { store } = harness({
+        fetchDeleted() {
+          started.resolve()
+          return restore.promise
+        },
+      })
+      const pending = store.refresh()
+      await started.promise
+      signIn(8)
+      restore.resolve({ groups: [deleted("private7")] })
+      await pending
+      expect(store.deleted.value).toEqual([])
+    })
+
+    it("ignores local groups from the previous account while the page is pending", async () => {
+      const page = deferred<GroupPage>()
+      const local = deferred<GroupItem[]>()
+      const { store } = harness({ read: () => page.promise, readLocal: () => local.promise })
+      const pending = store.refresh()
+      signIn(8)
+      local.resolve([item("local7", "1")])
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      const shown = store.groups.value
+      page.resolve({ groups: [], nextCursor: null })
+      await pending
+      expect(shown).toEqual([])
+    })
+
+    it("ignores the previous account's failure and runs the queued refresh", async () => {
+      const page = Promise.withResolvers<GroupPage>()
+      const fresh = { groups: [item("new8", "1")], nextCursor: null }
+      const pages = [page.promise, Promise.resolve(fresh)]
+      const { store } = harness({ read: () => pages.shift()! })
+      const pending = store.refreshFromUser()
+      signIn(8)
+      const next = store.refresh()
+      page.reject(new Error("private7"))
+      await pending
+      expect(store.loadError.value).toBeNull()
+      expect(store.error.value).toBeNull()
+      await next
+      expect(store.groups.value).toEqual(fresh.groups)
+      expect(store.loading.value).toBe(false)
+    })
+  })
+
+  it("ignores a list that arrives after sign-out", async () => {
+    const page = deferred<GroupPage>()
+    const { store, advanced } = harness({ read: () => page.promise })
+    const pending = store.refresh()
+    store.reset()
+    page.resolve({ groups: [item("b", "7")], nextCursor: null })
+    await pending
+    expect(store.groups.value).toEqual([])
+    expect(advanced).toEqual([])
   })
 
   it("reads once more after a running read, and lets calls made meanwhile share that read", async () => {
@@ -315,6 +413,216 @@ describe("groups store", () => {
     expect(created).toHaveLength(1)
   })
 
+  describe("group create retries", () => {
+    type Store = ReturnType<typeof createGroupsStore>
+
+    const typed: GroupDraft = {
+      name: "Trip",
+      description: "Hikes",
+      color: "#15803d",
+      emoji: "🏕️",
+      timeZone: "UTC",
+    }
+
+    function retype(store: Store, changes: Partial<GroupDraft> = {}): void {
+      store.edit(null, { ...typed, ...changes })
+    }
+
+    /** A store whose first create of `typed` failed, by default because the reply was lost. */
+    async function failedOnce(failure: Error = new TypeError("fetch failed")) {
+      let attempts = 0
+      const built = harness({
+        pages: [{ groups: [item("a", "1")], nextCursor: null }],
+        create: (input) =>
+          ++attempts === 1
+            ? Promise.reject(failure)
+            : Promise.resolve({ group: item(input.id, "1", input.name) }),
+      })
+      await built.store.refresh()
+      retype(built.store)
+      expect(await built.store.create()).toBeNull()
+      return built
+    }
+
+    const unchanged: [string, (store: Store) => void][] = [
+      [
+        "only surrounding spaces change",
+        (store) => retype(store, { name: "  Trip ", description: " Hikes  ", emoji: " 🏕️ " }),
+      ],
+      ["the palette names it again", (store) => store.startCreate(typed.name)],
+      ["the new group's page opens again", (store) => store.openEditor(null)],
+    ]
+    for (const [when, act] of unchanged) {
+      it(`retries a lost create with the same request when ${when}`, async () => {
+        const { store, created } = await failedOnce()
+        act(store)
+        expect((await store.create())?.id).toBe("new-id")
+        expect(created[1]).toEqual(created[0])
+      })
+    }
+
+    it("retries an unchanged create the server refused with the same id", async () => {
+      const { store, created } = await failedOnce(new RealtimeRequestError("forbidden", "No"))
+      await store.create()
+      expect(created.map((input) => input.id)).toEqual(["new-id", "new-id"])
+    })
+
+    const different: [string, (store: Store) => void][] = [
+      ["the name changes", (store) => retype(store, { name: "Walk" })],
+      ["the description changes", (store) => retype(store, { description: "Lakes" })],
+      ["the colour changes", (store) => retype(store, { color: "#b91c1c" })],
+      ["the emoji changes", (store) => retype(store, { emoji: "🏠" })],
+      ["the time zone changes", (store) => retype(store, { timeZone: "Europe/Berlin" })],
+      ["the form is discarded and typed again", (store) => {
+        store.discard()
+        retype(store)
+      }],
+      ["the store is reset and the form typed again", (store) => {
+        store.reset()
+        retype(store)
+      }],
+      ["another group's editor opened in between", (store) => {
+        store.openEditor("a")
+        store.openEditor(null)
+        retype(store)
+      }],
+    ]
+    for (const [when, act] of different) {
+      it(`creates with a fresh id after a lost reply when ${when}`, async () => {
+        const { store, created } = await failedOnce()
+        act(store)
+        await store.create()
+        expect(created.map((input) => input.id)).toEqual(["new-id", "new-id-2"])
+      })
+    }
+
+    it("gives a separate create with the same text a fresh id once a retry succeeds", async () => {
+      const { store, created } = await failedOnce()
+      await store.create()
+      retype(store)
+      await store.create()
+      expect(created.map((input) => input.id)).toEqual(["new-id", "new-id", "new-id-2"])
+    })
+
+    it("uses no id for a form that is not sent", async () => {
+      const { store, created } = harness({})
+      retype(store, { name: " " })
+      await store.create()
+      retype(store)
+      await store.create()
+      expect(created.map((input) => input.id)).toEqual(["new-id"])
+    })
+
+    it("keeps a newer create's id when the reply from before a reset arrives late", async () => {
+      const late = deferred<{ group: GroupItem }>()
+      let attempts = 0
+      const { store, created } = harness({
+        create: () =>
+          ++attempts === 1 ? late.promise : Promise.reject(new TypeError("fetch failed")),
+      })
+      retype(store)
+      const first = store.create()
+      store.reset()
+      retype(store)
+      await store.create()
+      late.resolve({ group: item("new-id", "1") })
+      await first
+      retype(store)
+      await store.create()
+      expect(created.map((input) => input.id)).toEqual(["new-id", "new-id-2", "new-id-2"])
+    })
+  })
+
+  it("ignores a late group create reply after reset, keeping the new session's list, form and creating state", async () => {
+    const firstReply = deferred<{ group: GroupItem }>()
+    const secondReply = deferred<{ group: GroupItem }>()
+    let attempts = 0
+    const { store, advanced } = harness({
+      create: () => (++attempts === 1 ? firstReply.promise : secondReply.promise),
+    })
+    store.edit(null, { ...EMPTY_GROUP_DRAFT, name: "Old session" })
+    const first = store.create()
+    expect(store.creating.value).toBe(true)
+
+    store.reset()
+    expect(store.groups.value).toEqual([])
+    expect(store.creating.value).toBe(false)
+
+    store.edit(null, { ...EMPTY_GROUP_DRAFT, name: "New session" })
+    const second = store.create()
+    expect(store.creating.value).toBe(true)
+
+    firstReply.resolve({ group: item("old-id", "1", "Old session") })
+    expect(await first).toBeNull()
+    expect(store.groups.value).toEqual([])
+    expect(advanced).toEqual([])
+    expect(store.draft(null).name).toBe("New session")
+    expect(store.creating.value).toBe(true)
+
+    secondReply.resolve({ group: item("new-session-id", "2", "New session") })
+    expect((await second)?.id).toBe("new-session-id")
+    expect(store.groups.value.map((group) => group.id)).toEqual(["new-session-id"])
+    expect(advanced).toEqual([["new-session-id", 2]])
+    expect(store.creating.value).toBe(false)
+  })
+
+  it("ignores a late group create error after reset", async () => {
+    const firstReply = deferred<{ group: GroupItem }>()
+    const secondReply = deferred<{ group: GroupItem }>()
+    let attempts = 0
+    const { store } = harness({
+      create: () => (++attempts === 1 ? firstReply.promise : secondReply.promise),
+    })
+    store.edit(null, { ...EMPTY_GROUP_DRAFT, name: "Old session" })
+    const first = store.create()
+
+    store.reset()
+    store.edit(null, { ...EMPTY_GROUP_DRAFT, name: "New session" })
+    const second = store.create()
+
+    firstReply.reject(new RealtimeRequestError("forbidden", "Old refusal"))
+    expect(await first).toBeNull()
+    expect(store.editorErrors.value).toEqual({})
+    expect(store.draft(null).name).toBe("New session")
+    expect(store.creating.value).toBe(true)
+
+    secondReply.resolve({ group: item("new-session-id", "2", "New session") })
+    await second
+  })
+
+  it("keeps a newly typed group name when a discarded create resolves late", async () => {
+    const late = deferred<{ group: GroupItem }>()
+    const { store, advanced } = harness({ create: () => late.promise })
+    store.edit(null, { ...EMPTY_GROUP_DRAFT, name: "First" })
+    const first = store.create()
+
+    store.discard()
+    store.edit(null, { ...EMPTY_GROUP_DRAFT, name: "Second" })
+
+    late.resolve({ group: item("new-id", "3", "First") })
+    expect((await first)?.id).toBe("new-id")
+    expect(store.groups.value.map((group) => group.id)).toEqual(["new-id"])
+    expect(advanced).toEqual([["new-id", 3]])
+    expect(store.draft(null).name).toBe("Second")
+    expect(store.creating.value).toBe(false)
+  })
+
+  it("keeps a newly typed group name and no error when a discarded create rejects late", async () => {
+    const late = deferred<{ group: GroupItem }>()
+    const { store } = harness({ create: () => late.promise })
+    store.edit(null, { ...EMPTY_GROUP_DRAFT, name: "First" })
+    const first = store.create()
+
+    store.discard()
+    store.edit(null, { ...EMPTY_GROUP_DRAFT, name: "Second" })
+
+    late.reject(new RealtimeRequestError("forbidden", "Discarded refusal"))
+    expect(await first).toBeNull()
+    expect(store.editorErrors.value).toEqual({})
+    expect(store.draft(null).name).toBe("Second")
+    expect(store.creating.value).toBe(false)
+  })
+
   it("shows a group as saved until something is typed, and counts only real changes as unsaved", async () => {
     const saved = { ...item("a", "1", "Home"), description: "Flat", color: "#1d4ed8" as const }
     const { store } = harness({ pages: [{ groups: [saved], nextCursor: null }] })
@@ -423,25 +731,110 @@ describe("groups store", () => {
     expect(created[0]?.timeZone).toBe("Europe/Berlin")
   })
 
-  it("sends a zone the person picked with the details, and the zone alone counts as a change", async () => {
-    const sent: unknown[] = []
-    const { store } = harness({
-      pages: [{ groups: [{ ...item("a", "1"), timeZone: "Europe/Berlin" }], nextCursor: null }],
-      updateDetails: (input) => {
+  // https://github.com/spy4x/seed/issues/2649
+  const initial = {
+    ...item("a", "1", "Home"),
+    description: "Flat",
+    color: "#15803d",
+    emoji: "🏠",
+    timeZone: "Europe/Berlin",
+  } as const
+  for (
+    const [field, local, remote] of [
+      ["name", "Work", "Trip"],
+      ["description", "House", "Office"],
+      ["color", "#1d4ed8", "#b91c1c"],
+      ["emoji", "🌱", "🍎"],
+      ["timeZone", "Asia/Tokyo", "Asia/Bangkok"],
+    ] as const
+  ) {
+    it(`follows a refreshed ${field} across further edits and saves only the other field`, async () => {
+      const other = field === "description" ? "name" : "description"
+      const sent: unknown[] = []
+      const latest = { ...initial, [field]: local, changeSequence: "3" }
+      const write = (input: unknown) => {
         sent.push(input)
-        return Promise.resolve({ group: { ...item("a", "2"), timeZone: "Asia/Tokyo" } })
-      },
+        return Promise.resolve({ group: { ...latest, [other]: "Typed" } })
+      }
+      const { store } = harness({
+        pages: [initial, { ...initial, [field]: remote, changeSequence: "2" }, latest]
+          .map((group) => ({ groups: [group], nextCursor: null })),
+        rename: write,
+        updateDetails: write,
+      })
+      await store.refresh()
+      store.edit("a", { ...store.draft("a"), [other]: "Typing" })
+      await store.refresh()
+      expect(store.draft("a")[field]).toBe(remote)
+      store.edit("a", { ...store.draft("a"), [other]: "Typed" })
+      await store.refresh()
+      expect(store.draft("a")[field]).toBe(local)
+      expect(await store.save("a")).toBe(true)
+      expect(sent).toEqual([{ groupId: "a", [other]: "Typed" }])
+    })
+
+    it(`keeps a local ${field} until reverted to the latest saved value`, async () => {
+      const { store } = harness({
+        pages: [initial[field], remote, initial[field]].map((value, index) => ({
+          groups: [{ ...initial, [field]: value, changeSequence: String(index + 1) }],
+          nextCursor: null,
+        })),
+      })
+      await store.refresh()
+      store.edit("a", { ...store.draft("a"), [field]: local })
+      await store.refresh()
+      expect(store.draft("a")[field]).toBe(local)
+      expect(store.unsaved("a")).toBe(true)
+      store.edit("a", { ...store.draft("a"), [field]: remote })
+      expect(store.unsaved("a")).toBe(false)
+      await store.refresh()
+      expect(store.draft("a")[field]).toBe(initial[field])
+      expect(store.zoneChangedElsewhere("a")).toBeNull()
+      expect(await store.save("a")).toBe(true)
+    })
+
+    it(`saves only ${field} from a stale page and preserves the other page's change`, async () => {
+      let group: GroupItem = initial
+      const sent: unknown[] = []
+      const write = ({ groupId, ...changes }: { groupId: string } & Partial<GroupItem>) => {
+        sent.push({ groupId, ...changes })
+        group = { ...group, ...changes }
+        return Promise.resolve({ group })
+      }
+      const page = () =>
+        harness({
+          pages: [{ groups: [group], nextCursor: null }],
+          rename: write,
+          updateDetails: write,
+        }).store
+      const first = page()
+      const second = page()
+      await first.refresh()
+      await second.refresh()
+      const other = field === "description" ? "color" : "description"
+      const change = { [other]: other === "color" ? "#1d4ed8" : "Edited" }
+      first.edit("a", { ...first.draft("a"), ...change })
+      second.edit("a", { ...second.draft("a"), [field]: local })
+      expect(await first.save("a")).toBe(true)
+      expect(await second.save("a")).toBe(true)
+      expect(group).toEqual({ ...initial, ...change, [field]: local })
+      expect(sent).toEqual([{ groupId: "a", ...change }, { groupId: "a", [field]: local }])
+      expect(second.draft("a")[field]).toBe(local)
+    })
+  }
+
+  it("follows a rename after a whitespace-only edit but allows typing the original name", async () => {
+    const { store } = harness({
+      pages: [initial, { ...initial, name: "Trip", changeSequence: "2" }]
+        .map((group) => ({ groups: [group], nextCursor: null })),
     })
     await store.refresh()
-    store.edit("a", { ...store.draft("a"), timeZone: "Asia/Tokyo" })
-    expect(store.unsaved("a")).toBe(true)
-
-    expect(await store.save("a")).toBe(true)
-
-    expect(sent).toEqual([
-      { groupId: "a", description: "", color: null, emoji: null, timeZone: "Asia/Tokyo" },
-    ])
-    expect(store.draft("a").timeZone).toBe("Asia/Tokyo")
+    store.edit("a", { ...store.draft("a"), name: "Home ", description: "Typed" })
+    expect(store.draft("a").name).toBe("Home ")
+    await store.refresh()
+    expect(store.draft("a").name).toBe("Trip")
+    store.edit("a", { ...store.draft("a"), name: "Home" })
+    expect(store.draft("a").name).toBe("Home")
   })
 
   it("lets an untouched zone follow someone else's change, and keeps a picked one with a note", async () => {
@@ -469,24 +862,26 @@ describe("groups store", () => {
     expect(store.zoneChangedElsewhere("a")).toBe("Asia/Tokyo")
   })
 
-  it("lets a zone picked and then put back to the saved one follow someone else's change", async () => {
-    const at = (zone: string, sequence: string) => ({
-      groups: [{ ...item("a", sequence), timeZone: zone }],
-      nextCursor: null,
-    })
+  it("sends explicit clears and retries only the refused details after a rename", async () => {
+    const sent: unknown[] = []
     const { store } = harness({
-      pages: [at("Europe/Berlin", "1"), at("Asia/Tokyo", "2"), at("Asia/Bangkok", "3")],
+      pages: [{ groups: [initial], nextCursor: null }],
+      rename(input) {
+        sent.push(input)
+        return Promise.resolve({ group: { ...initial, name: input.name } })
+      },
+      updateDetails(input) {
+        sent.push(input)
+        if (sent.length === 2) return Promise.reject(new TypeError("offline"))
+        return Promise.resolve({ group: { ...initial, ...input, name: "New" } })
+      },
     })
     await store.refresh()
-    store.edit("a", { ...store.draft("a"), name: "Typed" })
-    await store.refresh()
-    store.edit("a", { ...store.draft("a"), timeZone: "Europe/Lisbon" })
-    store.edit("a", { ...store.draft("a"), timeZone: "Asia/Tokyo" })
-
-    await store.refresh()
-
-    expect(store.draft("a").timeZone).toBe("Asia/Bangkok")
-    expect(store.zoneChangedElsewhere("a")).toBeNull()
+    store.edit("a", { ...store.draft("a"), name: "New", description: "", color: null, emoji: "" })
+    expect(await store.save("a")).toBe(false)
+    expect(await store.save("a")).toBe(true)
+    const clear = { groupId: "a", description: "", color: null, emoji: null }
+    expect(sent).toEqual([{ groupId: "a", name: "New" }, clear, clear])
   })
 
   it("keeps a zone that differs from the saved one when someone else changes it", async () => {

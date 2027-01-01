@@ -63,6 +63,15 @@ export function apiErrorText(error: ErrorAnswer): string {
 }
 
 /**
+ * The read-only message when a support view refused the write, else `null`: for a store whose own
+ * failure sentence would hide why.
+ */
+export function viewOnlyRefusal(cause: unknown): KeyedMessage | null {
+  const reason = (cause as { reason?: unknown } | null | undefined)?.reason
+  return reason === `VIEW_ONLY` ? { key: `Reason.VIEW_ONLY` } : null
+}
+
+/**
  * What a failed call keeps for a screen: a refusal with a known reason or field errors as a
  * refusal message (re-translated on language switch), any other server sentence as literal text
  * (never looked up as a catalog key), else `fallback`.

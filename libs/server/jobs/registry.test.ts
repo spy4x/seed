@@ -6,6 +6,7 @@ import {
   BLOG_CROSSPOST_JOB,
   BLOG_INDEXNOW_JOB,
   BLOG_POST_JOBS,
+  BLOG_PUBLISH_DUE_JOB,
   BLOG_PUBLISH_JOB,
   BLOG_SHARE_READ_JOB,
   BLOG_SHARE_RESULTS_JOB,
@@ -14,10 +15,13 @@ import {
 import { CATALOG_INDEXNOW_JOB } from "@domain/catalog"
 import { BILLING_NOTICE_JOBS } from "../billing/billing-notices.ts"
 import { GIFT_ENDING_MAIL_JOB, GIFT_ENDINGS_JOB } from "../billing/billing-gifts.ts"
+import { FOUNDING_RELEASES_JOB } from "../billing/founding-releases.ts"
 import { REFERRAL_REWARDS_JOB } from "../billing/referral-rewards.ts"
 import { SEAT_SYNC_JOB } from "../billing/seat-sync.ts"
+import { DISPUTE_ALERT_JOB } from "../billing/dispute-alerts.ts"
 import { HANDOVER_CANCEL_JOB } from "../billing/handover-cancel.ts"
 import { DUPLICATE_SUBSCRIPTION_JOB } from "../billing/duplicate-subscriptions.ts"
+import { OWNED_PLAN_CANCEL_JOB } from "../billing/owned-plans.ts"
 import {
   ACCOUNT_DELETION_MAIL_JOB,
   ACCOUNT_HARD_DELETE_JOB,
@@ -30,6 +34,7 @@ import {
   DATA_EXPORT_EXPIRE_JOB,
   DATA_EXPORT_MAIL_JOB,
 } from "./data-export.ts"
+import { EMAIL_CHANGED_MAIL_JOB } from "./email-changed-mail.ts"
 import { EMAIL_CODE_MAIL_JOB } from "./email-code-mail.ts"
 import { FEEDBACK_REPLY_MAIL_JOB } from "./feedback-reply-mail.ts"
 import { OUTBOX_CLEANUP_JOB } from "./jobs.ts"
@@ -57,7 +62,9 @@ const QUEUED_KINDS = [
   SEAT_SYNC_JOB,
   HANDOVER_CANCEL_JOB,
   DUPLICATE_SUBSCRIPTION_JOB,
+  DISPUTE_ALERT_JOB,
   PASSWORD_RESET_MAIL_JOB,
+  EMAIL_CHANGED_MAIL_JOB,
   EMAIL_CODE_MAIL_JOB,
   SIGN_UP_CODE_MAIL_JOB,
   SIGN_IN_CODE_MAIL_JOB,
@@ -79,13 +86,16 @@ const QUEUED_KINDS = [
   WEEKLY_DIGEST_MAIL_JOB,
   ...Object.values(BILLING_NOTICE_JOBS),
   GIFT_ENDINGS_JOB,
+  FOUNDING_RELEASES_JOB,
   GIFT_ENDING_MAIL_JOB,
   REFERRAL_REWARDS_JOB,
+  OWNED_PLAN_CANCEL_JOB,
   FEEDBACK_REPLY_MAIL_JOB,
   SUBSCRIBER_CONFIRM_MAIL_JOB,
   SUBSCRIBER_WELCOME_MAIL_JOB,
   SUBSCRIBER_SEND_ISSUE_JOB,
   BLOG_PUBLISH_JOB,
+  BLOG_PUBLISH_DUE_JOB,
   BLOG_INDEXNOW_JOB,
   CATALOG_INDEXNOW_JOB,
   BLOG_CROSSPOST_JOB,
@@ -116,13 +126,15 @@ describe(`job registry`, () => {
     }
   })
 
-  it(`repeats the nightly cleanup at 03:00 UTC and the gift endings at 03:30 UTC, and the referral rewards, the sharing results read and the weekly digest queue hourly`, () => {
+  it(`repeats the nightly cleanup at 03:00 UTC and the gift endings at 03:30 UTC, and the referral rewards, the sharing results read, the weekly digest queue and the due blog posts hourly`, () => {
     expect(repeatSchedules(JOBS)).toEqual({
       repeatEveryMs: {},
       repeatCron: {
         [OUTBOX_CLEANUP_JOB]: `0 3 * * *`,
         [GIFT_ENDINGS_JOB]: `30 3 * * *`,
+        [FOUNDING_RELEASES_JOB]: `*/5 * * * *`,
         [REFERRAL_REWARDS_JOB]: `41 * * * *`,
+        [BLOG_PUBLISH_DUE_JOB]: `29 * * * *`,
         [BLOG_SHARE_RESULTS_JOB]: `17 * * * *`,
         [WEEKLY_DIGEST_SCHEDULE_JOB]: `5 * * * *`,
       },
@@ -178,7 +190,7 @@ describe(`createOutboxProcessor`, () => {
     const job = defineJob({ kind: `reports.daily`, label: `Daily report`, handler: noop })
     const sql = {} as postgres.Sql
     const mail = { store: {} as never, sender: null, brand: { webAppUrl: `` }, log: () => {} }
-    expect(() => createOutboxProcessor(sql, mail, null, null, 0, true, null, [job, job]))
+    expect(() => createOutboxProcessor({ sql, mail, jobs: [job, job] }))
       .toThrow(`Two jobs share a kind: reports.daily`)
   })
 })

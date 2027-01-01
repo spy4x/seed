@@ -128,8 +128,9 @@ Gebaut ist es auf Hono, Preact und Postgres. Die Server starten auf Deno, Node o
 in der env-Datei entscheidet
 ([zur Laufzeit](https://github.com/spy4x/seed/blob/main/docs/apps.md#runtime)).
 
-Seed ist aber auch jung, und ich bin der einzige Maintainer. Es fehlen Preise nach Verbrauch, das
-Anmelden als ein Benutzer, um zu sehen, was er sieht, und ein Seiten-CMS wie Wagtail.
+Seed ist aber auch jung, und ich bin der einzige Maintainer. Es fehlen Preise nach Verbrauch und
+ein Seiten-CMS wie Wagtail. Operatoren können die App einer Person öffnen, um zu sehen, was sie
+sieht, aber nur zum Lesen.
 
 Apps für [Android](https://github.com/spy4x/seed/blob/main/docs/android.md) und
 [iOS](https://github.com/spy4x/seed/blob/main/docs/ios.md) gibt es, als Hülle um die gehostete

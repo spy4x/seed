@@ -24,7 +24,9 @@ function detail(updatedAt: string, overrides: Partial<AdminBillingDetail[`custom
       trialEnd: null,
       pastDueSince: null,
       everActive: true,
+      hasPaid: true,
       handedOver: false,
+      founding: false,
       previousOwner: null,
       period: BillingPeriod.Monthly,
       updatedAt,
@@ -36,6 +38,7 @@ function detail(updatedAt: string, overrides: Partial<AdminBillingDetail[`custom
     operatorIsMember: false,
     graceDays: 7,
     gift: null,
+    purchases: [],
     referrals: { referredBy: null, referrals: [] },
   } satisfies AdminBillingDetail
 }
@@ -170,7 +173,7 @@ it(`marks the API's unclear answer and plain 5xx errors as unknown, and plain re
 
   answer = fail(502, `Bad Gateway`)
   await state.act({ kind: `refund`, paymentId: `pi_1`, note: `` })
-  expect(state.dialog.value.error?.unknown).toBe(true)
+  expect(state.dialog.value.error).toEqual({ unknown: true, message: `Bad Gateway` })
 
   answer = fail(502, `Stripe refused this: no. Nothing changed.`, `provider_refused`)
   await state.act({ kind: `refund`, paymentId: `pi_1`, note: `` })
@@ -366,6 +369,61 @@ it(`refuses to close the dialog of an action that is on its way`, async () => {
 /** The idempotency key of each POST, in order. */
 const sentKeys = (calls: { method: string; body: Record<string, unknown> | null }[]) =>
   calls.filter((call) => call.method === `POST`).map((call) => call.body?.idempotencyKey)
+
+// Stripe can cache a 500 by key even when the action went through.
+for (
+  const [name, action, applied] of [
+    [`completed refund`, REFUND, true],
+    [`refund`, REFUND, false],
+    [`immediate cancellation`, { ...CANCEL, when: `now` }, false],
+    [`period-end cancellation`, CANCEL, false],
+    [`undo cancellation`, { kind: `undo`, note: `` }, false],
+  ] as const
+) {
+  it(`${name}: explains when to reopen after a cached Stripe 500`, async () => {
+    let cachedKey: string | undefined
+    let effects = 0
+    const { state, calls } = await opened((_path, init) => {
+      if (init?.method !== `POST`) return
+      const { idempotencyKey } = JSON.parse(String(init.body))
+      if (!cachedKey) {
+        cachedKey = idempotencyKey
+        if (applied) effects++
+      }
+      if (idempotencyKey === cachedKey) return fail(502, `Unclear`, `result_unknown`)
+      effects++
+      return ok({ detail: detail(AFTER) })
+    })
+    state.openDialog(action.kind)
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await state.act(action)
+      expect(state.dialog.value.error).toEqual({
+        unknown: true,
+        message:
+          `Check the result in Stripe. Only if you confirm the action didn’t go through, close and reopen this dialog to try again.`,
+      })
+    }
+    expect(sentKeys(calls)).toEqual([cachedKey, cachedKey])
+    expect(effects).toBe(applied ? 1 : 0)
+    if (applied) return
+
+    state.closeDialog()
+    state.openDialog(action.kind)
+    await state.act(action)
+    expect(sentKeys(calls)[2]).not.toBe(cachedKey)
+    expect(effects).toBe(1)
+    expect(state.dialog.value.dialog).toBe(null)
+  })
+}
+
+it(`keeps the API message when the result of granting free time is unknown`, async () => {
+  const { state } = await opened((_path, init) =>
+    init?.method === `POST` ? fail(502, `Unclear`, `result_unknown`) : undefined
+  )
+  state.openDialog(`time`)
+  await state.act(TIME)
+  expect(state.dialog.value.error).toEqual({ unknown: true, message: `Unclear` })
+})
 
 it(`gives a cancel opened again after leaving a fresh key`, async () => {
   const { state, calls, answer, late } = await pendingAction(CANCEL)

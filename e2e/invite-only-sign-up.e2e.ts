@@ -1,3 +1,4 @@
+import { seedGroup } from "./fixtures/commands.ts"
 /**
  * Sign-up through an invitation link, on both sign-up modes (docs/deploy.md, "Who may sign up").
  *
@@ -65,7 +66,6 @@ async function signUpFromLink(page: Page, email: string, finish: () => Promise<u
 
 test.describe("sign-up through an invitation link", () => {
   test("an invite-only server's pages offer sign-up only on the link, which sends the invitation", async ({ browser, request }) => {
-    test.setTimeout(60_000)
     const id = uuidV7().slice(-8)
     const owner = `e2e-invite-only-owner-${id}@example.com`
     const invitee = `e2e-invite-only-new-${id}@example.com`
@@ -114,7 +114,6 @@ test.describe("sign-up through an invitation link", () => {
   })
 
   test("an invited address signs up through the invitation link and joins the group", async ({ browser, request }) => {
-    test.setTimeout(60_000)
     const id = uuidV7().slice(-8)
     const owner = `e2e-invite-link-owner-${id}@example.com`
     const invitee = `e2e-invite-link-new-${id}@example.com`
@@ -170,11 +169,7 @@ async function groupWithLink(
   })
   expect(signedUp.ok(), await signedUp.text()).toBe(true)
   const groupId = uuidV7()
-  const created = await request.post(`${apiBase}/api/groups`, {
-    headers,
-    data: { id: groupId, name: "Invited team" },
-  })
-  expect(created.status(), await created.text()).toBe(201)
+  await seedGroup(request, headers, { id: groupId, name: "Invited team" })
   const invite = () =>
     request.post(`${apiBase}/api/groups/${groupId}/invitations`, {
       headers,

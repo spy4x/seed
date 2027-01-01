@@ -77,19 +77,20 @@ test.describe("with JavaScript", () => {
     await expect(page.locator("#checklist input").first()).toBeFocused()
   })
 
-  test("the page has no WCAG violations in light or dark, and Copy link and Print appear", async ({ page }) => {
-    await page.goto(PATH)
-    await summaryReady(page)
-    await page.getByLabel("Publish terms of service.", { exact: true }).check()
-    await expect(page.locator("[data-e2e=checklist-copy]")).toBeVisible()
-    await expect(page.locator("[data-e2e=checklist-print]")).toBeVisible()
-    expect(await axeViolations(page)).toEqual([])
-    await page.emulateMedia({ colorScheme: "dark" })
-    await page.reload()
-    await summaryReady(page)
-    await expect(page.locator("html")).toHaveClass(/\bdark\b/)
-    expect(await axeViolations(page)).toEqual([])
-  })
+  // One theme a test: axe reads this long page slowly on a busy machine, and two reads pass 30 s.
+  for (const colorScheme of ["light", "dark"] as const) {
+    test(`the page has no WCAG violations in the ${colorScheme} theme, and Copy link and Print appear`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme })
+      await page.goto(PATH)
+      await summaryReady(page)
+      const root = expect(page.locator("html"))
+      await (colorScheme === "dark" ? root : root.not).toHaveClass(/\bdark\b/)
+      await page.getByLabel("Publish terms of service.", { exact: true }).check()
+      await expect(page.locator("[data-e2e=checklist-copy]")).toBeVisible()
+      await expect(page.locator("[data-e2e=checklist-print]")).toBeVisible()
+      expect(await axeViolations(page)).toEqual([])
+    })
+  }
 
   test("the Arabic page is right to left, keeps the same item ids and has no WCAG violations", async ({ page }) => {
     await page.goto(`/ar${PATH}`)

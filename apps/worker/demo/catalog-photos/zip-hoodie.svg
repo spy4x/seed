@@ -1,0 +1,115 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1200" viewBox="0 0 900 1200">
+  <defs>
+    <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#eceae6" />
+      <stop offset="0.72" stop-color="#dedbd5" />
+      <stop offset="1" stop-color="#cfcbc4" />
+    </linearGradient>
+    <radialGradient id="light" cx="0.42" cy="0.34" r="0.6">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.65" />
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="floor">
+      <stop offset="0" stop-color="#3a342c" stop-opacity="0.3" />
+      <stop offset="1" stop-color="#3a342c" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="sides" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#000" stop-opacity="0.3" />
+      <stop offset="0.28" stop-color="#000" stop-opacity="0" />
+      <stop offset="0.42" stop-color="#fff" stop-opacity="0.07" />
+      <stop offset="0.72" stop-color="#000" stop-opacity="0" />
+      <stop offset="1" stop-color="#000" stop-opacity="0.32" />
+    </linearGradient>
+    <filter id="blur" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="10" />
+    </filter>
+    <filter id="drop" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="18" />
+    </filter>
+    <path id="body"
+      d="M354 298 C390 330 510 330 546 298 L634 322 C660 360 660 440 646 492 C634 600 628 680 634 760 L642 862 L636 942 C560 958 340 958 264 942 L258 862 L266 760 C272 680 266 600 254 492 C240 440 240 360 266 322 Z" />
+    <path id="right"
+      d="M628 320 C678 330 708 366 722 420 C750 550 766 720 778 878 L696 892 C682 770 662 660 630 540 C612 460 608 370 628 320 Z" />
+    <path id="left"
+      d="M272 320 C292 370 288 460 270 540 C238 660 218 770 204 892 L122 878 C134 720 150 550 178 420 C192 366 222 330 272 320 Z" />
+    <path id="hood"
+      d="M336 318 C300 230 322 128 450 124 C578 128 600 230 564 318 C520 350 380 350 336 318 Z" />
+    <clipPath id="clip">
+      <use href="#body" />
+      <use href="#left" />
+      <use href="#right" />
+      <use href="#hood" />
+    </clipPath>
+  </defs>
+
+  <rect width="900" height="1200" fill="url(#wall)" />
+  <rect width="900" height="1200" fill="url(#light)" />
+  <ellipse cx="450" cy="988" rx="310" ry="30" fill="url(#floor)" />
+  <g fill="#4a4238" opacity="0.28" transform="translate(12 20)" filter="url(#drop)">
+    <use href="#body" />
+    <use href="#left" />
+    <use href="#right" />
+    <use href="#hood" />
+  </g>
+
+  <use href="#hood" fill="#6b4a2f" />
+  <!-- the hood's lining -->
+  <path d="M368 310 C346 240 372 176 450 174 C528 176 554 240 532 310 C500 352 400 352 368 310 Z"
+    fill="#3b2818" />
+  <g fill="#6b4a2f">
+    <use href="#left" />
+    <use href="#right" />
+    <use href="#body" />
+  </g>
+  <g clip-path="url(#clip)">
+    <rect x="115" y="110" width="670" height="860" fill="url(#sides)" />
+    <g filter="url(#blur)" fill="none" stroke-linecap="round">
+      <path d="M258 496 C288 580 306 650 300 720" stroke="#000" stroke-width="18" opacity="0.28" />
+      <path d="M642 496 C610 580 598 660 608 730" stroke="#000" stroke-width="18" opacity="0.26" />
+      <path d="M150 640 C180 672 210 680 238 672" stroke="#000" stroke-width="14" opacity="0.26" />
+      <path d="M750 640 C720 672 690 680 662 672" stroke="#000" stroke-width="14" opacity="0.26" />
+      <path d="M254 350 C216 450 186 600 168 780" stroke="#fff" stroke-width="18" opacity="0.1" />
+      <path d="M346 200 C380 152 420 142 450 140" stroke="#fff" stroke-width="18" opacity="0.16" />
+      <path d="M320 440 C350 500 390 540 420 560" stroke="#fff" stroke-width="16" opacity="0.08" />
+    </g>
+    <g fill="none" stroke="#33210f" stroke-width="3" opacity="0.8">
+      <path d="M630 324 C610 392 616 470 638 532" />
+      <path d="M270 324 C290 392 284 470 262 532" />
+      <path d="M258 874 C340 892 560 892 642 874" />
+      <!-- hand-warmer pockets -->
+      <path d="M438 700 L362 702 C352 760 330 800 290 832 L290 868 L438 872" />
+      <path d="M462 700 L538 702 C548 760 570 800 610 832 L610 868 L462 872" />
+    </g>
+    <g fill="none" stroke="#c9a887" stroke-width="1.5" stroke-dasharray="7 5" opacity="0.45">
+      <path d="M438 708 L368 710 C358 766 338 806 298 838" />
+      <path d="M462 708 L532 710 C542 766 562 806 602 838" />
+    </g>
+    <!-- ribbed hem and cuffs -->
+    <g fill="none" stroke="#000" opacity="0.32">
+      <path d="M250 914 C340 930 560 930 650 914" stroke-width="56" stroke-dasharray="3 7" />
+      <path d="M122 852 L208 866" stroke-width="44" stroke-dasharray="3 7" />
+      <path d="M778 852 L692 866" stroke-width="44" stroke-dasharray="3 7" />
+    </g>
+  </g>
+  <!-- the hood's front edges -->
+  <path d="M368 310 C346 240 372 176 450 174 C528 176 554 240 532 310" fill="none" stroke="#7d593c"
+    stroke-width="14" />
+  <path d="M354 298 C372 340 420 366 450 372 C480 366 528 340 546 298" fill="none" stroke="#7d593c"
+    stroke-width="24" stroke-linecap="round" />
+  <!-- zip -->
+  <path d="M450 372 L450 942" stroke="#33210f" stroke-width="18" />
+  <path d="M450 376 L450 940" stroke="#c7c1b6" stroke-width="7" stroke-dasharray="3 3" />
+  <rect x="442" y="380" width="16" height="22" rx="4" fill="#d8d3ca" />
+  <rect x="445" y="398" width="10" height="34" rx="5" fill="#a9a398" />
+  <!-- drawstrings -->
+  <g fill="none" stroke="#e8ddcb" stroke-width="7" stroke-linecap="round">
+    <path d="M412 350 C404 420 420 480 406 560" />
+    <path d="M488 350 C498 410 478 470 492 540" />
+  </g>
+  <g fill="#b9b3a7">
+    <rect x="400" y="556" width="12" height="30" rx="4" />
+    <rect x="486" y="536" width="12" height="30" rx="4" />
+    <circle cx="412" cy="348" r="7" />
+    <circle cx="488" cy="348" r="7" />
+  </g>
+</svg>

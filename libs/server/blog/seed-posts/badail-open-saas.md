@@ -29,7 +29,7 @@ Open SaaS من أكمل قوالب SaaS المجانية، وأكثر ما يد�
 [Open SaaS](https://github.com/wasp-lang/open-saas) قالب مجاني من الفريق الذي يطوّر إطار Wasp. يسرد ملف README الكثير دون مقابل:
 
 - التسجيل بالبريد مع التحقق منه، وGoogle وGitHub وDiscord يمكن تفعيلها في [إعدادات الدخول](https://github.com/wasp-lang/open-saas/blob/main/template/app/src/auth/auth.wasp.ts)؛
-- المدفوعات عبر Stripe أو Polar أو Lemon Squeezy، وفي الكود أيضًا ربط مع Paddle؛
+- المدفوعات عبر Stripe أو Polar أو Lemon Squeezy، وفي الكود أيضًا ربط مع Paddle (لم يعد Lemon Squeezy يقبل تسجيلات جديدة، و[سيتوقف عن العمل في 31 مارس 2027](https://www.lemonsqueezy.com/))؛
 - لوحة إدارة مبنية على shadcn/ui، ورفع ملفات إلى AWS S3، وبريد عبر SendGrid أو Mailgun أو SMTP؛
 - Plausible أو Google Analytics، وتطبيق تجريبي مع OpenAI، وموقع توثيق ومدونة على Astro، واختبارات شاملة بـ Playwright؛
 - قواعد ومهارات وإضافة Claude Code لوكلاء البرمجة بالذكاء الاصطناعي.
@@ -52,15 +52,15 @@ Wasp إطار متكامل. تصف الصفحات والمسارات والدخ�
 
 ## البدائل جنبًا إلى جنب
 
-| الميزة         | Open SaaS                      | Seed                              | Makerkit                             | Supastarter                         |
-| -------------- | ------------------------------ | --------------------------------- | ------------------------------------ | ----------------------------------- |
-| السعر          | مجاني                          | مجاني                             | 299 أو 599 دولارًا مرة واحدة          | من 349 إلى 1,499 دولارًا مرة واحدة   |
-| الترخيص        | MIT                            | MIT                               | مدفوع؛ مجموعة Lite بترخيص MIT        | مدفوع                               |
-| التقنيات       | Wasp مع React وNode.js وPrisma | Hono وPreact؛ Postgres            | Next.js 16 أو TanStack Start وغيرهما | Next.js أو Nuxt أو TanStack Start   |
-| الفرق والأدوار | لا                             | نعم، من القارئ إلى المالك         | نعم، مع دعوات وصلاحيات               | نعم، مع دعوات وأدوار                |
-| المدفوعات      | Stripe وPolar وLemon Squeezy   | Stripe، لكل عضو                   | لم أتحقق                             | Stripe وLemon Squeezy وثلاثة غيرهما |
-| الإدارة        | لوحة إدارة                     | تطبيق مستقل على نطاقه، وسجل تدقيق | ليست في مجموعة Lite                  | لم أتحقق                            |
-| الاستضافة      | Fly.io أو Railway بأمر واحد    | Docker Compose على خادمك          | لم أتحقق                             | Vercel أو Serverless أو Docker      |
+| الميزة         | Open SaaS                      | Seed                              | Makerkit                             | Supastarter                       |
+| -------------- | ------------------------------ | --------------------------------- | ------------------------------------ | --------------------------------- |
+| السعر          | مجاني                          | مجاني                             | 299 أو 599 دولارًا مرة واحدة          | من 349 إلى 1,499 دولارًا مرة واحدة |
+| الترخيص        | MIT                            | MIT                               | مدفوع؛ مجموعة Lite بترخيص MIT        | مدفوع                             |
+| التقنيات       | Wasp مع React وNode.js وPrisma | Hono وPreact؛ Postgres            | Next.js 16 أو TanStack Start وغيرهما | Next.js أو Nuxt أو TanStack Start |
+| الفرق والأدوار | لا                             | نعم، من القارئ إلى المالك         | نعم، مع دعوات وصلاحيات               | نعم، مع دعوات وأدوار              |
+| المدفوعات      | Stripe وPolar وLemon Squeezy   | Stripe، لكل عضو                   | لم أتحقق                             | Stripe وPolar واثنان غيرهما       |
+| الإدارة        | لوحة إدارة                     | تطبيق مستقل على نطاقه، وسجل تدقيق | ليست في مجموعة Lite                  | لم أتحقق                          |
+| الاستضافة      | Fly.io أو Railway بأمر واحد    | Docker Compose على خادمك          | لم أتحقق                             | Vercel أو Serverless أو Docker    |
 
 المصادر: [README الخاص بـ Open SaaS](https://github.com/wasp-lang/open-saas)، و[أسعار Makerkit](https://makerkit.dev/pricing)، و[Supastarter](https://supastarter.dev/)، و[README الخاص بـ Seed](https://github.com/spy4x/seed). أسعار Makerkit هي المخفّضة، وأسعاره الأصلية 349 و649 دولارًا. «لم أتحقق» تعني أنني لم أجد المعلومة في الصفحات التي قرأتها.
 
@@ -93,7 +93,7 @@ Wasp إطار متكامل. تصف الصفحات والمسارات والدخ�
 
 - تبيع لأفراد وتريد المدفوعات ولوحة الإدارة والرفع، مجانًا واليوم.
 - يعجبك نموذج Wasp: ملف مواصفات واحد وكود ربط أقل بكثير.
-- تريد Polar أو Lemon Squeezy أو Paddle. يحاسب Seed عبر Stripe فقط. ويمكن لـ Stripe نفسه أن يكون «التاجر المسجَّل» (Merchant of Record) ويقدّم الضرائب نيابةً عنك، بعد أن يوافق على حسابك ([Managed Payments](https://github.com/spy4x/seed/blob/main/docs/billing.md#managed-payments)).
+- تريد Polar أو Paddle. يحاسب Seed عبر Stripe فقط. ويمكن لـ Stripe نفسه أن يكون «التاجر المسجَّل» (Merchant of Record) ويقدّم الإقرارات الضريبية نيابةً عنك، بعد أن يوافق على حسابك ([Managed Payments](https://github.com/spy4x/seed/blob/main/docs/billing.md#managed-payments)).
 - تريد النشر بأمر واحد إلى Fly.io أو Railway دون صيانة خادم.
 - تريد مجتمعًا كبيرًا. لدى Wasp خادم [Discord](https://discord.gg/rzdnErX)، ولدى Open SaaS نحو 16,250 نجمة على GitHub، أكثر بكثير من Seed.
 

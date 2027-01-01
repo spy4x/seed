@@ -15,6 +15,7 @@ import {
 import { BillingStatus } from "@domain/billing"
 import { apiTokenRows } from "@server/api-tokens/api-tokens.ts"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
+import { auditText } from "./audit.ts"
 import { GroupNotActiveError, lockActorRole, recordAccessChange } from "./group-change-log.ts"
 import {
   accountFirstGroupName,
@@ -73,6 +74,11 @@ async function createInCurrentTransaction(
   if (
     existing?.group.createdByUserId === actorId &&
     existing.group.name === input.name &&
+    existing.group.description === (input.description ?? ``) &&
+    existing.group.color === (input.color ?? null) &&
+    existing.group.emoji === (input.emoji ?? null) &&
+    // An omitted zone took the creator's preference, which may have changed since: not compared.
+    (input.timeZone === undefined || existing.group.timeZone === input.timeZone) &&
     existing.role === GroupRole.OWNER
   ) {
     return {
@@ -217,7 +223,7 @@ export async function renameGroup(
     )[0]
     if (!renamed) return null
     await auditGroupEvent(transaction, groupId, actorId, GROUP_RENAMED_EVENT, requestId, {
-      details: { from: before.name.slice(0, 100), to: renamed.name.slice(0, 100) },
+      details: { from: auditText(before.name), to: auditText(renamed.name) },
     })
     const sequence = await recordTxGroupChange(transaction, groupId, actorId, GROUP_RENAMED_EVENT)
     return { ...renamed, role, changeSequence: sequence }
@@ -227,7 +233,7 @@ export async function renameGroup(
 export async function updateGroupDetails(
   sql: postgres.Sql,
   groupId: string,
-  details: GroupDetails,
+  details: Partial<GroupDetails>,
   actorId: number,
   requestId?: string,
 ): Promise<GroupSummary | null> {
@@ -243,14 +249,20 @@ export async function updateGroupDetails(
         SELECT description, color, emoji, time_zone FROM groups WHERE id = ${groupId}
       `
     )[0]
-    const timeZone = details.timeZone ?? before.timeZone
+    // lockActorRole holds the group row until commit. Only omission keeps the locked value.
+    const {
+      description = before.description,
+      color = before.color,
+      emoji = before.emoji,
+      timeZone = before.timeZone,
+    } = details
     const updated = (
       await transaction<RenamedRow[]>`
         UPDATE groups
         SET
-          description = ${details.description},
-          color = ${details.color},
-          emoji = ${details.emoji},
+          description = ${description},
+          color = ${color},
+          emoji = ${emoji},
           time_zone = ${timeZone},
           updated_at = CURRENT_TIMESTAMP
         WHERE id = ${groupId}
@@ -270,8 +282,8 @@ export async function updateGroupDetails(
     // A zone change moves every member's days, so it has a line of its own in the activity, with
     // both zones. The other details keep theirs; a save that changed nothing still writes it.
     const zoneChanged = timeZone !== before.timeZone
-    const othersChanged = details.description !== before.description ||
-      details.color !== before.color || details.emoji !== before.emoji
+    const othersChanged = description !== before.description ||
+      color !== before.color || emoji !== before.emoji
     if (othersChanged || !zoneChanged) {
       await auditGroupEvent(transaction, groupId, actorId, GROUP_DETAILS_UPDATED_EVENT, requestId)
     }

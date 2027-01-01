@@ -13,7 +13,7 @@ import { render, type VNode } from "preact"
 import { act } from "preact/test-utils"
 import type { SignInMethod } from "@domain/identity"
 import { AuthScreen, type AuthScreenProps } from "./auth-screen.tsx"
-import { providerOnlyNames } from "../profile/profile-screen.tsx"
+import { providerOnlyNames } from "../profile/+lib.ts"
 import { ProviderProofNotice, providerProofOf } from "./provider-proof.tsx"
 import {
   PASSKEY_RENAME_FAILURE,
@@ -129,6 +129,7 @@ const password: SignInMethod = {
   email: "ada@example.com",
   current: false,
   canUnlink: false,
+  createdAt: "2026-10-01T09:00:00.000Z",
 }
 const google: SignInMethod = {
   id: 8,
@@ -136,6 +137,7 @@ const google: SignInMethod = {
   email: "ada@example.com",
   current: false,
   canUnlink: true,
+  createdAt: "2026-10-01T09:00:00.000Z",
 }
 const laptop: SignInMethod = {
   id: 12,
@@ -143,6 +145,7 @@ const laptop: SignInMethod = {
   email: null,
   current: true,
   canUnlink: true,
+  createdAt: "2026-10-21T09:00:00.000Z",
   passkey: {
     name: "Chrome on macOS",
     createdAt: "2026-10-21T09:00:00.000Z",

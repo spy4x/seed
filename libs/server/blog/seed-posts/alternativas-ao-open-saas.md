@@ -4,7 +4,7 @@ language: pt-BR
 translationOf: open-saas-alternatives
 title: "Alternativas ao Open SaaS: quando o template grátis do Wasp não serve"
 seoTitle: "Alternativas ao Open SaaS (Wasp): templates SaaS grátis e pagos"
-description: "O Open SaaS é grátis, MIT e feito com Wasp, mas não tem times. Se você vende para equipes ou quer código simples no seu servidor, estas são as alternativas."
+description: "O Open SaaS é grátis, MIT e feito com Wasp, mas não tem times. Se você vende para equipes ou quer código simples no seu servidor, veja as alternativas."
 tldr:
   - O Open SaaS é grátis e MIT, com pagamentos, painel admin e upload de arquivos, feito com Wasp.
   - Ele não tem times nem organizações, então cada assinatura é de uma pessoa só.
@@ -35,7 +35,9 @@ framework Wasp. O README traz bastante coisa por zero reais:
 
 - cadastro por e-mail com verificação, e Google, GitHub e Discord prontos para ligar na
   [configuração de login](https://github.com/wasp-lang/open-saas/blob/main/template/app/src/auth/auth.wasp.ts);
-- pagamentos com Stripe, Polar ou Lemon Squeezy, e o código também tem integração com Paddle;
+- pagamentos com Stripe, Polar ou Lemon Squeezy, e o código também tem integração com Paddle (o
+  Lemon Squeezy não aceita mais novos cadastros e
+  [encerra as atividades em 31 de março de 2027](https://www.lemonsqueezy.com/));
 - painel admin em shadcn/ui, upload de arquivos para AWS S3 e e-mail via SendGrid, Mailgun ou SMTP;
 - Plausible ou Google Analytics, um app de demonstração com OpenAI, site de documentação e blog em
   Astro, e testes end-to-end com Playwright;
@@ -76,7 +78,7 @@ comando, e à mão dá para usar qualquer hospedagem
 | Licença        | MIT                              | MIT                                     | Paga; o kit Lite é MIT                     | Paga                                    |
 | Stack          | Wasp (React, Node.js, Prisma)    | Hono, Preact; Postgres                  | Next.js 16 ou TanStack Start, entre outros | Next.js, Nuxt ou TanStack Start         |
 | Times e papéis | Não                              | Sim, de leitor a dono                   | Sim, com convites e permissões             | Sim, com convites e papéis              |
-| Pagamentos     | Stripe, Polar, Lemon Squeezy     | Stripe, por membro                      | Não verifiquei                             | Stripe, Lemon Squeezy e mais três       |
+| Pagamentos     | Stripe, Polar, Lemon Squeezy     | Stripe, por membro                      | Não verifiquei                             | Stripe, Polar e mais dois               |
 | Admin          | Painel admin                     | App próprio em outro domínio, auditoria | Não no kit Lite                            | Não verifiquei                          |
 | Hospedagem     | Fly.io ou Railway com um comando | Docker Compose no seu servidor          | Não verifiquei                             | Vercel, serverless ou Docker            |
 
@@ -131,8 +133,8 @@ e o Supastarter cobra por assento. Ao Makerkit Lite, o irmão grátis, faltam ti
 
 - Você vende para pessoas individuais e quer pagamentos, painel e upload, grátis, hoje.
 - Você gosta do modelo do Wasp: um arquivo de especificação e muito menos código de cola.
-- Você quer Polar, Lemon Squeezy ou Paddle. O Seed cobra só pelo Stripe. Nele, o próprio Stripe pode
-  vender como merchant of record e recolher os impostos por você, depois de aprovar a sua conta
+- Você quer Polar ou Paddle. O Seed cobra só pelo Stripe. Nele, o próprio Stripe pode
+  vender como merchant of record e declarar os impostos por você, depois de aprovar a sua conta
   ([Managed Payments](https://github.com/spy4x/seed/blob/main/docs/billing.md#managed-payments)).
 - Você quer deploy com um comando no Fly.io ou Railway e nenhum servidor para cuidar.
 - Você quer uma comunidade grande. O Wasp tem [Discord](https://discord.gg/rzdnErX), e o Open SaaS

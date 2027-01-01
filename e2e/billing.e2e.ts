@@ -1,8 +1,14 @@
 import { devices, type Page } from "@playwright/test"
+import { AxeBuilder } from "@axe-core/playwright"
 import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
 import { expect, test } from "./fixtures/stack.ts"
-import { signIn } from "./fixtures/app.ts"
-import { BILLING_WEBHOOK_PATH, stripeSignature, subscriptionEvent } from "./fixtures/billing.ts"
+import { gotoApp, signIn } from "./fixtures/app.ts"
+import {
+  BILLING_WEBHOOK_PATH,
+  purchaseEvent,
+  stripeSignature,
+  subscriptionEvent,
+} from "./fixtures/billing.ts"
 import { createGroup, openGroupTab } from "./fixtures/groups.ts"
 import { signUpWithCode } from "./fixtures/sign-up.ts"
 import { ANDROID_APP_MARKER, IOS_APP_MARKER } from "../apps/spa/src/native-app.ts"
@@ -98,7 +104,8 @@ test.describe("group billing", () => {
     }
   })
 
-  test("a group an operator gives the paid plan shows the gift and no checkout, until the gift ends", async ({ page, request, browser }) => {
+  test("an open Billing tab shows a gift's local cutoff and returns to free when revoked", async ({ request, browser }) => {
+    test.setTimeout(120_000)
     const email = "e2e_billing_gifted@example.com"
     const operator = "e2e_billing_gift_operator@example.com"
     const password = "Passw0rd!"
@@ -108,6 +115,11 @@ test.describe("group billing", () => {
         expect.soft(response.status(), await response.text()).toBe(200)
       }
     }
+    const recipient = await browser.newContext({
+      baseURL: apiBase,
+      locale: `en-GB`,
+      timezoneId: `Asia/Bangkok`,
+    })
     const admin = await browser.newContext({ baseURL: "http://admin.localhost" })
     await cleanup()
     try {
@@ -123,6 +135,7 @@ test.describe("group billing", () => {
       })
       expect(promoted.ok(), await promoted.text()).toBe(true)
 
+      const page = await recipient.newPage()
       await signIn(page, email, password)
       await page.getByRole("navigation", { name: "Main navigation" })
         .getByRole("link", { name: "Groups" }).click()
@@ -148,21 +161,151 @@ test.describe("group billing", () => {
           },
           [`/api/admin/billing/${groupId}/${path}`, { idempotencyKey: uuidV7(), ...body }] as const,
         )
-      const endsAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString()
+      await openGroupTab(page, "Billing")
+      const plan = page.locator("[data-e2e=billing-plan]")
+      await expect(plan).toHaveAttribute("data-state", "free")
+      const year = new Date().getUTCFullYear() + 1
+      const endsAt = `${year}-01-14T17:00:00.000Z`
       expect(await post("gift", { planId: "pro", reason: "Family", endsAt })).toMatch(/^200 /)
 
-      await openGroupTab(page, "Billing")
-      await expect(page.locator("[data-e2e=billing-plan]")).toHaveAttribute("data-state", "gift")
-      await expect(page.locator("[data-e2e=billing-gift]")).toContainText(
-        "This plan is a gift until",
+      await expect(plan).toHaveAttribute("data-state", "gift")
+      await expect(page.locator("[data-e2e=billing-plan-name]")).toHaveText(`Pro`)
+      await expect(page.locator("[data-e2e=billing-gift]")).toHaveText(
+        `This plan is a gift until 15 January ${year} at 00:00.`,
       )
       await expect(page.locator("[data-e2e=billing-checkout]")).toHaveCount(0)
 
       expect(await post("end-gift", {})).toMatch(/^200 /)
-      await page.reload()
-      await expect(page.locator("[data-e2e=billing-plan]")).toHaveAttribute("data-state", "free")
+      await expect(plan).toHaveAttribute("data-state", "free")
+      await expect(page.locator("[data-e2e=billing-gift]")).toHaveCount(0)
       await expect(page.locator("[data-e2e=billing-checkout]")).toBeVisible()
     } finally {
+      await recipient.close()
+      await admin.close()
+      await cleanup()
+    }
+  })
+
+  test("the owner buys a product once and sees it once the signed webhook arrives, a member sees it without a way to buy, and the admin app lists it", async ({ page, request, browser }) => {
+    test.setTimeout(120_000)
+    const email = "e2e_billing_buyer@example.com"
+    const memberEmail = "e2e_billing_buyer_member@example.com"
+    const operator = "e2e_billing_buyer_operator@example.com"
+    const password = "Passw0rd!"
+    const cleanup = async () => {
+      for (const login of [email, memberEmail, operator]) {
+        const response = await request.post(`${apiBase}/api/test/cleanup-user`, { data: { login } })
+        expect.soft(response.status(), await response.text()).toBe(200)
+      }
+    }
+    const theirs = await browser.newContext({ baseURL: apiBase })
+    const admin = await browser.newContext({ baseURL: "http://admin.localhost" })
+    await cleanup()
+    try {
+      for (
+        const [login, keepFree] of [[email, true], [memberEmail, true], [operator, false]] as const
+      ) {
+        const signUp = await signUpWithCode(request, `${apiBase}/api/auth/password/sign-up`, {
+          headers,
+          data: { email: login, password },
+        }, { keepFree })
+        expect(signUp.ok(), await signUp.text()).toBe(true)
+      }
+      await signIn(page, email, password)
+      await expect(page.locator("[data-e2e=shell-ws-status]")).toHaveText("Online")
+      await page.getByRole("navigation", { name: "Main navigation" })
+        .getByRole("link", { name: "Groups" }).click()
+      await createGroup(page, "Beekeepers", { keepFree: true })
+      const groupId = new URL(page.url()).pathname.replace("/groups/", "")
+      const added = await request.post(`${apiBase}/api/test/add-member`, {
+        data: { login: memberEmail, groupId, role: 2 },
+      })
+      expect(added.ok(), await added.text()).toBe(true)
+
+      await openGroupTab(page, "Billing")
+      const rows = page.locator("[data-e2e=purchase]")
+      const waiting = page.locator("[data-e2e=purchase-confirming]")
+      await page.getByRole("button", { name: /^Buy .?Credit pack.? \(opens Stripe\)$/ }).click()
+      // The development provider sends the browser straight back, as if paid. A reload keeps the
+      // waiting line: the address says what it waits for.
+      await expect(waiting).toBeFocused()
+      await gotoApp(page, page.url(), waiting, () => page.reload())
+      await expect(waiting).toBeFocused()
+      const purchases = "[data-e2e=group-purchases]"
+      const scan = () => new AxeBuilder({ page }).include(purchases).analyze()
+      expect((await scan()).violations).toEqual([])
+      await expect(rows).toHaveCount(0)
+      await expect(page.locator("[data-e2e=shell-ws-status]")).toHaveText("Online")
+
+      // The same return in a second tab, where the owner has moved on.
+      const other = await page.context().newPage()
+      const guidance = other.locator("[data-e2e=purchase-confirming]")
+      await gotoApp(other, page.url(), guidance)
+      await expect(guidance).toBeFocused()
+      await other.keyboard.press("Tab")
+      const buy = other.locator("[data-e2e=purchase-buy]")
+      await expect(buy).toBeFocused()
+      await expect(other.locator("[data-e2e=shell-ws-status]")).toHaveText("Online")
+
+      const body = purchaseEvent({ reference: groupId, quantity: 3 })
+      const delivered = await request.post(`${apiBase}${BILLING_WEBHOOK_PATH}`, {
+        headers: {
+          "content-type": "application/json",
+          "stripe-signature": await stripeSignature(body),
+        },
+        data: body,
+      })
+      expect(delivered.status(), await delivered.text()).toBe(200)
+
+      // No reload: the purchase reaches the open page through the group's change hint.
+      await expect(rows).toHaveCount(1)
+      await expect(rows).toContainText("€15.00")
+      const toast = page.locator("[data-e2e=purchase-confirmed]")
+      await expect(toast).toContainText("Beekeepers")
+      await expect(waiting).toHaveCount(0)
+      await expect(page).toHaveURL(`/groups/${groupId}/billing`)
+      expect(await page.locator(`${purchases} :focus`).count()).toBe(1)
+      expect(await toast.count()).toBe(1)
+      await expect(toast).toHaveRole("status")
+      expect(await page.locator(purchases).getByRole("status").count()).toBe(0)
+      expect((await scan()).violations).toEqual([])
+      await expect(other.locator("[data-e2e=purchase]")).toHaveCount(1)
+      expect(await buy.evaluate((button) => button === document.activeElement)).toBe(true)
+      await other.close()
+
+      const member = await theirs.newPage()
+      await signIn(member, memberEmail, password)
+      await member.goto(`/groups/${groupId}/billing`)
+      await expect(member.locator("[data-e2e=purchase]")).toContainText("€15.00")
+      await expect(member.locator("[data-e2e=group-purchases]")).toContainText(
+        "Only the group's owner can buy.",
+      )
+      await expect(member.locator("[data-e2e=purchase-buy]")).toHaveCount(0)
+
+      const promoted = await request.post(`${apiBase}/api/test/set-role`, {
+        data: { login: operator, role: 3 },
+      })
+      expect(promoted.ok(), await promoted.text()).toBe(true)
+      const ops = await admin.newPage()
+      await ops.goto("/sign-in")
+      await ops.locator("[data-e2e=auth-form-login]").fill(operator)
+      await ops.locator("[data-e2e=auth-form-password]").fill(password)
+      await ops.locator("[data-e2e=auth-form-submit]").click()
+      await expect(ops.locator("[data-e2e=admin-dashboard-title]")).toBeVisible()
+      // The group has no subscription, so its page in Groups lists the purchase.
+      await ops.goto(`/groups/${groupId}`)
+      await expect(ops.locator("[data-e2e=admin-purchases]")).toContainText("€15.00")
+
+      await page.setViewportSize({ width: 390, height: 844 })
+      await page.addInitScript(() => localStorage.setItem("language", "ar"))
+      await page.reload()
+      await expect(page.locator("html")).toHaveAttribute("dir", "rtl")
+      await expect(rows).toHaveCount(1)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+        390,
+      )
+    } finally {
+      await theirs.close()
       await admin.close()
       await cleanup()
     }

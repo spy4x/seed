@@ -1,9 +1,8 @@
-import type { ComponentChildren, JSX, RefObject } from "preact"
+import type { JSX, RefObject } from "preact"
 import { useEffect, useRef } from "preact/hooks"
 import { Avatar } from "@spy4x/preact-ui/avatar"
 import { Badge } from "@spy4x/preact-ui/badge"
 import { Button } from "@spy4x/preact-ui/button"
-import { Card } from "@spy4x/preact-ui/card"
 import { ConfirmDialog } from "@spy4x/preact-ui/confirm-dialog"
 import { DataTable, type DataTableColumn } from "@spy4x/preact-ui/data-table"
 import { DropdownItem } from "@spy4x/preact-ui/dropdown"
@@ -376,8 +375,15 @@ export function tokenColumns(
       header: t.t(`AdminApiTokens.actions`),
       align: "right",
       render: (token) =>
-        token.state === "live" && token.owner.id !== operatorId
+        token.state !== `live`
+          ? null
+          : token.owner.id === operatorId
           ? (
+            <span class="block max-w-40 text-sm whitespace-normal text-muted wrap-anywhere">
+              {t.t(`AdminApiTokens.manageInProfile`)}
+            </span>
+          )
+          : (
             <Button
               variant="ghost"
               size="sm"
@@ -389,8 +395,7 @@ export function tokenColumns(
             >
               {t.t(`AdminApiTokens.revoke`)}
             </Button>
-          )
-          : null,
+          ),
     },
   ]
   if (!withOwner) return columns
@@ -597,28 +602,3 @@ export function OwnerCell(
     </div>
   )
 }
-
-/** A list in the person page's bordered style, or a card with one quiet line when it is empty. */
-export function PanelRows(
-  { empty, dataE2E, children }: { empty: string; dataE2E: string; children: ComponentChildren[] },
-): JSX.Element {
-  if (children.length === 0) {
-    return (
-      // The list's card with one quiet line in its body's place: no dashed box inside the page.
-      <Card data-e2e={dataE2E}>
-        <EmptyState inset description={empty} />
-      </Card>
-    )
-  }
-  return (
-    <ul
-      class="divide-y divide-subtle overflow-hidden rounded-lg border border-subtle bg-surface"
-      data-e2e={dataE2E}
-    >
-      {children}
-    </ul>
-  )
-}
-
-/** One row of {@link PanelRows}. */
-export const PANEL_ROW = "flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3"

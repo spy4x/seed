@@ -81,8 +81,9 @@ every other.
   failure) with the button kept for a retry. Once it is off the token leaves the address bar.
 - `POST` (a mail client's one-click, or that page's form) turns the digest off and answers
   `{ "state": "done" }` for any valid token, whether the digest was on or not, so it tells nothing
-  about an account. Any other token gets 404 and changes nothing. It shares the newsletter's
-  per-address budget for token links.
+  about an account. Any other token gets 404 and changes nothing. Only those refused posts spend
+  the newsletter's shared per-IP budget for token links (429 once it is spent), so a valid link
+  is never refused by it.
 - Without `SUBSCRIBERS_SECRET` both answer 503.
 
 ### The same page for another kind of e-mail
@@ -101,7 +102,7 @@ another e-mail in five steps:
    it.
 4. The `no-store` pattern in `apps/spa/nginx.conf`
    (`location ~ ^/(subscribe/confirm|unsubscribe|digest/unsubscribe)$`) gets the path.
-5. All nine catalogs in `i18n/app/` get the ten words (`title`, `question`, `submit`,
+5. All nine catalogs in `i18n/app/account/` get the ten words (`title`, `question`, `submit`,
    `unsubscribing`, `unavailable`, `doneTitle`, `doneText`, `invalidTitle`, `invalidText`,
    `settings`).
 

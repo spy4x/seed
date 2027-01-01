@@ -157,7 +157,7 @@ test.describe(`without JavaScript`, () => {
     }
   })
 
-  test(`the page lists the modules, the three roles and what is not built yet`, async ({ page }) => {
+  test(`the page lists the modules, the three roles and the read-only view`, async ({ page }) => {
     await page.goto(`/admin`)
     await expect(page.locator(`[data-e2e=admin-modules] h3`)).toHaveText([
       `Dashboard`,
@@ -170,6 +170,7 @@ test.describe(`without JavaScript`, () => {
       `Contact links`,
       `Catalog`,
       `Feedback`,
+      `Search insights`,
       `Audit log`,
       `Jobs`,
       `Imports`,
@@ -181,7 +182,12 @@ test.describe(`without JavaScript`, () => {
       `Supervisor`,
       `Administrator`,
     ])
-    await expect(page.locator(`main`).getByText(`Not built yet`)).toBeVisible()
+    await expect(page.locator(`main`).getByText(`Not built yet`)).toHaveCount(0)
+    await expect(
+      page.locator(`main`).getByText(
+        `An operator can open the app as a person sees it, read-only, for 30 minutes. The start and end are logged.`,
+      ),
+    ).toBeVisible()
   })
 
   test(`the home page's admin card and the footer lead to /admin`, async ({ page }) => {

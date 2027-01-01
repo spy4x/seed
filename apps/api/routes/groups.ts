@@ -7,7 +7,6 @@ import {
   GroupCreateResult,
   GroupDeleteCommand,
   GroupDeletedListQuery,
-  GroupError,
   GroupGetQuery,
   GroupGetResult,
   GroupLeaveCommand,
@@ -28,7 +27,6 @@ import {
   type GroupSummary,
   GroupTransferCommand,
   GroupUpdateDetailsCommand,
-  parseChangesWindowParam,
   parseCreateGroupRequest,
   parseGroupDetailsBody,
   parseGroupId,
@@ -40,12 +38,12 @@ import {
   parseTransferBody,
   type SelectedGroup,
 } from "@domain/groups"
-import { type } from "arktype"
-import { changesAfterSchema, type ChangesAnswer } from "@spy4x/realtime/changes"
+import type { ChangesAnswer } from "@spy4x/realtime/changes"
 import { createSameOriginMutationGuard } from "@spy4x/server/http/same-origin"
 import { actorFromAuth } from "../cqrs/actor.ts"
 import { APIContext } from "../_types.ts"
 import type { AppAuthState } from "../services/sign-in.ts"
+import { parseChangesParams } from "../features/groups/changes-params.ts"
 import { groupErrorResponse, GroupFeatureError } from "../features/groups/errors.ts"
 import { readFeatureJson } from "@api/services/json-body.ts"
 import { parseListLimit } from "@api/services/list-limit.ts"
@@ -209,14 +207,10 @@ export function createGroupsRoute(dependencies: GroupsRouteDependencies): Hono<A
     })
     .get("/:groupId/changes", async (c) => {
       const groupId = parseGroupId(c.req.param("groupId"))
-      const after = changesAfterSchema(c.req.query("after") ?? "")
-      if (after instanceof type.errors) {
-        throw new GroupError("INVALID_REQUEST", "after must be a non-negative integer")
-      }
-      const window = parseChangesWindowParam(c.req.query("window"))
+      const params = parseChangesParams(c.req.query())
       return c.json(
         await dependencies.changes(
-          new GroupChangesQuery({ actor: actorFromAuth(c.get("auth")!), groupId, after, window }),
+          new GroupChangesQuery({ actor: actorFromAuth(c.get("auth")!), groupId, ...params }),
         ),
       )
     })

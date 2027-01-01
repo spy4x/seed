@@ -1,5 +1,6 @@
 import { type Env, Hono, type MiddlewareHandler } from "hono"
 import type postgres from "postgres"
+import { hasUnstorableTextCharacters } from "@spy4x/platform/universal/text"
 import { isUuid } from "@spy4x/platform/universal/uuid"
 import {
   CATALOG_LINK_CODE_PATTERN,
@@ -60,7 +61,9 @@ export function createPublicCatalogRoute(
   return app
     .get(`/`, async (c) => c.json(await reads.catalog()))
     .get(`/items/:slug`, async (c) => {
-      const item = await reads.item(c.req.param(`slug`))
+      const slug = c.req.param(`slug`)
+      if (hasUnstorableTextCharacters(slug)) return notFound(c)
+      const item = await reads.item(slug)
       return item ? c.json({ item }) : notFound(c)
     })
     .get(`/links/:code`, async (c) => {

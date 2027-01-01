@@ -78,7 +78,7 @@ Seed 是我开发的，所以我并不中立。关于其他项目的每条信息
 
 **React Router 或 Remix：Epic Stack。** Kent C. Dodds 主张鲜明的模板：SQLite 加 LiteFS，部署到 Fly.io，基于角色的权限（[功能列表][epic-r]）。它的文档还写着 Remix，而 `package.json` 用的是 React Router 7，也就是 [Remix 后来变成的样子][remix]。它没有付费：功能列表把 Stripe 放在“以后可能会加”的那一栏。
 
-**Wasp：Open SaaS。** 基于 Wasp 框架的 React、Node.js 和 Prisma，支持 Stripe、Polar 或 Lemon Squeezy，带管理面板，一条命令部署到 Railway 或 Fly.io（[README][os-r]）。卖给个人用户、又喜欢 Wasp 的话就选它。[Seed 与 Open SaaS 对比](/zh-CN/compare/open-saas)，还有 [Open SaaS 的替代品](/zh-CN/blog/open-saas-tidai)。
+**Wasp：Open SaaS。** 基于 Wasp 框架的 React、Node.js 和 Prisma，支持 Stripe、Polar 或 Lemon Squeezy，带管理面板，一条命令部署到 Railway 或 Fly.io（[README][os-r]）。卖给个人用户、又喜欢 Wasp 的话就选它。不过 Lemon Squeezy 已不再接受新注册，[将于 2027 年 3 月 31 日关闭][lemon]。[Seed 与 Open SaaS 对比](/zh-CN/compare/open-saas)，还有 [Open SaaS 的替代品](/zh-CN/blog/open-saas-tidai)。
 
 **企业客户要单点登录：BoxyHQ SaaS Starter Kit。** Next.js、Prisma 和 Postgres，带 SAML 单点登录和目录同步、Webhook、审计日志和 Stripe（[README][boxy-r]）。名单上唯一用 Apache-2.0 的。Apptension 也有 SAML，但它是 Django。对一个要通过大客户安全审查的 JavaScript 团队，BoxyHQ 值得你忍受它这几个月的安静。
 
@@ -103,6 +103,7 @@ Seed 适合团队按成员付费的产品，跑在你自己租的服务器上。
 [t3-c]: https://github.com/t3-oss/create-t3-app/commits/main
 [os]: https://github.com/wasp-lang/open-saas
 [os-r]: https://github.com/wasp-lang/open-saas#readme
+[lemon]: https://www.lemonsqueezy.com/
 [os-c]: https://github.com/wasp-lang/open-saas/commits/main
 [next]: https://github.com/nextjs/saas-starter
 [next-r]: https://github.com/nextjs/saas-starter#readme

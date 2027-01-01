@@ -114,6 +114,8 @@ const ASKED: ImportSummary = {
   options: null,
   input: { reason: `pick-account`, payload: { number: `DE89` } },
   failure: null,
+  refusal: null,
+  keptUntil: null,
   createdAt: new Date(`2026-11-15T10:00:00Z`),
   readAt: new Date(`2026-11-15T10:00:01Z`),
   failedAt: null,

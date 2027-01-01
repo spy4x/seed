@@ -13,6 +13,7 @@ import {
   ADMIN_NO_FILTER,
   ADMIN_PICTURE_PATH,
   type AdminUserDetail,
+  type AdminUserFilter,
   type AdminUserRow,
   AuthAuditEventType,
   DEFAULT_PREFERENCES,
@@ -31,6 +32,7 @@ import { ADMIN_ENGLISH, ADMIN_PSEUDO, englishLeft } from "../shell/i18n-testing.
 const window = new Window({ url: "http://admin.localhost/" })
 const own = {
   document: globalThis.document,
+  location: globalThis.location,
   FormData: globalThis.FormData,
   getComputedStyle: globalThis.getComputedStyle,
 }
@@ -38,6 +40,7 @@ const own = {
 beforeAll(() => {
   Object.assign(globalThis, {
     document: window.document,
+    location: window.location,
     FormData: window.FormData,
     getComputedStyle: window.getComputedStyle.bind(window),
   })
@@ -147,6 +150,52 @@ function listProps(props: Partial<AdminUsersScreenProps> = {}) {
 }
 
 describe("the admin user list, with the people actions", () => {
+  it("sorts from the phone menu on page one, keeping secondary rules only for direction changes", async () => {
+    const filter: AdminUserFilter = {
+      query: "ada",
+      blocked: "blocked",
+      account: "full",
+      role: UserRole.OPERATOR,
+      page: 3,
+      sort: [],
+    }
+    const calls: AdminUserFilter[] = []
+    const onSearch = (next: AdminUserFilter) => calls.push(next)
+    await mount(<AdminUsersScreen {...listProps({ filter, onSearch })} />)
+    const trigger = "[data-e2e=filter-sort]"
+    expect(find(trigger).textContent).toContain("Created, Newest first")
+    await click(trigger)
+    async function choose(label: string) {
+      const item = [...document.querySelectorAll<HTMLElement>("[role=menuitemradio]")]
+        .find((button) => button.textContent === label)
+      if (!item) throw new Error(`Missing sort choice: ${label}`)
+      await act(() => item.click())
+    }
+    await choose("Oldest first")
+    await choose("Person")
+    await choose("Last seen")
+    await choose("Role")
+    const first = { ...filter, page: 1 }
+    expect(calls).toEqual([
+      { ...first, sort: [{ key: "createdAt", direction: "asc" }] },
+      { ...first, sort: [{ key: "name", direction: "asc" }] },
+      { ...first, sort: [{ key: "lastSeenAt", direction: "desc" }] },
+      { ...first, sort: [{ key: "role", direction: "asc" }] },
+    ])
+    const tie = { key: "name", direction: "desc" } as const
+    const sorted = { ...filter, sort: [...calls[3].sort, tie] }
+    await mount(<AdminUsersScreen {...listProps({ filter: sorted, onSearch })} />)
+    expect(find(trigger).textContent).toContain("Role, Viewer first")
+    await choose("Role")
+    await choose("Viewer first")
+    await choose("Admin first")
+    await choose("Created")
+    expect(calls.slice(4)).toEqual([
+      { ...first, sort: [{ key: "role", direction: "desc" }, tie] },
+      { ...first, sort: [{ key: "createdAt", direction: "desc" }] },
+    ])
+  })
+
   it("shows a person who set no name by their address once, and a named one with both", async () => {
     await mount(<AdminUsersScreen {...listProps()} />)
 
@@ -278,13 +327,11 @@ describe("one person in the admin app, with the people actions", () => {
     expect(calls).toEqual([["open", "change-role"]])
   })
 
-  it("offers as choice chips only the roles below the administrator's own, and sends the one picked", async () => {
+  it("marks the current role and sends the selected role only once while pending", async () => {
     const calls: unknown[][] = []
-    await mount(
-      <AdminUserScreen
-        {...userProps(calls, { operator: administrator, dialog: "change-role" })}
-      />,
-    )
+    const props = userProps(calls, { operator: administrator, dialog: "change-role" })
+    await mount(<AdminUserScreen {...props} />)
+    expect(find(`[data-e2e=admin-action-dialog] h2`).textContent).toBe(`Change Ada Lovelace's role`)
     const radios = [...document.querySelectorAll<HTMLInputElement>("[name=role]")]
     // Drawn as choice chips: each radio hides inside a chip a thumb can hit.
     expect(radios.map((radio) => radio.className)).toEqual(["sr-only", "sr-only", "sr-only"])
@@ -292,11 +339,12 @@ describe("one person in the admin app, with the people actions", () => {
       [...find("[data-e2e=admin-role-picker]").querySelectorAll("label")]
         .every((label) => label.className.includes("min-h-11")),
     ).toBe(true)
-    expect(radios.map((radio) => [radio.value, radio.checked])).toEqual([
-      [String(UserRole.VIEWER), true],
-      [String(UserRole.OPERATOR), false],
-      [String(UserRole.SUPERVISOR), false],
-    ])
+    expect(radios.map((radio) => [radio.value, radio.checked, radio.closest(`label`)?.textContent]))
+      .toEqual([
+        [String(UserRole.VIEWER), true, `Viewer (now)`],
+        [String(UserRole.OPERATOR), false, `Operator`],
+        [String(UserRole.SUPERVISOR), false, `Supervisor`],
+      ])
     // The role the person has already changes nothing, so the button waits for another.
     expect(find<HTMLButtonElement>("[data-e2e=admin-action-submit]").disabled).toBe(true)
 
@@ -306,18 +354,33 @@ describe("one person in the admin app, with the people actions", () => {
     expect(find<HTMLButtonElement>("[data-e2e=admin-action-submit]").disabled).toBe(false)
     await submit("[data-e2e=admin-action-submit]")
     expect(calls).toEqual([["action", "change-role", { role: UserRole.SUPERVISOR }]])
+
+    await mount(<AdminUserScreen {...props} pending />)
+    const button = find<HTMLButtonElement>("[data-e2e=admin-action-submit]")
+    await submit("[data-e2e=admin-action-submit]")
+    expect(calls).toHaveLength(1)
+    expect(button.textContent).toBe("Changing…")
+    expect(button.getAttribute("aria-busy")).toBe("true")
   })
 
-  it("offers a reset link to a person with a password address, naming where it goes", async () => {
+  it("names the reset address and refuses to send a second link while pending", async () => {
     const calls: unknown[][] = []
     await mount(<AdminUserScreen {...userProps(calls)} />)
     await click("[data-e2e=admin-password-reset-open]")
     expect(calls).toEqual([["open", "password-reset"]])
 
-    await mount(<AdminUserScreen {...userProps(calls, { dialog: "password-reset" })} />)
+    const props = userProps(calls, { dialog: "password-reset" })
+    await mount(<AdminUserScreen {...props} />)
     expect(find("[data-e2e=admin-action-dialog]").textContent).toContain("ada@example.com")
     await click("[data-e2e=admin-action-submit]")
-    expect(calls.at(-1)).toEqual(["action", "password-reset", undefined])
+    expect(calls).toEqual([["open", "password-reset"], ["action", "password-reset", undefined]])
+
+    await mount(<AdminUserScreen {...props} pending />)
+    const button = find<HTMLButtonElement>("[data-e2e=admin-action-submit]")
+    await act(() => button.click())
+    expect(calls).toHaveLength(2)
+    expect(button.textContent).toBe("Sending…")
+    expect(button.getAttribute("aria-busy")).toBe("true")
   })
 
   it("offers to remove a profile picture only when there is one, and sends the removal", async () => {
@@ -385,6 +448,93 @@ describe("one person in the admin app, with the people actions", () => {
     const item = find<HTMLButtonElement>("[data-e2e=admin-password-reset-open]")
     expect(item.disabled || item.getAttribute("aria-disabled") === "true").toBe(true)
     expect(item.textContent).toContain("Needs a password sign-in with an email")
+  })
+
+  const enrolled = { ...detail, twoFactorOn: true }
+
+  for (
+    const [target, screen, shown] of [
+      ["a lower role with two-factor on", { detail: enrolled }, true],
+      ["a lower role with two-factor off", {}, false],
+      [
+        "a blocked lower role with two-factor on",
+        { detail: { ...enrolled, user: { ...ada, blockedAt: "2026-10-10T10:00:00.000Z" } } },
+        true,
+      ],
+      [
+        "the operator's own role",
+        { detail: { ...enrolled, user: { ...ada, role: UserRole.OPERATOR } } },
+        false,
+      ],
+      [
+        "a higher role",
+        { detail: { ...enrolled, user: { ...ada, role: UserRole.ADMIN } } },
+        false,
+      ],
+      ["the operator themselves", { detail: { ...enrolled, user: { ...ada, id: 7 } } }, false],
+    ] as const
+  ) {
+    it(`${shown ? "offers" : "does not offer"} Turn off two-factor for ${target}`, async () => {
+      await mount(<AdminUserScreen {...userProps([], screen)} />)
+      expect(has("[data-e2e=admin-reset-totp-open]")).toBe(shown)
+    })
+  }
+
+  it("opens the Turn off two-factor dialog from the entry after the password reset", async () => {
+    const calls: unknown[][] = []
+    await mount(<AdminUserScreen {...userProps(calls, { detail: enrolled })} />)
+    const entries = [...document.querySelectorAll("[data-e2e$=-open]")]
+      .map((entry) => entry.getAttribute("data-e2e"))
+    expect(entries[entries.indexOf("admin-password-reset-open") + 1]).toBe("admin-reset-totp-open")
+
+    await click("[data-e2e=admin-reset-totp-open]")
+    expect(calls).toEqual([["open", "reset-totp"]])
+  })
+
+  it("says whose two-factor is turned off, by name and address, and sends the action once", async () => {
+    const calls: unknown[][] = []
+    const actionError = "This user has no confirmed authenticator"
+    await mount(
+      <AdminUserScreen
+        {...userProps(calls, { detail: enrolled, dialog: "reset-totp", actionError })}
+      />,
+    )
+
+    const dialog = find("[data-e2e=admin-action-dialog]")
+    expect(dialog.querySelector("h2")?.textContent).toBe("Turn off two-factor for Ada Lovelace?")
+    expect(dialog.textContent).toContain("They're signed out everywhere right away")
+    expect(dialog.textContent).toContain(actionError)
+    const person = dialog.querySelector("[data-e2e=admin-action-person]")
+    expect(person?.textContent).toBe("ada@example.com")
+
+    await click("[data-e2e=admin-action-submit]")
+    expect(calls).toEqual([["action", "reset-totp", undefined]])
+  })
+
+  it("repeats no address in the dialog for a person shown by their address", async () => {
+    await mount(
+      <AdminUserScreen
+        {...userProps([], { detail: { ...enrolled, user: nameless }, dialog: "reset-totp" })}
+      />,
+    )
+    expect(has("[data-e2e=admin-action-dialog]")).toBe(true)
+    expect(has("[data-e2e=admin-action-person]")).toBe(false)
+  })
+
+  it("neither sends again nor cancels while two-factor is being turned off", async () => {
+    const calls: unknown[][] = []
+    await mount(
+      <AdminUserScreen
+        {...userProps(calls, { detail: enrolled, dialog: "reset-totp", pending: true })}
+      />,
+    )
+    const submit = find("[data-e2e=admin-action-submit]")
+    expect(submit.getAttribute("aria-busy")).toBe("true")
+    expect(submit.textContent).toContain("Turning off…")
+
+    await click("[data-e2e=admin-action-submit]")
+    await click("[data-e2e=confirm-dialog-cancel]")
+    expect(calls).toEqual([])
   })
 
   it("ends one session from its row, or all of them, from the Sessions tab", async () => {
@@ -468,6 +618,70 @@ describe("one person in the admin app, with the people actions", () => {
   })
 })
 
+const hostile = `<b>م${"x".repeat(200)}`
+const billed = {
+  ...detail,
+  groups: [
+    { id: "g-1", name: "Acme", role: 4, billingContinues: true },
+    { id: "g-2", name: "Member only", role: 2, billingContinues: false },
+    { id: "g-3", name: "Never asked", role: 4 },
+    { id: "g/4", name: hostile, role: 4, billingContinues: true },
+  ],
+}
+const WARNING = "[data-e2e=admin-block-billing]"
+
+describe("the block dialog of an owner who is still billed", () => {
+  it("lists only the billed groups, in order, as text, after a refusal", async () => {
+    const actionError = "This user is already blocked"
+    await mount(
+      <AdminUserScreen {...userProps([], { detail: billed, dialog: "block", actionError })} />,
+    )
+
+    const links = [...find(WARNING).querySelectorAll("a")]
+    expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+      ["Acme", "/billing/g-1"],
+      [hostile, "/billing/g%2F4"],
+    ])
+    expect(find(WARNING).textContent).toContain("charges can continue")
+    const text = find("[data-e2e=admin-action-dialog]").textContent ?? ""
+    expect(text.indexOf(actionError)).toBeGreaterThan(-1)
+    expect(text.indexOf(actionError)).toBeLessThan(text.indexOf("Blocking doesn't cancel"))
+  })
+
+  it("stays as before with no billed group", async () => {
+    await mount(<AdminUserScreen {...userProps([], { dialog: "block" })} />)
+    const before = find("[data-e2e=admin-action-dialog]").textContent
+    const groups = billed.groups.slice(1, 3)
+    await mount(
+      <AdminUserScreen {...userProps([], { detail: { ...detail, groups }, dialog: "block" })} />,
+    )
+
+    expect(has(WARNING)).toBe(false)
+    expect(find("[data-e2e=admin-action-dialog]").textContent).toBe(before)
+  })
+
+  it("warns in no other action's dialog", async () => {
+    const others = "unblock end-sessions end-session change-role password-reset reset-totp " +
+      "delete-guest unlink-telegram remove-picture view-as"
+    for (const dialog of others.split(" ") as AdminUserScreenProps["dialog"][]) {
+      const props = { detail: billed, dialog, operator: administrator }
+      await mount(<AdminUserScreen {...userProps([], props)} />)
+      expect([dialog, has("[data-e2e=admin-action-dialog]"), has(WARNING)])
+        .toEqual([dialog, true, false])
+    }
+  })
+
+  it("opens a group's billing page without blocking", async () => {
+    const calls: unknown[][] = []
+    const navigate = (href: string) => void calls.push(["navigate", href])
+    await mount(
+      <AdminUserScreen {...userProps(calls, { detail: billed, dialog: "block", navigate })} />,
+    )
+    await click("[data-e2e=admin-block-billing-g-1]")
+    expect(calls).toEqual([["navigate", "/billing/g-1"]])
+  })
+})
+
 describe("the person's actions in en-XA", () => {
   it("shows no English outside the catalog: every word is pseudo-language or data", async () => {
     await mount(
@@ -475,13 +689,22 @@ describe("the person's actions in en-XA", () => {
         <AdminUserScreen {...userProps([], { dialog: "password-reset" })} />
         <AdminUserScreen {...userProps([], { operator: administrator, dialog: "change-role" })} />
         <AdminUserScreen {...userProps([], { dialog: "end-session", dialogSessionId: 9 })} />
-        <AdminUserScreen {...userProps([], { dialog: "block" })} />
+        <AdminUserScreen {...userProps([], { detail: billed, dialog: "block" })} />
         <AdminUserScreen {...userProps([], { dialog: "end-sessions" })} />
+        <AdminUserScreen
+          {...userProps([], { detail: { ...detail, twoFactorOn: true }, dialog: "reset-totp" })}
+        />
       </I18nContext.Provider>,
     )
-    expect(
-      englishLeft(document.body, [`Ada Lovelace`, `AL`, `ada@example.com`, `Firefox on Linux`]),
-    ).toEqual([])
+    expect(has(WARNING)).toBe(true)
+    expect(englishLeft(document.body, [
+      `Ada Lovelace`,
+      `AL`,
+      `ada@example.com`,
+      `Firefox on Linux`,
+      `Acme`,
+      hostile,
+    ])).toEqual([])
   })
 })
 

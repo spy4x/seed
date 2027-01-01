@@ -16,6 +16,7 @@ import appEn from "@i18n/app/en.ts"
 import appRu from "@i18n/app/ru.ts"
 import { billingStore } from "../state/billing.ts"
 import { groupsStore } from "../state/groups.ts"
+import { leaveGuard } from "../state/leave.ts"
 import { createInvitationsStore, invitationsStore } from "../state/invitations.ts"
 import { membersStore } from "../state/members.ts"
 import {
@@ -25,6 +26,7 @@ import {
   saveAndAnnounce,
   transferAndRefresh,
 } from "./GroupEditorView.tsx"
+import { type ChoicePorts, runChoice } from "./palette-choice.ts"
 
 const known = {
   id: "7b6d8d6c-1af5-4f04-8ae4-b1ee5d111001",
@@ -35,6 +37,32 @@ const known = {
   updatedAt: "2026-10-02T00:00:00.000Z",
 }
 const strangerId = "7b6d8d6c-1af5-4f04-8ae4-b1ee5d111999"
+const subscribed: GroupBilling = {
+  enabled: true,
+  planId: PRO_PLAN_ID,
+  status: null,
+  currentPeriodEnd: null,
+  cancelAtPeriodEnd: false,
+  cancelAt: null,
+  canManage: true,
+  subscribed: true,
+  hasCustomer: true,
+  trialEnd: null,
+  notice: null,
+  owned: false,
+  seatPrice: null,
+  founding: false,
+  foundingOffer: null,
+  period: null,
+  gift: null,
+  referralCode: null,
+  products: [],
+  purchases: [],
+  notesUsed: null,
+  membersUsed: null,
+}
+const notice =
+  "Your subscription ends at the end of the current billing period, and the new owner chooses a plan."
 
 /** The transfer dialog's body on the server, for the group `known` held by its owner. */
 const renderTransfer = () =>
@@ -185,7 +213,7 @@ describe("GroupEditorView", () => {
     expect(html).not.toMatch(/<option[^>]*>Olga Owner<\/option>/)
   })
 
-  it("disables Transfer ownership while the open group's subscription renews, and for no other group's", () => {
+  it("explains the end of the subscription only when transferring the subscribed group", () => {
     groupsStore.groups.value = [{ ...known, role: GroupRole.OWNER }]
     membersStore.groupId.value = known.id
     membersStore.members.value = [
@@ -206,32 +234,22 @@ describe("GroupEditorView", () => {
         isYou: false,
       },
     ]
-    const subscribed: GroupBilling = {
-      enabled: true,
-      planId: PRO_PLAN_ID,
-      status: null,
-      currentPeriodEnd: null,
-      cancelAtPeriodEnd: false,
-      cancelAt: null,
-      canManage: true,
-      subscribed: true,
-      hasCustomer: true,
-      trialEnd: null,
-      notice: null,
-      seatPrice: null,
-      period: null,
-      gift: null,
-      referralCode: null,
-      notesUsed: null,
-    }
-    const blocked = "group-transfer-why"
 
     expect(render(known.id)).toContain("group-transfer-open")
-    expect(render(known.id)).not.toContain(blocked)
+    expect(renderTransfer()).not.toContain(notice)
     billingStore.current.value = { groupId: strangerId, billing: subscribed }
-    expect(render(known.id)).not.toContain(blocked)
+    expect(renderTransfer()).not.toContain(notice)
     billingStore.current.value = { groupId: known.id, billing: subscribed }
-    expect(render(known.id)).toContain(blocked)
+    const html = renderTransfer()
+    expect(html).toContain(notice)
+    expect(html.indexOf(notice)).toBeGreaterThan(html.indexOf("group-transfer-explanation"))
+    expect(html.indexOf(notice)).toBeLessThan(html.indexOf("New owner"))
+    expect(render(known.id)).not.toContain("group-transfer-why")
+    billingStore.current.value = {
+      groupId: known.id,
+      billing: { ...subscribed, subscribed: false },
+    }
+    expect(renderTransfer()).not.toContain(notice)
   })
 })
 
@@ -364,13 +382,102 @@ describe("GroupEditorView move-all fallback", () => {
     await window.happyDOM.close()
   })
 
-  afterEach(() => {
+  let newGroupRoot: HTMLElement | undefined
+  afterEach(async () => {
+    if (newGroupRoot) await act(() => mountDom(null, newGroupRoot!))
+    newGroupRoot = undefined
     globalThis.fetch = own.fetch
     groupsStore.reset()
     membersStore.reset()
     billingStore.reset()
     invitationsStore.reset()
     document.body.innerHTML = ""
+  })
+
+  async function mountNewGroup() {
+    const location = memoryLocation({ path: `/groups/new`, record: true })
+    const root = document.createElement(`div`)
+    newGroupRoot = root
+    document.body.append(root)
+    await act(() =>
+      mountDom(
+        <Router hook={location.hook}>
+          <GroupEditorView />
+        </Router>,
+        root,
+      )
+    )
+    return { location, root }
+  }
+
+  function pickGroup(visits: string[], reply?: Promise<void>) {
+    const ports: Partial<ChoicePorts> = {
+      leave: leaveGuard.navigate,
+      navigate: (to) => visits.push(to),
+      fillForm: (_, name) => groupsStore.startCreate(name),
+      createFromForm: async () => {
+        await reply
+        groupsStore.editorErrors.value = { form: { text: `Create refused` } }
+        return null
+      },
+    }
+    return runChoice(
+      { kind: `quick-create`, entity: `group`, title: `Groceries`, now: !!reply },
+      ports as ChoicePorts,
+    )
+  }
+
+  for (const stay of [true, false]) {
+    it(`Create group ${stay ? "keeps the draft on Stay" : "opens the filled form once on Leave"}`, async () => {
+      await mountNewGroup()
+      await act(() => groupsStore.edit(null, { ...groupsStore.draft(null), name: `Draft` }))
+      const visits: string[] = []
+      await act(() => pickGroup(visits))
+      expect(visits).toEqual([])
+      const button = stay ? `cancel` : `confirm`
+      await act(() =>
+        document.querySelector<HTMLElement>(`[data-e2e=confirm-dialog-${button}]`)!.click()
+      )
+      expect(groupsStore.draft(null).name).toBe(stay ? `Draft` : `Groceries`)
+      expect(visits).toEqual(stay ? [] : [`/groups/new`])
+    })
+  }
+
+  it(`keeps a refused Ctrl Enter group and its error without asking to discard`, async () => {
+    const { root } = await mountNewGroup()
+    const visits: string[] = []
+    const reply = Promise.withResolvers<void>()
+    await act(() => {
+      void pickGroup(visits, reply.promise)
+    })
+    await act(() => {
+      reply.resolve()
+      return reply.promise
+    })
+    expect(document.querySelectorAll(`dialog[open]`).length).toBe(0)
+    expect(visits).toEqual([`/groups/new`])
+    expect(groupsStore.draft(null).name).toBe(`Groceries`)
+    expect(root.textContent).toContain(`Create refused`)
+  })
+
+  it(`asks before a shortcut or the palette leaves an unsaved group`, async () => {
+    const { location } = await mountNewGroup()
+    await act(() => groupsStore.edit(null, { ...groupsStore.draft(null), name: `Trip` }))
+    const leave = () => act(() => leaveGuard.navigate(() => location.navigate(`/profile`)))
+    await leave()
+    expect(location.history).toEqual([`/groups/new`])
+
+    await act(() =>
+      document.querySelector<HTMLElement>(`[data-e2e=confirm-dialog-cancel]`)!.click()
+    )
+    expect(location.history).toEqual([`/groups/new`])
+    expect(groupsStore.draft(null).name).toBe(`Trip`)
+
+    await leave()
+    await act(() =>
+      document.querySelector<HTMLElement>(`[data-e2e=confirm-dialog-confirm]`)!.click()
+    )
+    expect(location.history).toEqual([`/groups/new`, `/profile`])
   })
 
   it("uses the unnamed move-all sentence in English, German and Russian when the target group is no longer in the list", async () => {
@@ -466,6 +573,42 @@ describe("GroupEditorView move-all fallback", () => {
     expect(sent).toEqual(["i-1", "i-2"])
   })
 
+  it("loads the group's subscription when transfer opens before Billing", async () => {
+    const reads: string[] = []
+    globalThis.fetch = ((input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.endsWith("/api/auth/methods")) {
+        return Promise.resolve(Response.json({ methods: [], available: [] }))
+      }
+      reads.push(new URL(url, window.location.href).pathname)
+      return Promise.resolve(Response.json({ billing: subscribed }))
+    }) as typeof fetch
+    membersStore.groupId.value = known.id
+    membersStore.members.value = [
+      { userId: 1, name: "Olga", role: GroupRole.OWNER, joinedAt: known.updatedAt, isYou: true },
+      { userId: 2, name: "Eddie", role: GroupRole.EDITOR, joinedAt: known.updatedAt, isYou: false },
+    ]
+    const root = document.createElement("div")
+    expect(billingStore.current.value).toBeNull()
+    try {
+      await act(() =>
+        mountDom(
+          <GroupTransfer
+            groupId={known.id}
+            group={{ ...known, role: GroupRole.OWNER }}
+            onClose={() => {}}
+          />,
+          root,
+        )
+      )
+      await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+      expect(reads).toEqual([`/api/groups/${known.id}/billing`])
+      expect(root.textContent).toContain(notice)
+    } finally {
+      await act(() => mountDom(null, root))
+    }
+  })
+
   // https://github.com/spy4x/seed/issues/1723
   it("transfers for an owner with no password without asking for one, and turns to sign in again when the server says the sign-in is old", async () => {
     const methodReads: string[] = []
@@ -476,11 +619,21 @@ describe("GroupEditorView move-all fallback", () => {
         // The first read finds a sign-in a moment ago; the read after the refusal finds none.
         const fresh = methodReads.push(url) === 1
         return Promise.resolve(Response.json({
-          methods: [{ id: 1, kind: "google", email: null, current: true, canUnlink: false }],
+          methods: [{
+            id: 1,
+            kind: "google",
+            email: null,
+            current: true,
+            canUnlink: false,
+            createdAt: "2026-10-12T09:00:00.000Z",
+          }],
           available: [],
           providerProofUntil: fresh ? "2999-01-01T00:00:00.000Z" : null,
           emailLink: false,
         }))
+      }
+      if (url.endsWith(`/api/groups/${known.id}/billing`)) {
+        return Promise.resolve(Response.json({ billing: { ...subscribed, subscribed: false } }))
       }
       if (url.endsWith(`/api/groups/${known.id}/transfer`)) {
         transfers.push(JSON.parse(String(init?.body)))

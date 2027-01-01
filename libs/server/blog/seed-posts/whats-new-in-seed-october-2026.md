@@ -2,7 +2,7 @@
 slug: whats-new-in-seed-october-2026
 language: en
 title: "What's new in Seed: October 2026"
-description: "What changed in Seed, the free SaaS starter, in October 2026: passkeys and guest accounts, Stripe billing per member, offline sync, nine languages, the admin panel and the public website."
+description: "What changed in Seed, the free SaaS starter, in October 2026: passkeys, Stripe billing per member, offline sync, nine languages, the admin panel and site."
 tldr:
   - "October was Seed's biggest month so far: 356 commits landed on main."
   - Sign-in gained passkeys, Google and GitHub, e-mail links and one-click guest accounts.
@@ -122,7 +122,7 @@ and works with JavaScript off.
   their metadata removed.
 - Scheduled backups with a tested restore ([backups](/docs/backups)), security headers on every
   app, and error reports from the browser and the API.
-- A public demo with made-up people, sample data for every new account and a nightly wipe:
+- A public demo with made-up people, sample data for every new account and a daily wipe:
   [app.seedsaas.com](https://app.seedsaas.com).
 - A product without sign-up can turn the SPA off and create its operators from the command line.
 

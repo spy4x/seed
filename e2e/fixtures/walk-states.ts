@@ -190,6 +190,65 @@ export const WALK_STATES: Record<string, WalkState> = {
       return { params: { post }, cleanup: [operator] }
     },
   },
+  purchases: {
+    description: `the account owns a long-named Pro group with several purchases; :group is its id`,
+    async setup(ctx) {
+      const { BILLING_WEBHOOK_PATH, purchaseEvent, stripeSignature, subscriptionWebhook } =
+        await import(`./billing.ts`)
+      const group = await newGroup(
+        ctx.request,
+        ctx.appBase,
+        `Grandma Featherstonehaugh's Sunday Allotment and Beekeeping Society`,
+      )
+      // On a paid plan, so the admin app has a billing page for it.
+      await ok(
+        ctx.request.post(
+          `${ctx.appBase}${BILLING_WEBHOOK_PATH}`,
+          await subscriptionWebhook(group, `active`),
+        ),
+        `paid plan for ${group}`,
+      )
+      const day = 24 * 60 * 60
+      const now = Math.floor(Date.now() / 1000)
+      for (
+        const purchase of [
+          // A product no longer in the catalog shows its id.
+          { productId: `founding-member-credits-${`x`.repeat(40)}`, createdAt: now - 90 * day },
+          { quantity: 100, createdAt: now - 30 * day },
+          { quantity: 3, createdAt: now - day },
+          { createdAt: now },
+        ]
+      ) {
+        const data = purchaseEvent({ reference: group, ...purchase })
+        await ok(
+          ctx.request.post(`${ctx.appBase}${BILLING_WEBHOOK_PATH}`, {
+            headers: {
+              "content-type": `application/json`,
+              "stripe-signature": await stripeSignature(data),
+            },
+            data,
+          }),
+          `purchase for ${group}`,
+        )
+      }
+      return { params: { group } }
+    },
+  },
+  unpaid: {
+    description: `the account owns a group whose first charge failed; :group is its id`,
+    async setup(ctx) {
+      const { BILLING_WEBHOOK_PATH, subscriptionWebhook } = await import(`./billing.ts`)
+      const group = await newGroup(ctx.request, ctx.appBase, `Studio Nord`)
+      await ok(
+        ctx.request.post(
+          `${ctx.appBase}${BILLING_WEBHOOK_PATH}`,
+          await subscriptionWebhook(group, `past_due`),
+        ),
+        `failed first charge for ${group}`,
+      )
+      return { params: { group } }
+    },
+  },
   member: {
     description: `the account is an editor of another new account's group; :group is its id`,
     async setup(ctx) {
@@ -209,6 +268,19 @@ export const WALK_STATES: Record<string, WalkState> = {
       } finally {
         await owner.close()
       }
+    },
+  },
+  marks: {
+    description: `the account also owns three groups: colour and emoji, colour only, and neither`,
+    async setup(ctx) {
+      const { pay } = await import(`./sign-up.ts`)
+      const styled = { color: `#7e22ce`, emoji: `📚` }
+      const first = await newGroup(ctx.request, ctx.appBase, `Book club`, styled)
+      // Paid, so the account stays within the Free plan's cap on owned groups.
+      await pay(ctx.request, ctx.appBase, first)
+      await newGroup(ctx.request, ctx.appBase, `Garden`, { color: `#15803d` })
+      await newGroup(ctx.request, ctx.appBase, `Neighbourhood association of the old town quarter`)
+      return {}
     },
   },
   referral: {
@@ -258,12 +330,16 @@ async function signUp(ctx: WalkStateContext, who: string, referral?: string): Pr
 }
 
 /** Creates a group, on the free plan, as the account signed in on `request`; answers its id. */
-async function newGroup(request: APIRequestContext, appBase: string, name: string) {
+async function newGroup(
+  request: APIRequestContext,
+  appBase: string,
+  name: string,
+  look: { color?: string; emoji?: string } = {},
+) {
+  const { seedGroup } = await import(`./commands.ts`)
   const id = uuidV7()
-  await ok(
-    request.post(`${appBase}/api/groups`, { headers: sameOrigin(appBase), data: { id, name } }),
-    `create group ${name}`,
-  )
+  const data = { id, name, ...look }
+  await seedGroup(request, sameOrigin(appBase), data)
   return id
 }
 

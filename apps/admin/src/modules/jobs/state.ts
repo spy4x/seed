@@ -1,4 +1,5 @@
 import { signal } from "@preact/signals"
+import { createListState, type ListState } from "@spy4x/preact-signals/guarded-read"
 import type { ToastStore } from "@spy4x/preact-signals/toast"
 import {
   type AdminJobActionResponse,
@@ -18,13 +19,7 @@ function actionFailed(): string {
   return adminText().t(`AdminJobs.actionFailed`)
 }
 
-export interface JobsListState {
-  /** The filter of the page the list shows, or is loading. */
-  filter: AdminJobFilter | null
-  list: AdminJobListResponse | null
-  pending: boolean
-  error: string | null
-}
+export type JobsListState = ListState<AdminJobFilter, AdminJobListResponse>
 
 export interface JobsRepeatingState {
   jobs: AdminRepeatingJob[] | null
@@ -69,7 +64,15 @@ const ACTION_PATHS: Record<AdminJobAction, string> = {
  * its dialog, says why in a toast and reads the run again, so the page shows its current state.
  */
 export function createJobsState(request: AdminFetch, toasts: ToastStore) {
-  const list = signal<JobsListState>({ filter: null, list: null, pending: false, error: null })
+  const listStore = createListState(async (filter: AdminJobFilter) => {
+    const query = adminJobFilterQuery(filter)
+    const result = await request<AdminJobListResponse>(
+      `/api/admin/jobs${query ? `?${query}` : ``}`,
+    )
+    if (!result.ok) throw new Error(result.error.message)
+    return result.data
+  })
+  const list = listStore.state
   const repeating = signal<JobsRepeatingState>({ jobs: null, error: null, starting: null })
   const confirm = signal<JobsConfirmState>(NO_CONFIRM)
   const job = signal<JobsJobState>({ id: null, detail: null, error: null })
@@ -82,17 +85,8 @@ export function createJobsState(request: AdminFetch, toasts: ToastStore) {
     job,
     dialog,
 
-    async loadList(filter: AdminJobFilter): Promise<void> {
-      list.value = { ...list.value, filter, pending: true, error: null }
-      const query = adminJobFilterQuery(filter)
-      const result = await request<AdminJobListResponse>(
-        `/api/admin/jobs${query ? `?${query}` : ``}`,
-      )
-      // An answer for a filter the page has left is dropped.
-      if (list.value.filter !== filter) return
-      list.value = result.ok
-        ? { filter, list: result.data, pending: false, error: null }
-        : { ...list.value, pending: false, error: result.error.message }
+    loadList(filter: AdminJobFilter): Promise<void> {
+      return listStore.load(filter)
     },
 
     async loadRepeating(): Promise<void> {
@@ -155,7 +149,12 @@ export function createJobsState(request: AdminFetch, toasts: ToastStore) {
         confirm.value = NO_CONFIRM
         return
       }
-      const result = await request<AdminJobRetryAllResponse>(`/api/admin/jobs/retry-failed`, post())
+      const params = new URLSearchParams({ limit: String(open.count) })
+      if (open.query) params.set(`q`, open.query)
+      const result = await request<AdminJobRetryAllResponse>(
+        `/api/admin/jobs/retry-failed?${params}`,
+        post(),
+      )
       if (!result.ok) {
         confirm.value = { confirm: open, pending: false, error: actionFailed() }
         return

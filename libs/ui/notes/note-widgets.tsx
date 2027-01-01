@@ -29,14 +29,14 @@ export interface WidgetDrawing {
   status: "ready" | "empty"
   caption?: ComponentChildren
   content?: ComponentChildren
-  /** The `app` catalog key of what an empty widget says. */
+  /** The catalog key of what an empty widget says. */
   emptyKey?: string
 }
 
 /**
  * How the overview draws one widget. Its caption and content translate themselves when drawn;
  * the card's own lines (loading, failing, empty) are strings the card shows as given, so they come
- * as keys of the `app` catalog that the overview translates.
+ * as catalog keys that the overview translates.
  */
 export interface WidgetView {
   loadingKey: string
@@ -181,53 +181,65 @@ const series: WidgetView = {
   loadingKey: `NoteWidgets.seriesLoading`,
   errorKey: `NoteWidgets.seriesError`,
   draw(data, context) {
-    const { periods, format } = context
     const result = data as SeriesWidgetResult
     const values = [...result.current, ...(result.previous ?? [])]
     if (values.every((value) => value === 0)) {
       return { status: "empty", emptyKey: `NoteWidgets.seriesEmpty` }
     }
-    const axis = countAxis(Math.max(...values))
-    return {
-      status: "ready",
-      caption: <Words>{(t) => seriesSummary(t, format, result.current)}</Words>,
-      content: (
-        <Words>
-          {(t) => (
-            <LineChart
-              series={[
-                {
-                  name: t.t(`NoteWidgets.seriesCurrent`),
-                  points: result.days.map((x, i) => ({ x, y: result.current[i] })),
-                  showPoints: result.days.length <= 31,
-                },
-                ...(result.previous
-                  ? [{
-                    name: t.t(`NoteWidgets.seriesPrevious`, { count: periods.days }),
-                    points: result.days.map((x, i) => ({ x, y: result.previous![i] })),
-                    dashed: true,
-                    showPoints: false,
-                    color: "var(--color-muted-foreground)",
-                  }]
-                  : []),
-              ]}
-              height={220}
-              yDomain={[0, axis.max]}
-              yTicks={axis.steps}
-              xFormat={(x) =>
-                day(context, typeof x === "string" ? x : x.toISOString().slice(0, 10))}
-              valueFormat={(value) => format.number(value)}
-              ariaLabel={t.t(`NoteWidgets.seriesLabel`, {
-                summary: seriesSummary(t, format, result.current),
-              })}
-              xLabel={t.t(`NoteWidgets.seriesDay`)}
-              showLegend={result.previous !== null}
-            />
-          )}
-        </Words>
-      ),
-    }
+    return drawSeries(
+      result,
+      context,
+      `NoteWidgets.seriesLabel`,
+      (t) => seriesSummary(t, context.format, result.current),
+    )
   },
+}
+
+/** Both daily count charts use the same axis, comparison line and accessible data table. */
+export function drawSeries(
+  result: SeriesWidgetResult,
+  context: WidgetDrawContext,
+  labelKey: string,
+  summary: (t: Translator<string>) => string,
+): WidgetDrawing {
+  const { periods, format } = context
+  const axis = countAxis(Math.max(...result.current, ...(result.previous ?? [])))
+  return {
+    status: "ready",
+    caption: <Words>{summary}</Words>,
+    content: (
+      <Words>
+        {(t) => (
+          <LineChart
+            series={[
+              {
+                name: t.t(`NoteWidgets.seriesCurrent`),
+                points: result.days.map((x, i) => ({ x, y: result.current[i] })),
+                showPoints: result.days.length <= 31,
+              },
+              ...(result.previous
+                ? [{
+                  name: t.t(`NoteWidgets.seriesPrevious`, { count: periods.days }),
+                  points: result.days.map((x, i) => ({ x, y: result.previous![i] })),
+                  dashed: true,
+                  showPoints: false,
+                  color: "var(--color-muted-foreground)",
+                }]
+                : []),
+            ]}
+            height={220}
+            yDomain={[0, axis.max]}
+            yTicks={axis.steps}
+            xFormat={(x) => day(context, typeof x === "string" ? x : x.toISOString().slice(0, 10))}
+            valueFormat={(value) => format.number(value)}
+            ariaLabel={t.t(labelKey, { summary: summary(t) })}
+            xLabel={t.t(`NoteWidgets.seriesDay`)}
+            showLegend={result.previous !== null}
+          />
+        )}
+      </Words>
+    ),
+  }
 }
 
 /** How the overview draws each of the notes' widgets, by widget id. */

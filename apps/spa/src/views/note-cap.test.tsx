@@ -6,7 +6,7 @@
  */
 import "@preact/signals"
 import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { afterAll, afterEach, beforeAll, beforeEach, describe, it } from "@std/testing/bdd"
 import { Window } from "happy-dom"
 import { type ComponentChild, render } from "preact"
 import { act } from "preact/test-utils"
@@ -21,7 +21,9 @@ import {
   TEST_PRO_PLAN,
   testLimits,
 } from "../../../../libs/domain/billing/test-plans.ts"
+import { noteAttachmentsStore } from "../state/attachments.ts"
 import { groupsStore } from "../state/groups.ts"
+import { leaveGuard } from "../state/leave.ts"
 import { membersStore } from "../state/members.ts"
 import { newNoteStore } from "../state/new-note.ts"
 import { type NoteItem, notesStore } from "../state/notes.ts"
@@ -41,6 +43,7 @@ const NAMES = [
   "cancelAnimationFrame",
   "HTMLElement",
   "Element",
+  "Event",
   "HTMLInputElement",
   "HTMLTextAreaElement",
   "FormData",
@@ -145,8 +148,7 @@ afterEach(async () => {
   root?.remove()
   root = null
   newNoteStore.reset()
-  notesStore.createErrors.value = { title: null, form: null }
-  notesStore.creating.value = false
+  notesStore.reset()
   groupsStore.groups.value = []
   groupsStore.loading.value = true
   selectionStore.groupId.value = null
@@ -203,6 +205,129 @@ const dialog = (sources: Parameters<typeof NewNoteLayer>[0]["planSources"]) => (
 const notices = () =>
   [...document.querySelectorAll("[data-e2e=plan-refusal]")].map((box) => box.textContent ?? "")
 const open = () => act(() => newNoteStore.show())
+
+describe("moving and deleting an existing note", () => {
+  beforeEach(() => {
+    notesStore.editing.value = {
+      ...NOTE,
+      conflict: false,
+      base: { title: NOTE.title, body: NOTE.body, tagIds: NOTE.tagIds },
+    }
+  })
+
+  it("locks the title, body and tags during a move and unlocks them on refusal", async () => {
+    tagsStore.tags.value = [{ ...NOTE, name: "Food", color: "#123456" }]
+    await draw(editor(NOTE.id))
+    const locked = () =>
+      ["#note-title", "#note-body", "[data-e2e=note-tags-picker] button"].map((selector) =>
+        document.querySelector(selector)!.closest("fieldset[disabled]") !== null
+      )
+    await act(() => {
+      notesStore.moving.value = true
+    })
+    expect(locked()).toEqual([true, true, true])
+    await act(() => {
+      notesStore.moveError.value = "NoteMessages.move"
+      notesStore.moving.value = false
+    })
+    expect(locked()).toEqual([false, false, false])
+  })
+
+  afterEach(() => {
+    tagsStore.tags.value = []
+  })
+
+  for (const listed of [true, false]) {
+    it(`Delete names the saved note ${listed ? "on" : "off"} the list after a draft rename`, async () => {
+      if (listed) notesStore.notes.value = [{ ...NOTE, title: "Updated groceries" }]
+      await draw(editor(NOTE.id))
+      await act(() => {
+        const title = document.querySelector<HTMLTextAreaElement>("#note-title")!
+        title.value = "Unsaved"
+        title.dispatchEvent(new Event("input", { bubbles: true }))
+      })
+      expect(notesStore.editing.value!.title).toBe("Unsaved")
+      await act(() => document.querySelector<HTMLElement>("[data-e2e=note-menu]")!.click())
+      await act(() => document.querySelector<HTMLElement>("[data-e2e=note-delete]")!.click())
+      const dialog = document.querySelector("[data-e2e=note-delete-dialog]")!
+      expect(dialog.textContent).toContain(listed ? "Updated groceries" : "Groceries")
+      expect(dialog.textContent).not.toContain("Unsaved")
+    })
+  }
+})
+
+describe("leaving an existing note", () => {
+  let stub: typeof notesStore.open
+  const other = { ...NOTE, id: "0190a000-0000-7000-8000-0000000000b2" }
+  const leave = () => act(() => leaveGuard.navigate(() => render(null, root!)))
+  const discard = () =>
+    act(() => document.querySelector<HTMLElement>("[data-e2e=confirm-dialog-confirm]")!.click())
+
+  beforeEach(async () => {
+    stub = notesStore.open
+    notesStore.open = realNotes.open
+    notesStore.groupId.value = HOME
+    notesStore.notes.value = [NOTE, other]
+    await draw(editor(NOTE.id))
+    await act(() => {
+      notesStore.editing.value = { ...notesStore.editing.value!, title: "Changed", body: "Draft" }
+      notesStore.editErrors.value = { title: "Invalid", form: null }
+    })
+    await leave()
+  })
+
+  afterEach(() => {
+    notesStore.open = stub
+  })
+
+  it("keeps edits on Stay and reopens the saved note after Discard", async () => {
+    await act(() =>
+      document.querySelector<HTMLElement>("[data-e2e=confirm-dialog-cancel]")!.click()
+    )
+    expect(notesStore.editing.value?.body).toBe("Draft")
+    await leave()
+    await discard()
+    expect(notesStore.editing.value?.title).toBe("Groceries")
+    await notesStore.open(HOME, NOTE.id)
+    expect(notesStore.editing.value?.title).toBe("Groceries")
+    expect(notesStore.editing.value?.body).toBe("")
+    expect(notesStore.editErrors.value.title).toBeNull()
+    expect(notesStore.unsaved.value).toBe(false)
+  })
+
+  it("does not discard another note opened while confirmation was pending", async () => {
+    await act(() => {
+      void notesStore.open(HOME, other.id)
+      notesStore.editing.value = { ...notesStore.editing.value!, title: "Keep this" }
+    })
+    await discard()
+    expect(notesStore.editing.value?.title).toBe("Keep this")
+  })
+})
+
+it(`offers Billing at the file cap only while the editor owns the group`, async () => {
+  await draw(editor())
+  await act(() => {
+    noteAttachmentsStore.usage.value = {
+      files: 1,
+      maxFiles: 1,
+      bytes: 100,
+      maxBytes: null,
+      maxPerRecord: 10,
+      maxFileBytes: 1024,
+    }
+  })
+  const notice = `[data-entitlement=maxAttachments]`
+  expect(document.querySelector(`${notice} a`)?.getAttribute(`href`)).toContain(HOME)
+  await act(() => {
+    groupsStore.groups.value = groupsStore.groups.value.map((group) => ({
+      ...group,
+      role: GroupRole.EDITOR,
+    }))
+  })
+  expect(document.querySelector(`${notice} a`) === null).toBe(true)
+  expect(document.querySelector(`${notice} [data-e2e=plan-refusal-ask-owner]`) !== null).toBe(true)
+})
 
 describe("the New note page of a group at its note cap", () => {
   it("says so in a status region before anything is typed, and leaves the form usable", async () => {
@@ -276,6 +401,42 @@ describe("the New note page of a group at its note cap", () => {
 })
 
 describe("the New note dialog of a group at its note cap", () => {
+  /** Switches groups through the dialog after Home refused the draft. */
+  async function switchAfterRefusal() {
+    const { answer } = await draw(dialog)
+    await act(() => newNoteStore.show("Draft"))
+    await answer(0, holding(CAP))
+    await act(() => {
+      newNoteStore.errors.value = { plan: REFUSED }
+    })
+    expect(notices()[0]).toContain("Home")
+    const group = document.querySelector<HTMLSelectElement>("[data-e2e=new-note-group]")!
+    await act(() => {
+      group.focus()
+      group.value = WORK
+      group.dispatchEvent(new Event("change", { bubbles: true }))
+    })
+    return { answer, group }
+  }
+
+  it("drops a refused add when choosing a group with room and keeps the draft", async () => {
+    const { answer, group } = await switchAfterRefusal()
+    expect(notices()).toEqual([])
+    await answer(1, holding(CAP - 1))
+    expect(notices()).toEqual([])
+    const title = document.querySelector<HTMLInputElement>("[data-e2e=new-note-title]")!
+    expect(title.value).toBe("Draft")
+    expect(document.activeElement === group).toBe(true)
+  })
+
+  it("shows only the new group's advance notice when both groups are full", async () => {
+    const { answer, group } = await switchAfterRefusal()
+    await answer(1, holding(CAP))
+    expect(notices()).toHaveLength(1)
+    expect(document.querySelector("[data-e2e=new-note-full]")!.textContent).toContain("Work")
+    expect(document.activeElement === group).toBe(true)
+  })
+
   it("reads nothing until it opens, then says so and names the group", async () => {
     const { groups, answer } = await draw(dialog)
     expect(groups).toEqual([])

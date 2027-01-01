@@ -137,6 +137,10 @@ export default {
   "Reason.ID_ALREADY_EXISTS": "すでに存在します。ページを再読み込みして、もう一度お試しください。",
   "Reason.IMPORT_BUSY": "このインポートはまだ処理中です。少し待ってから、もう一度お試しください。",
   "Reason.IMPORT_REFUSED": "このファイルはインポートできません。何も変更されていません。",
+  "Reason.IMPORT_UPLOAD_FINISHED":
+    "このファイルはすでにインポート済みです。一覧でグループを確認してください。",
+  "Reason.IMPORT_UPLOAD_INCOMPLETE":
+    "ファイルが最後まで届きませんでした。もう一度選択してください。",
   "Reason.INTERNAL_ERROR": "サーバー側で問題が発生しました。もう一度お試しください。",
   "Reason.INVALID_CURSOR": "リストが変更されました。ページを再読み込みしてください。",
   "Reason.INVALID_REQUEST": "正しくない内容があります。確認して、もう一度お試しください。",
@@ -152,12 +156,20 @@ export default {
   "Reason.ITEM_NOT_FOUND": "このアイテムはもう存在しません。",
   "Reason.FREE_GROUP_LIMIT_REACHED":
     "無料プランで持てるグループの上限に達しています。新しく作るには、どれかをアップグレードするか削除してください。",
+  "Reason.FREE_IMPORT_LIMIT_REACHED":
+    "無料プランでインポートできるグループの上限に達しています。削除したグループも30日間は数に含まれます。どれかを有料プランにするか、しばらくしてからもう一度お試しください。",
   "Reason.LAST_GROUP": "グループは最低1つ必要です。先に別のグループを作成してください。",
   "Reason.LAST_OWNER":
     "グループにはオーナーが必要です。先にほかのメンバーにオーナー権限を譲渡してください。",
   "Reason.LINK_NOT_FOUND": "このリンクはもう存在しません。",
   "Reason.MEMBER_NOT_FOUND": "この人はグループのメンバーではありません。",
   "Reason.MFA_REQUIRED": "先にワンタイムコードを入力してください。",
+  "Reason.FOUNDING_SOLD_OUT": "創業メンバー枠は残っていません。現在は通常価格が適用されます。",
+  "Reason.PLAN_OWNED":
+    "このグループはすでにプランを所有しているため、これ以上の支払いはありません。",
+  "Reason.PRODUCT_NOT_ON_SALE":
+    "この価格は現在販売されていません。ページを再読み込みして、現在の価格を確認してください。",
+  "Reason.SINGLE_PURCHASE": "プランの購入は一度きりで、1件ずつです。",
   "Reason.VIEW_ONLY": "このアカウントを本人として閲覧しているため、変更はできません。",
   "Reason.HAS_SHARES": "このチャンネルには共有の記録があるため、アーカイブのみできます。",
   "Reason.NAME_MISMATCH": "グループ名が一致しません。表示されているとおりに入力してください。",
@@ -177,6 +189,15 @@ export default {
   "Reason.ORDER_STALE":
     "ページを読み込んだ後にリストが変更されました。再読み込みしてから、もう一度お試しください。",
   "Reason.PARTS_MISSING": "このアップロードの一部が足りません。送ってからもう一度お試しください。",
+  "Reason.INVALID_CREDENTIALS": "メールアドレス、ユーザー名、パスワードのいずれかが違います。",
+  "Reason.CODE_INCORRECT": "コードが違います。もう一度お試しください。",
+  "Reason.EMAIL_TAKEN":
+    "このメールアドレスは別のアカウントで使われています。別のアドレスをお試しください。",
+  "Reason.METHOD_IS_LAST": "このログイン方法を削除する前に、別のログイン方法を追加してください。",
+  "Reason.PASSWORD_ALREADY_SET":
+    "パスワードはすでに設定されています。既存のパスワードを変更してください。",
+  "Reason.SIGN_IN_CODE_UNCONFIRMED":
+    "このアカウントのメールアドレスは未確認です。パスワードをリセットしてログインしてください。",
   "Reason.PASSWORD_INVALID": "パスワードが違います。もう一度お試しください。",
   "Reason.PASSWORD_LOCKED":
     "パスワードを何度も間違えました。しばらく待ってから、もう一度お試しください。",
@@ -202,29 +223,37 @@ export default {
   "Reason.ROLE_TOO_HIGH": "トークンのロールを自分のロールより高くすることはできません。",
   "Reason.SAME_GROUP": "すでにそのグループにあります。",
   "Reason.SEARCH_RATE_LIMITED": "検索回数が多すぎます。1分ほど待ってから、もう一度お試しください。",
+  "Reason.SEARCH_TOO_SLOW":
+    "検索に時間がかかりすぎました。言葉を減らすか、別の言葉でお試しください。",
   "Reason.SEAT_PRICE_NOT_ACCEPTED":
     "メンバーを追加するたびにグループの請求額が増えることを確認してください。",
   "Reason.SHARE_NOT_FOUND": "この共有の記録はもう存在しません。",
   "Reason.SIGN_UP_CLOSED":
     "このサーバーでは招待がないと新規登録できません。メンバーに招待を依頼してください。",
+  "Reason.SIGN_UP_CODES_UNAVAILABLE":
+    "現在、新規登録用のコードをメールでお送りできません。しばらくしてからもう一度お試しください。",
   "Reason.SLUG_LOCKED":
     "記事を公開するとアドレスは固定されます。変更するには「URLを変更」を使ってください。",
   "Reason.SLUG_TAKEN": "このアドレスはすでに使われています。別のものを選んでください。",
   "Reason.SLUG_UNCHANGED": "すでにそのアドレスになっています。",
+  "Reason.SUBSCRIBE_TICKET_REFUSED":
+    "フォームの準備ができていなかったため、何も送信されませんでした。数秒待ってから、もう一度お試しください。",
   "Reason.SOURCE_NOT_FOUND": "このソースはもう存在しません。",
   "Reason.TAG_LIMIT_REACHED":
     "このグループにはこれ以上タグを追加できません。先に1つ削除してください。",
   "Reason.TAG_NAME_TAKEN": "この名前のタグはすでにあります。",
   "Reason.TAG_NOT_FOUND": "このタグはもう存在しません。",
   "Reason.TOKEN_ALREADY_REVOKED": "このトークンはすでに無効にされています。",
-  "Reason.TOKEN_INVALID": "このトークンは存在しないか、取り消されたか、期限切れです。",
+  "Reason.TOKEN_INVALID":
+    "トークンまたはアプリの承認が存在しないか、取り消されたか、期限切れです。",
   "Reason.TOKEN_NOT_FOUND": "このトークンはもう存在しません。",
   "Reason.CREDENTIALS_NOT_FOUND": "この認証情報はもう存在しません。",
   "Reason.TOKEN_SCOPE": "このトークンにはこの操作の権限がありません。",
   "Reason.TOO_MANY": "上限に達しています。先に1つ削除してください。",
   "Reason.TOO_MANY_CHANNELS": "これ以上チャンネルを追加できません。先に1つ削除してください。",
   "Reason.TOO_MANY_LINKS": "これ以上リンクを追加できません。先に1つ外してください。",
-  "Reason.TOO_MANY_TOKENS": "これ以上トークンを追加できません。先に1つ取り消してください。",
+  "Reason.TOO_MANY_TOKENS":
+    "トークンと承認済みアプリの合計が上限に達しました。トークンまたはアプリのアクセス権を取り消してから、もう一度お試しください。",
   "Reason.TOO_MANY_CREDENTIALS":
     "これ以上認証情報を追加できません。先に不要なものを削除してください。",
   "Reason.TOO_SOON": "前回のリクエストから1日経っていません。明日もう一度お試しください。",
@@ -233,10 +262,11 @@ export default {
   "Reason.TRACKING_OFF": "トラッキングリンクにはウェブサイトのアドレスが必要です。",
   "Reason.AI_OFF": "投稿の作成には言語モデルが必要ですが、このサーバーには設定されていません。",
   "Reason.AI_BUDGET_SPENT":
-    "今月の投稿作成用トークンを使い切りました。しばらくしてからお試しください。",
+    "カタログの30日間の投稿文作成の上限に達しました。しばらくしてからお試しください。",
   "Reason.AI_FAILED": "モデルが投稿を作成できませんでした。しばらくしてからお試しください。",
   "Reason.UNKNOWN_PLAN": "このプランは存在しません。",
-  "Reason.UNKNOWN_PRODUCT": "この商品は存在しません。",
+  "Reason.UNKNOWN_PRODUCT":
+    "この商品の販売は終了しました。ページを再読み込みして、購入できる商品を確認してください。",
   "Reason.UPLOADS_PENDING": "先に、進行中のアップロードが終わるまでお待ちください。",
   "Reason.UPLOAD_BUDGET":
     "1時間あたりのアップロード上限に達しました。しばらくしてからお試しください。",

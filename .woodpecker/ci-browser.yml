@@ -1,11 +1,11 @@
-# The browser steps of continuous integration: `browser`, `lighthouse`, `e2e-smoke` and the
-# nightly `e2e-full`, split out of ci.yml so they run at the same time as its steps, each workflow
-# in its own checkout with its own services (https://github.com/spy4x/ringmaster-prototype/issues/297).
+# The browser steps of continuous integration: `browser`, `lighthouse` and `e2e-smoke`, split out
+# of ci.yml so they run at the same time as its steps, each workflow in its own checkout with its
+# own services (https://github.com/spy4x/ringmaster-prototype/issues/297).
 # Runs on every pull request, every release tag `v<digit>*` (release.yml waits for it) and the
-# nightly cron run on `main` (docs/woodpecker-ci-setup.md, "The nightly run"). A push to `main`
+# nightly and hourly crons (docs/woodpecker-ci-setup.md, "The nightly run"). A push to `main`
 # runs no browser step, so it does not create this workflow, and a deploy on a push (deploy.yml.example) waits for
-# ci.yml alone. The nightly run takes the slow steps, `e2e-full` and the full Lighthouse run; a
-# pull request and a tag skip `e2e-full`.
+# ci.yml alone. The nightly run takes the slow full Lighthouse run here. The whole browser suite,
+# `e2e-full`, is in e2e-full.yml, which scheduled runs start after this workflow has ended.
 #
 # A pull request whose title starts with `[WIP]` runs wip.yml instead, and neither this workflow
 # nor ci.yml.
@@ -49,16 +49,28 @@ when:
     ref: refs/tags/v[0-9]*
   - event: cron
     cron: nightly
+  - event: cron
+    cron: hourly
+    branch: main
 
-# No secret reaches these steps, so any agent may take them, including one on a machine shared with
-# other people, which takes only workflows with this label. A label no agent reports would leave the
-# workflow waiting. Route `now/<slug>` pull requests to the reserved `!lane=now/` CI lanes; other PRs
-# match general `lane=*` agents, and tag/cron events leave CI_COMMIT_SOURCE_BRANCH empty.
-labels:
-  size: small
-  lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}"
+# One row, so the status keeps its name. Its values turn the last line of `labels` into a merge of
+# the event's `route_` anchor.
+matrix:
+  include:
+    - { SELECT: "<<", ROUTE: "*route_" }
 
 variables:
+  # The agent lane of each event. A push to main, a release tag and `now/<slug>` pull requests take
+  # the reserved `now/` lane. Each event needs an anchor, those `when` leaves out too.
+  - &route_push { lane: "now/" }
+  - &route_pull_request { lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}" }
+  - &route_pull_request_metadata { lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}" }
+  - &route_pull_request_closed { lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}" }
+  - &route_tag { lane: "now/" }
+  - &route_cron { lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}" }
+  - &route_release { lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}" }
+  - &route_deployment { lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}" }
+  - &route_manual { lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}" }
   # What `e2e-smoke` reads: the apps, the libraries, the catalogs and the specs, the scripts
   # `deno task e2e:local` runs (infra/scripts/e2e-local*, close-fds.sh, heavy.sh) and those it
   # starts (the migration, the web push keys, the run's own database), the manifests, the lockfile
@@ -79,6 +91,7 @@ variables:
     - playwright.config.ts
     - deno.jsonc
     - deno.lock
+    - linked.txt
     - package.json
     - .woodpecker/ci-browser.yml
   # The same for `browser`, of `e2e-local*` only the reclaim library its two scripts source, plus
@@ -102,6 +115,7 @@ variables:
     - playwright.config.ts
     - deno.jsonc
     - deno.lock
+    - linked.txt
     - package.json
     - .woodpecker/ci-browser.yml
   # Every `pull_request` condition here and in the steps has a `pull_request_metadata` twin with
@@ -118,10 +132,18 @@ variables:
     - event: cron
     - event: tag
 
+# No secret reaches these steps, so any agent may take them, including one on a machine shared with
+# other people, which takes only workflows with this label. A label no agent reports would leave the
+# workflow waiting. The last line is the event's lane, as in ci.yml.
+labels:
+  size: small
+  ${SELECT}: ${ROUTE}${CI_PIPELINE_EVENT}
+
 steps:
   ready:
     # Runs on every event of this workflow, whatever changed: a pull request that changes no file
-    # the browser steps read (only a backup script, say) skips every other step here, and a
+    # the browser steps read (only a backup script, say) skips every other step here but
+    # `linked-libraries`, which depends on this one, and the other events skip that one too. A
     # workflow left with no step posts no status, so the `ci/woodpecker/pr/ci-browser` check branch
     # protection requires would never arrive. The image is the one `check` in ci.yml pulls, so the
     # host has it and the step takes seconds.
@@ -145,7 +167,7 @@ steps:
     # Run these scripts in sequence. Both write vapid.json in the repository root and start a
     # worker on the one `valkey` service, where a worker would take another stack's jobs. A failed
     # e2e-mpa ends the step, so e2e-spa does not run.
-    image: antonshubin/template-ci:1@sha256:6d174ea92c9434daf036f0d9b25cffa7b60c0b56c8563e9f6e8bae200215000d
+    image: antonshubin/template-ci:3@sha256:c4d20a24d925f57ef3c28a407722321310e63ce98c64a116014375ab66016250
     when: *browser_when
     environment:
       DB_HOST: postgres
@@ -158,7 +180,12 @@ steps:
       KV_PASSWORD: ci-throwaway
     commands:
       - deno --version
-      - timeout 300 deno install --frozen || { sleep 10; timeout 300 deno install --frozen; } || { sleep 30; timeout 300 deno install --frozen; }
+      - &install |
+          if [ -f linked.txt ]; then
+            sh infra/scripts/linked.sh install
+          else
+            timeout 300 deno install --frozen || { sleep 10; timeout 300 deno install --frozen; } || { sleep 30; timeout 300 deno install --frozen; }
+          fi
       # Postgres first runs a temporary server that listens on a unix socket only, so a TCP
       # connection means the real one is up (docs/handoff.md, trap 3). Valkey has no such phase.
       - |
@@ -185,6 +212,7 @@ steps:
             *) e2e/mpa/run.sh ;;
           esac
       - SPA_SERVER=nginx e2e/spa/run.sh
+      - deno task admin:build
     depends_on: []
 
   lighthouse:
@@ -193,15 +221,17 @@ steps:
     # for performance and 100 for accessibility, best practices and SEO, the median of three runs.
     # apps/mpa/lighthouse/run.sh serves the built MPA behind nginx with gzip, as the CDN serves it
     # in production.
-    # A stage of its own in this workflow, after `ready`, `browser` and `e2e-smoke` and before
-    # `e2e-full`, because lab performance falls when other work shares the CPU: beside
-    # `integration`, the home page scored 0.74 to 0.97 on code that scores 0.99 on an idle
+    # A stage of its own in this workflow, after `ready`, `browser` and `e2e-smoke`, because lab
+    # performance falls when other work shares the CPU (e2e-full.yml waits for the same reason):
+    # beside `integration`, the home page scored 0.74 to 0.97 on code that scores 0.99 on an idle
     # machine. ci.yml's steps run in another workflow and may still share the host with it. Reuse
     # the browser build in this checkout when that step ran. Wait for the host's 1-minute load to
     # fall below its thread count, up to 8 minutes for a full run and 3 for a pull request's quick
     # run. Measure either way and print the load at the end and its peak (spy4x/seed#1702). When
-    # only performance failed and the host was busy, wait again and measure the failed pages once
-    # more; that result decides (spy4x/seed#1710, spy4x/seed#2533).
+    # only performance failed in a quick run or on a busy host, wait again and measure the failed
+    # pages once more. If the second measurement fails only on performance and the host stayed
+    # busy, it logs an inconclusive warning instead of failing; any other failure is final
+    # (spy4x/seed#1710, spy4x/seed#2533, spy4x/seed#3863, spy4x/seed#3939).
     # A pull request measures only the pages in apps/mpa/lighthouse/quick.ts, one run each
     # (`LIGHTHOUSE_PAGES=quick`, spy4x/seed#876), against the same scores: 1.3 minutes in its first
     # run (spy4x/seed#877). The nightly run and a tag measure every page three times, which took a
@@ -214,7 +244,7 @@ steps:
     # The nightly run and a tag run it whatever they change, unless `browser` failed. Woodpecker
     # applies `path` to pull requests and pushes only, and runs the step when the forge lists no
     # changed file.
-    image: antonshubin/template-ci:1@sha256:6d174ea92c9434daf036f0d9b25cffa7b60c0b56c8563e9f6e8bae200215000d
+    image: antonshubin/template-ci:3@sha256:c4d20a24d925f57ef3c28a407722321310e63ce98c64a116014375ab66016250
     when:
       # Seed's own pull requests run this step on GitHub (.github/workflows/browser.yml).
       - event: pull_request
@@ -227,6 +257,8 @@ steps:
           - libs/server/auth/demo-accounts.ts
           - libs/server/auth/picture-state.ts
           - libs/server/blog/**
+          - libs/server/db/as-pool.ts
+          - libs/server/db/demo-reset-error.ts
           - libs/server/files/files.ts
           - libs/server/files/images.ts
           - libs/server/files/upload-ledger.ts
@@ -241,6 +273,7 @@ steps:
           - docs/*.svg
           - deno.jsonc
           - deno.lock
+          - linked.txt
           - package.json
           - .woodpecker/ci-browser.yml
       - event: pull_request_metadata
@@ -250,7 +283,7 @@ steps:
       - event: tag
     commands:
       - deno --version
-      - timeout 300 deno install --frozen || { sleep 10; timeout 300 deno install --frozen; } || { sleep 30; timeout 300 deno install --frozen; }
+      - *install
       - test -f apps/mpa/dist/server.js || deno task mpa:build
       # The commands share one shell, so the variable reaches the next one.
       - case "$${CI_PIPELINE_EVENT}" in pull_request | pull_request_metadata) export LIGHTHOUSE_PAGES=quick ;; esac
@@ -279,10 +312,10 @@ steps:
     # them at http://app.localhost:<port>. A tag runs the set
     # too, because release.yml waits for this workflow. A pull request runs it only when it changes a
     # file in `smoke_paths` at the top. The smoke set opens no guide and reads no backup script.
-    # The nightly run skips it, because its `e2e-full` runs every spec of the set.
+    # The nightly run skips it, because `e2e-full` (e2e-full.yml) runs every spec of the set then.
     # Then `e2e:switched --changed` runs each changed spec that needs a switch (`SWITCHED_SPECS`),
     # on a stack started with it. On a tag no list is set, so it runs none.
-    image: antonshubin/template-ci:1@sha256:6d174ea92c9434daf036f0d9b25cffa7b60c0b56c8563e9f6e8bae200215000d
+    image: antonshubin/template-ci:3@sha256:c4d20a24d925f57ef3c28a407722321310e63ce98c64a116014375ab66016250
     when:
       - event: pull_request
         path: *smoke_paths
@@ -313,6 +346,7 @@ steps:
       # Playwright stops after three failed tests. When sign-in itself is broken every test fails,
       # each after 30 s, and the step would otherwise run into the script's limit of 30 minutes.
       # Two workers run two spec files at once; the tests within a file stay in order.
+      - if [ -f linked.txt ]; then sh infra/scripts/linked.sh fetch; fi
       - deno task e2e:local --smoke --changed --workers=2 --max-failures=3
       - deno task e2e:switched --changed
     # In the first stage, beside `browser`, so a pull request waits for the longer of the two, not
@@ -323,50 +357,23 @@ steps:
     # blog-comment-write.e2e.ts. `lighthouse` waits for it.
     depends_on: []
 
-  e2e-full:
-    # Every browser test of the product (`e2e/*.e2e.ts`): only the nightly run on `main` runs it,
-    # so it never stands between a pull request and its merge, nor between a tag and its images,
-    # and no push cancels it. A red run here is the sign that a merge broke a screen the smoke set
-    # does not open. The specs that need a switch skip here and run in e2e-switched.yml.
-    # The specs that start the app with no network need the built SPA behind nginx; a step has no
-    # container tool, so `E2E_BUILT=nginx` installs the build into this container's own nginx, as
-    # e2e/spa/run.sh does.
-    image: antonshubin/template-ci:1@sha256:6d174ea92c9434daf036f0d9b25cffa7b60c0b56c8563e9f6e8bae200215000d
+  # Fails unless every linked commit is on its library's main (docs/development.md, "Trying a
+  # library change before its release"). It runs on every pull request, because one that changes
+  # another file can still carry a link, and last, so its failure cannot hide a browser result.
+  linked-libraries:
+    image: denoland/deno:2.9.7@sha256:fa335acdf6b72106eda2cb6a8cb5f4187e7630e357467489db4b2e7352d5e432
     when:
-      # Also after a failed `browser` or `lighthouse`: their failure says nothing about these specs.
-      - event: cron
-        status: [success, failure]
-    environment:
-      DB_HOST: postgres
-      DB_PORT: "5432"
-      DB_USER: tester
-      DB_PASS: ci-throwaway
-      DB_NAME: template_test
-      KV_HOSTNAME: valkey
-      KV_PORT: "6379"
-      KV_PASSWORD: ci-throwaway
-      E2E_SERVICES: environment
-      E2E_BUILT: nginx
-      # The deadline of the first Playwright pass, in seconds. The repository's Woodpecker timeout,
-      # set on the CI server and not in this file, is 90 minutes; a product that takes this value
-      # needs the same. This step starts up to 38 minutes in: `browser` takes 5, and `lighthouse`
-      # took 32 when it waited for a busy host and measured twice. Setup and the offline pass (its
-      # own deadline is `E2E_OFFLINE_TIMEOUT`, 5 minutes by default) take up to 8. That leaves 43
-      # minutes, so the latest run ends by about minute 89, with Playwright's report. The pass takes
-      # 30 to 37 minutes on one worker. In one local trial with two workers, 13 tests failed that
-      # pass on one.
-      E2E_LOCAL_TIMEOUT: "2580"
-    commands:
-      - deno --version
-      - echo "127.0.0.1 app.localhost" >> /etc/hosts
-      # Stops after ten failed tests in a pass, for the same reason as in e2e-smoke.
-      - deno task e2e:local --max-failures=10
-    # After `browser`, which shares the one `valkey` service, and after `lighthouse`, which
-    # measures alone. It waits for them to end, not to pass (`status` above).
+      - event: [pull_request, pull_request_metadata]
     depends_on:
-      - browser
+      - ready
       - name: lighthouse
         optional: true
+    commands:
+      # Start Deno only when there is a linked.txt or there could be a key (or a JSON escape of it).
+      - |
+          if [ -f linked.txt ] || grep -Eq '(^|[^[:alnum:]_-])(links|patch)([^[:alnum:]_-]|$)|\\u' deno.jsonc; then
+            sh infra/scripts/linked.sh merge
+          fi
 
 services:
   # Copies of ci.yml's services; the reasons for the Postgres settings are there.

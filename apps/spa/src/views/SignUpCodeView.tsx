@@ -1,4 +1,4 @@
-import { useEffect, useState } from "preact/hooks"
+import { useEffect, useRef, useState } from "preact/hooks"
 import { useLocation } from "wouter-preact"
 import { useQuery } from "../state/query.ts"
 import {
@@ -66,6 +66,8 @@ export function SignUpCodeView() {
   const next = readNext(useQuery(), homePath(notesOn()))
   const t = useAppText()
   const [pending, setPending] = useState<WaitingPasswordSignUp | null | undefined>(undefined)
+  const [loading, setLoading] = useState(false)
+  const [loadError, setLoadError] = useState<string | null>(null)
   const [exists, setExists] = useState<ExistingAccountAnswer | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -82,16 +84,27 @@ export function SignUpCodeView() {
     session.user !== null && !session.isMfaRequired && !guest,
   )
 
+  const shown = useRef(true)
+  // A failed read leaves the kept code alone: the sign-up may still wait for it.
+  const load = async () => {
+    setLoading(true)
+    const answer = await readWaitingSignUp()
+    if (!shown.current) return
+    setLoading(false)
+    if (!answer.ok) {
+      setLoadError(failure(t, answer, SIGN_UP_OFFLINE))
+      return
+    }
+    const found = answer.pending
+    setPending(found)
+    if (found) setSent((kept) => sentCodeFor(kept, found.email))
+    else forgetSentCode(`sign-up`)
+  }
+
   useEffect(() => {
-    let shown = true
-    void readWaitingSignUp().then((found) => {
-      if (!shown) return
-      setPending(found)
-      if (found) setSent((kept) => sentCodeFor(kept, found.email))
-      else if (found === null) forgetSentCode(`sign-up`)
-    })
+    void load()
     return () => {
-      shown = false
+      shown.current = false
     }
   }, [])
 
@@ -146,11 +159,17 @@ export function SignUpCodeView() {
     else setResendError(failure(t, answer, `SignUpCodeScreen.resendFailed`))
   }
 
+  // A retry must not tell /keep that verification succeeded.
+  const back = guest && next?.startsWith(`${GUEST_PATHS.keep}?`)
+    ? readNext(new URLSearchParams(next.slice(GUEST_PATHS.keep.length)), homePath(notesOn()))
+    : next
+  const startAgain = withNext(guest ? GUEST_PATHS.keep : SCREEN_PATHS.signUp, back)
+
   const differentAddress = async () => {
-    if (pending) handOffAddress(pending.email)
+    if (pending && !guest) handOffAddress(pending.email)
     forgetSentCode(`sign-up`)
     await cancelPasswordSignUp()
-    navigate(withNext(SCREEN_PATHS.signUp, next))
+    navigate(startAgain)
   }
 
   const handTo = (path: string) => () => {
@@ -162,6 +181,9 @@ export function SignUpCodeView() {
     <SignUpCodeScreen
       isSignedIn={isSignedIn}
       pending={pending}
+      loadError={loadError}
+      loading={loading}
+      onRetry={() => void load()}
       exists={exists}
       minutes={SIGN_UP_CODE_MINUTES}
       busy={busy}
@@ -172,10 +194,14 @@ export function SignUpCodeView() {
       onSubmit={(code) => void submit(code)}
       onResend={() => void resend()}
       onDifferentAddress={() => void differentAddress()}
+      startAgain={startAgain}
       onSignInInstead={handTo(SCREEN_PATHS.signIn)}
       onForgotPassword={handTo(SCREEN_PATHS.forgotPassword)}
       next={next}
-      navigate={navigate}
+      navigate={(href) => {
+        if (!guest && href === startAgain) handOffAddress(``)
+        navigate(href)
+      }}
       onProviderStart={appSignInAvailable()
         ? (provider) => void startAppSignIn(provider, next)
         : undefined}

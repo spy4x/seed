@@ -23,7 +23,7 @@ import { type GroupRow, roleName } from "./groups-screen.tsx"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { useAppText } from "../shell/i18n.ts"
 import { type Message, messageText } from "../shell/message.ts"
-import { useSelling } from "../billing/selling.ts"
+import { useSelling } from "../billing/+lib.ts"
 import { SCROLLING_TABS } from "../shell/tab-row.ts"
 import { type GroupMemberRow, GroupMembersSection, type MemberError } from "./group-members.tsx"
 import { useSucceeded } from "@spy4x/preact-ui/use-succeeded"
@@ -137,10 +137,7 @@ export interface GroupEditorScreenProps {
    * so beside the disabled item. The server refuses both too.
    */
   isLastGroup?: boolean
-  /**
-   * The group has a subscription that is not cancelled, so it can be neither deleted nor transferred
-   * until the owner cancels it in the billing portal: the menu says so beside the disabled items.
-   */
+  /** A live subscription blocks Delete. The owner can still transfer the group. */
   hasSubscription?: boolean
   /** A delete is in flight. */
   deleting?: boolean
@@ -152,6 +149,8 @@ export interface GroupEditorScreenProps {
   members?: readonly GroupMemberRow[] | null
   /** How many members the group has; see `GroupMembersSectionProps.memberCount`. */
   memberCount?: number | null
+  /** The most members the plan allows; `null` or left out while unknown or without a cap. */
+  memberLimit?: number | null
   /** Why the members could not be read, or `null`. */
   membersError?: Message | null
   /** The member whose role change or removal is in flight, or `null`. */
@@ -311,6 +310,7 @@ function ExistingGroup(props: GroupEditorScreenProps & { group: GroupRow }): JSX
     onDelete,
     members = null,
     memberCount = null,
+    memberLimit = null,
     membersError = null,
     memberPendingId = null,
     memberError = null,
@@ -423,7 +423,9 @@ function ExistingGroup(props: GroupEditorScreenProps & { group: GroupRow }): JSX
   const count = memberCount ?? members?.length ?? group.memberCount
   const countText = count === undefined || count === null
     ? null
-    : t.t(`GroupEditor.memberCount`, { count })
+    : memberLimit === null
+    ? t.t(`GroupEditor.memberCount`, { count })
+    : t.t(`GroupEditor.memberCountOfLimit`, { used: count, count: memberLimit })
   const tabs = [
     { id: GroupTab.GENERAL, label: t.t(`GroupEditor.tabGeneral`) },
     { id: GroupTab.MEMBERS, label: t.t(`GroupEditor.tabMembers`) },
@@ -493,7 +495,12 @@ function ExistingGroup(props: GroupEditorScreenProps & { group: GroupRow }): JSX
                         href={GROUP_PATHS.billing(group.id)}
                         navigate={navigate}
                         class="pc-link"
-                        aria-label={t.t(`GroupEditor.memberCountLink`, { count: count! })}
+                        aria-label={memberLimit === null
+                          ? t.t(`GroupEditor.memberCountLink`, { count: count! })
+                          : t.t(`GroupEditor.memberCountOfLimitLink`, {
+                            used: count!,
+                            count: memberLimit,
+                          })}
                         data-e2e="group-member-count"
                       >
                         {countText}

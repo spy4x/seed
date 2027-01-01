@@ -34,11 +34,16 @@ export function source(path: string): string {
 }
 
 /** A feature as the page lists it, without the side its picture goes on: the tier decides that. */
-export type Feature = Omit<FeatureSectionProps, "flip"> & {
-  nav: string
-  /** Its visual holds a product screenshot (`picture img`), which the lightbox opens. */
-  shots?: true
-}
+export type Feature =
+  & Omit<FeatureSectionProps, "flip">
+  & Required<
+    Pick<FeatureSectionProps, "facts" | "code">
+  >
+  & {
+    nav: string
+    /** Its visual holds a product screenshot (`picture img`), which the lightbox opens. */
+    shots?: true
+  }
 
 /** One group of features with its heading, status line and features, in page order. */
 export interface Tier extends Omit<FeatureTierProps, "children"> {
@@ -52,6 +57,7 @@ export interface Tier extends Omit<FeatureTierProps, "children"> {
 export function tiers(
   { t, href, rich, language }: Site,
   referrals: boolean,
+  showPlans = true,
 ): readonly Tier[] {
   return [
     {
@@ -144,14 +150,22 @@ export function tiers(
             t.t(`FeatureBilling.fact2`),
             t.t(`FeatureBilling.fact3`),
             t.t(`FeatureBilling.fact4`),
-            ...(referrals ? [t.t(`FeatureBilling.referral`)] : []),
-            <span key="catalog">
-              {rich(`FeatureBilling.catalog`, {
-                pricing: (text) => (
-                  <a href={href(`/features#demo-plans`)} class="text-primary underline">{text}</a>
-                ),
-              })}
-            </span>,
+            t.t(`FeatureBilling.fact5`),
+            t.t(`FeatureBilling.fact6`),
+            ...(referrals ? [t.t(`FeatureBilling.referralCredit`)] : []),
+            ...(showPlans
+              ? [
+                <span key="catalog">
+                  {rich(`FeatureBilling.catalog`, {
+                    pricing: (text) => (
+                      <a href={href(`/features#demo-plans`)} class="text-primary underline">
+                        {text}
+                      </a>
+                    ),
+                  })}
+                </span>,
+              ]
+              : []),
           ],
           notYet: [{ label: t.t(`FeatureBilling.notYet1`) }],
           code: { label: t.t(`FeatureBilling.code`), href: href(`/docs/billing`) },
@@ -387,9 +401,7 @@ export function tiers(
             t.t(`FeatureAdmin.fact2`, { count: ADMIN_TOUR_MODULES.length }),
             t.t(`FeatureAdmin.fact3`),
             t.t(`FeatureAdmin.fact4`),
-          ],
-          notYet: [
-            { label: t.t(`FeatureAdmin.notYet1`) },
+            t.t(`FeatureAdmin.fact5`),
           ],
           code: { label: t.t(`FeatureAdmin.code`), href: source(`apps/admin/`) },
           visual: <AdminVideoStill />,

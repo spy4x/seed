@@ -17,6 +17,7 @@ import { currentStep, totpCode } from "../../../e2e/fixtures/totp.ts"
 import { signUpWithCode } from "../../../e2e/fixtures/sign-up.ts"
 import { readEnvFile } from "../../../infra/scripts/env-file.ts"
 import { OG_CARDS } from "./og-cards.ts"
+import { ensureGeist, waitForShot, withPeople } from "./capture-run.ts"
 
 /**
  * The host the development stack serves the SPA on: `DOMAIN` of the repository's env file, as
@@ -47,9 +48,15 @@ const OG = `${MPA}static/og`
  */
 const GEIST = {
   url: "https://registry.npmjs.org/geist/-/geist-1.7.2.tgz",
-  integrity:
-    "sha512-Gu5lDFa3pLRyoBlBPf0QIFHVdWAnpco7fS1bJm41jyLPFoguBgiubseUN2oLXMgqZ7uxAxDoXcHMhCY/fOTTgg==",
+  archive:
+    "Gu5lDFa3pLRyoBlBPf0QIFHVdWAnpco7fS1bJm41jyLPFoguBgiubseUN2oLXMgqZ7uxAxDoXcHMhCY/fOTTgg==",
   files: {
+    "geist-sans.woff2":
+      "2fLLeeUhF4tjH53NkYJlxyFY7LKiXk+3ivHe7ieDVTe3s60dEXv8mDSS2akr2/LiV1ppA6g6tFw1LWg/kQNo1A==",
+    "geist-mono.woff2":
+      "ZjejkHHCXN5zlpXpuYMC8Yni18/nKGuHfI5PMyEW97B94Q3AKTGehHsllOx3M+bMqZzKcW7AawFg8saKu30J3g==",
+  },
+  paths: {
     "geist-sans.woff2": "package/dist/fonts/geist-sans/Geist-Variable.woff2",
     "geist-mono.woff2": "package/dist/fonts/geist-mono/GeistMono-Variable.woff2",
   },
@@ -136,6 +143,11 @@ const STEADY_CSS = `*, *::before, *::after { caret-color: transparent !important
 
 type StorageState = Awaited<ReturnType<BrowserContext["storageState"]>>
 
+interface Writer {
+  page: Page
+  userId: number
+}
+
 /** What the screens need from the seeding. */
 export interface Seeded {
   groupId: string
@@ -145,8 +157,8 @@ export interface Seeded {
   /** Ada's signed-in session on the app host, with two-factor sign-in on. */
   appState: StorageState
   /** API contexts of Ada and Grace, for writes during a capture. */
-  ada: Page
-  grace: Page
+  ada: Writer
+  grace: Writer
 }
 
 const failures: string[] = []
@@ -191,13 +203,18 @@ async function signUp(page: Page, person: Person): Promise<number> {
   return id
 }
 
-async function createGroup(page: Page, name: string): Promise<string> {
-  const id = uuidV7()
-  const response = await page.request.post(`${APP}/api/groups`, {
-    headers: sameOrigin(),
-    data: { id, name },
+/** Runs an operation as the signed-in writer, as the app sends it, and throws when refused. */
+async function call({ page, userId }: Writer, operation: string, data: object, what: string) {
+  const response = await page.request.post(`${APP}/api/call/${operation}`, {
+    headers: { ...sameOrigin(), "x-realtime-user": String(userId), "idempotency-key": uuidV7() },
+    data,
   })
-  await expectOk(`group ${name}`, response)
+  await expectOk(what, response)
+}
+
+async function createGroup(owner: Writer, name: string): Promise<string> {
+  const id = uuidV7()
+  await call(owner, "group.create", { id, name }, `group ${name}`)
   return id
 }
 
@@ -210,12 +227,9 @@ async function addMember(page: Page, person: Person, groupId: string, role: 1 | 
 }
 
 /** Changes a member's role as the signed-in owner does, so it is audited and notified. */
-async function setRole(page: Page, groupId: string, userId: number, role: 1 | 2 | 3) {
-  const response = await page.request.patch(`${APP}/api/groups/${groupId}/members/${userId}`, {
-    headers: { ...sameOrigin(), "idempotency-key": uuidV7() },
-    data: { role },
-  })
-  await expectOk(`role of ${userId} in ${groupId}`, response)
+async function setRole(owner: Writer, groupId: string, memberId: number, role: 1 | 2 | 3) {
+  const data = { groupId, userId: memberId, role }
+  await call(owner, "group.setRole", data, `role of ${memberId} in ${groupId}`)
 }
 
 /**
@@ -253,65 +267,60 @@ export async function seed(
   }
   const [grace, linus, margaret] = await Promise.all([pageFor(), pageFor(), pageFor()])
   const adaId = await signUp(ada, ADA)
-  await signUp(grace, GRACE)
+  const graceId = await signUp(grace, GRACE)
   const linusId = await signUp(linus, LINUS)
-  await signUp(margaret, MARGARET)
+  const margaretId = await signUp(margaret, MARGARET)
 
-  const groupId = await createGroup(ada, "Acme Studio")
+  const writers = new Map([
+    [ADA, { page: ada, userId: adaId }],
+    [GRACE, { page: grace, userId: graceId }],
+    [LINUS, { page: linus, userId: linusId }],
+    [MARGARET, { page: margaret, userId: margaretId }],
+  ])
+  const asAda = writers.get(ADA)!
+  const asGrace = writers.get(GRACE)!
+
+  const groupId = await createGroup(asAda, "Acme Studio")
   await upgradeToPro(ada, groupId)
   await addMember(ada, GRACE, groupId, 3)
   await addMember(ada, LINUS, groupId, 1)
   await addMember(ada, MARGARET, groupId, 2)
-  await setRole(ada, groupId, linusId, 2)
-  const selected = await ada.request.put(`${APP}/api/groups/selected`, {
-    headers: sameOrigin(),
-    data: { groupId },
-  })
-  await expectOk("selected group", selected)
+  await setRole(asAda, groupId, linusId, 2)
+  await call(asAda, "group.select", { groupId }, "selected group")
 
-  // Tags have no REST write: the operations route runs what the socket runs.
   const tagIds = new Map<TagName, string>()
   for (const tag of TAGS) {
     const id = uuidV7()
-    const response = await ada.request.post(`${APP}/api/call/tag.create`, {
-      headers: { ...sameOrigin(), "x-realtime-user": String(adaId), "idempotency-key": uuidV7() },
-      data: { groupId, id, name: tag.name, color: tag.color },
-    })
-    await expectOk(`tag ${tag.name}`, response)
+    const data = { groupId, id, name: tag.name, color: tag.color }
+    await call(asAda, "tag.create", data, `tag ${tag.name}`)
     tagIds.set(tag.name, id)
   }
-  const pages = new Map([[ADA, ada], [GRACE, grace], [LINUS, linus], [MARGARET, margaret]])
   const noteIds: string[] = []
   for (const note of NOTES) {
     const id = uuidV7()
-    const response = await pages.get(note.author)!.request.post(
-      `${APP}/api/groups/${groupId}/notes`,
-      {
-        headers: { ...sameOrigin(), "idempotency-key": uuidV7() },
-        data: {
-          id,
-          title: note.title,
-          body: note.body,
-          tagIds: note.tags.map((tag) => tagIds.get(tag)!),
-        },
-      },
-    )
-    await expectOk(`note ${note.title}`, response)
+    const data = {
+      groupId,
+      id,
+      title: note.title,
+      body: note.body,
+      tagIds: note.tags.map((tag) => tagIds.get(tag)!),
+    }
+    await call(writers.get(note.author)!, "note.create", data, `note ${note.title}`)
     noteIds.push(id)
   }
 
   // Ada's inbox: an invitation, a role change and a group handed over.
-  const apollo = await createGroup(margaret, "Apollo Guidance")
+  const apollo = await createGroup(writers.get(MARGARET)!, "Apollo Guidance")
   const invitation = await margaret.request.post(`${APP}/api/groups/${apollo}/invitations`, {
     headers: sameOrigin(),
     data: { role: 1, email: ADA.email },
   })
   await expectOk("invitation to Ada", invitation)
-  const northwind = await createGroup(grace, "Northwind Labs")
+  const northwind = await createGroup(asGrace, "Northwind Labs")
   await upgradeToPro(grace, northwind)
   await addMember(grace, ADA, northwind, 1)
-  await setRole(grace, northwind, adaId, 3)
-  const kernel = await createGroup(linus, "Kernel Notes")
+  await setRole(asGrace, northwind, adaId, 3)
+  const kernel = await createGroup(writers.get(LINUS)!, "Kernel Notes")
   await addMember(linus, ADA, kernel, 2)
   const transfer = await linus.request.post(`${APP}/api/groups/${kernel}/transfer`, {
     headers: sameOrigin(),
@@ -349,8 +358,8 @@ export async function seed(
     noteIds,
     now: new Date(Date.now() + 3 * 60_000),
     appState: await ada.context().storageState(),
-    ada,
-    grace,
+    ada: asAda,
+    grace: asGrace,
   }
 }
 
@@ -581,23 +590,26 @@ interface Note {
   version: number
 }
 
-/** Saves a note's title through `as`'s API context, at the version the server holds. */
+/** Saves a note's title through the writer's API context, at the version the server holds. */
 export async function saveTitle(
-  as: Page,
+  writer: Writer,
   seeded: Seeded,
   noteId: string,
   title: string,
 ): Promise<void> {
   const url = `${APP}/api/groups/${seeded.groupId}/notes/${noteId}`
-  const current = await as.request.get(url)
+  const current = await writer.page.request.get(url)
   await expectOk("note read", current)
   const read = await current.json() as { note?: Note } & Note
   const note = read.note ?? read
-  const saved = await as.request.patch(url, {
-    headers: { ...sameOrigin(), "idempotency-key": uuidV7() },
-    data: { title, body: note.body, version: note.version },
-  })
-  await expectOk("note save", saved)
+  const data = {
+    groupId: seeded.groupId,
+    id: noteId,
+    title,
+    body: note.body,
+    version: note.version,
+  }
+  await call(writer, "note.update", data, "note save")
 }
 
 /** Runs a command and throws with its error output when it fails. */
@@ -641,26 +653,25 @@ async function encodeShots(): Promise<void> {
 
 /** Downloads the pinned `geist` package once, checks its integrity and unpacks the two fonts. */
 export async function geistFonts(): Promise<void> {
-  const fontsReady = await Promise.all(
-    Object.keys(GEIST.files).map((name) =>
-      Deno.stat(`${CACHE}/${name}`).then(() => true, () => false)
-    ),
+  await ensureGeist(
+    GEIST,
+    (name) =>
+      Deno.readFile(`${CACHE}/${name}`).catch((error) => {
+        if (!(error instanceof Deno.errors.NotFound)) throw error
+        return undefined
+      }),
+    () => fetch(GEIST.url),
+    async (bytes) => {
+      const archive = `${CACHE}/geist.tgz`
+      await Deno.writeFile(archive, bytes)
+      await run("tar", ["-xzf", archive, "-C", CACHE, ...Object.values(GEIST.paths)])
+      for (const [name, path] of Object.entries(GEIST.paths)) {
+        await Deno.rename(`${CACHE}/${path}`, `${CACHE}/${name}`)
+      }
+      await Deno.remove(`${CACHE}/package`, { recursive: true })
+      await Deno.remove(archive)
+    },
   )
-  if (fontsReady.every(Boolean)) return
-  const response = await fetch(GEIST.url)
-  if (!response.ok) throw new Error(`${GEIST.url}: ${response.status}`)
-  const bytes = new Uint8Array(await response.arrayBuffer())
-  const digest = new Uint8Array(await crypto.subtle.digest("SHA-512", bytes))
-  const integrity = `sha512-${btoa(String.fromCharCode(...digest))}`
-  if (integrity !== GEIST.integrity) throw new Error(`${GEIST.url} does not match its integrity`)
-  const archive = `${CACHE}/geist.tgz`
-  await Deno.writeFile(archive, bytes)
-  await run("tar", ["-xzf", archive, "-C", CACHE, ...Object.values(GEIST.files)])
-  for (const [name, path] of Object.entries(GEIST.files)) {
-    await Deno.rename(`${CACHE}/${path}`, `${CACHE}/${name}`)
-  }
-  await Deno.remove(`${CACHE}/package`, { recursive: true })
-  await Deno.remove(archive)
 }
 
 /**
@@ -696,17 +707,18 @@ async function renderOgImages(browser: Browser, contexts: BrowserContext[]): Pro
           shot: card.shot ? `/static/${card.shot}` : "",
         })
         await page.goto(`${origin}/screenshots/og.html?${query}`)
+        await waitForShot((selector) => page.locator(selector))
         await page.evaluate(() => document.fonts.ready)
-        await page.locator("body[data-ready]").waitFor({ state: "attached" })
         const master = `${MASTERS}/og-${card.file}.png`
         await page.screenshot({ path: master })
         await page.close()
         const target = `${OG}/${card.file}.png`
         await run("magick", [master, "-strip", "-define", "png:compression-level=9", target])
         if ((await Deno.stat(target)).size > 150 * 1024) {
-          // A screenshot has too many colours for 150 KB: 256 of them, dithered, fit.
+          // A screenshot has too many colours for 150 KB: 256 of them, dithered, fit. Picked in
+          // YCbCr, they leave no visible colour bands in the dark background.
           await run("magick", [
-            ...[master, "-strip", "-dither", "FloydSteinberg", "-colors", "256"],
+            ...[master, "-strip", "-quantize", "YCbCr", "-dither", "Riemersma", "-colors", "256"],
             ...["-define", "png:compression-level=9", `PNG8:${target}`],
           ])
         }
@@ -730,13 +742,10 @@ async function main(): Promise<void> {
       const adaContext = await browser.newContext({ baseURL: APP })
       contexts.push(adaContext)
       const ada = await adaContext.newPage()
-      await cleanupPeople(ada)
-      try {
+      await withPeople(() => cleanupPeople(ada), async () => {
         const seeded = await seed(browser, contexts, ada)
         await captureScreens(browser, contexts, seeded)
-      } finally {
-        await cleanupPeople(ada)
-      }
+      }, failures)
       await encodeShots()
     }
     await renderOgImages(browser, contexts)

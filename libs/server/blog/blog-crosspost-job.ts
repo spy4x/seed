@@ -8,10 +8,16 @@ import {
   type DevtoFindResult,
   findDevtoArticleByCanonical,
 } from "@spy4x/integrations/devto"
-import { blogPostPath } from "@domain/blog"
-import type { JobHandler } from "../jobs/jobs.ts"
+import { BLOG_CROSSPOST_JOB, blogPostPath } from "@domain/blog"
+import { JOB_AGGREGATE, type JobHandler } from "../jobs/jobs.ts"
 import { readSiteUrl } from "../subscribers/subscribers.ts"
-import { autoPostTargets, blogCoverUrl } from "./auto-post.ts"
+import {
+  type AutoPostChannelRow,
+  autoPostTargets,
+  blogCoverUrl,
+  copyDueAt,
+  enqueueCopyJob,
+} from "./auto-post.ts"
 import type { BlogPostRow } from "./postgres-blog-repository.ts"
 
 /**
@@ -169,10 +175,10 @@ async function recordDevtoShare(
 async function devtoTarget(
   sql: postgres.Sql | postgres.TransactionSql,
   post: BlogPostRow,
-): Promise<string | null> {
+): Promise<AutoPostChannelRow | null> {
   if (post.translationOf !== null) return null
   const [channel] = await autoPostTargets(sql, post, [`devto`])
-  return channel?.id ?? null
+  return channel ?? null
 }
 
 /**
@@ -197,7 +203,7 @@ async function devtoTarget(
 export function blogCrosspostJob(deps: BlogCrosspostJobDeps): JobHandler {
   return async (event) => {
     try {
-      await crosspost(deps, event.aggregateId)
+      await crosspost(deps, event.aggregateId, event.id)
     } catch (error) {
       // Kept apart from the rolled-back run, so the checklist says why the post is not there.
       if (error instanceof DevtoCrosspostError) {
@@ -210,7 +216,11 @@ export function blogCrosspostJob(deps: BlogCrosspostJobDeps): JobHandler {
   }
 }
 
-async function crosspost(deps: BlogCrosspostJobDeps, postId: string): Promise<void> {
+async function crosspost(
+  deps: BlogCrosspostJobDeps,
+  postId: string,
+  eventId: string,
+): Promise<void> {
   await deps.sql.begin(async (tx) => {
     // Held to the end of the transaction, without blocking the operator's saves of the post.
     const [{ locked }] = await tx<{ locked: boolean }[]>`
@@ -222,14 +232,29 @@ async function crosspost(deps: BlogCrosspostJobDeps, postId: string): Promise<vo
       BlogPostRow[]
     >`SELECT * FROM blog_posts WHERE id = ${postId}`
     if (!post || post.crosspostedAt !== null || post.status !== `published`) return
-    const channelId = await devtoTarget(tx, post)
-    if (deps.setup === null || channelId === null) {
+    const channel = await devtoTarget(tx, post)
+    if (deps.setup === null || channel === null) {
       await tx`UPDATE blog_posts SET crossposted_at = now() WHERE id = ${post.id}`
-      if (channelId !== null) {
+      if (channel !== null) {
         deps.log(`blog post ${post.id}: no Dev.to cross-post: DEVTO_API_KEY is unset`)
-        await recordDevtoShare(tx, post.id, channelId, { error: DEVTO_KEY_MISSING })
+        await recordDevtoShare(tx, post.id, channel.id, { error: DEVTO_KEY_MISSING })
       }
       return
+    }
+    const channelId = channel.id
+    const dueAt = copyDueAt(post.publishedAt, channel.copyDelayDays)
+    if (dueAt !== null) {
+      const [{ due }] = await tx<{ due: boolean }[]>`SELECT ${dueAt} <= now() AS due`
+      if (!due) {
+        const [waiting] = await tx`
+          SELECT 1 FROM outbox_events
+          WHERE aggregate_type = ${JOB_AGGREGATE} AND aggregate_id = ${post.id}
+            AND event_kind = ${BLOG_CROSSPOST_JOB} AND id <> ${eventId}
+            AND processed_at IS NULL
+        `
+        if (!waiting) await enqueueCopyJob(tx, BLOG_CROSSPOST_JOB, post.id, dueAt)
+        return
+      }
     }
     const { siteUrl, client } = deps.setup
     const article = devtoArticle(post, siteUrl)

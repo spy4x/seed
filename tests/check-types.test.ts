@@ -32,7 +32,15 @@ Deno.test("check:all checks each root once and keeps standalone test grants", as
     ]
     for (const root of roots) await Deno.mkdir(`${cwd}/${root}`, { recursive: true })
     const scripts = ["type-check.ts", "skipped-paths.ts", "test.ts", "test-stopped.ts"]
-    for (const name of [...scripts, "test-failures.ts", "check.ts"]) {
+    for (
+      const name of [
+        ...scripts,
+        "test-capture.ts",
+        "test-failures.ts",
+        "test-readers.ts",
+        "check.ts",
+      ]
+    ) {
       await Deno.copyFile(`infra/scripts/${name}`, `${cwd}/infra/scripts/${name}`)
     }
     // Exercise the real check:all steps on a single test, without starting the full suite.

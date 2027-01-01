@@ -7,7 +7,7 @@ import { buildMethods } from "@spy4x/platform/cache"
 import { ONE_MONTH_IN_SECONDS } from "@spy4x/platform/universal/time-constants"
 import { SecondFactorStatus } from "@spy4x/server/sign-in"
 import { type User, UserMFAStatus } from "@domain/identity"
-import { AppDbBase } from "../../apps/api/services/db-base.ts"
+import { AppDbBase } from "@server/db/db-base.ts"
 import { createCacheService } from "../../apps/api/services/cache-service.ts"
 import { createSignIn } from "../../apps/api/services/sign-in.ts"
 import type { APIContext } from "../../apps/api/_types.ts"
@@ -176,7 +176,7 @@ async function withValkeyApp(
       )
     })
     app.get("/me", signIn.auth.isAuthenticated2FA, (c) => c.json(c.get("auth")!.user))
-    // The profile display is what still reads the cache.
+    // Exercise a cached display read after authentication, even though profile.get reads Postgres.
     app.get("/profile", signIn.auth.isAuthenticated2FA, async (c) => {
       return c.json(await db.user.findOneCached({ id: c.get("auth")!.user.id }))
     })

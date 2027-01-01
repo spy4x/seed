@@ -12,12 +12,14 @@ import type {
   PushDevicesUpdatedEvent,
   UserProfileUpdatedEvent,
   UserSignedOutEvent,
+  WeeklyDigestUpdatedEvent,
 } from "@api/cqrs/events.ts"
-import type { AppDbBase } from "@api/services/db-base.ts"
+import type { AppDbBase } from "@server/db/db-base.ts"
 import type { SubscribersSetup } from "@server/subscribers/subscribers.ts"
-import type { SignUpMode } from "@domain/identity"
+import type { AdminIntegrationSettings, SignUpMode } from "@domain/identity"
 import type { BlogChannelKind } from "@domain/blog"
 import type { APIContext } from "../../_types.ts"
+import type { OpenUploads } from "../../middlewares/open-uploads.ts"
 
 /** The answer to anyone below operator, on every path: the area does not exist for them. */
 export const ADMIN_NOT_FOUND = "Not found"
@@ -36,6 +38,8 @@ export interface AdminModuleContext {
   subscribers: SubscribersSetup | null
   /** The normal per-user budget the session routes spend too. Every module route spends it. */
   limit: MiddlewareHandler<APIContext>
+  /** The upload limit every route that reads a file shares, the product's own included. */
+  uploads: OpenUploads
   /** The groups module's image tiles' own per-user budget (`createAuthRateLimits().thumbnail`). */
   thumbnailLimit: MiddlewareHandler<APIContext>
   /**
@@ -45,9 +49,15 @@ export interface AdminModuleContext {
   resetByAddress(email: string): Promise<RateLimitDecision>
   /**
    * Closes a person's sockets after their sessions end, or tells their open tabs that their push
-   * devices or their profile changed.
+   * devices, their profile or their weekly digest changed.
    */
-  emit(event: UserSignedOutEvent | PushDevicesUpdatedEvent | UserProfileUpdatedEvent): void
+  emit(
+    event:
+      | UserSignedOutEvent
+      | PushDevicesUpdatedEvent
+      | UserProfileUpdatedEvent
+      | WeeklyDigestUpdatedEvent,
+  ): void
   now(): Date
   /** The secret that signs the audit log's page cursors, the one note cursors use. */
   cursorSecret: string
@@ -65,6 +75,7 @@ export interface AdminModuleContext {
   demo: boolean
   /** Whether the bot check is on (both `TURNSTILE_*` keys set), for the System page. */
   botCheck: boolean
+  integrations: AdminIntegrationSettings
   /**
    * The public website's address from `MPA_DOMAIN` (`readSiteUrl`), or `null` while it is not
    * deployed. Read on its own, so it holds while the newsletter is off.
@@ -99,6 +110,8 @@ export interface AdminModuleContext {
   files: Pick<ServerFiles, `put` | `read` | `readRange` | `delete`>
   /** Stats' Umami settings, or which are missing, and the website's item address. */
   websiteStats: WebsiteStatsContext
+  /** Whether search insights collection is on (`SEARCH_INSIGHTS`); left out, it is. */
+  searchInsights?: boolean
 }
 
 /**

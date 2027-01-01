@@ -26,11 +26,10 @@ import { roleName } from "./groups-screen.tsx"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import { useAppText } from "../shell/i18n.ts"
 import { type Message, messageText } from "../shell/message.ts"
-import { useSelling } from "../billing/selling.ts"
+import { PlanRefusalNotice, useSelling } from "../billing/+lib.ts"
 import { useSucceeded } from "@spy4x/preact-ui/use-succeeded"
 import { useFreshError } from "@spy4x/preact-ui/use-fresh-error"
 import { MoreMenu } from "@spy4x/preact-ui/page-header"
-import { PlanRefusalNotice } from "../billing/plan-refusal.tsx"
 import { GROUP_PATHS, type Navigate, SCREEN_PATHS, ScreenForm } from "../shell/progressive.tsx"
 import { useNextRowFocus } from "../shell/row-removals.tsx"
 
@@ -104,6 +103,8 @@ export interface InviteFormProps {
   createError?: Message | null
   /** The group's plan refused the create: shown as a notice in place of `createError`. */
   createRefusal?: PlanRefusal | null
+  /** The group's last member count reached its cap. The server still decides on submit. */
+  memberLimit?: PlanRefusal | null
   /** A refusal no field owns (offline, a role, a rate limit, a server error), above the buttons. */
   formError?: Message | null
   /**
@@ -141,6 +142,7 @@ export function InviteForm(
     creating = false,
     createError = null,
     createRefusal = null,
+    memberLimit = null,
     formError = null,
     addressRefusal = null,
     onCreate,
@@ -207,6 +209,16 @@ export function InviteForm(
   return (
     <ScreenForm pending={creating} onSubmit={onCreate}>
       <Stack data-e2e="invitation-form">
+        <div role="status" class="empty:absolute">
+          {memberLimit && !createRefusal && (
+            <PlanRefusalNotice
+              groupId={groupId}
+              refusal={memberLimit}
+              advance
+              navigate={navigate}
+            />
+          )}
+        </div>
         <p class="text-sm text-muted">
           {t.t(`GroupInvitations.formHint`)}
         </p>
@@ -290,11 +302,7 @@ export function InviteForm(
           <AddressRefusalNotice message={addressRefusalText} navigate={navigate} />
         )}
         <ErrorState focusOnAppear message={formErrorText} dataE2E="invitation-error" />
-        {
-          // On a phone the primary button is on top at full width, Cancel under it; from `sm` up
-          // they are a row at the right, the primary button last.
-        }
-        <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <div class="flex flex-col gap-2 sm:flex-row sm:justify-end">
           <Button
             href={GROUP_PATHS.members(groupId)}
             navigate={navigate}
@@ -330,13 +338,22 @@ export interface PendingInvitationsProps {
   revokingIds?: ReadonlySet<string>
   /** Why each refused revoke failed, by its invitation: shown in its dialog, else in its row. */
   revokeErrors?: ReadonlyMap<string, Message>
+  /** More pending invitations exist after the ones shown. */
+  hasMore?: boolean
+  /** The next page of pending invitations is being loaded. */
+  loadingMore?: boolean
+  /** Why loading the next page failed. */
+  loadMoreError?: Message | null
+  /** Loads the next page of pending invitations. */
+  onLoadMore?: () => void
   /** Revokes an invitation, once the person confirmed it. */
   onRevoke?: (invitationId: string) => void
 }
 
 /**
  * The pending invitations of a group, under its members, for the owner and admins. Each row has a
- * menu with Revoke, behind a confirmation. Nothing is drawn while there are none.
+ * menu with Revoke, behind a confirmation. Nothing is drawn while there are none and no more pages
+ * remain.
  */
 export function PendingInvitations(
   {
@@ -345,6 +362,10 @@ export function PendingInvitations(
     error = null,
     revokingIds = new Set(),
     revokeErrors = new Map(),
+    hasMore = false,
+    loadingMore = false,
+    loadMoreError = null,
+    onLoadMore,
     onRevoke,
   }: PendingInvitationsProps,
 ): JSX.Element | null {
@@ -363,18 +384,23 @@ export function PendingInvitations(
   )
   if (!canManageInvitations(actorRole)) return null
   const errorText = messageText(t, error)
+  const loadMoreErrorText = messageText(t, loadMoreError)
   // The wrapper draws no box of its own, and stays when the last row goes, for the focus above.
   return (
     <div ref={wrapper} class="contents">
       {errorText
         ? <ErrorState message={errorText} />
-        : invitations && invitations.length > 0 && (
+        : ((invitations && invitations.length > 0) || hasMore) && (
           <InvitationList
             list={list}
             actorRole={actorRole}
-            invitations={invitations}
+            invitations={invitations ?? []}
             revokingIds={revokingIds}
             revokeErrors={revokeErrors}
+            hasMore={hasMore}
+            loadingMore={loadingMore}
+            loadMoreError={loadMoreErrorText}
+            onLoadMore={onLoadMore}
             onRevoke={onRevoke}
           />
         )}
@@ -383,10 +409,27 @@ export function PendingInvitations(
 }
 
 function InvitationList(
-  { list, actorRole, invitations, revokingIds, revokeErrors, onRevoke }:
-    & Required<Pick<PendingInvitationsProps, "revokingIds" | "revokeErrors">>
-    & Pick<PendingInvitationsProps, "actorRole" | "onRevoke">
-    & { list: RefObject<HTMLUListElement>; invitations: readonly InvitationRow[] },
+  {
+    list,
+    actorRole,
+    invitations,
+    revokingIds,
+    revokeErrors,
+    hasMore,
+    loadingMore,
+    loadMoreError,
+    onLoadMore,
+    onRevoke,
+  }:
+    & Required<
+      Pick<PendingInvitationsProps, "revokingIds" | "revokeErrors" | "hasMore" | "loadingMore">
+    >
+    & Pick<PendingInvitationsProps, "actorRole" | "onLoadMore" | "onRevoke">
+    & {
+      list: RefObject<HTMLUListElement>
+      invitations: readonly InvitationRow[]
+      loadMoreError: string | null
+    },
 ): JSX.Element {
   const t = useAppText()
   return (
@@ -398,21 +441,38 @@ function InvitationList(
       <h3 id="group-invitations" class="text-sm font-semibold text-foreground">
         {t.t(`GroupInvitations.pending`)}
       </h3>
-      <Card>
-        <ul ref={list} class="divide-y divide-subtle">
-          {invitations.map((invitation) => (
-            <InvitationItem
-              key={invitation.id}
-              invitation={invitation}
-              // Revoking is not a plan feature: whoever could give the role may withdraw it.
-              canRevoke={invitableRoles(actorRole).includes(invitation.role)}
-              pending={revokingIds.has(invitation.id)}
-              error={messageText(t, revokeErrors.get(invitation.id) ?? null)}
-              onRevoke={onRevoke}
-            />
-          ))}
-        </ul>
-      </Card>
+      {invitations.length > 0 && (
+        <Card>
+          <ul ref={list} class="divide-y divide-subtle">
+            {invitations.map((invitation) => (
+              <InvitationItem
+                key={invitation.id}
+                invitation={invitation}
+                // Revoking is not a plan feature: whoever could give the role may withdraw it.
+                canRevoke={invitableRoles(actorRole).includes(invitation.role)}
+                pending={revokingIds.has(invitation.id)}
+                error={messageText(t, revokeErrors.get(invitation.id) ?? null)}
+                onRevoke={onRevoke}
+              />
+            ))}
+          </ul>
+        </Card>
+      )}
+      <ErrorState message={loadMoreError} />
+      {hasMore && onLoadMore && (
+        <div class="flex justify-center">
+          <Button
+            variant="outline"
+            class="min-h-11 sm:min-h-9"
+            busy={loadingMore}
+            busyLabel={t.t(`GroupInvitations.loadingMore`)}
+            onClick={onLoadMore}
+            data-e2e="invitations-more"
+          >
+            {t.t(`GroupInvitations.loadMore`)}
+          </Button>
+        </div>
+      )}
     </section>
   )
 }
@@ -544,7 +604,12 @@ function AddressRefusalNotice(
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => box.current?.focus(), [message])
   return (
-    <div ref={box} tabIndex={-1} data-e2e="invitation-error">
+    <div
+      ref={box}
+      tabIndex={-1}
+      class="rounded-lg focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus"
+      data-e2e="invitation-error"
+    >
       <Notice
         tone="danger"
         urgent

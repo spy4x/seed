@@ -3,7 +3,7 @@ import { listenForNotificationChanges } from "@server/notifications/notification
 import type { Realtime } from "./realtime.ts"
 
 /** The part of {@link Realtime} the inbox listener calls. */
-export type InboxNewsTarget = Pick<Realtime, "notifyUserChange">
+export type InboxNewsTarget = Pick<Realtime, "notifyUserChange" | "refreshInboxes">
 
 /**
  * Turns an inbox change announced by Postgres into a hint on the person's open sockets, and returns
@@ -14,7 +14,9 @@ export function listenForInboxNews(
   sql: postgres.Sql,
   realtime: InboxNewsTarget,
 ): Promise<() => Promise<void>> {
-  return listenForNotificationChanges(sql, ({ userId }) => {
-    realtime.notifyUserChange(userId)
-  })
+  return listenForNotificationChanges(
+    sql,
+    ({ userId }) => realtime.notifyUserChange(userId),
+    () => realtime.refreshInboxes(),
+  )
 }

@@ -1,12 +1,11 @@
 /// <reference lib="deno.ns" />
 /**
- * The dependency install of the browser suites: `infra/scripts/e2e-local.sh` and the two install
- * commands of `.woodpecker/ci-browser.yml`, run with fake `deno`, `sleep`, `timeout`, `curl` and
- * `openssl` first on PATH, so nothing is downloaded and no server starts. The script is the real
- * one, copied into a temp folder with the scripts it sources and one spec. The fake `deno install`
- * does what the scenario names for that attempt: `ok`, `fail`, `stall` (stays until its deadline
- * kills it) or `term` (fails after sending the script SIGTERM). A fake server stays until the
- * script stops it.
+ * Runs `infra/scripts/e2e-local.sh` and the browser workflows' install commands
+ * with fake tools first on PATH. The engine records image builds. Nothing is downloaded and no
+ * server starts. The real script runs in a temp folder with the scripts it sources and one spec.
+ * The fake `deno install` does what the scenario names for that attempt. It can succeed (`ok`),
+ * fail (`fail`), wait for its deadline (`stall`) or send SIGTERM to the script and fail (`term`).
+ * A fake server stays until the script stops it.
  */
 import { expect } from "@std/expect"
 import { parse } from "@std/yaml"
@@ -22,6 +21,9 @@ export FAKE_DENO_DEPTH=1
 log() { echo "$*" >> "$FAKE_DIR/deno.log"; }
 server() { exec "$REAL_SLEEP" 149.73; }
 case "$*" in
+  "task e2e:local --max-failures=10") log suite; exit "$FAKE_PLAYWRIGHT_STATUS" ;;
+  run*" --allow-net=api.github.com "*"infra/scripts/linked.ts merge") log merge; exit 65 ;;
+  run*"infra/scripts/linked.ts install") log linked; [ "$FAKE_INSTALLS" = ok ] || exit 65 ;;
   install*)
     log "$*"
     case $(echo "$FAKE_INSTALLS" | cut -d' ' -f"$(grep -c '^install' "$FAKE_DIR/deno.log")") in
@@ -35,9 +37,9 @@ case "$*" in
       *) exit 1 ;;
     esac
     ;;
-  run*e2e-local-plan.ts*) log plan; echo "pass dev all" ;;
+  run*e2e-local-plan.ts*) log plan; echo "pass \${E2E_SPA:-dev} all" ;;
   *npm:playwright@*" test"*) log playwright; exit "$FAKE_PLAYWRIGHT_STATUS" ;;
-  run*"e2e-local-ports.ts 7") log ports; echo "40001 40002 40003 40004 40005 40006 40007" ;;
+  run*"e2e-local-ports.ts 8") log ports; echo "40001 40002 40003 40004 40005 40006 40007 40008" ;;
   run*"stack-database.ts create "*) log create; echo fake_db ;;
   run*"stack-database.ts drop fake_db") log drop ;;
   eval*) log eval ;;
@@ -77,6 +79,12 @@ exec "$REAL_TIMEOUT" "$@"
 
 const FAKES = {
   deno: FAKE_DENO,
+  engine: `#!/bin/sh
+if [ "$1" = build ] && [ "$2" != --help ]; then
+  line=$(printf '%s\\t' "$@")
+  echo "$line" >> "$FAKE_DIR/builds.log"
+fi
+`,
   sleep: FAKE_SLEEP,
   timeout: FAKE_TIMEOUT,
   curl: `#!/bin/sh\n`,
@@ -96,13 +104,20 @@ async function run(shell: string, command: string, installs: string, playwrightS
     for (const [name, body] of Object.entries(FAKES)) {
       await Deno.writeTextFile(`${dir}/bin/${name}`, body, { mode: 0o755 })
     }
-    for (const script of [`e2e-local.sh`, `close-fds.sh`, `e2e-local-reclaim.sh`]) {
+    for (const script of [`e2e-local.sh`, `close-fds.sh`, `e2e-local-reclaim.sh`, `linked.sh`]) {
       await Deno.copyFile(new URL(script, SCRIPTS), `${dir}/infra/scripts/${script}`)
     }
-    for (const file of [`apps/spa/runtime-config.sh`, `e2e/fixtures/one.ts`, `e2e/x.e2e.ts`]) {
+    for (
+      const file of [
+        `apps/spa/runtime-config.sh`,
+        `apps/spa/public-env.allow`,
+        `e2e/fixtures/one.ts`,
+        `e2e/x.e2e.ts`,
+      ]
+    ) {
       await Deno.writeTextFile(`${dir}/${file}`, ``)
     }
-    for (const log of [`deno`, `waits`, `deadlines`]) {
+    for (const log of [`deno`, `waits`, `deadlines`, `builds`]) {
       await Deno.writeTextFile(`${dir}/${log}.log`, ``)
     }
     // The real tools are resolved before the fakes go on PATH. The outer deadline ends a command
@@ -123,6 +138,7 @@ async function run(shell: string, command: string, installs: string, playwrightS
         FAKE_DIR: dir,
         FAKE_INSTALLS: installs,
         FAKE_PLAYWRIGHT_STATUS: String(playwrightStatus),
+        CONTAINER_PROVIDER: `engine`,
         E2E_SERVICES: `environment`,
         DB_HOST: `127.0.0.1`,
         DB_PORT: `1`,
@@ -139,6 +155,7 @@ async function run(shell: string, command: string, installs: string, playwrightS
     const calls = await lines(`deno`)
     return {
       code: output.code,
+      builds: await lines(`builds`),
       /** The fake deno's calls, one word each, except an install's arguments. */
       calls,
       installs: calls.filter((call) => call.startsWith(`install`)),
@@ -164,6 +181,18 @@ const attempted = (attempts: number) => ({
 // `e2e-local.sh` needs Linux's `setsid`, and a fake here reads `/proc`.
 const linuxTest = (name: string, fn: () => Promise<void>) =>
   Deno.test({ name, ignore: Deno.build.os !== `linux`, fn })
+
+linuxTest(
+  `e2e:local builds both images on the host network to avoid orphaned pasta helpers (#2987)`,
+  async () => {
+    const result = await run(`bash`, `E2E_SPA=built exec bash infra/scripts/e2e-local.sh`, `ok`)
+    expect(result.code).toBe(0)
+    expect(result.builds).toHaveLength(2)
+    for (const build of result.builds) {
+      expect(build.split(`\t`).includes(`--network=host`)).toBe(true)
+    }
+  },
+)
 
 linuxTest(`e2e:local installs once and runs the specs when the install passes`, async () => {
   expect(await runScript(`ok`)).toMatchObject({
@@ -221,6 +250,75 @@ linuxTest(`e2e:local starts no other install attempt after SIGTERM`, async () =>
 const { steps } = parse(await Deno.readTextFile(CI_BROWSER)) as {
   steps: Record<string, { commands: string[] }>
 }
+
+const full = parse(await Deno.readTextFile(new URL(`e2e-full.yml`, CI_BROWSER))) as {
+  steps: typeof steps
+}
+// Run the install and task in workflow order under sh -e, leaving /etc/hosts alone.
+const suite = [
+  `set -e`,
+  ...full.steps[`e2e-full`].commands.filter((command) =>
+    command.includes(`deno install`) || command.includes(`deno task`)
+  ),
+].join(`\n`)
+
+linuxTest(`e2e-full retries an interrupted download before the suite (#3833)`, async () => {
+  expect(await run(`sh`, suite, `fail ok`)).toMatchObject({
+    calls: [...attempted(2).installs, `suite`],
+    ...attempted(2),
+    waits: [`10`],
+    code: 0,
+  })
+})
+
+linuxTest(`e2e-full stops before the suite after three failed installs`, async () => {
+  const result = await run(`sh`, suite, `fail fail fail`)
+  expect(result).toMatchObject({ ...attempted(3), waits: [`10`, `30`] })
+  expect(result.calls).toEqual(attempted(3).installs)
+  expect(result.code).not.toBe(0)
+})
+
+for (const status of [0, 1]) {
+  linuxTest(`e2e-full runs the suite once and returns its exit code ${status}`, async () => {
+    expect(await run(`sh`, suite, `ok`, status)).toMatchObject({
+      ...attempted(1),
+      calls: [`install --frozen`, `suite`],
+      waits: [],
+      code: status,
+    })
+  })
+}
+
+linuxTest(`e2e-full starts the suite once after the linked install succeeds`, async () => {
+  expect(await run(`sh`, `touch linked.txt\n${suite}`, `ok`)).toMatchObject({
+    calls: [`linked`, `suite`],
+    code: 0,
+  })
+})
+
+linuxTest(`e2e-full stops when the linked installer rejects a pin`, async () => {
+  expect(await run(`sh`, `touch linked.txt\n${suite}`, `reject`)).toMatchObject({
+    calls: [`linked`],
+    code: 65,
+  })
+})
+
+linuxTest(`CI asks GitHub about linked libraries only where a link can exist`, async () => {
+  const check = steps[`linked-libraries`]?.commands.join(`\n`)
+  for (
+    const [files, asks] of [
+      [`echo '{ "imports": {}, "description": "no symlinks" }' > deno.jsonc`, false],
+      [`echo '{}' > deno.jsonc; touch linked.txt`, true],
+      [`echo '{ "links": [] }' > deno.jsonc`, true],
+      [`echo '{ "patch": [] }' > deno.jsonc`, true],
+      [`printf '%s' '{ "\\u006cinks": [] }' > deno.jsonc`, true],
+    ] as const
+  ) {
+    const { calls, code } = await run(`sh`, `set -e; ${files}\n${check}`, `ok`)
+    expect({ files, calls, code }, `Fix the condition of linked-libraries in ci-browser.yml.`)
+      .toEqual({ files, calls: asks ? [`merge`] : [], code: asks ? 65 : 0 })
+  }
+})
 
 for (const step of [`browser`, `lighthouse`]) {
   const installs = steps[step].commands.filter((command) => command.includes(`deno install`))

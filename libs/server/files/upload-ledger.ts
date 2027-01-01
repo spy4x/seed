@@ -159,6 +159,48 @@ export async function cancelUpload(
 }
 
 /**
+ * Releases a claimed upload so a retry can settle it again after a transient store error. Never
+ * un-settles a cancelled upload, another person's upload, or another feature's.
+ */
+export async function unclaimUpload(
+  sql: postgres.Sql,
+  id: string,
+  userId: number,
+  purpose: UploadPurpose,
+): Promise<void> {
+  await sql`
+    UPDATE file_uploads
+    SET settled_at = NULL
+    WHERE id = ${id} AND user_id = ${userId} AND settled_at IS NOT NULL AND cancelled_at IS NULL
+      AND ${ofPurpose(sql, purpose)}
+  `
+}
+
+/**
+ * How many HTTP `PUT` attempts one signed upload accepts before forwardAuth refuses further
+ * writes, leaving room for a dropped upload to be retried.
+ */
+export const MAX_UPLOAD_PUT_ATTEMPTS = 3
+
+/**
+ * Claims one HTTP `PUT` attempt for the open upload at `stagingKey`. One atomic update checks
+ * that the upload is neither settled nor cancelled and still below
+ * {@link MAX_UPLOAD_PUT_ATTEMPTS}, so concurrent requests cannot exceed the cap.
+ */
+export async function claimUploadAttempt(
+  sql: postgres.Sql | postgres.TransactionSql,
+  stagingKey: string,
+): Promise<boolean> {
+  const [row] = await sql`
+    UPDATE file_uploads SET put_attempts = put_attempts + 1
+    WHERE staging_key = ${stagingKey} AND settled_at IS NULL AND cancelled_at IS NULL
+      AND put_attempts < ${MAX_UPLOAD_PUT_ATTEMPTS}
+    RETURNING 1
+  `
+  return row !== undefined
+}
+
+/**
  * Queues `objectKey` in `file_deletions` for the worker to remove later, when an immediate delete
  * could not reach the store. Safe to call more than once for the same key.
  */

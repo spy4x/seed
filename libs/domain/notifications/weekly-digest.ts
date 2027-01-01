@@ -1,5 +1,6 @@
 import { type } from "arktype"
 import { isValidTimeZone } from "@spy4x/time/tz"
+import { OFFSET_ZONE } from "@domain/groups"
 
 /**
  * The opt-in weekly digest e-mail (docs/weekly-digest.md): off, the default, or on at a weekday
@@ -22,8 +23,8 @@ export const WEEKLY_DIGEST_TOKEN_MAX_LENGTH = 256
 
 /**
  * A digest setting as `weekly-digest.save` takes it: `{ on: false }`, or `{ on: true, weekday,
- * hour, timeZone }` with the ISO weekday (Monday = 1), the hour 0 to 23 and a zone this runtime's
- * tzdata knows. Any other key is refused.
+ * hour, timeZone }` with the ISO weekday (Monday = 1), the hour 0 to 23 and a named time zone.
+ * Any other key is refused. PostgreSQL can read numeric offsets with the opposite sign.
  */
 export const weeklyDigestSettingSchema = type({
   "+": `reject`,
@@ -34,7 +35,8 @@ export const weeklyDigestSettingSchema = type({
   weekday: `1 <= number.integer <= 7`,
   hour: `0 <= number.integer <= 23`,
   timeZone: type(`string <= ${WEEKLY_DIGEST_ZONE_MAX_LENGTH}`).narrow((value, context) =>
-    isValidTimeZone(value) || context.mustBe(`a time zone from the list`)
+    (!OFFSET_ZONE.test(value) && isValidTimeZone(value)) ||
+    context.mustBe(`a time zone from the list`)
   ),
 })
 

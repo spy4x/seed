@@ -31,21 +31,35 @@ Guest accounts are on by default. To turn them off:
 `GUEST_MODE` says, and the SPA, which reads it as `SPA_SIGN_UP`, hides "Try it now" and "No
 account yet?". A guest made before the switch can still keep their account.
 
-Compose passes the same value to the SPA as `SPA_GUEST`, so you set it once. The line under "Try
-it now" links to the terms and the privacy notice on the website at `MPA_DOMAIN`. Without a
-website, it names them without links.
+Compose passes the same value to the SPA as `SPA_GUEST` and the website as `GUEST_MODE`.
+With guests off, the website offers sign-up instead of a trial, or sign-in with `SIGN_UP=invite`,
+unless `DEMO_ORIGIN` points to a [separate demo](demo.md#a-demo-on-its-own-host).
+
+On sign-in, "No account yet?" comes before the fields on the public demo and after the card
+elsewhere.
+
+On sign-up, the line under "Try it now" covers both trying the app and creating an account.
+It links to the terms and privacy notice on the website at `MPA_DOMAIN`. Without a website, the
+demo omits the line and other sites name both without links. With guests off, the line stands
+above "Create account" instead, and only when there is a website.
 
 ## What a visitor gets
 
-1. "Try it now" opens `/try`, which starts the guest once and replaces itself in the browser
-   history. Back never makes a second account.
+1. "Try it now" opens `/try`. On the public demo, a new visitor sees what others can read in
+   the admin panel and when the data is deleted, then presses "Try it now" to start. Elsewhere
+   the guest starts automatically. If the app cannot load or validate `/config.json`, it offers
+   to reload the page without starting a guest. Once the guest starts, the app replaces `/try`
+   in the browser history so Back never makes a second account.
 2. The API creates the user, the first group and the starter data in one transaction.
 3. The browser gets a session cookie that lasts 365 days. Each day of use pushes it back, at most
    once a day.
 
-A browser that already has a session gets nothing new. One network address can start five guests
-an hour; the sixth gets 429 with the wait in `Retry-After`. The app's `robots.txt` disallows `/try`,
-and the website's links to it carry `rel="nofollow"`.
+A browser that already has a session gets nothing new. When it is a guest's and the profile cannot
+be read, `/try` opens the app as the guest this device remembers, if the server named the same one.
+
+One network address can start five guests an hour; the sixth gets 429 with the wait in
+`Retry-After`. The app's `robots.txt` disallows `/try`, and the website's links to it carry
+`rel="nofollow"`.
 
 ## What a guest cannot do
 
@@ -67,6 +81,10 @@ socket alike, and `GUEST_LIMITED_PATHS` (`apps/api/middlewares/guest-limits.ts`)
 that send no command.
 
 Signing out of a guest account asks first, because nobody can open that account again.
+On the [public demo](demo.md), "Try it now" and the sign-out dialog warn about the daily wipe.
+Profile and guest refusal dialogs also warn about the daily wipe. These screens and the sign-out
+dialog omit "Keep your account". When real sign-up is configured, they link to it and explain
+that demo work does not transfer.
 
 ## Keep the account
 
@@ -92,8 +110,28 @@ Nothing changes until the person picks one of three choices on `/keep/taken`:
 
 Nothing is ever merged without that choice. By e-mail address, the move asks for that account's
 password first, and for its two-factor code when it has one.
-The move is refused, and nothing changes, when that account is already a member of one of the
-groups to be moved.
+
+Both changes first look for edits this device has not sent yet, such as text written offline:
+
+- A move asks before it sends them to the guest account, and moves the groups only once none is
+  left, so the newest text comes along. When the send fails, the edits cannot be read or one of
+  them conflicts with a newer version, nothing is moved and the page says how to try again. The
+  device's usual background sync may also send them to the guest account while the question is
+  open, but no group moves before the person confirms.
+- A delete sends nothing. Its confirmation says that unsent edits go too, or that they could not be
+  checked.
+
+Cancelling either keeps the guest account, the form and the edits.
+
+The preview and the move include groups the guest owns that are active or still within the
+30-day restore window. Deleted groups stay deleted. The new owner can restore them until the
+original deadline. If the other account already belongs to any of these groups, the move is
+refused and nothing changes.
+
+The move also keeps the guest's place in active and restorable groups they joined by link.
+If the other account already belongs to one, it keeps its own role. In either case the guest's
+notes, tags, files and activity now name the other account. A move never restores a membership
+the guest lost.
 
 ## Reminders
 

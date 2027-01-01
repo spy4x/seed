@@ -14,6 +14,7 @@ import { expect } from "@std/expect"
 import { fromFileUrl } from "@std/path"
 import { parse } from "@std/yaml"
 import { PRODUCT_SERVICES } from "../infra/scripts/compose-checks.ts"
+import { VIDEO_SEND_BUDGET_MS } from "../libs/server/blog/blog-video-send-job.ts"
 
 const COMPOSE = fromFileUrl(new URL("../infra/compose/compose.shared.yml", import.meta.url))
 const APP_DOCKERFILE = "apps/api/dockerfile"
@@ -42,6 +43,19 @@ Deno.test("the migrate service applies migrations once, after the database is he
   expect(migrate?.command).toEqual(["deno", "task", "db:migrate"])
   expect(migrate?.restart).toBe("no")
   expect(migrate?.depends_on?.db?.condition).toBe("service_healthy")
+})
+
+Deno.test("the staged check treats the existing project network as external", async () => {
+  const path = new URL("../infra/compose/compose.check-migrations.yml", import.meta.url)
+  expect(parse(await Deno.readTextFile(path))).toEqual({
+    networks: { default: { external: true, name: "${PROJECT}_default" } },
+  })
+})
+
+Deno.test("the reviewed rollback override sets approval on migrate alone", async () => {
+  const override = await composeFile("compose.rollback.yml")
+  expect(override).toEqual({ migrate: { environment: ["MIGRATION_ROLLBACK=reviewed"] } })
+  expect(JSON.stringify((await services()).migrate.environment)).not.toContain("MIGRATION_ROLLBACK")
 })
 
 Deno.test("every app service starts only after the migrations succeed", async () => {
@@ -126,6 +140,17 @@ Deno.test(`the database gets longer than the default 10 seconds to shut down`, a
   expect(Number(grace?.slice(0, -1))).toBeGreaterThanOrEqual(60)
 })
 
+Deno.test(`the worker's stop grace is longer than a whole video send, in both compose files`, async () => {
+  for (const name of [`compose.shared.yml`, `compose.images.yml`]) {
+    const grace = (await composeFile(name)).worker?.stop_grace_period
+    expect(grace, name).toMatch(/^\d+s$/)
+    expect(
+      Number(grace?.slice(0, -1)),
+      `raise the worker's stop_grace_period in ${name} above VIDEO_SEND_BUDGET_MS`,
+    ).toBeGreaterThan(VIDEO_SEND_BUDGET_MS / 1000)
+  }
+})
+
 const SOURCE_SERVICES = [`migrate`, `api`, `worker`, `spa`]
 const SOURCE_TARGETS = [`/app/apps`, `/app/libs`, `/app/i18n`, `/app/deno.jsonc`, `/app/deno.lock`]
 
@@ -137,7 +162,10 @@ function targets(service: { volumes?: (string | { target: string })[] } | undefi
 async function composeFile(name: string) {
   const path = fromFileUrl(new URL(`../infra/compose/${name}`, import.meta.url))
   return (parse(await Deno.readTextFile(path)) as {
-    services: Record<string, { volumes?: (string | { target: string })[] }>
+    services: Record<
+      string,
+      { volumes?: (string | { target: string })[]; stop_grace_period?: string }
+    >
   }).services
 }
 

@@ -10,7 +10,12 @@
  *
  * @module
  */
-import { type Catalog, createTranslator, type Translator } from "@spy4x/platform/universal/i18n"
+import {
+  type Catalog,
+  createTranslator,
+  createTranslatorCache,
+  type Translator,
+} from "@spy4x/platform/universal/i18n"
 import {
   DEFAULT_LANGUAGE,
   intlLanguageTag,
@@ -45,7 +50,7 @@ import siteAr from "@i18n/site/ar.ts"
 import siteFr from "@i18n/site/fr.ts"
 import siteJa from "@i18n/site/ja.ts"
 import siteZhCn from "@i18n/site/zh-CN.ts"
-import { figureMessages } from "./post-figures.tsx"
+import { figureMessages } from "@ui/blog/post-figures.tsx"
 
 /**
  * The language served without a prefix, and the one `x-default` points at: the product's main
@@ -128,18 +133,15 @@ export function ogLocale(language: Language): string {
   return OG_LOCALES[language]
 }
 
-const translators = new Map<Language, Translator<string>>()
-
 /**
  * The translator of the website in `language`: the components' catalogs, then the site's own. A
  * message missing in `language` falls back to English.
  */
-export function siteTranslator(language: Language): Translator<string> {
-  let translator = translators.get(language)
-  if (!translator) {
+export const siteTranslator: (language: Language) => Translator<string> = createTranslatorCache(
+  (language: Language) => {
     const [ui, system, site] = CATALOGS[language]
     const [uiSource, systemSource, siteSource] = CATALOGS.en
-    translator = createTranslator({
+    return createTranslator({
       language,
       catalogs: [
         { source: uiSource, translation: language === `en` ? undefined : ui },
@@ -147,10 +149,8 @@ export function siteTranslator(language: Language): Translator<string> {
         { source: siteSource, translation: language === `en` ? undefined : site },
       ],
     })
-    translators.set(language, translator)
-  }
-  return translator
-}
+  },
+)
 
 /**
  * The words a post's figures need in `language`, English where a translation is missing:

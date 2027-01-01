@@ -11,7 +11,7 @@ import { Link } from "@spy4x/preact-ui/link"
 import { Stack } from "@spy4x/preact-ui/layout"
 import { LoadingSkeleton } from "@spy4x/preact-ui/loading-skeleton"
 import { PageHeader } from "@spy4x/preact-ui/page-header"
-import { FREE_PLAN_ID } from "@domain/billing"
+import { findPlan, FREE_PLAN_ID, type Plan, PLANS } from "@domain/billing"
 import {
   ADMIN_GROUP_DEFAULT_SORT,
   ADMIN_GROUP_SEARCH_MAX_LENGTH,
@@ -23,7 +23,7 @@ import {
   type AdminGroupStatusFilter,
   GroupRole,
 } from "@domain/groups"
-import { GroupMark } from "../groups/group-appearance.tsx"
+import { GroupRowMark } from "../groups/+lib.ts"
 import { nextSort } from "./users-screen.tsx"
 import type { Navigate } from "../shell/progressive.tsx"
 import { ADMIN_SEARCH_DELAY } from "./frame.tsx"
@@ -103,11 +103,16 @@ export function adminGroupPersonName(
   return person.name || person.email || t.t(`AdminGroups.noName`)
 }
 
-/** A plan's name as a person reads it: `Free` in the operator's language, `Pro` as named. */
-export function planLabel(t: Translator<string>, planId: string): string {
-  return planId === FREE_PLAN_ID
-    ? t.t(`AdminGroups.free`)
-    : planId[0].toUpperCase() + planId.slice(1)
+/**
+ * A plan's name as a person reads it: `Free` in the operator's language, a paid plan's as `plans`
+ * names it, its id when the catalog no longer has it.
+ */
+export function planLabel(
+  t: Translator<string>,
+  planId: string,
+  plans: readonly Plan[] = PLANS,
+): string {
+  return planId === FREE_PLAN_ID ? t.t(`AdminGroups.free`) : findPlan(planId, plans)?.name ?? planId
 }
 
 /** One row of the table: the group, under the keys the server sorts by. */
@@ -378,7 +383,7 @@ function GroupCell(
     // At least 10rem wide on a wider screen: a long name wraps rather than squeezing into a few
     // letters. A phone has no room to spare, so there the name wraps as narrow as it must.
     <div class="flex min-w-40 items-center gap-3 max-sm:min-w-0 max-sm:items-start max-sm:gap-2">
-      <GroupMark color={group.color} emoji={group.emoji} size="sm" />
+      <GroupRowMark name={group.name} color={group.color} emoji={group.emoji} size="sm" />
       <div class="flex min-w-0 flex-col gap-1">
         {/* The badge goes under a long name rather than squeezing it. */}
         <div class="flex flex-wrap items-center gap-x-2 gap-y-1">

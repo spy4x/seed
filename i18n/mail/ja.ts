@@ -90,6 +90,11 @@ export default {
     "{when}に、{host}のアカウントと{provider}の連携が解除されました。今後はこの方法ではログインできません。",
   "SignInMethodMail.unlinkedNotYou":
     "ご自身でない場合は、ログインしてパスワードを変更し、{provider}をもう一度連携してください。",
+  "EmailChangedMail.subject": "ログイン用メールアドレスが変更されました",
+  "EmailChangedMail.changed":
+    "{when}に、{host}のアカウントのログイン用メールアドレスが変更されました。",
+  "EmailChangedMail.notYou":
+    "ご自身でない場合は、別の方法でログインして元のメールアドレスに戻し、パスワードを変更するか、{host}の運営チームまでご連絡ください。",
   "ApiTokenMail.subject": "新しいAPIトークンが作成されました",
   "ApiTokenMail.created":
     "{host}のアカウントで、「{name}」という名前のAPIトークンが作成されました。",
@@ -115,6 +120,21 @@ export default {
   "AppCredentialsMail.sendsBackTo": "アプリは{host}に戻ります。",
   "AppCredentialsMail.notYou":
     "ご自身でない場合は、パスワードを変更し、プロフィールで認証情報を削除してください。",
+  "PersonalBillingMail.trialWhat":
+    "{plan}プランの無料トライアルは<strong>{date}</strong>に終了します。",
+  "PersonalBillingMail.trialWithCard":
+    "終了後はサブスクリプションが始まり、カードに請求されます。止めるには、それまでにプロフィールで解約してください。",
+  "PersonalBillingMail.trialWithoutCard":
+    "プランを続けるには、それまでにプロフィールでカードを登録してください。カードを登録した場合、無料トライアルの終了時にサブスクリプションが始まり、カードに請求されます。カードを登録しない場合、無料プランに切り替わります。",
+  "PersonalBillingMail.paymentWhat": "{plan}プランのお支払いに失敗しました。",
+  "PersonalBillingMail.paymentKept":
+    "お支払いを再試行している間、<strong>{date}</strong>まではプランをそのままご利用いただけます。その後も続けるには、プロフィールでカード情報を更新してください。",
+  "PersonalBillingMail.paymentFree":
+    "無料プランに切り替わりました。プランを元に戻すには、プロフィールでカード情報を更新してください。",
+  "PersonalBillingMail.planWhat":
+    "{plan}プランは解約され、<strong>{date}</strong>に終了します。その後、無料プランに切り替わります。",
+  "PersonalBillingMail.planNext": "気が変わりましたか？それまでにプロフィールで更新できます。",
+
   "BillingNoticeMail.paidPlan": "有料",
   "BillingNoticeMail.trialSubject": "{plan}プランの無料トライアルは{date}に終了します",
   "BillingNoticeMail.trialWhat":
@@ -122,7 +142,7 @@ export default {
   "BillingNoticeMail.trialWithCard":
     "終了後はサブスクリプションが始まり、カードに請求されます。止めるには、それまでにグループのページで解約してください。",
   "BillingNoticeMail.trialWithoutCard":
-    "プランを続けるには、それまでにグループのページでカードを登録してください。登録するとサブスクリプションが始まり、カードに請求されます。カードを登録しない場合、グループは無料プランに切り替わります。",
+    "プランを続けるには、それまでにグループのページでカードを登録してください。カードを登録した場合、無料トライアルの終了時にサブスクリプションが始まり、カードに請求されます。カードを登録しない場合、グループは無料プランに切り替わります。",
   "BillingNoticeMail.paymentSubject": "{plan}プランのお支払いに失敗しました",
   "BillingNoticeMail.paymentWhat": "「{group}」の{plan}プランのお支払いに失敗しました。",
   "BillingNoticeMail.paymentKept":

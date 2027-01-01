@@ -6,7 +6,7 @@ This page lists two facts of the deploy that readers look up. How to deploy is i
 | Fact           | What is true                                                                                                      | Where                                                    |
 | -------------- | ----------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
 | Podman Compose | When Compose's `config` cannot be read, as with `podman-compose`, the deploy is one `compose up`, with no checks. | `infra/scripts/compose.ts`                               |
-| Image versions | Every image has a pinned version, except the nginx base of the SPA and admin images.                              | `apps/spa/dockerfile.prod`, `apps/admin/dockerfile.prod` |
+| Image versions | Every image has a pinned version. The SPA and admin app also pin the nginx digest.                                | `apps/spa/dockerfile.prod`, `apps/admin/dockerfile.prod` |
 
 ## Podman Compose
 
@@ -25,9 +25,9 @@ A server that runs Podman also needs `CONTAINER_PROVIDER=podman` in its env file
 
 ## The nginx base image
 
-Both `apps/spa/dockerfile.prod` and `apps/admin/dockerfile.prod` end `FROM
-docker.io/nginxinc/nginx-unprivileged:stable-alpine`: a moving tag, with no version and no digest.
-Each build takes the newest stable image. The other images name a version.
+Keep the `nginx-runtime` stages in `apps/spa/dockerfile.prod` and `apps/admin/dockerfile.prod`
+identical. Update the version and digest together in both files. Each build upgrades Alpine
+packages before switching back to user 101. The weekly scan builds this stage from the SPA.
 
 ## Next
 

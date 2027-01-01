@@ -118,8 +118,9 @@ Está hecho con Hono, Preact y Postgres, y se despliega con Docker Compose en un
 alquilas tú. Los servidores arrancan en Deno, Node o Bun, y lo eliges con una línea del archivo env
 ([sobre el runtime](https://github.com/spy4x/seed/blob/main/docs/apps.md#runtime)).
 
-También es joven, y yo soy su único mantenedor. Le faltan los precios por uso, entrar como un
-usuario para ver lo que ve y un CMS de páginas tipo Wagtail.
+También es joven, y yo soy su único mantenedor. Le faltan los precios por uso y un CMS de páginas
+tipo Wagtail. Sus operadores pueden abrir la app de una persona para ver lo que ella ve, pero en
+modo de solo lectura.
 
 Hay apps de [Android](https://github.com/spy4x/seed/blob/main/docs/android.md) e
 [iOS](https://github.com/spy4x/seed/blob/main/docs/ios.md), que envuelven la app web alojada. La de

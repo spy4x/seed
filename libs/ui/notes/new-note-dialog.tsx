@@ -1,5 +1,5 @@
 import type { JSX } from "preact"
-import { useEffect, useRef } from "preact/hooks"
+import { useEffect, useLayoutEffect, useRef } from "preact/hooks"
 import { isApplePlatform, matchesHotkey, parseHotkey } from "@spy4x/platform/browser/hotkeys"
 import type { PlanRefusal } from "@domain/billing"
 import { IconCheck } from "@spy4x/preact-icons"
@@ -14,7 +14,7 @@ import { Stack } from "@spy4x/preact-ui/layout"
 import { Link } from "@spy4x/preact-ui/link"
 import { Modal } from "@spy4x/preact-ui/modal"
 import { Rich } from "@spy4x/preact-ui/i18n"
-import { PlanRefusalNotice } from "../billing/plan-refusal.tsx"
+import { PlanRefusalNotice } from "../billing/+lib.ts"
 import { GROUP_PATHS, type Navigate, NOTE_PATHS, ScreenForm } from "../shell/progressive.tsx"
 import { useAppText } from "../shell/i18n.ts"
 import { type Message, messageText } from "../shell/message.ts"
@@ -88,8 +88,8 @@ export interface NewNoteDialogProps {
  * With one group the person may write to, a hint names it; with several, a "Group" select starts
  * on the selected one. With none, the dialog says so and offers "New group" instead of the form.
  *
- * Every error is shown under its field or the form, the text stays, and focus goes back to the
- * field to fix.
+ * Every error is shown under its field or the form, and the text stays. Focus goes back to the
+ * field to fix, or to the plan refusal of an add made while the dialog is open.
  */
 export function NewNoteDialog(props: NewNoteDialogProps): JSX.Element {
   const { open, onClose, groups, groupId, pending, errors, added, navigate } = props
@@ -104,7 +104,8 @@ export function NewNoteDialog(props: NewNoteDialogProps): JSX.Element {
   // the groups arrive after the dialog opened, and it waits a microtask: this effect runs before
   // `Modal`'s own, and a field in a dialog that is not shown yet cannot take focus.
   useEffect(() => {
-    if (!open || pending) return
+    // The refusal takes focus itself. Clearing it on a group change should leave focus on Group.
+    if (!open || pending || errors.plan) return
     let live = true
     queueMicrotask(() => {
       if (!live) return
@@ -121,9 +122,14 @@ export function NewNoteDialog(props: NewNoteDialogProps): JSX.Element {
     errors.title,
     errors.group,
     errors.form,
-    errors.plan,
     added?.noteId,
   ])
+
+  // An added note may bring up the "Leave without saving?" question at once. It gives focus back to
+  // what had it when it opened, so the title takes focus before that, not in the later effect above.
+  useLayoutEffect(() => {
+    if (open && !pending && added) title.current?.focus()
+  }, [pending])
 
   // The dialog lies over every page, so a link out of it closes it first.
   const leave = (href: string) => {
@@ -215,6 +221,7 @@ export function NewNoteDialog(props: NewNoteDialogProps): JSX.Element {
                   ref={title}
                   name="title"
                   data-e2e="new-note-title"
+                  dir="auto"
                   autocomplete="off"
                   autofocus={groups.length === 1 || chosen !== undefined}
                   maxLength={NOTE_TITLE_MAX_LENGTH}
@@ -253,7 +260,9 @@ export function NewNoteDialog(props: NewNoteDialogProps): JSX.Element {
                       tags={{ title: userValue, group: userValue }}
                     />{" "}
                     {added.onDevice && `${t.t(`NewNote.onDevice`)} `}
+                    {/* `onOpenNote` asks about unsaved text itself; a held click would skip it. */}
                     <Link
+                      data-unsaved-ok="true"
                       href={NOTE_PATHS.note(added.noteId)}
                       navigate={() => props.onOpenNote(added.noteId)}
                       class="font-medium underline underline-offset-2"

@@ -20,6 +20,7 @@ import { APP_CREDENTIALS_MESSAGES } from "@ui/tokens/app-credentials.tsx"
 import { createAppCredentialsStore } from "../state/app-credentials.ts"
 import { groupsStore } from "../state/groups.ts"
 import { leaveGuard } from "../state/leave.ts"
+import { demoMode, demoSignUpUrl } from "../state/demo.ts"
 import { sessionState } from "../state/session.ts"
 import type { SignInMethodsHttp } from "../state/sign-in-methods.ts"
 import { AppNewView } from "./AppNewView.tsx"
@@ -98,6 +99,16 @@ async function page(
     copy = (): boolean => true,
     lost = false,
     answered = Promise.resolve(),
+    reply,
+  }: {
+    kinds?: SignInMethod[] | null
+    copy?: () => boolean
+    lost?: boolean
+    answered?: Promise<void>
+    reply?: (call: number) => Promise<
+      | { ok: true; data: { credentials: typeof credentials; secret: string } }
+      | { ok: false; code?: string; status?: number; error: string }
+    >
   } = {},
 ) {
   const sent: AppCredentialsCreateRequest[] = []
@@ -105,6 +116,7 @@ async function page(
     list: () => Promise.resolve({ ok: true, data: { credentials: [] } }),
     create: async (request) => {
       sent.push(request)
+      if (reply) return await reply(sent.length)
       if (lost) throw new TypeError(`Failed to fetch`)
       await answered
       return { ok: true, data: { credentials, secret: SECRET } }
@@ -270,12 +282,50 @@ describe(`AppNewView`, () => {
     const { location } = await page({ answered: answer.promise })
     await create()
     await act(() => guardNavigate(leaveGuard, location.navigate)(`/tags`))
-    expect(find(`dialog`).textContent).toContain(`You haven't created these credentials yet.`)
+    expect(find(`dialog`).textContent).toContain(`Leave while creating?`)
+    expect(find(`dialog`).textContent).toContain(`These credentials are still being created.`)
     // Outside `act`, which would draw the emptied form and the new secret as one update.
     answer.resolve()
     await new Promise((resolve) => setTimeout(resolve, 50))
     expect(location.history).toEqual([`/apps/new`])
     expect(find(`dialog`).textContent).toContain(`Leave without copying?`)
+  })
+
+  it(`releases submitting after a failed create so clearing leaves freely and retrying works`, async () => {
+    const { location } = await page({
+      reply: (call) =>
+        call === 1
+          ? Promise.resolve({ ok: false, code: `NO`, status: 500, error: `Refused.` })
+          : Promise.resolve({ ok: true, data: { credentials, secret: SECRET } }),
+    })
+    await create()
+    await type(`name`, ``)
+    await type(`redirectUri`, ``)
+    await type(`password`, ``)
+    await act(() => guardNavigate(leaveGuard, location.navigate)(`/tags`))
+    expect(location.history).toEqual([`/apps/new`, `/tags`])
+
+    // Submitting again still works and creates the credentials.
+    await create()
+    expect(find(`[data-e2e=app-client-secret]`).textContent).toContain(SECRET)
+  })
+
+  it(`opens the tokens list from TOO_MANY_CREDENTIALS without a discard prompt`, async () => {
+    const { location } = await page({
+      reply: () =>
+        Promise.resolve({
+          ok: false,
+          code: `TOO_MANY_CREDENTIALS`,
+          status: 409,
+          error: `Too many credentials.`,
+        }),
+    })
+    await create()
+    // Name and redirect URI stay filled after failure (only password is cleared), so the form is still dirty.
+    const link = find(`[data-e2e=app-error-list]`)
+    expect(link.hasAttribute(`data-unsaved-ok`)).toBe(true)
+    await click(link)
+    expect(location.history).toEqual([`/apps/new`, `/profile/api-tokens`])
   })
 
   it(`says a lost answer may have created credentials, and shows where to look`, async () => {
@@ -311,11 +361,17 @@ describe(`AppNewView`, () => {
       user: { id: 7, guestSince: new Date(`2026-10-21T00:00:00.000Z`) } as User,
     }
     try {
+      demoMode.value = true
+      demoSignUpUrl.value = "https://app.example.com/sign-up"
+
       const { location } = await page()
+      expect(find("[data-e2e=guest-refusal] a").getAttribute("href")).toBe(demoSignUpUrl.value)
       expect(count(`[data-e2e=app-password]`)).toBe(0)
       await click(find(`[data-e2e=guest-refusal-close]`))
       expect(location.history.at(-1)).toBe(`/profile/api-tokens`)
     } finally {
+      demoMode.value = false
+      demoSignUpUrl.value = null
       sessionState.value = { ...sessionState.value, user: null }
     }
   })

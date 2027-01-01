@@ -139,12 +139,90 @@ test.describe(`without JavaScript`, () => {
   })
 })
 
+test("the deploy diagram wraps its services onto multiple rows at 390 px", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto("/features/deploy")
+  const services = page.getByRole("list", { name: "Services on the server" })
+  const rows = await services.getByRole("listitem").evaluateAll((items) =>
+    new Set(items.map((item) => item.getBoundingClientRect().top)).size
+  )
+  expect(rows).toBeGreaterThan(1)
+})
+
 // The count comes from the Vite build (`vite.config.ts`), which unit tests never run.
 test(`the Quality section counts at least one browser test suite in the built site`, async ({ page }) => {
   await page.goto(`/features`)
   await expect(page.locator(`section#quality`)).toContainText(
     /[1-9]\d* browser test suites? for the app/,
   )
+})
+
+// The header is sticky from `lg`, so a jump to a fragment has to stop below it.
+test(`a link to a section lands it below the sticky header at 1440 px`, async ({ page }) => {
+  test.setTimeout(120_000)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const misses: string[] = []
+  /** Records the fragment when its target, or the target's heading, starts under the header. */
+  async function check(path: string, hash: string): Promise<void> {
+    await expect(page).toHaveURL(new RegExp(`${path}${hash}$`))
+    const target = page.locator(hash)
+    // Wait for the jump: the target nears the top, or the page has no further to scroll.
+    await expect.poll(
+      () =>
+        target.evaluate((el) =>
+          el.getBoundingClientRect().top < 200 ||
+          scrollY + innerHeight >= document.documentElement.scrollHeight - 1
+        ),
+      { message: `${path}${hash}` },
+    ).toBe(true)
+    const gap = await target.evaluate((el) => {
+      const header = document.querySelector(`header:has([data-e2e=site-brand])`)!
+      const heading = el.querySelector(`h2, h3`) ?? el
+      return Math.min(el.getBoundingClientRect().top, heading.getBoundingClientRect().top) -
+        header.getBoundingClientRect().bottom
+    })
+    if (gap < 0) misses.push(`${path}${hash}: ${Math.round(gap)} px`)
+  }
+
+  for (const path of [`/features`, `/features/groups`]) {
+    await page.goto(path)
+    const links = page.getByRole(`navigation`, { name: `On this page` }).getByRole(`link`)
+    const count = await links.count()
+    expect(count, `${path}: links found`).toBeGreaterThanOrEqual(3)
+    for (let i = 0; i < count; i++) {
+      const hash = (await links.nth(i).getAttribute(`href`))!
+      await links.nth(i).click()
+      await check(path, hash)
+    }
+  }
+  // A card at the foot of a feature page: it clips its overflow, and "On this page" omits it.
+  await page.evaluate(() => location.hash = `#other-sign-in`)
+  await check(`/features/groups`, `#other-sign-in`)
+
+  await page.goto(`/built-with#pursekin`)
+  await check(`/built-with`, `#pursekin`)
+  await page.evaluate(() => location.hash = `#issuemill`)
+  await check(`/built-with`, `#issuemill`)
+
+  expect(misses).toEqual([])
+})
+
+// A `scroll-padding-top` on the page makes Chromium scroll up on each Tab inside the sticky header.
+test(`Tab through the sticky header keeps the reader's place at 1440 px`, async ({ page }) => {
+  test.setTimeout(120_000)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto(`/features/groups`)
+  await page.evaluate(() => scrollTo(0, 1500))
+  const start = await page.evaluate(() => scrollY)
+  expect(start).toBeGreaterThan(1000)
+  await page.locator(`[data-e2e=site-brand]`).evaluate((el) =>
+    (el as HTMLElement).focus({ preventScroll: true })
+  )
+  for (let i = 0; i < 4; i++) {
+    await page.keyboard.press(`Tab`)
+    await expect(page.locator(`header:has([data-e2e=site-brand]) :focus`)).toHaveCount(1)
+    expect(await page.evaluate(() => scrollY), `after Tab ${i + 1}`).toBe(start)
+  }
 })
 
 // Through the built server's own routing: `routes/[[lang]]/admin.tsx` also fits this address, and

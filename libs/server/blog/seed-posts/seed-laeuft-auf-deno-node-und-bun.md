@@ -4,7 +4,7 @@ language: de
 translationOf: seed-runs-on-deno-node-and-bun
 title: "Seed läuft jetzt auf Deno, Node und Bun"
 seoTitle: "SaaS-Boilerplate für Node.js, Bun und Deno: Seed läuft auf allen"
-description: "Die kostenlose SaaS-Boilerplate Seed läuft jetzt unverändert auf Deno, Node.js und Bun: Start auf deiner Runtime, Umstieg im Produkt, was noch Deno braucht."
+description: "Die kostenlose SaaS-Boilerplate Seed läuft unverändert auf Deno, Node.js und Bun: Start auf deiner Runtime, Umstieg im Produkt und was noch Deno braucht."
 tldr:
   - API, Worker, Migration und Website von Seed starten jetzt unverändert auf Deno, Node und Bun, und die CI prüft alle drei bei jedem Pull Request.
   - Eine Zeile in der Env-Datei, APP_RUNTIME=node oder bun, stellt die Server um. Ohne die Zeile bleibt Deno, ein Produkt ohne Änderung läuft also weiter.
@@ -80,13 +80,8 @@ nur sein Container und sein Benutzer ohne Root-Rechte.
 
 ## Ich betreibe schon ein Produkt auf Seed. Was muss ich tun?
 
-Hol dir die Änderung wie gewohnt, so wie es [die Produkt-Anleitung](/de/docs/products) beschreibt:
-Seed holen, den Patch anwenden und den Commit festhalten.
-
-```sh
-git fetch https://github.com/spy4x/seed main
-git diff --binary "$(cat .seed/commit)" FETCH_HEAD -- . ':!AGENTS.md' $(sed '/^$/d; s/^/:!/' .seed/skip) | git apply --3way && git rev-parse FETCH_HEAD > .seed/commit
-```
+Hol dir die Änderung wie gewohnt, so wie es [die Produkt-Anleitung](/de/docs/products#manual-sync)
+beschreibt: Seed holen, den Patch anwenden und den Commit festhalten.
 
 Dann `deno task check` laufen lassen, bevor du den Pull Request öffnest. Ich habe diesen Sync auf
 einer Kopie von Seed von kurz vor der Runtime-Arbeit ausprobiert, und der Patch ging ohne einen

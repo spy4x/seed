@@ -1,9 +1,10 @@
 import type postgres from "postgres"
 import type { PushNotificationMessage } from "@spy4x/platform/model"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
+import { SessionStatus } from "@spy4x/server/sign-in"
 import { notificationSentence, type SentenceRow } from "../notifications/sentence.ts"
 import type { WebPushService } from "../push/web-push-service.ts"
-import { enqueueJob, type JobHandler, OUTBOX_RETENTION_DAYS } from "./jobs.ts"
+import { enqueueJob, JOB_AGGREGATE, type JobHandler, OUTBOX_RETENTION_DAYS } from "./jobs.ts"
 
 /**
  * The job that sends one notification as a web push to every device of its person. Its aggregate
@@ -11,23 +12,56 @@ import { enqueueJob, type JobHandler, OUTBOX_RETENTION_DAYS } from "./jobs.ts"
  */
 export const PUSH_NOTIFICATION_JOB = `push.notification`
 
+/** The most pushes that wait for one person, the one being sent included. */
+export const MAX_WAITING_PUSHES = 3
+
+/**
+ * How long one job may take to reach all of its person's devices. They are sent to at the same
+ * time, so a device whose push service is slow takes nothing from the others.
+ */
+const PUSH_DEADLINE_MS = 5_000
+
 /**
  * Queues notification `notificationId` as a web push to the devices of `userId`, in the caller's
  * transaction, the notification's own: only when the person has a live device, so an account
- * without one gets no row and no job.
+ * without one gets no row and no job. A person with {@link MAX_WAITING_PUSHES} waiting gets no
+ * further push, only the notification in the app, so everybody's pushes get their turn.
+ *
+ * The lock, held until the caller commits, lets one transaction at a time count and queue for a
+ * person. Another one meanwhile skips its push instead of waiting: a wait would hold up the
+ * caller's change, and two callers that each notify several people could deadlock.
  */
 export async function enqueuePushNotification(
   tx: postgres.Sql | postgres.TransactionSql,
   userId: number,
   notificationId: string,
 ): Promise<void> {
+  // A statement of its own: the count below must see what the lock's last holder committed.
+  const [{ locked }] = await tx<{ locked: boolean }[]>`
+    SELECT pg_try_advisory_xact_lock(hashtextextended(${`push.notification:${userId}`}, 0))
+      AS locked
+  `
+  if (!locked) return
   const id = uuidV7()
   const queued = await tx`
     INSERT INTO push_messages (id, user_id, notification_id)
     SELECT ${id}, ${userId}, ${notificationId}
     WHERE EXISTS (
-      SELECT 1 FROM user_push_tokens WHERE user_id = ${userId} AND deleted_at IS NULL
-    )
+      SELECT 1 FROM user_push_tokens p
+      WHERE p.user_id = ${userId} AND p.deleted_at IS NULL
+        AND (
+          p.session_id IS NULL OR EXISTS (
+            SELECT 1 FROM auth_sessions s
+            WHERE s.id = p.session_id AND s.user_id = p.user_id
+              AND s.status = ${SessionStatus.Active} AND s.expires_at > NOW()
+          )
+        )
+    ) AND (
+      SELECT count(*) FROM push_messages m
+      JOIN outbox_events o ON o.aggregate_type = ${JOB_AGGREGATE} AND o.aggregate_id = m.id
+        AND o.event_kind = ${PUSH_NOTIFICATION_JOB} AND o.processed_at IS NULL
+      WHERE m.user_id = ${userId}
+    ) < ${MAX_WAITING_PUSHES}
     RETURNING id
   `
   if (queued.length > 0) await enqueueJob(tx, PUSH_NOTIFICATION_JOB, id, { inMs: 0 })
@@ -63,10 +97,10 @@ export function pushMessage(sentence: string, url: string): PushNotificationMess
 
 /**
  * Pushes the notification the row names to every live device of its person, as the inbox writes it
- * and in their saved language, opening its page. A person deleted or blocked by then, a
+ * and in their language, opening its page. A person deleted or blocked by then, a
  * notification gone, or push off: nothing is sent. The row goes once the job is done. A device the
- * push service refuses is logged and not retried, since a retry would push again to the devices
- * that already got it.
+ * push service refuses, or does not accept within {@link PUSH_DEADLINE_MS}, is logged and not
+ * retried, since a retry would push again to the devices that already got it.
  */
 export function pushNotificationJob(deps: PushNotificationDeps): JobHandler {
   const { sql, push } = deps
@@ -75,7 +109,8 @@ export function pushNotificationJob(deps: PushNotificationDeps): JobHandler {
     if (!push) return void await done()
     const [row] = await sql<PushRow[]>`
       SELECT m.user_id AS "userId", n.kind, n.payload, n.link,
-        p.value->>'language' AS language, p.value->>'locale' AS locale
+        p.value->>'language' AS language, p.value->>'locale' AS locale,
+        p.first_locale AS "firstLocale"
       FROM push_messages m
       JOIN notifications n ON n.id = m.notification_id
       JOIN users u ON u.id = m.user_id AND u.deleted_at IS NULL AND u.blocked_at IS NULL
@@ -83,7 +118,10 @@ export function pushNotificationJob(deps: PushNotificationDeps): JobHandler {
       WHERE m.id = ${event.aggregateId}
     `
     if (!row) return void await done()
-    const result = await push.send(row.userId, pushMessage(notificationSentence(row), row.link))
+    const { text } = notificationSentence(row)
+    const result = await push.send(row.userId, pushMessage(text, row.link), {
+      signal: AbortSignal.timeout(PUSH_DEADLINE_MS),
+    })
     if (!result.success) {
       deps.log(`warn: a web push notification reached not every device and is not retried`)
     }

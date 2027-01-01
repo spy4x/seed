@@ -146,11 +146,12 @@ export async function removeMemberAsOperator(
 
 /**
  * Hands the group to the member `userId` the way its owner does: the old owner becomes an admin,
- * the subscription's customer is handed over (a subscription that still renews gets its cancel at
- * its period's end queued), the new owner gets a notice, and the old owner's admin invitations are revoked. Only a supervisor or
- * an admin of the product does this, and never when either owner is the operator or outranks them,
- * nor to a blocked member or one waiting for their account's deletion. An owner waiting for
- * deletion still outranks by their role. The session's role refuses an operator early; then the
+ * the subscription's customer is handed over (a subscription that has not ended gets its cancel at
+ * its period's end queued), the new owner gets a notice, and the old owner's admin invitations
+ * are revoked. Only a supervisor or an admin of the product does this, and never when either
+ * owner is the operator or outranks them, nor to a blocked member or one waiting for their
+ * account's deletion. An owner waiting for deletion still outranks by their role.
+ * The session's role refuses an operator early; then the
  * operator's row is locked with both owners', and the role it holds now decides.
  */
 export async function transferOwnershipAsOperator(
@@ -201,7 +202,10 @@ export async function transferOwnershipAsOperator(
       UPDATE group_members SET role = ${GroupRole.OWNER}, updated_at = CURRENT_TIMESTAMP
       WHERE group_id = ${groupId} AND user_id = ${userId}
     `
-    await tx`UPDATE groups SET owner_user_id = ${userId} WHERE id = ${groupId}`
+    await tx`
+      UPDATE groups SET owner_user_id = ${userId}, updated_at = CURRENT_TIMESTAMP
+      WHERE id = ${groupId}
+    `
     await writeAuditEvent(tx, {
       eventKind: OWNERSHIP_TRANSFERRED_EVENT,
       actorId: operator.id,

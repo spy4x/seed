@@ -12,6 +12,7 @@ import {
   ImportError,
   ImportGetQuery,
   ImportListQuery,
+  ImportMayCreateQuery,
   ImportOptionsCommand,
   ImportStatus,
   type ImportSummary,
@@ -27,6 +28,7 @@ import {
   kindOf,
 } from "@server/imports/import-kind.ts"
 import {
+  assertMayAct,
   noOptions,
   type PostgresImportRepository,
 } from "@server/imports/postgres-import-repository.ts"
@@ -37,6 +39,7 @@ export interface ImportHandlerDependencies {
   roleOf(groupId: string, userId: number): Promise<GroupRole | null>
   imports: Pick<
     PostgresImportRepository,
+    | "assertRoom"
     | "create"
     | "get"
     | "listForUser"
@@ -89,6 +92,24 @@ function enterRead(
   )
 }
 
+/** Refuses unsupported options or a wrong file ending before reading or storing the upload. */
+function assertUploadInput(
+  kind: ImportKind,
+  fileName?: string,
+  options?: Record<string, string>,
+): void {
+  if (options !== undefined && !kind.readOptions) throw noOptions(kind)
+  if (fileName !== undefined) {
+    const name = fileName.toLowerCase()
+    if (!kind.accept.some((ending) => name.endsWith(ending))) {
+      throw new ImportError(
+        "IMPORT_REFUSED",
+        `${kind.label} import takes ${kind.accept.join(`, `)} files`,
+      )
+    }
+  }
+}
+
 /**
  * Stores an upload: the kind must exist, take the file's ending and size, and the actor must be a
  * member whose role may create its records (checked again inside the write). Options for a kind
@@ -99,14 +120,7 @@ export function createImportCreateHandler(
 ): CommandHandler<ImportCreateCommand> {
   return async ({ data }) => {
     const kind = kindOf(kinds, data.kind)
-    if (data.options !== undefined && !kind.readOptions) throw noOptions(kind)
-    const name = data.fileName.toLowerCase()
-    if (!kind.accept.some((ending) => name.endsWith(ending))) {
-      throw new ImportError(
-        "IMPORT_REFUSED",
-        `${kind.label} import takes ${kind.accept.join(`, `)} files`,
-      )
-    }
+    assertUploadInput(kind, data.fileName, data.options)
     if (data.file.bytes.byteLength === 0) {
       throw new ImportError("IMPORT_REFUSED", `The file is empty`)
     }
@@ -128,6 +142,22 @@ export function createImportCreateHandler(
       data.actor.userId,
       kind,
     )
+  }
+}
+
+/**
+ * The kind, role and plan checks of {@link createImportCreateHandler} on their own, for the upload
+ * route to ask before it reads the file. The role comes first: only a member who may import learns
+ * what the group's plan allows.
+ */
+export function createImportMayCreateHandler(
+  { roleOf, kinds, imports }: Pick<ImportHandlerDependencies, "roleOf" | "kinds" | "imports">,
+): QueryHandler<ImportMayCreateQuery> {
+  return async ({ data: { actor: { userId }, groupId, kind: id, fileName, options } }) => {
+    const kind = kindOf(kinds, id)
+    const role = assertMayAct(await roleOf(groupId, userId), kind, userId, userId)
+    assertUploadInput(kind, fileName, options)
+    await imports.assertRoom(kind, groupId, role)
   }
 }
 

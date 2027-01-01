@@ -19,7 +19,11 @@ import {
 } from "../../_testing/mutation-requests.ts"
 import { createAdminRoute } from "./+routes.ts"
 import { ADMIN_API_MODULES } from "./registry.ts"
-import { type AdminContactLinksService, createAdminContactLinksRoutes } from "./contact-links.ts"
+import {
+  type AdminContactLinksService,
+  CONTACT_LINKS_BODY_MAX_BYTES,
+  createAdminContactLinksRoutes,
+} from "./contact-links.ts"
 import { apiError } from "../../_testing/api-error.ts"
 
 const ID = `019a2f6c-0c00-7000-8000-00000000c001`
@@ -204,5 +208,24 @@ describe(`operator area: contact-link routes`, () => {
     const response = await request(stale.app, `POST`, `/order`, { ids: [ID] })
     expect(response.status).toBe(409)
     expect((await apiError(response)).reason).toBe(`ORDER_STALE`)
+  })
+})
+
+describe(`operator area: contact-link body limit`, () => {
+  it(`answers 400 INVALID_REQUEST to a JSON body over CONTACT_LINKS_BODY_MAX_BYTES without calling the service`, async () => {
+    const { app, calls } = buildApp()
+    const response = await request(app, `POST`, ``, {
+      id: ID,
+      kind: `telegram`,
+      value: `my_shop`,
+      padding: `a`.repeat(CONTACT_LINKS_BODY_MAX_BYTES + 1),
+    })
+
+    expect(response.status).toBe(400)
+    expect(await apiError(response)).toMatchObject({
+      reason: `INVALID_REQUEST`,
+      message: `Request body must be JSON`,
+    })
+    expect(calls).toEqual([])
   })
 })

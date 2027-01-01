@@ -12,12 +12,13 @@ import type { Translator } from "@spy4x/platform/universal/i18n"
 import type { Language } from "@domain/identity"
 import type { Alternative } from "./components/compare-alternatives.tsx"
 import { DEFAULT_LANGUAGE, languageList, localePath } from "./languages.ts"
-import { REPOSITORY_URL, SITE_AUTHOR, SITE_NAME, TRY_ENTRY, TRY_REL } from "./site.tsx"
+import { REPOSITORY_URL, SITE_AUTHOR, SITE_NAME, type SpaLinks } from "./site.tsx"
 import { type Site, useSite } from "./use-site.tsx"
 
 /**
  * The day every row was read off the products' own pages: the hero's "Checked" line, the JSON-LD
- * `dateModified` and the sitemap's `lastmod`. Re-check at least every three months.
+ * `dateModified` and the sitemap's `lastmod`. Re-check at least every three months. The one-time
+ * purchases and merchant of record rows were read on 2026-12-31.
  */
 export const CHECKED_ON = `2026-10-16`
 
@@ -106,7 +107,15 @@ export function rows({ t, language }: Site): readonly CompareRow[] {
       about: [`Next.js SaaS Starter`],
     }),
     row(`CompareRow.perMember`, [`yes`, `no`, `yes`, `yes`, `no`, `no`, `no`, `yes`, `no`]),
-    row(`CompareRow.nonStripe`, [`no`, `yes`, `yes`, `yes`, `no`, `yes`, `no`, `no`, `no`]),
+    row(`CompareRow.oneTime`, [`yes`, `yes`, `yes`, `yes`, `no`, `yes`, `no`, `no`, `no`]),
+    row(
+      `CompareRow.merchantOfRecord`,
+      [`yes`, `yes`, `yes`, `yes`, `no`, `yes`, `no`, `no`, `no`],
+      {
+        key: `CompareRow.merchantOfRecordNote`,
+        about: [SITE_NAME],
+      },
+    ),
     row(`CompareRow.admin`, [`yes`, `no`, `yes`, `yes`, `partial`, `yes`, `no`, `no`, `no`], {
       key: `CompareRow.adminNote`,
       about: [`Next.js SaaS Starter`],
@@ -530,10 +539,10 @@ export function link(href: string): (text: string) => JSX.Element {
  * where to report a wrong row, and the demo and GitHub buttons.
  */
 export function CompareHero(
-  { title, lead, demoHref, checkedOn = CHECKED_ON }: {
+  { title, lead, spa, checkedOn = CHECKED_ON }: {
     title: string
     lead: string
-    demoHref: string
+    spa: SpaLinks
     checkedOn?: string
   },
 ): JSX.Element {
@@ -551,14 +560,12 @@ export function CompareHero(
     >
       <div class="mt-2 flex w-full flex-col gap-4 sm:w-auto sm:flex-row">
         <Button
-          href={demoHref}
-          rel={TRY_REL}
+          {...spa.primary}
           size="lg"
-          data-e2e="compare-try-demo"
-          data-umami-event="try-demo"
+          data-e2e={spa.try ? "compare-try-demo" : undefined}
           data-umami-event-from="hero"
         >
-          {t.t(TRY_ENTRY.label)}
+          {t.t(spa.label)}
         </Button>
         <Button
           href={REPOSITORY_URL}

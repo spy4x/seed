@@ -4,7 +4,7 @@ language: de
 translationOf: welcome-to-the-seed-blog
 title: "Seed ist da: ein Rundgang durch den kostenlosen SaaS-Starter, Bildschirm für Bildschirm"
 seoTitle: "Seed ist da: der kostenlose SaaS-Starter im Rundgang"
-description: Seed, ein kostenloser SaaS-Starter unter MIT-Lizenz, ist einsatzbereit. Was ab Tag eins funktioniert, was noch fehlt und wie du ihn in einer Minute testest.
+description: Seed, ein kostenloser SaaS-Starter mit MIT-Lizenz, ist einsatzbereit. Was ab Tag eins funktioniert, was noch fehlt und wie du ihn in einer Minute testest.
 tldr:
   - Seed ist ein kostenloser SaaS-Starter unter MIT-Lizenz, heute nutzbar. Du kopierst ein Repository, und jede Zeile gehört dir.
   - "Schon fertig: Passkeys und 2FA, Gruppen mit Rollen, Abrechnung pro Mitglied über Stripe, Echtzeit, Offline, ein Adminbereich und neun Sprachen."
@@ -143,5 +143,5 @@ Auf deinem Rechner brauchst du Deno 2 und Docker, dann vier Befehle. Die Anleitu
 
 Ich würde mit der Demo anfangen. [Öffne sie](https://app.seedsaas.com) und klick auf „Ohne Konto
 ausprobieren“: Du bekommst ein Gastkonto voller Beispieldaten, mit einer Gruppe, die dir gehört, und
-zwei Teams erfundener Leute. Die Demo wird jede Nacht gelöscht, also stöber ruhig in einem fremden
+zwei Teams erfundener Leute. Die Demo wird jeden Tag gelöscht, also stöber ruhig in einem fremden
 Team herum und mach etwas kaputt.

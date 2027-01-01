@@ -12,6 +12,10 @@ const ENV = {
 }
 
 describe("the API's connection pool", () => {
+  it("limits each query including lock waits to 30 seconds", () => {
+    expect(apiPoolOptions(ENV)).toMatchObject({ query_timeout: 30 })
+  })
+
   it("gives a query 10 seconds to get one of its 10 connections", () => {
     expect(apiPoolOptions(ENV)).toMatchObject({ queue_timeout: 10, max: 10 })
   })

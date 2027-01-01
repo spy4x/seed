@@ -19,6 +19,7 @@ import {
   adminGroupFilePath,
   type AdminGroupFiles,
 } from "@domain/groups"
+import { ADMIN_PATHS } from "./frame.tsx"
 import { adminGroupPersonName } from "./groups-list.tsx"
 import { ScreenForm } from "../shell/progressive.tsx"
 import { useFormat } from "@spy4x/preact-ui/format"
@@ -95,7 +96,7 @@ const FILE_SEARCH_ID = `admin-group-files-q`
 export function Files(
   props: AdminGroupScreenProps & { detail: AdminGroupDetail; deleted: boolean },
 ): JSX.Element {
-  const { files, filesError, fileFilter, detail, deleted, dialog, pending } = props
+  const { files, filesError, filesRefused, fileFilter, detail, deleted, dialog, pending } = props
   const format = useFormat()
   const t = useAdminText()
   const count = useRef<HTMLParagraphElement>(null)
@@ -124,6 +125,13 @@ export function Files(
       thumbnailSrc: image ? adminGroupFilePath(groupId, file.id, `thumbnail`) : undefined,
       src: image ? adminGroupFilePath(groupId, file.id, `open`) : undefined,
       detail: fileDetail(t, file, format.date(file.createdAt)),
+      link: file.uploader
+        ? {
+          label: t.t(`AdminGroup.openUploader`),
+          href: ADMIN_PATHS.user(file.uploader.id),
+          navigate: props.navigate,
+        }
+        : undefined,
     }
   })
   const byId = new Map((files?.files ?? []).map((file) => [file.id, file]))
@@ -142,6 +150,14 @@ export function Files(
     const field = search.current?.querySelector<HTMLElement>(`#${FILE_SEARCH_ID}`)
     ;(field ?? empty.current)?.focus()
   }, [removingId, emptied])
+
+  if (filesRefused) {
+    return (
+      <Card data-e2e="admin-group-files-refused">
+        <EmptyState inset description={t.t(`AdminGroup.filesDemo`)} />
+      </Card>
+    )
+  }
 
   const body = (() => {
     if (!files) {

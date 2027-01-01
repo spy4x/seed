@@ -78,7 +78,8 @@ test("a forgotten password is reset with the mailed code, which works once", asy
     expect(again.ok()).toBe(false)
 
     await trySignIn(page, email, password)
-    await expect(page.getByText("Invalid e-mail, username or password")).toBeVisible()
+    await expect(page.getByText("The email address, username or password is incorrect."))
+      .toBeVisible()
     await signIn(page, email, newPassword)
   } finally {
     await cleanup(request, email, true)

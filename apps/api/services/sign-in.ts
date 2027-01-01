@@ -56,7 +56,7 @@ import {
   PasswordSignInError,
   type PasswordSignInOptions,
 } from "@spy4x/server/auth/password"
-import { visitorRequestInfo } from "./client-ip.ts"
+import { visitorRequestInfo } from "@server/http/client-ip.ts"
 import {
   joinInvitedGroup,
   signUpAllowed,
@@ -77,7 +77,7 @@ import {
   UserMFAStatus,
   UserRole,
 } from "@domain/identity"
-import type { AppDbBase } from "./db-base.ts"
+import type { AppDbBase } from "@server/db/db-base.ts"
 import { hasUnstorableTextCharacters } from "@spy4x/platform/universal/text"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { createOAuthOperations, type OAuthOperations, type OAuthOptions } from "./oauth-sign-in.ts"
@@ -86,7 +86,7 @@ import {
   type PasskeyOperations,
   type PasskeyOptions,
 } from "./passkey-sign-in.ts"
-import { PasswordLockedError } from "./password-locked.ts"
+import { PasswordLockedError } from "@server/auth/password-locked.ts"
 import type { SignInParts } from "./sign-in-parts.ts"
 import { createGuestOperations, type GuestOperations } from "./guest-sign-in.ts"
 import { createSignUpOperations, type SignUpOperations } from "./sign-up.ts"
@@ -139,7 +139,7 @@ export interface SignInOptions {
   guests?: boolean
   /**
    * Milliseconds a new guest's start waits for its starter data. Left out, 0: no wait. The API
-   * passes 3 000 while the demo is on (docs/demo.md).
+   * passes 10 000 while the demo is on (docs/demo.md).
    */
   guestStarterDataWaitMs?: number
   /**
@@ -191,6 +191,7 @@ export interface SignIn
   signOut(c: Context): Promise<void>
   /** Sign-in with Google and GitHub, and the account's sign-in methods (`oauth-sign-in.ts`). */
   oauth: OAuthOperations
+  confirmedByPasskey: OAuthOperations["confirmedByPasskey"]
   /** Adding passkeys and signing in with them (`passkey-sign-in.ts`). */
   passkeys: PasskeyOperations
   /** Guest accounts: one click into the app, kept later with a sign-in method. */
@@ -328,7 +329,14 @@ export function createSignIn(options: SignInOptions): SignIn {
     // password leaves one. Rare, and left as it is.
     const right = await verify()
     if (right === false) await passwordChecks.fail(userId)
-    else await passwordChecks.refund(userId)
+    else {
+      // The verified action may already have committed. A missed refund leaves one slot used.
+      try {
+        await passwordChecks.refund(userId)
+      } catch {
+        logger.warn(`Could not refund a password check`)
+      }
+    }
     return right
   }
 
@@ -508,6 +516,7 @@ export function createSignIn(options: SignInOptions): SignIn {
     cookieSecret: options.cookieSecret,
     secureCookie: options.secureCookie,
     auditRow,
+    unlinkTelegramOf,
     deviceOf,
     // As a password sign-in: an account that waits to be deleted is restored, unless only its
     // authenticator code may do that, and then the session owes the code.
@@ -603,13 +612,13 @@ export function createSignIn(options: SignInOptions): SignIn {
       role: UserRole.VIEWER,
       lastLoginAt: new Date(),
     })
-    const name = firstGroupName(signUpLanguage(language, c.req.header("accept-language")))
-    const firstGroup = { id: firstGroupId, name }
+    const resolvedLanguage = signUpLanguage(language, c.req.header("accept-language"))
+    const firstGroup = { id: firstGroupId, name: firstGroupName(resolvedLanguage) }
     let invitationAccepted = false
     if (link) invitationAccepted = await startInGroup(tx, user.id, firstGroup, link)
     else await tx.group.createFirst(firstGroup, user.id)
     // The worker makes the welcome note, so a slow job never holds up the sign-up.
-    await tx.starterData.queue(user.id)
+    await tx.starterData.queue(user.id, resolvedLanguage)
     await tx.authAudit.insert(auditRow(c, user.id, AuthAuditEventType.SIGNED_UP, email))
     return { user, invitationAccepted }
   }
@@ -656,6 +665,7 @@ export function createSignIn(options: SignInOptions): SignIn {
   const api: SignIn = {
     auth,
     oauth,
+    confirmedByPasskey: oauth.confirmedByPasskey,
     passkeys,
     guests,
     ...createSignUpOperations(parts),

@@ -1,6 +1,7 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { RealtimeRequestError } from "@spy4x/realtime"
+import { TAG_NAME_MAX_LENGTH } from "@domain/tags"
 import { createTagsStore, TAG_MESSAGES, type TagItem, type TagsDependencies } from "./tags.ts"
 
 const groupId = "g-1"
@@ -25,6 +26,7 @@ function refused(code: string) {
 }
 
 function harness(overrides: Partial<TagsDependencies> = {}) {
+  let nextId = 0
   const calls: { name: string; input: unknown }[] = []
   const store = createTagsStore({
     fetchList: () => Promise.resolve([item("b", "Beta"), item("a", "alpha")]),
@@ -40,7 +42,7 @@ function harness(overrides: Partial<TagsDependencies> = {}) {
       calls.push({ name: "delete", input })
       return Promise.resolve({})
     },
-    newId: () => "new-1",
+    newId: () => `new-${++nextId}`,
     ...overrides,
   })
   return { store, calls }
@@ -195,6 +197,81 @@ describe("tags store", () => {
     expect(store.tags.value.map((tag) => tag.name)).toEqual(["alpha", "Beta", "Cherry"])
     expect(store.form.value?.id).toBe("new-1")
     expect(store.unsaved.value).toBe(false)
+  })
+
+  describe("tag create retries", () => {
+    function lostReply() {
+      const attempts: Parameters<TagsDependencies["create"]>[0][] = []
+      const { store } = harness({
+        create(input) {
+          attempts.push(input)
+          if (attempts.length === 1) return Promise.reject(new Error("Lost reply"))
+          return Promise.resolve({ tag: { ...item(input.id), ...input } })
+        },
+      })
+      return { store, attempts }
+    }
+
+    it("reuses the id after a lost reply for the same trimmed and capped name", async () => {
+      const { store, attempts } = lostReply()
+      await store.open(groupId)
+      const name = "x".repeat(TAG_NAME_MAX_LENGTH)
+      store.startCreate("  " + name + "y")
+      const saving = store.save()
+      expect(await store.save()).toBeNull()
+      expect(await saving).toBeNull()
+      store.startCreate(name)
+      expect((await store.save())?.id).toBe("new-1")
+      const input = { groupId, id: "new-1", name, color: "#4b5563" }
+      expect(attempts).toEqual([input, input])
+      store.startCreate(name)
+      expect((await store.save())?.id).toBe("new-2")
+    })
+
+    for (const action of ["rename", "recolour", "close", "revert", "edit another tag"]) {
+      it(`uses a fresh id after ${action}`, async () => {
+        const { store } = lostReply()
+        await store.open(groupId)
+        store.startCreate("Work")
+        expect(await store.save()).toBeNull()
+        if (action === "close") store.closeForm()
+        if (action === "revert") store.revert()
+        if (action === "edit another tag") store.startEdit("a")
+        store.startCreate(action === "rename" ? "Home" : "Work")
+        if (action === "recolour") store.change({ ...store.form.value!, color: "#15803d" })
+        expect((await store.save())?.id).toBe("new-2")
+      })
+    }
+
+    it("carries only the typed fields to a different group", async () => {
+      const { store, attempts } = lostReply()
+      await store.open(groupId)
+      store.startCreate("Work")
+      store.change({ ...store.form.value!, color: "#15803d" })
+      expect(await store.save()).toBeNull()
+      await store.open("g-2")
+      expect(store.formErrors.value.form).toBeNull()
+      await store.save()
+      expect(attempts[1]).toEqual({ groupId: "g-2", id: "new-2", name: "Work", color: "#15803d" })
+    })
+
+    it("forgets the draft and its id on reset even if the old save answers late", async () => {
+      const answer = Promise.withResolvers<{ tag: TagItem }>()
+      const { store } = harness({
+        create: (input) =>
+          input.id === "new-1" ? answer.promise : Promise.resolve({ tag: item(input.id) }),
+      })
+      await store.open(groupId)
+      store.startCreate("Work")
+      const saving = store.save()
+      store.reset()
+      await store.open(groupId)
+      answer.resolve({ tag: item("new-1") })
+      expect(await saving).toBeNull()
+      expect(store.form.value).toBeNull()
+      store.startCreate("Work")
+      expect((await store.save())?.id).toBe("new-2")
+    })
   })
 
   it("keeps a tag's note count through a save, which does not send it, and counts a new tag at 0", async () => {
@@ -550,5 +627,64 @@ describe("tags store", () => {
       expect(store.form.value?.id).toBe("b")
       expect(store.formErrors.value).toEqual({ name: null, form: null })
     })
+  })
+
+  describe("refresh after a failed read", () => {
+    it("clears listError when refresh succeeds after open failed", async () => {
+      let fail = true
+      const { store } = harness({
+        fetchList: () =>
+          fail ? Promise.reject(new Error("network")) : Promise.resolve([item("a", "Alpha")]),
+      })
+      await store.open("g-1")
+      expect(store.listError.value).not.toBeNull()
+
+      fail = false
+      await store.refresh()
+
+      expect(store.listError.value).toBeNull()
+      expect(store.tags.value.map((tag) => tag.id)).toEqual(["a"])
+    })
+
+    it("leaves group B's listError and tags alone when group A's refresh succeeds late", async () => {
+      const reads = new Map<string, PromiseWithResolvers<TagItem[]>>()
+      const { store } = harness({
+        fetchList: (forGroup) => {
+          const d = Promise.withResolvers<TagItem[]>()
+          reads.set(forGroup, d)
+          return d.promise
+        },
+      })
+      const openingA = store.open("g-1")
+      const refreshA = store.refresh()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      reads.get("g-1")!.resolve([item("a")])
+      await openingA
+
+      const openingB = store.open("g-2")
+      reads.get("g-2")!.reject(new Error("b failed"))
+      await openingB
+      const errorB = store.listError.value
+      expect(errorB).not.toBeNull()
+
+      reads.get("g-1")!.resolve([item("a-late")])
+      await refreshA
+
+      expect(store.listError.value).toEqual(errorB)
+      expect(store.tags.value).toEqual([])
+    })
+  })
+})
+
+describe("reading the open tags again", () => {
+  it("rejects when the read fails", async () => {
+    let fail = false
+    const { store } = harness({
+      fetchList: () => fail ? Promise.reject(new Error("down")) : Promise.resolve([]),
+    })
+    await store.open(groupId)
+    fail = true
+
+    await expect(store.refresh()).rejects.toThrow("down")
   })
 })

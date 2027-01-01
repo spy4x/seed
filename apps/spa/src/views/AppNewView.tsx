@@ -17,7 +17,7 @@ import {
   type AppCredentialsStore,
   createAppCredentialsStore,
 } from "../state/app-credentials.ts"
-import { siteOrigin } from "../state/demo.ts"
+import { demoMode, demoSignUpUrl, siteOrigin } from "../state/demo.ts"
 import { groupsStore } from "../state/groups.ts"
 import { isGuestSession } from "../state/guest.ts"
 import { leaveGuard } from "../state/leave.ts"
@@ -64,6 +64,8 @@ export function AppNewView(
   if (guest) {
     return (
       <GuestRefusalDialog
+        demo={demoMode.value}
+        signUpUrl={demoSignUpUrl.value}
         action="api-token"
         navigate={navigate}
         onClose={() => navigate(profilePath(`api-tokens`), { replace: true })}
@@ -108,8 +110,7 @@ export function AppNewView(
           setSubmitting(true)
           void store.create().then((answer) => {
             setCreated(answer)
-            setSubmitting(false)
-          })
+          }).finally(() => setSubmitting(false))
         }}
         onSecretCopied={() => setSecretCopied(true)}
         onDone={() => leaveGuard.navigate(() => navigate(profilePath(`api-tokens`)))}
@@ -126,6 +127,13 @@ export function AppNewView(
           ? {
             title: t.t(`ApiTokenNewView.leaveTitle`),
             message: t.t(`AppNewView.leaveMessage`),
+            leave: t.t(`ApiTokenNewView.leave`),
+            stay: t.t(`ApiTokenNewView.stay`),
+          }
+          : submitting
+          ? {
+            title: t.t(`AppNewView.creatingTitle`),
+            message: t.t(`AppNewView.creatingMessage`),
             leave: t.t(`ApiTokenNewView.leave`),
             stay: t.t(`ApiTokenNewView.stay`),
           }

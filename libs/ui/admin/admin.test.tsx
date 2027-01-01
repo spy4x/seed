@@ -454,7 +454,9 @@ describe("the admin user list", () => {
       page: 2,
     }
     await mount(<AdminUsersScreen {...listProps(calls, { list: none, filter })} />)
+    find("[data-e2e=admin-users-clear]").focus()
     await click("[data-e2e=admin-users-clear]")
+    expect(focused()).toBe("filter-search")
     expect(calls).toEqual([["search", { ...ADMIN_NO_FILTER, query: "zed", page: 1 }]])
   })
 
@@ -770,12 +772,17 @@ describe("one person in the admin app", () => {
 
   it("colours each activity entry by what happened, the block alone as a danger", async () => {
     const tones = {
-      neutral: [AuthAuditEventType.SIGNED_IN, AuthAuditEventType.API_TOKEN_USED],
+      neutral: [
+        AuthAuditEventType.SIGNED_IN,
+        AuthAuditEventType.API_TOKEN_USED,
+        AuthAuditEventType.SIGN_IN_METHODS_KEPT,
+      ],
       success: [AuthAuditEventType.SIGNED_UP, AuthAuditEventType.USER_UNBLOCKED],
       warning: [
         AuthAuditEventType.SESSIONS_ENDED,
         AuthAuditEventType.API_TOKEN_REFUSED,
         AuthAuditEventType.UNCONFIRMED_ADDRESS_TAKEN,
+        AuthAuditEventType.EMAIL_CHANGED,
       ],
       danger: [AuthAuditEventType.USER_BLOCKED],
     }
@@ -1293,6 +1300,8 @@ describe("the admin sign-in", () => {
     await submit("input[name=otp]")
 
     expect(calls).toEqual([["code", "123456"]])
+    expect(document.body.textContent).toContain(`use a recovery code to sign in to the main app`)
+    expect(has(`input[name=code]`)).toBe(false)
   })
 
   it("shows the public demo's account and signs in with it in one press", async () => {

@@ -135,14 +135,30 @@ export function deleteUsers(users) {
   }
 }
 
-/** Creates a note in `groupId` and answers the response; 201 when it was made. */
-export function createNote(user, title, params = {}) {
-  return post(
-    `/api/groups/${user.groupId}/notes`,
-    { id: uuidV7(), title, body: `Written by the load test. `.repeat(8) },
-    user.cookie,
-    params,
-  )
+/** The headers of `POST /api/call/<name>` for `user`. */
+export function callHeaders(user) {
+  return { ...pageHeaders(user.cookie), "x-realtime-user": String(user.userId) }
+}
+
+/** Each command is a separate write, even when the same user repeats the scenario. */
+export function noteCommand(user, name, payload) {
+  return http.post(`${BASE_URL}/api/call/${name}`, JSON.stringify(payload), {
+    headers: { ...callHeaders(user), "idempotency-key": uuidV7() },
+  })
+}
+
+/** Creates a note in the user's personal group. */
+export function createNote(user, title) {
+  return noteCommand(user, `note.create`, {
+    groupId: user.groupId,
+    id: uuidV7(),
+    title,
+    body: `Written by the load test. `.repeat(8),
+  })
+}
+
+export function noteCreated(response) {
+  return response.status === 200 && response.json(`result.created`) === true
 }
 
 /**

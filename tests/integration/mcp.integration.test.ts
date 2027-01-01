@@ -7,6 +7,7 @@ import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
 import type { AccessTokenRecord } from "@spy4x/server/mcp-oauth"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
+import { countApiCall } from "@server/api-tokens/api-call-counts.ts"
 import { ApiTokenAccess } from "@domain/api-tokens"
 import { GroupRole } from "@domain/groups"
 import { AuthAuditEventType, UserRole } from "@domain/identity"
@@ -17,11 +18,12 @@ import { PostgresNoteRepository } from "@server/notes/postgres-note-repository.t
 import { createNoteListCursor } from "@server/notes/note-list-cursor.ts"
 import { createActivityCursor } from "@server/groups/activity-cursor.ts"
 import { NOTES_OFF, NOTES_ON, type NotesSetup } from "@server/notes/setup.ts"
-import { AppDbBase } from "../../apps/api/services/db-base.ts"
+import { AppDbBase } from "@server/db/db-base.ts"
 import { type AppAuthState, createSignIn } from "../../apps/api/services/sign-in.ts"
 import { createApiTokens } from "../../apps/api/services/api-tokens.ts"
 import { createMcpGrants } from "../../apps/api/services/mcp-grants.ts"
 import { createMutationGuards } from "../../apps/api/middlewares/mutation-guards.ts"
+import { OpenReads } from "../../apps/api/middlewares/open-reads.ts"
 import { createTokenRateLimits } from "../../apps/api/middlewares/token-rate-limits.ts"
 import { createSessionGate } from "../../apps/api/cqrs/session-gate.ts"
 import { tokenMessagesOf } from "../../apps/api/cqrs/token-scope.ts"
@@ -186,8 +188,10 @@ async function buildApp(sql: postgres.Sql, notes: NotesSetup = NOTES_ON) {
       queryBus: queries,
       limitByIp: passThrough,
       limitByToken: passThrough,
+      openReads: new OpenReads(),
       auditRefusal: (c, tokenId, reason) => tokens.auditRefusal(c, tokenId, reason),
       reportError: (_c, error) => void reported.push(error),
+      countCall: (_c, groupId) => countApiCall(sql, groupId),
     }, resources),
   )
   return { app, sql, reported }

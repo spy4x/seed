@@ -30,6 +30,7 @@ import {
   BillingPeriod,
   BillingStatus,
   findPlan,
+  isEnding,
   listPriceOf,
   type Money,
   monthlyRevenueOf,
@@ -54,9 +55,7 @@ export const ADMIN_BILLING_PATHS = {
   customer: (groupId: string) => `/billing/${encodeURIComponent(groupId)}`,
 } as const
 
-// Seed's own site: see docs/start-a-product.md
-/** Where the billing setup is described, for the action of the "Billing is off" state. */
-export const ADMIN_BILLING_SETUP_URL = `https://github.com/spy4x/seed/blob/main/docs/billing.md`
+const SETUP_PATH = `docs/billing.md`
 
 /**
  * What each billing action is called in the audit log and on the person page, as a catalog key per
@@ -164,9 +163,10 @@ export function BillingStatusLine(
 
 /**
  * What the customer pays a month now, and how it is made up: `€36.00` over `4 × €9.00`. During a
- * trial it pays nothing, and the second line says what it would pay. A yearly subscription counts
- * its twelfth, so every row keeps one scale, and `yearly` says what the year bills. `null` for an
- * unknown price. `catalog` is the plan catalog, `PLANS` unless a test passes its own.
+ * trial it pays nothing, and the second line says what it would pay. An active or past-due one that
+ * has not paid says so. A yearly subscription counts its twelfth, so every row keeps one scale, and
+ * `yearly` says what the year bills. `null` for an unknown price. `catalog` is the plan catalog,
+ * `PLANS` unless a test passes its own.
  */
 export function perMonth(
   t: Translator<string>,
@@ -182,6 +182,11 @@ export function perMonth(
     ? t.t(`AdminBilling.billedYearly`, { amount: money(billed) })
     : null
   const seats = seatsOf(customer)
+  const billing = customer.status === BillingStatus.Active ||
+    customer.status === BillingStatus.PastDue
+  if (billing && !customer.hasPaid) {
+    return { amount: money(now), detail: t.t(`AdminBilling.noPaymentYet`), yearly: null }
+  }
   if (now.amount === 0) {
     const trial = customer.status === BillingStatus.Trialing
     return {
@@ -203,16 +208,18 @@ export function perMonth(
 }
 
 /**
- * Monthly recurring revenue per currency, never added across currencies: `€54.00 · $12.00`. With
+ * Monthly recurring revenue, one whole amount per line and never added across currencies. With
  * no revenue, a zero in the currency the catalog sells in: its first paid plan's.
  */
 function revenueText(revenue: readonly Money[], plans: readonly Plan[] = PLANS): string {
-  if (revenue.length > 0) return revenue.map(money).join(` · `)
+  if (revenue.length > 0) return revenue.map(money).join(`\n`).replaceAll(` `, `\u00a0`)
   const currency = (plans.find((plan) => plan.amount > 0) ?? plans[0]).currency
   return money({ amount: 0, currency })
 }
 
 export interface AdminBillingListScreenProps {
+  /** Trusted product guide. Without one, name the guide in the repository. */
+  setupUrl?: string
   /** What the address asked for; the filter bar starts from it. */
   filter: AdminBillingFilter
   /** The four figures, or `null` while they load or when they failed. */
@@ -293,11 +300,18 @@ export function AdminBillingListScreen(props: AdminBillingListScreenProps): JSX.
             // What the module says while billing is off.
             title={t.t(`AdminBilling.off`)}
             description={t.t(`AdminBilling.offText`)}
-            action={
-              <ExternalButton href={ADMIN_BILLING_SETUP_URL} data-e2e="admin-billing-setup">
-                {t.t(`AdminBilling.readSetup`)}
-              </ExternalButton>
-            }
+            action={props.setupUrl
+              ? (
+                <ExternalButton href={props.setupUrl} data-e2e="admin-billing-setup">
+                  {t.t(`AdminBilling.readSetup`)}
+                </ExternalButton>
+              )
+              : (
+                <div data-e2e="admin-billing-setup">
+                  {t.t(`AdminBilling.readSetup`)}
+                  <code class="block select-all" dir="ltr">{SETUP_PATH}</code>
+                </div>
+              )}
           />
         </Card>
       </Stack>
@@ -473,18 +487,23 @@ function Figures(
       </div>
     )
   }
+  const revenue = revenueText(figures.monthlyRevenue, plans)
+  const longAmount = /[^\n]{16}/.test(revenue)
   return (
     <section
       aria-label={t.t(`AdminBilling.keyNumbers`)}
       class="flex flex-col gap-2"
       data-e2e="admin-billing-figures"
     >
-      {/* Two columns fit a 390px phone; a revenue in several currencies wraps inside its card. */}
       <KpiGrid minWidth="9rem">
         <Kpi
-          class="min-w-0 wrap-anywhere"
+          class={`col-span-full whitespace-pre-line xl:col-span-2 ${
+            longAmount
+              ? `@container [&_.tabular-nums]:text-base @xs:[&_.tabular-nums]:text-xl @sm:[&_.tabular-nums]:text-2xl`
+              : ``
+          }`}
           label={t.t(`AdminBilling.mrr`)}
-          value={revenueText(figures.monthlyRevenue, plans)}
+          value={revenue}
           sub={t.t(`AdminBilling.mrrHint`)}
           tone="neutral"
         />
@@ -549,17 +568,6 @@ interface CustomerRow {
 /** The server keeps one order (past due first, then trials ending soonest), so no column sorts. */
 const NO_SORT: [] = []
 
-/** When the customer is charged next: the renewal, or the end of a trial; `None` otherwise. */
-function nextCharge(
-  t: Translator<string>,
-  view: AdminBillingStatusView,
-  format: Pick<Formatters, "date">,
-): string {
-  return view.date?.kind === `renews` || view.date?.kind === `trial_ends`
-    ? billingDate(view.date.at, format)
-    : t.t(`AdminBilling.none`)
-}
-
 /** The table's columns, in the order the server sorts: past due first, then trials ending soonest. */
 function customerColumns(
   t: Translator<string>,
@@ -622,7 +630,11 @@ function customerColumns(
             <div class="flex flex-col items-end text-end" data-e2e="admin-billing-row-amount">
               <span class="whitespace-nowrap font-medium tabular-nums">{amount.amount}</span>
               {amount.detail && (
-                <span class="whitespace-nowrap text-xs text-muted tabular-nums">
+                <span
+                  class={`text-xs text-muted tabular-nums ${
+                    // "No payment yet" is long in some languages, so it wraps on a phone.
+                    customer.hasPaid ? `whitespace-nowrap` : `sm:whitespace-nowrap`}`}
+                >
                   {amount.detail}
                 </span>
               )}
@@ -641,11 +653,16 @@ function customerColumns(
     {
       id: `nextCharge`,
       header: t.t(`AdminBilling.nextCharge`),
-      render: ({ customer }) => (
-        <span class="whitespace-nowrap text-sm">
-          {nextCharge(t, adminBillingStatus(customer, now, graceDays), format)}
-        </span>
-      ),
+      render: ({ customer }) => {
+        const { date } = adminBillingStatus(customer, now, graceDays)
+        const charge = date?.kind === `renews` ||
+          (date?.kind === `trial_ends` && !isEnding(customer))
+        return (
+          <span class="whitespace-nowrap text-sm">
+            {charge ? billingDate(date.at, format) : t.t(`AdminBilling.none`)}
+          </span>
+        )
+      },
     },
   ]
 }

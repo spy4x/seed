@@ -78,7 +78,7 @@ newsletter: false
 
 **React Router か Remix なら Epic Stack。** Kent C. Dodds によるこだわりの強いスターターで、LiteFS つきの SQLite、Fly.io へのデプロイ、ロールベースの権限を備えています（[機能一覧][epic-r]）。ドキュメントはまだ Remix と書いていますが、`package.json` は React Router 7 で、これは [Remix の行き着いた先][remix]です。課金はなく、機能一覧では Stripe は「今後入る見込み」の側にあります。
 
-**Wasp なら Open SaaS。** Wasp フレームワークの上の React、Node.js、Prisma に、Stripe・Polar・Lemon Squeezy、管理ダッシュボード、Railway か Fly.io へのワンコマンドデプロイ（[README][os-r]）。個人ユーザーに売り、Wasp が好きなら選択肢になります。[Seed と Open SaaS の比較](/ja/compare/open-saas)、[Open SaaS の代わりになるもの](/ja/blog/open-saas-daitai)もどうぞ。
+**Wasp なら Open SaaS。** Wasp フレームワークの上の React、Node.js、Prisma に、Stripe・Polar・Lemon Squeezy、管理ダッシュボード、Railway か Fly.io へのワンコマンドデプロイ（[README][os-r]）。個人ユーザーに売り、Wasp が好きなら選択肢になります。ただし Lemon Squeezy は新規登録の受付を終了しており、[2027 年 3 月 31 日にサービスを終了します][lemon]。[Seed と Open SaaS の比較](/ja/compare/open-saas)、[Open SaaS の代わりになるもの](/ja/blog/open-saas-daitai)もどうぞ。
 
 **SSO を求める法人顧客がいるなら BoxyHQ SaaS Starter Kit。** Next.js、Prisma、Postgres に、SAML SSO とディレクトリ同期、Webhook、監査ログ、Stripe（[README][boxy-r]）。このリストで唯一の Apache-2.0 です。SAML は Apptension にもありますが、こちらは Django。大口顧客のセキュリティ審査を通す必要がある JavaScript のチームなら、BoxyHQ は静かな数か月を差し引いても選ぶ価値があります。
 
@@ -103,6 +103,7 @@ Seed は、チームがメンバー単位で支払うプロダクトを、自分
 [t3-c]: https://github.com/t3-oss/create-t3-app/commits/main
 [os]: https://github.com/wasp-lang/open-saas
 [os-r]: https://github.com/wasp-lang/open-saas#readme
+[lemon]: https://www.lemonsqueezy.com/
 [os-c]: https://github.com/wasp-lang/open-saas/commits/main
 [next]: https://github.com/nextjs/saas-starter
 [next-r]: https://github.com/nextjs/saas-starter#readme

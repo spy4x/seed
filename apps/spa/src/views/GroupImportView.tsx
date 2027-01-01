@@ -1,8 +1,9 @@
-import { useEffect } from "preact/hooks"
+import { useEffect, useState } from "preact/hooks"
 import { useLocation } from "wouter-preact"
 import { createOnlineStatus } from "@spy4x/preact-signals/online"
-import { GROUP_IMPORT_MAX_BYTES, type GroupImportResult } from "@domain/groups"
+import type { GroupImportResult } from "@domain/groups"
 import type { Translator } from "@spy4x/platform/universal/i18n"
+import { isolate } from "@spy4x/preact-ui/bdi"
 import { fileContents, GroupImportScreen } from "@ui/groups/group-import-screen.tsx"
 import { useAppText } from "@ui/shell/i18n.ts"
 import { GROUP_PATHS } from "@ui/shell/progressive.tsx"
@@ -16,7 +17,8 @@ const network = createOnlineStatus()
 /**
  * Opens a group the import created: the groups are read again so the new one is in the list, the
  * address turns into its page in place of `/groups/import`, so Back does not reopen the emptied
- * page, the group becomes the current one, and a toast says what came in.
+ * page, the group becomes the current one, and a toast says what came in, or that the group is now
+ * current when the result has no parts.
  */
 export async function openImported(
   result: GroupImportResult,
@@ -31,10 +33,13 @@ export async function openImported(
   void selection.select(result.group.id)
   notices.success({
     title: t.t(`GroupImport.imported`),
-    body: t.t(`GroupImport.importedBody`, {
-      contents: fileContents(t, result.parts, `list`),
-      name: result.group.name,
-    }),
+    // A result with no parts has nothing to list; the new group is current either way.
+    body: result.parts.length === 0
+      ? t.t(`GroupEditor.createdBody`, { name: isolate(result.group.name) })
+      : t.t(`GroupImport.importedBody`, {
+        contents: fileContents(t, result.parts, `list`),
+        name: result.group.name,
+      }),
     dataE2E: "group-imported",
   })
 }
@@ -44,7 +49,9 @@ export function GroupImportView() {
   const [, navigate] = useLocation()
   const t = useAppText()
   const store = groupImportStore
+  const [reminder, setReminder] = useState(store.reminder)
   useEffect(() => network.watch(), [])
+  useEffect(() => void store.loadLimits(), [])
   useEffect(() => () => store.reset(), [])
   return (
     <GroupImportScreen
@@ -54,19 +61,30 @@ export function GroupImportView() {
       nameError={store.nameError.value}
       importing={store.importing.value}
       importFailed={store.importFailed.value}
+      uncertain={store.uncertain.value}
+      reminder={reminder?.name}
+      onDismiss={() => {
+        if (reminder) store.dismiss(reminder.id)
+        setReminder(null)
+      }}
       offline={!network.online.value}
-      maxBytes={GROUP_IMPORT_MAX_BYTES}
+      maxBytes={store.maxBytes.value}
       attempt={store.attempt.value}
       onFile={(file) => void store.choose(file)}
       onRetryCheck={() => void store.retry()}
       onChooseAnother={() => store.reset()}
-      onImport={() =>
+      onImport={() => {
+        setReminder(null)
         void store.importNow().then((result) => {
           if (result) {
             return openImported(result, groupsStore, selectionStore, navigate, toasts, t)
           }
-        })}
-      navigate={navigate}
+        })
+      }}
+      navigate={(href) => {
+        if (store.uncertain.value || reminder) void groupsStore.refreshFromUser()
+        navigate(href)
+      }}
     />
   )
 }

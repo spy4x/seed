@@ -10,6 +10,7 @@ import { expect } from "@std/expect"
 import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
 import { Window } from "happy-dom"
 import { render, type VNode } from "preact"
+import { useState } from "preact/hooks"
 import { act } from "preact/test-utils"
 import type { GuestSwitchState, OnboardingSteps } from "@domain/identity"
 import { FormatContext } from "@spy4x/preact-ui/format"
@@ -25,8 +26,8 @@ import {
   TryItNow,
   TryScreen,
 } from "./guest-screens.tsx"
-import { GuestAccountDelete, GuestRefusalDialog } from "../profile/guest-profile.tsx"
-import { onboardingSteps } from "../overview/onboarding-card.tsx"
+import { GuestAccountDelete, GuestRefusalDialog } from "../profile/+lib.ts"
+import { onboardingSteps } from "../overview/+lib.ts"
 import { ENGLISH } from "../shell/i18n-testing.ts"
 
 /** The product's English, as a screen without a provider reads it. */
@@ -118,11 +119,22 @@ function focused(): string {
 }
 
 describe("TryScreen", () => {
+  it("describes the start button with daily deletion and public demo visibility", async () => {
+    await mount(<TryScreen state={{ kind: "notice" }} onStart={() => {}} />)
+    const button = find("[data-e2e=try-start]")
+    expect(button.textContent).toBe("Try it now")
+    const notice = document.getElementById(button.getAttribute("aria-describedby")!)
+    expect(notice?.textContent).toContain("We delete all demo data every day.")
+    expect(notice?.textContent).toContain(
+      "other visitors can see your email address and IP address until the next wipe.",
+    )
+  })
+
   it("gives the server's wait when one network made too many guests, with sign-up as the way on", async () => {
     await mount(
       <TryScreen
         state={{ kind: "rate-limited", message: "Try again in 12 minutes." }}
-        onRetry={() => {}}
+        onStart={() => {}}
       />,
     )
     expect(find("[data-e2e=try-rate-limited]").textContent).toContain("Try again in 12 minutes.")
@@ -131,7 +143,7 @@ describe("TryScreen", () => {
 
   it("retries a failed start from Try again", async () => {
     let retried = 0
-    await mount(<TryScreen state={{ kind: "failed" }} onRetry={() => retried++} />)
+    await mount(<TryScreen state={{ kind: "failed" }} onStart={() => retried++} />)
     await click("[data-e2e=try-again]")
     expect(retried).toBe(1)
   })
@@ -230,7 +242,10 @@ function takenProps(over: Partial<GuestTakenScreenProps> = {}) {
     state: TAKEN,
     busy: false,
     error: null,
+    confirming: null,
     onSwitch: (choice, password, otp) => calls.push([choice, password, otp]),
+    onConfirm: () => calls.push(["confirm"]),
+    onCancel: () => calls.push(["cancel"]),
     onKeep: () => calls.push(["keep"]),
     ...over,
   }
@@ -280,10 +295,17 @@ describe("GuestTakenScreen", () => {
     await pick("delete")
     await type("[data-e2e=taken-password]", "their password")
     await submit("[data-e2e=taken-submit]")
-    expect(calls).toEqual([])
-    expect(find("[data-e2e=taken-confirm]").textContent).toContain("3 notes and 1 group")
-    await click("[data-e2e=taken-confirm] [data-e2e=confirm-dialog-confirm]")
     expect(calls).toEqual([["delete", "their password", undefined]])
+    await act(() =>
+      render(
+        <GuestTakenScreen {...props} confirming={{ choice: "delete", queue: "empty" }} />,
+        root!,
+      )
+    )
+    expect(find("[data-e2e=taken-confirm]").textContent).toContain("3 notes and 1 group")
+    expect(document.querySelector("[data-e2e=taken-unsent]")).toBeNull()
+    await click("[data-e2e=taken-confirm] [data-e2e=confirm-dialog-confirm]")
+    expect(calls.slice(1)).toEqual([["confirm"]])
   })
 
   it("keeps the guest account without asking for a password", async () => {
@@ -306,15 +328,24 @@ describe("TryItNow", () => {
         }}
       />,
     )
-    const links = [...find("[data-e2e=try-terms]").querySelectorAll("a")]
+    const links = [...find("[data-e2e=terms-line]").querySelectorAll("a")]
     expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
-      ["terms", "https://www.example.com/terms"],
-      ["privacy notice", "https://www.example.com/privacy"],
+      ["terms, opens in a new tab", "https://www.example.com/terms"],
+      ["privacy notice, opens in a new tab", "https://www.example.com/privacy"],
     ])
 
     await act(() => render(<TryItNow />, root!))
     expect(find("[data-e2e=try-it-now]").querySelectorAll("a[href*=terms]").length).toBe(0)
     expect(find("[data-e2e=try-it-now]").textContent).toContain("terms and privacy notice")
+  })
+
+  it("names and links only the privacy notice when the website has no terms page", async () => {
+    await mount(<TryItNow legal={{ terms: null, privacy: "https://www.example.com/privacy" }} />)
+    const line = find("[data-e2e=terms-line]")
+    expect(line.textContent).not.toMatch(/terms/i)
+    expect(
+      [...line.querySelectorAll("a")].map((link) => [link.textContent, link.getAttribute("href")]),
+    ).toEqual([["privacy notice, opens in a new tab", "https://www.example.com/privacy"]])
   })
 })
 
@@ -325,16 +356,50 @@ describe("GuestBanner", () => {
       <FormatContext.Provider
         value={createFormatters({ locale: "en-GB", timeZone: "Europe/Berlin" })}
       >
-        <GuestBanner wipeAt={new Date("2026-01-16T08:00:00Z")} onDismiss={() => {}} />
+        <GuestBanner
+          wipeAt={new Date("2026-01-16T08:00:00Z")}
+          signUpUrl={null}
+          onDismiss={() => {}}
+        />
       </FormatContext.Provider>,
     )
-    expect(find("[data-e2e=guest-banner]").textContent).toContain("every night at 09:00,")
+    expect(find("[data-e2e=guest-banner]").textContent).toContain("every day at 09:00.")
   })
+  const signUpUrl = "https://app.example.com/sign-up"
+  const banner = async (wipeAt: Date | null, address: string | null) => {
+    await mount(<GuestBanner wipeAt={wipeAt} signUpUrl={address} onDismiss={() => {}} />)
+    const box = find("[data-e2e=guest-banner]")
+    return {
+      links: [...box.querySelectorAll("a")].map((a) => [a.textContent, a.getAttribute("href")]),
+      target: box.querySelector("a[target]"),
+    }
+  }
+
+  it("ends the demo's line with a same-tab link to the real sign-up page, and no Keep", async () => {
+    const { links, target } = await banner(new Date("2026-01-16T08:00:00Z"), signUpUrl)
+    expect(links).toEqual([["Create your real account", signUpUrl]])
+    expect(target === null).toBe(true)
+  })
+
+  it("draws no link in the demo without the real product's address", async () => {
+    expect((await banner(new Date("2026-01-16T08:00:00Z"), null)).links).toEqual([])
+  })
+
+  it("keeps Keep your account and no demo link outside the demo, address or not", async () => {
+    expect((await banner(null, signUpUrl)).links).toEqual([["Keep your account", "/keep"]])
+  })
+
   it("moves focus to the page's heading after Hide this message", async () => {
     let hidden = false
     await mount(
       <>
-        {!hidden && <GuestBanner wipeAt={null} onDismiss={() => (hidden = true)} />}
+        {!hidden && (
+          <GuestBanner
+            wipeAt={null}
+            signUpUrl={null}
+            onDismiss={() => (hidden = true)}
+          />
+        )}
         <main>
           <h1>Notes</h1>
         </main>
@@ -345,24 +410,148 @@ describe("GuestBanner", () => {
     expect(hidden).toBe(true)
     expect(document.activeElement?.tagName).toBe("H1")
   })
+
+  const task = { href: "/notes/1", message: "GuestScreens.demoTask" }
+  const demoWipe = new Date("2026-01-16T08:00:00Z")
+  const withTask = async (wipeAt: Date | null, address: string | null) => {
+    await mount(
+      <GuestBanner wipeAt={wipeAt} signUpUrl={address} task={task} onDismiss={() => {}} />,
+    )
+    return [...find("[data-e2e=guest-banner]").querySelectorAll("a, button")].map((control) => [
+      control.textContent || control.getAttribute("aria-label"),
+      control.getAttribute("href"),
+    ])
+  }
+
+  it("offers the demo's task after the real sign-up link and before Hide", async () => {
+    expect(await withTask(demoWipe, signUpUrl)).toEqual([
+      ["Create your real account", signUpUrl],
+      ["Open a sample note", "/notes/1"],
+      ["Hide this message", null],
+    ])
+    expect(find("[data-e2e=guest-banner]").textContent).toContain(
+      "Create your real account Try it: Open a sample note",
+    )
+  })
+
+  it("offers the demo's task alone without the real product's address", async () => {
+    expect(await withTask(demoWipe, null)).toEqual([
+      ["Open a sample note", "/notes/1"],
+      ["Hide this message", null],
+    ])
+  })
+
+  it("offers no task outside the demo", async () => {
+    expect((await withTask(null, signUpUrl)).map(([label]) => label)).toEqual([
+      "Keep your account",
+      "Hide this message",
+    ])
+  })
+
+  /** The banner over a page whose heading `navigate` replaces, as a route change does. */
+  const overPages = async () => {
+    const visited: string[] = []
+    function Pages() {
+      const [path, setPath] = useState("/notes")
+      const navigate = (href: string) => {
+        visited.push(href)
+        setPath(href)
+      }
+      return (
+        <>
+          <GuestBanner
+            wipeAt={demoWipe}
+            signUpUrl={null}
+            task={task}
+            navigate={navigate}
+            onDismiss={() => {}}
+          />
+          <main>
+            <h1 key={path}>{path}</h1>
+          </main>
+        </>
+      )
+    }
+    await mount(<Pages />)
+    return visited
+  }
+  const clickTask = async (modifiers: { ctrlKey?: boolean } = {}) => {
+    const event = new window.MouseEvent("click", {
+      bubbles: true,
+      cancelable: true,
+      ...modifiers,
+    }) as unknown as MouseEvent
+    await act(() => {
+      find("a[href='/notes/1']").dispatchEvent(event)
+    })
+    return event.defaultPrevented
+  }
+
+  it("follows the task in the app and focuses the new page's heading", async () => {
+    const visited = await overPages()
+    expect(await clickTask()).toBe(true)
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+    expect(visited).toEqual(["/notes/1"])
+    expect(document.activeElement?.textContent).toBe("/notes/1")
+  })
+
+  it("leaves a modified click on the task to the browser", async () => {
+    const visited = await overPages()
+    const before = document.activeElement
+    expect(await clickTask({ ctrlKey: true })).toBe(false)
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+    expect(visited).toEqual([])
+    expect(document.activeElement === before).toBe(true)
+  })
 })
 
 describe("demoWipeLine", () => {
   it("keeps the wipe time on one line", () => {
-    expect(demoWipeLine(EN, "2:00 PM")).toContain("at 2:00\u00a0PM,")
+    expect(demoWipeLine(EN, "2:00 PM")).toContain("at 2:00\u00a0PM.")
   })
 })
 
 describe("GuestSignOutDialog", () => {
+  for (const signUpUrl of [null, "https://app.example.com/sign-up"]) {
+    it(`warns about daily wipes and offers only the configured demo exit (${signUpUrl})`, async () => {
+      const calls: string[] = []
+      await mount(
+        <GuestSignOutDialog
+          demo
+          signUpUrl={signUpUrl}
+          onKeep={() => calls.push("keep")}
+          onSignOut={() => calls.push("sign-out")}
+          onCancel={() => calls.push("cancel")}
+        />,
+      )
+      const dialog = find("[data-e2e=guest-sign-out]")
+      expect(dialog.textContent).toContain("won't be able to sign back in")
+      expect(dialog.textContent).toContain("every day")
+      expect(dialog.textContent).not.toContain("Keep your account")
+      expect(dialog.textContent?.includes("doesn't transfer")).toBe(Boolean(signUpUrl))
+      const link = dialog.querySelector("a")
+      if (signUpUrl) {
+        expect(link?.getAttribute("href")).toBe(signUpUrl)
+        expect(link?.textContent).toBe("Create your real account")
+        expect(link?.target).toBe("")
+      } else expect(Boolean(link)).toBe(false)
+      await click("[data-e2e=guest-sign-out-cancel]")
+      await click("[data-e2e=guest-sign-out-anyway]")
+      expect(calls).toEqual(["cancel", "sign-out"])
+    })
+  }
+
   it("offers keeping the account first, and signs out only from Sign out anyway", async () => {
     const calls: string[] = []
     await mount(
       <GuestSignOutDialog
+        signUpUrl="https://app.example.com/sign-up"
         onKeep={() => calls.push("keep")}
         onSignOut={() => calls.push("sign-out")}
         onCancel={() => calls.push("cancel")}
       />,
     )
+    expect(Boolean(find("[data-e2e=guest-sign-out]").querySelector("a"))).toBe(false)
     await click("[data-e2e=guest-sign-out-cancel]")
     await click("[data-e2e=guest-sign-out-keep]")
     await click("[data-e2e=guest-sign-out-anyway]")
@@ -371,14 +560,48 @@ describe("GuestSignOutDialog", () => {
 })
 
 describe("GuestRefusalDialog", () => {
+  for (const signUpUrl of [null, "", "https://app.example.com/sign-up"]) {
+    it(`explains the demo reset instead of keeping the account (${signUpUrl})`, async () => {
+      await mount(
+        <GuestRefusalDialog action="invite" onClose={() => {}} demo signUpUrl={signUpUrl} />,
+      )
+      const dialog = find("[data-e2e=guest-refusal]")
+      expect(dialog.textContent).toContain("Inviting needs a sign-in method")
+      expect(dialog.textContent).toContain("every day")
+      expect(dialog.textContent).not.toContain("Add a sign-in method first")
+      expect(dialog.textContent?.includes("doesn't transfer")).toBe(Boolean(signUpUrl))
+      expect(Array.from(dialog.querySelectorAll("a"), (a) => a.getAttribute("href")))
+        .toEqual(signUpUrl ? [signUpUrl] : [])
+    })
+  }
+
   it("says why inviting needs a sign-in method and leads to /keep", async () => {
-    await mount(<GuestRefusalDialog action="invite" onClose={() => {}} />)
+    await mount(
+      <GuestRefusalDialog
+        action="invite"
+        onClose={() => {}}
+        signUpUrl="https://app.example.com/sign-up"
+      />,
+    )
     expect(document.body.textContent).toContain("Inviting needs a sign-in method")
     expect(find("[data-e2e=guest-refusal-keep]").getAttribute("href")).toBe("/keep")
   })
 })
 
 describe("GuestAccountDelete", () => {
+  it("warns guests to save attachments separately before permanent deletion", async () => {
+    await mount(<GuestAccountDelete pending={false} error={null} onDelete={() => {}} />)
+    await click("[data-e2e=guest-delete-open]")
+    const warning = find("[data-e2e=guest-delete-dialog] form p")
+    expect(warning.textContent).toContain(
+      "To keep a copy, export each group first. Exports don’t include attachments. Save those separately.",
+    )
+    expect(warning.textContent).toContain("permanently deletes your notes and groups right away")
+    expect(warning.compareDocumentPosition(find("[data-e2e=guest-delete-word]"))).toBe(
+      window.Node.DOCUMENT_POSITION_FOLLOWING,
+    )
+  })
+
   it("deletes only once the word is typed", async () => {
     const deleted: string[] = []
     await mount(

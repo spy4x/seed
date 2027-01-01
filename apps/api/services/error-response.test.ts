@@ -1,3 +1,9 @@
+import { GroupBusyError } from "@domain/groups"
+import type { APIContext } from "../_types.ts"
+import { billingErrorResponse } from "../features/billing/errors.ts"
+import { importErrorResponse } from "../features/imports/errors.ts"
+import { noteErrorResponse } from "../features/notes/errors.ts"
+import { tagErrorResponse } from "../features/tags/errors.ts"
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { type } from "arktype"
@@ -24,6 +30,20 @@ function appWith(handle: (c: Context) => Response | Promise<Response>, requestId
   app.onError((error, c) => unhandledErrorResponse(c, error))
   app.get(`/`, handle)
   return app
+}
+
+for (
+  const mapper of [billingErrorResponse, importErrorResponse, noteErrorResponse, tagErrorResponse]
+) {
+  it(`${mapper.name} answers a busy group with a retryable timeout`, async () => {
+    const app = new Hono<APIContext>().get(`/`, (c) => mapper(c, new GroupBusyError()))
+    const response = await app.request(`/`)
+    expect(response.status).toBe(504)
+    expect(await apiError(response)).toEqual({
+      code: `timeout`,
+      message: `The group is busy. Try again in a few seconds.`,
+    })
+  })
 }
 
 describe(`errorResponse`, () => {

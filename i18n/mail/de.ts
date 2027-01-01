@@ -96,6 +96,11 @@ export default {
     "Am {when} wurde {provider} von deinem Konto bei {host} getrennt. Du kannst dich nicht mehr darüber anmelden.",
   "SignInMethodMail.unlinkedNotYou":
     "Warst du das nicht? Dann melde dich an, ändere dein Passwort und verknüpfe {provider} wieder.",
+  "EmailChangedMail.subject": "Deine Anmelde-E-Mail-Adresse wurde geändert",
+  "EmailChangedMail.changed":
+    "Am {when} wurde die Anmelde-E-Mail-Adresse für dein Konto bei {host} geändert.",
+  "EmailChangedMail.notYou":
+    "Warst du das nicht? Dann melde dich mit einer anderen Methode an, ändere sie wieder zurück und ändere dein Passwort, oder wende dich an das Team hinter {host}.",
   "ApiTokenMail.subject": "Neues API-Token erstellt",
   "ApiTokenMail.created": "Für dein Konto bei {host} wurde ein API-Token namens „{name}“ erstellt.",
   "ApiTokenMail.readUntil": "Es kann die Gruppe „{group}“ lesen und läuft am {date} ab.",
@@ -118,6 +123,20 @@ export default {
   "AppCredentialsMail.sendsBackTo": "Die App leitet dich zurück zu {host}.",
   "AppCredentialsMail.notYou":
     "Warst du das nicht? Dann ändere dein Passwort und lösche die Zugangsdaten in deinem Profil.",
+  "PersonalBillingMail.trialWhat": "Deine Testphase für {plan} endet am <strong>{date}</strong>.",
+  "PersonalBillingMail.trialWithCard":
+    "Danach beginnt das Abo, und deine Karte wird belastet. Wenn du das nicht möchtest, kündige vorher in deinem Profil.",
+  "PersonalBillingMail.trialWithoutCard":
+    "Wenn du den Tarif behalten möchtest, hinterlege vorher eine Karte in deinem Profil. Wenn die Testphase endet, beginnt das Abo, und deine Karte wird belastet. Ohne Karte wechselst du in den kostenlosen Tarif.",
+  "PersonalBillingMail.paymentWhat": "Deine Zahlung für {plan} ist fehlgeschlagen.",
+  "PersonalBillingMail.paymentKept":
+    "Bis zum <strong>{date}</strong> behältst du den Tarif, während wir die Zahlung erneut versuchen. Um ihn danach zu behalten, aktualisiere deine Karte in deinem Profil.",
+  "PersonalBillingMail.paymentFree":
+    "Du bist jetzt im kostenlosen Tarif. Um den alten Tarif zurückzubekommen, aktualisiere die Karte in deinem Profil.",
+  "PersonalBillingMail.planWhat":
+    "Dein Abo für {plan} wurde gekündigt und endet am <strong>{date}</strong>. Danach wechselst du in den kostenlosen Tarif.",
+  "PersonalBillingMail.planNext": "Doch anders überlegt? Verlängere es bis dahin in deinem Profil.",
+
   "BillingNoticeMail.paidPlan": "den bezahlten Tarif",
   "BillingNoticeMail.trialSubject": "Deine Testphase für {plan} endet am {date}",
   "BillingNoticeMail.trialWhat":

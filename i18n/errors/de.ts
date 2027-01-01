@@ -150,6 +150,10 @@ export default {
   "Reason.ID_ALREADY_EXISTS": "Das gibt es schon. Lade die Seite neu und versuche es noch einmal.",
   "Reason.IMPORT_BUSY": "Wir arbeiten noch an diesem Import. Versuche es gleich noch einmal.",
   "Reason.IMPORT_REFUSED": "Diese Datei können wir nicht importieren. Es wurde nichts geändert.",
+  "Reason.IMPORT_UPLOAD_FINISHED":
+    "Diese Datei wurde schon importiert. Du findest die Gruppe in deiner Liste.",
+  "Reason.IMPORT_UPLOAD_INCOMPLETE":
+    "Die Datei ist nicht vollständig angekommen. Wähle sie noch einmal aus.",
   "Reason.INTERNAL_ERROR": "Bei uns ist etwas schiefgelaufen. Versuche es noch einmal.",
   "Reason.INVALID_CURSOR": "Die Liste hat sich geändert. Lade die Seite neu.",
   "Reason.INVALID_REQUEST": "Hier stimmt etwas nicht. Prüfe es und versuche es noch einmal.",
@@ -165,12 +169,20 @@ export default {
   "Reason.ITEM_NOT_FOUND": "Diesen Artikel gibt es nicht mehr.",
   "Reason.FREE_GROUP_LIMIT_REACHED":
     "Du hast schon so viele Gruppen, wie der Free-Tarif erlaubt. Upgrade eine davon oder lösche eine, um eine neue zu erstellen.",
+  "Reason.FREE_IMPORT_LIMIT_REACHED":
+    "Du hast schon so viele Gruppen importiert, wie der Free-Tarif erlaubt. Eine gelöschte Gruppe zählt noch 30 Tage mit. Wähle für eine davon einen bezahlten Tarif oder versuche es später noch einmal.",
   "Reason.LAST_GROUP": "Du brauchst mindestens eine Gruppe. Erstelle zuerst eine neue.",
   "Reason.LAST_OWNER":
     "Eine Gruppe braucht einen Inhaber. Übertrage die Gruppe zuerst an ein anderes Mitglied.",
   "Reason.LINK_NOT_FOUND": "Diesen Link gibt es nicht mehr.",
   "Reason.MEMBER_NOT_FOUND": "Diese Person ist kein Mitglied der Gruppe.",
   "Reason.MFA_REQUIRED": "Gib zuerst deinen Einmalcode ein.",
+  "Reason.FOUNDING_SOLD_OUT":
+    "Es sind keine Gründerplätze mehr frei. Jetzt gilt der reguläre Preis.",
+  "Reason.PLAN_OWNED": "Dieser Gruppe gehört ihr Tarif schon, es gibt nichts mehr zu bezahlen.",
+  "Reason.PRODUCT_NOT_ON_SALE":
+    "Dieser Preis gilt gerade nicht. Lade die Seite neu, um den aktuellen zu sehen.",
+  "Reason.SINGLE_PURCHASE": "Ein Tarif wird nur einmal gekauft, immer nur einer.",
   "Reason.VIEW_ONLY": "Du siehst dieses Konto wie sein Inhaber und kannst es daher nicht ändern.",
   "Reason.HAS_SHARES":
     "Über diesen Kanal wurde schon geteilt, daher kannst du ihn nur archivieren.",
@@ -194,6 +206,14 @@ export default {
     "Die Liste hat sich seit dem Laden der Seite geändert. Lade sie neu und versuche es noch einmal.",
   "Reason.PARTS_MISSING":
     "Einige Teile dieses Uploads fehlen. Sende sie und versuche es noch einmal.",
+  "Reason.INVALID_CREDENTIALS": "E-Mail-Adresse, Benutzername oder Passwort ist falsch.",
+  "Reason.CODE_INCORRECT": "Der Code ist falsch. Versuche es noch einmal.",
+  "Reason.EMAIL_TAKEN":
+    "Ein anderes Konto verwendet diese E-Mail-Adresse. Versuche es mit einer anderen.",
+  "Reason.METHOD_IS_LAST": "Füge eine weitere Anmeldemethode hinzu, bevor du diese entfernst.",
+  "Reason.PASSWORD_ALREADY_SET": "Du hast bereits ein Passwort. Ändere es stattdessen.",
+  "Reason.SIGN_IN_CODE_UNCONFIRMED":
+    "Die E-Mail-Adresse dieses Kontos wurde nie bestätigt. Setze das Passwort zurück, um dich anzumelden.",
   "Reason.PASSWORD_INVALID": "Falsches Passwort. Versuche es noch einmal.",
   "Reason.PASSWORD_LOCKED":
     "Zu oft ein falsches Passwort. Warte eine Weile und versuche es dann noch einmal.",
@@ -220,28 +240,36 @@ export default {
   "Reason.SAME_GROUP": "Das ist schon in dieser Gruppe.",
   "Reason.SEARCH_RATE_LIMITED":
     "Zu viele Suchen. Warte eine Minute und versuche es dann noch einmal.",
+  "Reason.SEARCH_TOO_SLOW":
+    "Die Suche hat zu lange gedauert. Versuche es mit weniger oder anderen Wörtern.",
   "Reason.SEAT_PRICE_NOT_ACCEPTED":
     "Bestätige, dass jedes neue Mitglied die Rechnung der Gruppe erhöht.",
   "Reason.SHARE_NOT_FOUND": "Diesen geteilten Eintrag gibt es nicht mehr.",
   "Reason.SIGN_UP_CLOSED":
     "Auf diesem Server kannst du dich nur mit einer Einladung registrieren. Bitte ein Mitglied um eine Einladung.",
+  "Reason.SIGN_UP_CODES_UNAVAILABLE":
+    "Wir können gerade keine Registrierungscodes per E-Mail senden. Versuche es später noch einmal.",
   "Reason.SLUG_LOCKED":
     "Nach dem Veröffentlichen ist die Adresse gesperrt. Ändere sie über „URL ändern“.",
   "Reason.SLUG_TAKEN": "Diese Adresse ist schon vergeben. Nimm bitte eine andere.",
   "Reason.SLUG_UNCHANGED": "Das ist schon die aktuelle Adresse.",
+  "Reason.SUBSCRIBE_TICKET_REFUSED":
+    "Das Formular war noch nicht bereit, deshalb wurde nichts gesendet. Warte ein paar Sekunden und versuche es dann noch einmal.",
   "Reason.SOURCE_NOT_FOUND": "Diese Quelle gibt es nicht mehr.",
   "Reason.TAG_LIMIT_REACHED": "Diese Gruppe kann keine weiteren Tags haben. Lösche zuerst einen.",
   "Reason.TAG_NAME_TAKEN": "Einen Tag mit diesem Namen gibt es schon.",
   "Reason.TAG_NOT_FOUND": "Diesen Tag gibt es nicht mehr.",
   "Reason.TOKEN_ALREADY_REVOKED": "Dieses Token wurde bereits widerrufen.",
-  "Reason.TOKEN_INVALID": "Dieses Token fehlt, wurde widerrufen oder ist abgelaufen.",
+  "Reason.TOKEN_INVALID":
+    "Das Token oder die App-Freigabe fehlt, wurde widerrufen oder ist abgelaufen.",
   "Reason.TOKEN_NOT_FOUND": "Dieses Token gibt es nicht mehr.",
   "Reason.CREDENTIALS_NOT_FOUND": "Diese Zugangsdaten gibt es nicht mehr.",
   "Reason.TOKEN_SCOPE": "Dieses Token darf das nicht.",
   "Reason.TOO_MANY": "Hier ist alles voll. Lösche zuerst einen Eintrag.",
   "Reason.TOO_MANY_CHANNELS": "Mehr Kanäle passen nicht. Lösche zuerst einen.",
   "Reason.TOO_MANY_LINKS": "Mehr Links passen nicht. Entferne zuerst einen.",
-  "Reason.TOO_MANY_TOKENS": "Mehr Tokens passen nicht. Widerrufe zuerst eines.",
+  "Reason.TOO_MANY_TOKENS":
+    "Du hast das gemeinsame Limit für Tokens und freigegebene Apps erreicht. Widerrufe ein Token oder den Zugriff einer App und versuche es erneut.",
   "Reason.TOO_MANY_CREDENTIALS": "Mehr Zugangsdaten passen nicht. Lösche zuerst welche.",
   "Reason.TOO_SOON":
     "Das hast du vor weniger als einem Tag schon angefordert. Versuche es morgen noch einmal.",
@@ -251,11 +279,12 @@ export default {
   "Reason.AI_OFF":
     "Zum Schreiben von Beiträgen braucht es ein Sprachmodell, und auf diesem Server ist keins eingerichtet.",
   "Reason.AI_BUDGET_SPENT":
-    "Die Tokens dieses Monats für Beiträge sind aufgebraucht. Versuch es später noch einmal.",
+    "Das 30-Tage-Limit für Beiträge in diesem Katalog ist erreicht. Versuch es später noch einmal.",
   "Reason.AI_FAILED":
     "Das Modell hat den Beitrag nicht geschrieben. Versuch es später noch einmal.",
   "Reason.UNKNOWN_PLAN": "Diesen Tarif gibt es nicht.",
-  "Reason.UNKNOWN_PRODUCT": "Dieses Produkt gibt es nicht.",
+  "Reason.UNKNOWN_PRODUCT":
+    "Dieses Produkt wird nicht mehr verkauft. Lade die Seite neu, um zu sehen, was du kaufen kannst.",
   "Reason.UPLOADS_PENDING": "Warte, bis die laufenden Uploads fertig sind.",
   "Reason.UPLOAD_BUDGET":
     "Du hast das stündliche Upload-Limit erreicht. Versuche es später noch einmal.",

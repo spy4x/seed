@@ -42,7 +42,7 @@ def main():
         if user is None:
             user = User.objects.create_superuser(email=email, password=password)
             made.append("superuser")
-        # No mail is configured, so the address can never be confirmed by mail.
+        # Mail is off unless EMAIL_URL is set, so do not wait for a confirmation mail.
         EmailAddress.objects.get_or_create(
             user=user, email=user.email, defaults={"primary": True, "verified": True}
         )

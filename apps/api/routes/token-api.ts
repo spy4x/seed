@@ -26,6 +26,7 @@ import {
   type MessageConstructor,
   type TokenNeed,
 } from "../cqrs/token-scope.ts"
+import type { OpenReads } from "../middlewares/open-reads.ts"
 import {
   codeForStatus,
   errorResponse,
@@ -87,6 +88,8 @@ export interface TokenMcpContext {
 /** One MCP tool: its definition as `tools/list` shows it, and what a call runs. */
 export interface TokenMcpTool {
   definition: McpToolDefinition
+  /** Its result can pass 1 MiB, so a call counts as a large read (`middlewares/open-reads.ts`). */
+  large?: boolean
   /** The result, sent as JSON. Arguments are checked against the definition's keys only. */
   run(args: Record<string, unknown>, context: TokenMcpContext): Promise<unknown>
 }
@@ -120,9 +123,18 @@ export interface TokenApiDependencies extends TokenApiBuses {
    * token has a budget of its own.
    */
   limitByToken: MiddlewareHandler<TokenApiContext>
+  /** Counts the owner's large answers with the ones their browsers have open. */
+  openReads: OpenReads
   /**
-   * Logs and reports an error an MCP tool met that its resource answers with 500 or more. The
-   * request log does that for a route's error, but a tool's error is answered with 200.
+   * Adds one to the count of `groupId`'s token API requests for today. Called for every request
+   * with a live token, before its budget is spent, so a refused one counts too. When it rejects,
+   * the error goes to {@link reportError} and the request is answered as if it had counted.
+   */
+  countCall(c: Context, groupId: string): Promise<void>
+  /**
+   * Logs and reports an error the token API answers without: one an MCP tool met that its
+   * resource answers with 500 or more (the request log does that for a route's error, but a tool's
+   * error is answered with 200), or a failed {@link countCall}.
    */
   reportError(c: Context, error: unknown): void
 }
@@ -177,6 +189,8 @@ const TOKEN_ERRORS: Record<ApiTokenErrorCode, { status: ContentfulStatusCode; me
  * (`limitByIp`) and gets 429 once that is spent; a live token spends only its own (`limitByToken`),
  * so strangers behind the same address as the owner, or a proxy that gives everyone one address,
  * never lock the owner's token out (spy4x/seed#1053).
+ * Every request with a live token or accepted grant, even a 403, 404 or 429, adds one to its
+ * group's count for the UTC day. A failed count is reported and the request goes on.
  * No origin check: the browser never attaches the header on its own, so another site cannot make
  * it send one.
  */
@@ -209,6 +223,11 @@ export function createTokenApiRoute(
       })
     }
     c.set("apiToken", token)
+    try {
+      await dependencies.countCall(c, token.groupId)
+    } catch (error) {
+      dependencies.reportError(c, error)
+    }
     return await next()
   }
   const mcp = createTokenMcpServer(dependencies, resources, answer)
@@ -224,10 +243,11 @@ export function createTokenApiRoute(
         `Bearer resource_metadata="${dependencies.resourceMetadataUrl}"`,
       ),
       dependencies.limitByToken,
-      (c) => serveMcp(c, mcp),
+      (c) => dependencies.openReads.serve(c, () => serveMcp(c, mcp)),
     )
     .use(accept(dependencies.authenticate))
     .use(dependencies.limitByToken)
+  dependencies.openReads.guard(app, (c) => ({ userId: c.get("apiToken").userId }))
   for (const resource of resources) {
     // A Hono app's own `onError` answers for the routes it mounts: each resource's errors are its.
     app.route(
@@ -270,6 +290,8 @@ function createTokenMcpServer(
     for (const tool of resource.mcpTools?.(dependencies) ?? []) {
       server.tool(tool.definition, async (args, c) => {
         const token = c.get(`apiToken`)
+        const refusal = tool.large && dependencies.openReads.open(c, { userId: token.userId })
+        if (refusal) return await toolError(c, null, refusal, dependencies)
         try {
           return await tool.run(args, {
             actor: actorFromApiToken(token),
@@ -357,10 +379,11 @@ export function rpcRefusal(
  * Answers a request that presents no live token: it spends the client address's refusal budget
  * (`limitByIp`) and gets `refusal()`, or 429 with `Retry-After` once that budget is spent. The
  * limit runs here, after the lookup, so only such requests spend it; `refusal` is its `next`.
+ * The unsubscribe posts refuse a link that does not work the same way.
  */
-export async function refuseWithoutToken(
-  c: Context<TokenApiContext>,
-  limitByIp: MiddlewareHandler<TokenApiContext>,
+export async function refuseWithoutToken<E extends Env>(
+  c: Context<E>,
+  limitByIp: MiddlewareHandler<E>,
   refusal: () => Response,
 ): Promise<Response> {
   const limited = await limitByIp(c, () => {

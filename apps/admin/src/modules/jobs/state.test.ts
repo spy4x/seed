@@ -70,18 +70,26 @@ const bodies = (toasts: ReturnType<typeof createToastStore>) =>
   toasts.list.value.map((toast) => toast.body)
 
 it("asks for the list with its filter in the query, and drops an answer for a filter left behind", async () => {
-  const { request, calls } = fakeRequest((call) =>
-    call.includes(`/api/admin/jobs?`) ? ok({ jobs: [], total: 0 }) : undefined
-  )
+  let releaseOld: (value: AdminApiResult<unknown>) => void = () => {}
+  const calls: string[] = []
+  const request = ((path: string, init?: RequestInit): Promise<AdminApiResult<unknown>> => {
+    const call = `${init?.method ?? `GET`} ${path}`
+    calls.push(call)
+    return call === `GET /api/admin/jobs?state=failed`
+      ? new Promise((resolve) => (releaseOld = resolve))
+      : Promise.resolve(ok({ jobs: [], total: 2 }))
+  }) as AdminFetch
   const state = createJobsState(request, createToastStore())
   const old = { ...ADMIN_JOB_NO_FILTER, state: `failed` as const }
-  const pending = state.loadList(old)
   const next = { ...ADMIN_JOB_NO_FILTER, query: `reset` }
-  state.list.value = { ...state.list.value, filter: next }
-  await pending
+  const stale = state.loadList(old)
+  await state.loadList(next)
+  releaseOld(ok({ jobs: [], total: 99 }))
+  await stale
 
-  expect(calls).toEqual([`GET /api/admin/jobs?state=failed`])
-  expect(state.list.value.list).toBeNull()
+  expect(calls).toEqual([`GET /api/admin/jobs?state=failed`, `GET /api/admin/jobs?q=reset`])
+  expect(state.list.value.filter).toBe(next)
+  expect(state.list.value.list).toEqual({ jobs: [], total: 2 })
 })
 
 it("runs a failed job again and shows the run as the API answered it", async () => {
@@ -140,9 +148,9 @@ it("sends one action at a time", async () => {
   expect(calls.filter((call) => call.startsWith(`POST`))).toHaveLength(1)
 })
 
-it("runs every failed job again after the confirmation and counts them in the toast", async () => {
+it("retries the confirmed search and limit after navigation and reports the actual count", async () => {
   const { request, calls } = fakeRequest((call) =>
-    call.endsWith(`/retry-failed`)
+    call.includes(`/retry-failed`)
       ? ok({ retried: 3 })
       : call.includes(`/api/admin/jobs?`)
       ? ok({ jobs: [] })
@@ -150,15 +158,16 @@ it("runs every failed job again after the confirmation and counts them in the to
   )
   const toasts = createToastStore()
   const state = createJobsState(request, toasts)
-  await state.loadList({ ...ADMIN_JOB_NO_FILTER, state: `failed` })
-  state.openConfirm({ kind: `retryAll`, count: 3 })
+  await state.loadList({ ...ADMIN_JOB_NO_FILTER, query: `mail & reset`, state: `failed` })
+  state.openConfirm({ kind: `retryAll`, count: 4, query: `mail & reset` })
+  await state.loadList({ ...ADMIN_JOB_NO_FILTER, query: `cleanup` })
   await state.confirmOpen()
 
   expect(state.confirm.value.confirm).toBeNull()
   expect(bodies(toasts)).toEqual([`Restarted 3 failed jobs.`])
   expect(calls.slice(-2)).toEqual([
-    `POST /api/admin/jobs/retry-failed`,
-    `GET /api/admin/jobs?state=failed`,
+    `POST /api/admin/jobs/retry-failed?limit=4&q=mail+%26+reset`,
+    `GET /api/admin/jobs?q=cleanup`,
   ])
 })
 

@@ -6,7 +6,14 @@ import { useFormat } from "@spy4x/preact-ui/format"
 import { canManageBilling, canViewActivity, canWrite } from "@domain/groups"
 import { UserMFAStatus } from "@domain/identity"
 import { ImportStatus } from "@domain/imports"
-import { NOTE_PATHS, profilePath, SCREEN_PATHS } from "@ui/shell/progressive.tsx"
+import {
+  API_TOKEN_PATHS,
+  GROUP_PATHS,
+  NOTE_PATHS,
+  profilePath,
+  SCREEN_PATHS,
+  TAG_PATHS,
+} from "@ui/shell/progressive.tsx"
 import {
   AppFrame,
   type ConnectionStatus,
@@ -30,11 +37,14 @@ import { leaveGuard } from "../state/leave.ts"
 import { guardNavigate } from "@platform/leave.ts"
 import { notesOnDeviceVersion, notesStore, readNotesOnDevice } from "../state/notes.ts"
 import { notificationsStore } from "../state/notifications.ts"
-import { createNoteSearch } from "../state/search.ts"
+import { createNoteSearch, sendSearchEvent } from "../state/search.ts"
 import { selectionStore } from "../state/selection.ts"
 import { newNoteStore } from "../state/new-note.ts"
 import { feedbackStore } from "../state/feedback.ts"
 import { FeedbackLayer } from "./FeedbackLayer.tsx"
+import { SignInReviewNotice } from "@ui/auth/sign-in-review.tsx"
+import { signInReviewStore } from "../state/sign-in-review.ts"
+import { SignInReviewLayer } from "./SignInReviewLayer.tsx"
 import { tagsStore } from "../state/tags.ts"
 import { toasts } from "../state/toasts.ts"
 import { isolate } from "@spy4x/preact-ui/bdi"
@@ -50,23 +60,28 @@ import {
   canCall,
   filesOn,
   notesOn,
+  searchInsightsOn,
   type UnsentWait,
   watchUnsentChanges,
 } from "../modules.ts"
 import { signOutRedirect } from "./sign-in-gate.ts"
+import { useSupportView } from "./support-view.tsx"
+import { refusedInView } from "./view-only.ts"
 import { languageChoice } from "./language-choice.ts"
 import { shellUser } from "./shell-user.ts"
 import { UnsentSignOut } from "./UnsentSignOut.tsx"
 import { reviewChanges } from "./review-changes.ts"
 import { createSignOutCheck } from "./sign-out-check.ts"
 import { GUEST_PATHS, GuestBanner, GuestSignOutDialog } from "@ui/auth/guest-screens.tsx"
+import { guestTask } from "../guest-task.ts"
 import {
+  guestBannerTask,
   hideGuestBanner,
   isGuestBannerHidden,
   isGuestSession,
   nextPacificMidnight,
 } from "../state/guest.ts"
-import { benchmarkOpen, benchmarkPageActions, demoMode } from "../state/demo.ts"
+import { benchmarkOpen, benchmarkPageActions, demoMode, demoSignUpUrl } from "../state/demo.ts"
 import { guestRefusal } from "../state/guest-refusal.ts"
 import { GuestRefusalDialog } from "@ui/profile/guest-profile.tsx"
 import { overviewPageActions } from "./OverviewView.tsx"
@@ -169,6 +184,8 @@ function useSignOut(guest: boolean): { onSignOut: () => void; dialog: ComponentC
     dialog: askingGuest.value
       ? (
         <GuestSignOutDialog
+          demo={demoMode.value}
+          signUpUrl={demoSignUpUrl.value}
           onCancel={() => askingGuest.value = false}
           onKeep={() => {
             askingGuest.value = false
@@ -203,8 +220,8 @@ function useSignOut(guest: boolean): { onSignOut: () => void; dialog: ComponentC
  * The New note dialog over every signed-in page, wired to the notes store: the note goes to the
  * group chosen in it, else the selected one when the person may write there, else their only group
  * they may write to. Adding leaves the person on the page; Ctrl Enter, or "Open note", opens the
- * note, switching to its group first when it is another one. `planSources` is where the group's
- * plan is read, which tests replace.
+ * note, switching to its group first when it is another one, and over a page with unsaved text
+ * asks before any of that. `planSources` is where the group's plan is read, which tests replace.
  */
 export function NewNoteLayer(
   { navigate, planSources }: {
@@ -228,18 +245,23 @@ export function NewNoteLayer(
     store.added.value?.noteId,
     planSources,
   )
-  const openNote = async (noteId: string, groupId: string) => {
-    store.close()
-    if (groupId !== selectionStore.groupId.value) await selectionStore.select(groupId)
-    navigate(NOTE_PATHS.note(noteId))
-  }
+  // Asks before the dialog closes, so "Stay" leaves it and the page as they were.
+  const openNote = (noteId: string, groupId: string) =>
+    leaveGuard.navigate(async () => {
+      store.close()
+      if (groupId !== selectionStore.groupId.value) await selectionStore.select(groupId)
+      navigate(NOTE_PATHS.note(noteId))
+    })
   return (
     <NewNoteDialog
       open={store.open.value}
       onClose={store.close}
       groups={writable.map(({ id, name }) => ({ id, name }))}
       groupId={target?.id ?? null}
-      onGroupChange={(groupId) => store.groupId.value = groupId}
+      onGroupChange={(groupId) => {
+        if (store.errors.value.plan) store.errors.value = { ...store.errors.value, plan: null }
+        store.groupId.value = groupId
+      }}
       title={store.title.value}
       onTitleChange={(title) => store.title.value = title}
       pending={store.pending.value}
@@ -248,11 +270,11 @@ export function NewNoteLayer(
       added={store.added.value}
       onAdd={async (openAfter) => {
         const note = await store.add(target && { id: target.id, name: target.name })
-        if (note && openAfter) await openNote(note.id, note.groupId)
+        if (note && openAfter) openNote(note.id, note.groupId)
       }}
       onOpenNote={(noteId) => {
         const added = store.added.value
-        if (added) void openNote(noteId, added.groupId)
+        if (added) openNote(noteId, added.groupId)
       }}
       navigate={navigate}
     />
@@ -288,7 +310,11 @@ export function AppShell(
   // The palette's registry reads it for sizes in a detail; the shortcuts dialog lists its commands.
   const { locale } = useFormat()
   const guest = isGuestSession(user)
-  const { onSignOut, dialog } = useSignOut(guest)
+  const own = useSignOut(guest)
+  // In a view every "Sign out" leaves it: nothing on this device is the person's to lose.
+  const supportView = useSupportView(user)
+  const onSignOut = supportView?.leave ?? own.onSignOut
+  const { dialog } = own
   // Hidden on this browser once dismissed; the profile keeps its own entry to the same page.
   const bannerHidden = useSignal(guest && isGuestBannerHidden(user.id))
   const groups = groupsStore.groups.value
@@ -312,13 +338,20 @@ export function AppShell(
     newNote,
   })
   useShortcuts(rows, singleKeys.on.value)
-  // Asks before `select`, which empties the note editor's draft.
-  const switchGroup = (groupId: string) =>
+  const switchGroup = (groupId: string) => {
+    // These three creation pages stay as they are when the selection changes: a new tag, group or
+    // API token keeps its draft, and a new token its secret, so nothing is asked.
+    if (
+      matchRoute(parser, API_TOKEN_PATHS.new, location)[0] ||
+      matchRoute(parser, TAG_PATHS.new, location)[0] ||
+      matchRoute(parser, GROUP_PATHS.new, location)[0]
+    ) return void selectionStore.select(groupId)
     leaveGuard.navigate(() => {
       void selectionStore.select(groupId)
       // An open note belongs to the group just left.
       if (location.startsWith(`${NOTE_PATHS.list}/`)) navigate(NOTE_PATHS.list)
     })
+  }
   const open = (choice: SearchChoice) =>
     runChoice(choice, {
       navigate,
@@ -362,7 +395,9 @@ export function AppShell(
       },
       runPageCommand,
       // The profile's Appearance section sets it the same way.
-      setTheme: (theme) => themeStore.set(theme as Parameters<typeof themeStore.set>[0]),
+      setTheme: (theme) => {
+        if (!refusedInView()) themeStore.set(theme as Parameters<typeof themeStore.set>[0])
+      },
       openShortcuts: () => shortcutsOpen.value = true,
       openFeedback: feedbackStore.show,
       signOut: onSignOut,
@@ -381,13 +416,18 @@ export function AppShell(
       ...actionPages(notes),
     }, rows),
     onSelect: (choice) => void open(choice),
+    // Support view is read-only (403 on POST) and operator searches must not pollute user counts.
+    onSearched: searchInsightsOn() && !supportView
+      ? (event) => void sendSearchEvent(event)
+      : undefined,
     theme: themeStore.preference.value,
     shortcuts: rows,
     activityGroupId,
     billingGroupId,
-    canInstall: install.mode.value === "prompt",
+    canInstall: install.mode.value === "prompt" && !supportView,
     slashKey: singleKeys.on.value,
     guest,
+    demo: demoMode.value,
     twoFactor: user.mfa === UserMFAStatus.CONFIGURED,
     benchmark: benchmarkOpen(),
     notes,
@@ -420,10 +460,15 @@ export function AppShell(
       // The profile's Account section offers the code itself; the banner would only repeat it
       // there, and `/profile` shows that section from `md` up. With nothing to show it is left
       // out, because the frame keeps a margin under any banner it gets.
-      banner={guest
+      // The support view comes first and replaces the rest: the operator can answer none of them.
+      banner={supportView
+        ? supportView.banner
+        : guest
         ? location.startsWith(GUEST_PATHS.keep) || bannerHidden.value ? undefined : (
           <GuestBanner
             wipeAt={demoMode.value ? nextPacificMidnight(new Date()) : null}
+            signUpUrl={demoSignUpUrl.value}
+            task={demoMode.value ? guestBannerTask(guestTask, user.id, location) : null}
             navigate={navigate}
             onDismiss={() => {
               hideGuestBanner(user.id)
@@ -431,6 +476,8 @@ export function AppShell(
             }}
           />
         )
+        : signInReviewStore.review.value
+        ? <SignInReviewNotice onReview={() => void signInReviewStore.show()} />
         : location === profilePath("account") || location === SCREEN_PATHS.profile ||
             !showsEmailBanner(emailStore.status.value)
         ? undefined
@@ -448,6 +495,8 @@ export function AppShell(
       {dialog}
       {guestRefusal.value && (
         <GuestRefusalDialog
+          demo={demoMode.value}
+          signUpUrl={demoSignUpUrl.value}
           action={guestRefusal.value}
           navigate={navigate}
           onClose={() => guestRefusal.value = null}
@@ -455,6 +504,7 @@ export function AppShell(
       )}
       {notes && <NewNoteLayer navigate={navigate} />}
       <FeedbackLayer />
+      <SignInReviewLayer />
     </AppFrame>
   )
 }

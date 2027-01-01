@@ -3,8 +3,13 @@ import { describe, it } from "@std/testing/bdd"
 import type { MiddlewareHandler } from "hono"
 import { UserRole } from "@domain/identity"
 import { type AdminApiToken, ApiTokenAccess } from "@domain/api-tokens"
-import type { PushDevicesUpdatedEvent, UserSignedOutEvent } from "@api/cqrs/events.ts"
+import type {
+  PushDevicesUpdatedEvent,
+  UserSignedOutEvent,
+  WeeklyDigestUpdatedEvent,
+} from "@api/cqrs/events.ts"
 import type { APIContext } from "../../_types.ts"
+import { OpenUploads } from "../../middlewares/open-uploads.ts"
 import { buildAuthData } from "../../_testing/fake-auth.ts"
 import {
   API_URL,
@@ -58,7 +63,7 @@ function buildApp(
   { outcome = AdminApiTokensOutcome.Done, person = true } = {},
 ) {
   const calls: unknown[][] = []
-  const emitted: (PushDevicesUpdatedEvent | UserSignedOutEvent)[] = []
+  const emitted: (PushDevicesUpdatedEvent | UserSignedOutEvent | WeeklyDigestUpdatedEvent)[] = []
   const service: AdminApiTokensService = {
     list: (filter) => (calls.push(["list", filter]),
       Promise.resolve({
@@ -107,7 +112,10 @@ function buildApp(
   }
   const context = {
     limit: passThrough,
-    emit: (event: PushDevicesUpdatedEvent | UserSignedOutEvent) => emitted.push(event),
+    uploads: new OpenUploads(),
+    emit: (
+      event: PushDevicesUpdatedEvent | UserSignedOutEvent | WeeklyDigestUpdatedEvent,
+    ) => emitted.push(event),
     now: () => new Date("2026-10-16T09:00:00.000Z"),
     catalog: { on: true, settings: CATALOG_DEFAULT_SETTINGS },
     websiteStats: {
@@ -220,12 +228,15 @@ describe("the api-tokens module's routes", () => {
   })
 
   it("turns a person's weekly digest off on behalf of the signed-in operator", async () => {
-    const { app, calls } = buildApp()
+    const { app, calls, emitted } = buildApp()
     const response = await send(app, ROUTES[8])
 
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual({ ok: true })
     expect(calls).toEqual([["turnOffWeeklyDigest", 7, 42]])
+    expect(emitted.map((event) => [event.constructor.name, event.data.userId])).toEqual([
+      ["WeeklyDigestUpdatedEvent", 42],
+    ])
   })
 
   const digestRefusals = [
@@ -236,20 +247,22 @@ describe("the api-tokens module's routes", () => {
   ]
   for (const { outcome, status, error } of digestRefusals) {
     it(`answers ${status} "${error}" when the service refuses to turn a digest off`, async () => {
-      const { app } = buildApp(operator(), { outcome })
+      const { app, emitted } = buildApp(operator(), { outcome })
       const response = await send(app, ROUTES[8])
 
       expect(response.status).toBe(status)
       expect((await apiError(response)).message).toBe(error)
+      expect(emitted).toEqual([])
     })
   }
 
   it("answers 404 to turning off the digest of an id that is no user id, without asking the service", async () => {
-    const { app, calls } = buildApp()
+    const { app, calls, emitted } = buildApp()
     const response = await send(app, { method: "POST", path: "/admin/users/abc/weekly-digest/off" })
 
     expect(response.status).toBe(404)
     expect(calls).toEqual([])
+    expect(emitted).toEqual([])
   })
 
   it("answers 404 for a person who is not there, or an id that is no user id", async () => {

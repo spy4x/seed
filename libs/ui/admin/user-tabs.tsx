@@ -2,8 +2,6 @@ import type { JSX } from "preact"
 import { Avatar } from "@spy4x/preact-ui/avatar"
 import { Badge } from "@spy4x/preact-ui/badge"
 import { Button } from "@spy4x/preact-ui/button"
-import { Card } from "@spy4x/preact-ui/card"
-import { EmptyState } from "@spy4x/preact-ui/empty-state"
 import { Cluster, Stack } from "@spy4x/preact-ui/layout"
 import { Link } from "@spy4x/preact-ui/link"
 import { SettingGroup, SettingList, SettingRow } from "@spy4x/preact-ui/setting-row"
@@ -26,11 +24,12 @@ import { BILLING_AUDIT_LABELS } from "./billing-list.tsx"
 import { adminUserName, roleLabel } from "./users-screen.tsx"
 import { type Navigate } from "../shell/progressive.tsx"
 import { OnDay, When } from "@spy4x/preact-ui/format"
-import { AdminPreferencesGroup } from "../profile/preferences.tsx"
+import { AdminPreferencesGroup } from "../profile/+lib.ts"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { useAdminText } from "../shell/i18n.ts"
 import { isolate } from "@spy4x/preact-ui/bdi"
+import { PANEL_ROW, PanelRows } from "./detail-parts.tsx"
 
 /**
  * Each audit event's dot on the Activity timeline. Routine events stay neutral; a new or restored
@@ -56,6 +55,8 @@ const AUDIT_TONES: Record<AuthAuditEventType, TimelineTone> = {
   [AuthAuditEventType.APP_CREDENTIALS_DELETED]: "warning",
   [AuthAuditEventType.SIGN_IN_METHOD_LINKED]: "neutral",
   [AuthAuditEventType.SIGN_IN_METHOD_UNLINKED]: "warning",
+  [AuthAuditEventType.SIGN_IN_METHODS_KEPT]: "neutral",
+  [AuthAuditEventType.EMAIL_CHANGED]: "warning",
   [AuthAuditEventType.UNCONFIRMED_ADDRESS_TAKEN]: "warning",
   [AuthAuditEventType.USER_BLOCKED]: "danger",
   [AuthAuditEventType.USER_UNBLOCKED]: "success",
@@ -114,6 +115,8 @@ export const AUDIT_EVENTS: Record<AuthAuditEventType, string> = {
   [AuthAuditEventType.APP_CREDENTIALS_DELETED]: `AdminAuditEvent.appCredentialsDeleted`,
   [AuthAuditEventType.SIGN_IN_METHOD_LINKED]: `AdminAuditEvent.methodLinked`,
   [AuthAuditEventType.SIGN_IN_METHOD_UNLINKED]: `AdminAuditEvent.methodUnlinked`,
+  [AuthAuditEventType.SIGN_IN_METHODS_KEPT]: `AdminAuditEvent.methodsKept`,
+  [AuthAuditEventType.EMAIL_CHANGED]: `AdminAuditEvent.emailChanged`,
   [AuthAuditEventType.UNCONFIRMED_ADDRESS_TAKEN]: `AdminAuditEvent.addressTaken`,
   [AuthAuditEventType.USER_BLOCKED]: `AdminAuditEvent.userBlocked`,
   [AuthAuditEventType.USER_UNBLOCKED]: `AdminAuditEvent.userUnblocked`,
@@ -253,9 +256,9 @@ export function Methods({ detail }: { detail: AdminUserDetail }): JSX.Element {
       ? <Rich parts={t.parts(`AdminUser.lastUsed`)} tags={{ when: () => <When at={at} /> }} />
       : t.t(`AdminUser.notUsedYet`)
   return (
-    <Rows empty={t.t(`AdminUser.noMethods`)} dataE2E="admin-user-methods">
+    <PanelRows empty={t.t(`AdminUser.noMethods`)} dataE2E="admin-user-methods">
       {detail.methods.filter((method) => method.method !== TELEGRAM_METHOD).map((method) => (
-        <li key={`${method.method}-${method.createdAt}`} class={ROW}>
+        <li key={`${method.method}-${method.createdAt}`} class={PANEL_ROW}>
           <span class="font-medium">{methodName(t, method.method)}</span>
           {method.email && (
             <span class="text-sm text-muted wrap-anywhere" translate={false}>{method.email}</span>
@@ -290,7 +293,7 @@ export function Methods({ detail }: { detail: AdminUserDetail }): JSX.Element {
             )}
         </li>
       ))}
-    </Rows>
+    </PanelRows>
   )
 }
 
@@ -307,9 +310,9 @@ export function Sessions(
 ): JSX.Element {
   const t = useAdminText()
   const list = (
-    <Rows empty={t.t(`AdminUser.noSessions`)} dataE2E="admin-user-sessions">
+    <PanelRows empty={t.t(`AdminUser.noSessions`)} dataE2E="admin-user-sessions">
       {detail.sessions.map((session) => (
-        <li key={session.id} class={ROW} data-e2e={`admin-session-${session.id}`}>
+        <li key={session.id} class={PANEL_ROW} data-e2e={`admin-session-${session.id}`}>
           <span class="font-medium" translate={session.deviceName ? false : undefined}>
             {sessionName(t, session.deviceName)}
           </span>
@@ -335,7 +338,7 @@ export function Sessions(
           )}
         </li>
       ))}
-    </Rows>
+    </PanelRows>
   )
   if (!onEndAll || detail.sessions.length === 0) return list
   return (
@@ -366,9 +369,9 @@ export function Groups(
 ): JSX.Element {
   const t = useAdminText()
   return (
-    <Rows empty={t.t(`AdminUser.noGroups`)} dataE2E="admin-user-groups">
+    <PanelRows empty={t.t(`AdminUser.noGroups`)} dataE2E="admin-user-groups">
       {detail.groups.map((group) => (
-        <li key={group.id} class={ROW}>
+        <li key={group.id} class={PANEL_ROW}>
           <Link
             href={`/groups/${encodeURIComponent(group.id)}`}
             navigate={navigate}
@@ -383,7 +386,7 @@ export function Groups(
           </span>
         </li>
       ))}
-    </Rows>
+    </PanelRows>
   )
 }
 
@@ -472,30 +475,6 @@ export function Activity({ detail }: { detail: AdminUserDetail }): JSX.Element {
         }
       })}
     />
-  )
-}
-
-const ROW = "flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3"
-
-/** A list in the page's bordered style, or a card with one quiet line when it is empty. */
-function Rows(
-  { empty, dataE2E, children }: { empty: string; dataE2E: string; children: JSX.Element[] },
-): JSX.Element {
-  if (children.length === 0) {
-    return (
-      // The list's card with one quiet line in its body's place: no dashed box inside the page.
-      <Card data-e2e={dataE2E}>
-        <EmptyState inset description={empty} />
-      </Card>
-    )
-  }
-  return (
-    <ul
-      class="divide-y divide-subtle overflow-hidden rounded-lg border border-subtle bg-surface"
-      data-e2e={dataE2E}
-    >
-      {children}
-    </ul>
   )
 }
 

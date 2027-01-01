@@ -4,6 +4,7 @@ import { type Context, Hono, type MiddlewareHandler } from "hono"
 import { CommandBus, QueryBus } from "@spy4x/platform/cqrs"
 import { buildAuthData } from "./_testing/fake-auth.ts"
 import { groupId, PING_RESOURCE, PingQuery, READER, TOKENS } from "./_testing/token-api-app.ts"
+import { OpenReads } from "./middlewares/open-reads.ts"
 import { createTokenApiRoute } from "./routes/token-api.ts"
 import { createApiApp } from "./app.ts"
 import { createNotesRoute, type NotesRouteDependencies } from "./routes/notes.ts"
@@ -31,11 +32,6 @@ async function buildApp(auth: Auth = buildAuthData({ user: { id: 7 } })) {
   })
   const unused = () => Promise.reject(new Error("not part of this test"))
   const notes: NotesRouteDependencies = {
-    create: unused,
-    update: unused,
-    delete: unused,
-    restore: unused,
-    move: unused,
     list: () => {
       effects.push("note list")
       return Promise.resolve({ notes: [], nextPageKey: null })
@@ -310,7 +306,7 @@ describe("the API's app", () => {
         audit: unused,
         isPublicDemoAdmin: undefined,
         jobs: { list: unused, retry: unused },
-        users: { list: unused },
+        users: { list: unused, act: unused },
         system: unused,
         groups: unused,
         recentAudit: unused,
@@ -444,10 +440,12 @@ describe("the API's app", () => {
           authenticateGrant: () => Promise.resolve(null),
           resourceMetadataUrl: "https://app.example.com/.well-known/oauth-protected-resource",
           auditRefusal: () => Promise.resolve(),
+          countCall: () => Promise.resolve(),
           commandBus: new CommandBus(),
           queryBus,
           limitByIp: pass,
           limitByToken: pass,
+          openReads: new OpenReads(),
           reportError: () => {},
         }, [PING_RESOURCE]),
       )

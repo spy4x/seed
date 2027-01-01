@@ -244,7 +244,7 @@ export class PostgresGroupRepository implements GroupRepository {
 
   async updateDetails(
     groupId: string,
-    details: GroupDetails,
+    details: Partial<GroupDetails>,
     actorId: number,
     requestId?: string,
   ): Promise<GroupSummary | null> {
@@ -302,6 +302,13 @@ export class PostgresGroupRepository implements GroupRepository {
        AND group_members.user_id = ${userId}
        AND group_members.role = ${GroupRole.OWNER}
       WHERE groups.deleted_at IS NULL
+    `
+    return rows.map((row) => row.id)
+  }
+
+  async listImportedIds(userId: number): Promise<string[]> {
+    const rows = await this.sql<{ id: string }[]>`
+      SELECT id FROM groups WHERE created_by_user_id = ${userId} AND imported_at IS NOT NULL
     `
     return rows.map((row) => row.id)
   }

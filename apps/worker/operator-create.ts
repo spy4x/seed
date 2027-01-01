@@ -31,7 +31,7 @@ import { normalizeEmail } from "@spy4x/server/auth"
 import { HiddenLine, KeyResult } from "@spy4x/server/sign-in/password-hash"
 import { authPasswordSchema, USER_ROLE_NAMES, UserRole } from "@domain/identity"
 import { setUserRoleByAddress } from "@server/auth/admin-users.ts"
-import { AppDbBase } from "../api/services/db-base.ts"
+import { AppDbBase } from "@server/db/db-base.ts"
 import { prove, signUp, SignUpRefusedError } from "./sign-up.ts"
 
 /** Who the script's audit rows name. */

@@ -6,8 +6,14 @@ import { REALTIME_ERROR_CODES } from "@spy4x/realtime"
 import app from "@i18n/app/en.ts"
 import appDe from "@i18n/app/de.ts"
 import errors from "@i18n/errors/en.ts"
+import errorsAr from "@i18n/errors/ar.ts"
 import errorsDe from "@i18n/errors/de.ts"
+import errorsEs from "@i18n/errors/es.ts"
+import errorsFr from "@i18n/errors/fr.ts"
+import errorsJa from "@i18n/errors/ja.ts"
+import errorsPt from "@i18n/errors/pt-BR.ts"
 import errorsRu from "@i18n/errors/ru.ts"
+import errorsZh from "@i18n/errors/zh-CN.ts"
 import { errorText, fieldText, fieldTexts, known, messageText } from "./message.ts"
 
 const ENGLISH = createTranslator({ language: `en`, catalogs: [{ source: errors }] })
@@ -60,7 +66,12 @@ const REASONS: Record<ErrorReason, true> = {
   FILE_TYPE: true,
   FILES_OFF: true,
   FREE_GROUP_LIMIT_REACHED: true,
+  FREE_IMPORT_LIMIT_REACHED: true,
   GIFTED_PLAN: true,
+  FOUNDING_SOLD_OUT: true,
+  PLAN_OWNED: true,
+  PRODUCT_NOT_ON_SALE: true,
+  SINGLE_PURCHASE: true,
   GROUP_NOT_FOUND: true,
   GROUP_SUBSCRIBED: true,
   GUEST_NEEDS_SIGN_IN_METHOD: true,
@@ -71,6 +82,8 @@ const REASONS: Record<ErrorReason, true> = {
   IDEMPOTENCY_KEY_REUSED: true,
   IMPORT_BUSY: true,
   IMPORT_REFUSED: true,
+  IMPORT_UPLOAD_FINISHED: true,
+  IMPORT_UPLOAD_INCOMPLETE: true,
   INTERNAL_ERROR: true,
   invalid: true,
   INVALID_CURSOR: true,
@@ -103,6 +116,12 @@ const REASONS: Record<ErrorReason, true> = {
   NOT_SCHEDULED: true,
   ORDER_STALE: true,
   PARTS_MISSING: true,
+  INVALID_CREDENTIALS: true,
+  CODE_INCORRECT: true,
+  EMAIL_TAKEN: true,
+  METHOD_IS_LAST: true,
+  PASSWORD_ALREADY_SET: true,
+  SIGN_IN_CODE_UNCONFIRMED: true,
   PASSWORD_INVALID: true,
   PASSWORD_LOCKED: true,
   PERIOD_NOT_OFFERED: true,
@@ -127,9 +146,11 @@ const REASONS: Record<ErrorReason, true> = {
   ROLE_TOO_HIGH: true,
   SAME_GROUP: true,
   SEARCH_RATE_LIMITED: true,
+  SEARCH_TOO_SLOW: true,
   SEAT_PRICE_NOT_ACCEPTED: true,
   SHARE_NOT_FOUND: true,
   SIGN_UP_CLOSED: true,
+  SIGN_UP_CODES_UNAVAILABLE: true,
   SLUG_LOCKED: true,
   TRANSLATION_INVALID: true,
   SLUG_TAKEN: true,
@@ -147,12 +168,14 @@ const REASONS: Record<ErrorReason, true> = {
   TOO_MANY_CREDENTIALS: true,
   TOO_MANY_LINKS: true,
   TOO_MANY_TOKENS: true,
+  SUBSCRIBE_TICKET_REFUSED: true,
   TOO_SOON: true,
   TRACKING_OFF: true,
   UNKNOWN_PLAN: true,
   UNKNOWN_PRODUCT: true,
   UPLOAD_BUDGET: true,
   UPLOAD_NOT_FOUND: true,
+  UPLOAD_TIMEOUT: true,
   UPLOADS_PENDING: true,
   USER_NOT_ACTIVE: true,
   UTM_SOURCE_TAKEN: true,
@@ -169,9 +192,47 @@ const REASONS: Record<ErrorReason, true> = {
 }
 
 describe(`errors`, () => {
+  for (
+    const [language, translation, token, app] of [
+      [`en`, errors, `token`, /\bapps?\b/],
+      [`ar`, errorsAr, `رمز`, /تطبيق/],
+      [`de`, errorsDe, `Token`, /App/],
+      [`es`, errorsEs, `token`, /app/],
+      [`fr`, errorsFr, `jeton`, /application/],
+      [`ja`, errorsJa, `トークン`, /アプリ/],
+      [`pt-BR`, errorsPt, `token`, /app/],
+      [`ru`, errorsRu, `токен`, /приложени/],
+      [`zh-CN`, errorsZh, `令牌`, /应用/],
+    ] as const
+  ) {
+    const t = createTranslator({ language, catalogs: [{ source: errors, translation }] })
+    it(`${language} explains the 30-day post limit without token jargon`, () => {
+      const text = errorText(t, { reason: `AI_BUDGET_SPENT`, message: `` })
+      expect(text).toContain(`30`)
+      expect(text).not.toMatch(/token|رموز|jeton|トークン|токен|令牌/i)
+    })
+    for (const reason of [`TOKEN_INVALID`, `TOO_MANY_TOKENS`]) {
+      it(`${language} names both tokens and apps for ${reason} (#2618)`, () => {
+        const text = errorText(t, { reason, message: `` })
+        expect(text).toContain(token)
+        expect(text).toMatch(app)
+      })
+    }
+  }
+
   it(`every reason the API can send has a sentence in the errors catalog`, () => {
     const missing = Object.keys(REASONS).filter((reason) => !known(`Reason.${reason}`))
     expect(missing).toEqual([])
+  })
+
+  it(`a failed sign-in names the credentials in German`, () => {
+    expect(
+      errorText(APP_GERMAN, {
+        code: `unauthorized`,
+        reason: `INVALID_CREDENTIALS`,
+        message: `Invalid e-mail, username or password`,
+      }),
+    ).toBe(`E-Mail-Adresse, Benutzername oder Passwort ist falsch.`)
   })
 
   it(`a refusal says its reason in the person's language`, () => {

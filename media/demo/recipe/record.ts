@@ -50,7 +50,7 @@ const PAGE_VIEWPORT = { width: 960, height: 600 }
 const SQUEEZED_S = 1.6
 
 const TITLE = "Seed"
-const CLAIM = "The groundwork of your SaaS, already built"
+const CLAIM = "Everything your app needs before its first feature"
 const END = "github.com/spy4x/seed"
 
 const pause = (ms: number) => sleep(ms)

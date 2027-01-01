@@ -179,7 +179,8 @@ Deno.test(`an operator's repeated file read under one request id writes one audi
       VALUES (${noteId}, ${groupId}, 'Trip', '', 1)
     `
     const files = []
-    for (const name of [`a.png`, `b.png`]) {
+    // https://github.com/spy4x/seed/issues/2514: two attachments on one note can share a name.
+    for (const name of [`a.png`, `a.png`]) {
       const id = uuidV7()
       await sql`
         INSERT INTO note_attachments (
@@ -209,6 +210,13 @@ Deno.test(`an operator's repeated file read under one request id writes one audi
     await rows.recordFileAccess(operator, groupId, a, `open`, once)
     expect(await count(ADMIN_FILE_OPENED_KIND)).toBe(1)
     await rows.recordFileAccess(operator, groupId, b, `download`, once)
+    const reads = await sql`
+      SELECT details->>'fileId' AS file_id FROM audit_events
+      WHERE actor_user_id = ${operator.id} AND request_id = ${once}
+        AND event_kind = ${ADMIN_FILE_DOWNLOADED_KIND}
+      ORDER BY id
+    `
+    expect(reads.map((row) => row.fileId)).toEqual([a.id, b.id])
     await rows.recordFileAccess(other, groupId, a, `download`, once)
     expect(await count(ADMIN_FILE_DOWNLOADED_KIND)).toBe(4)
 
@@ -226,7 +234,7 @@ Deno.test(`an operator's repeated file read under one request id writes one audi
         requestId: once,
         entityType: `note`,
         entityId: noteId,
-        details: { name: `a.png`, [OPERATOR_DETAIL]: 1 },
+        details: { fileId: a.id, name: `a.png`, [OPERATOR_DETAIL]: 1 },
       })
     }
     expect(await count(`note.attachment.removed`)).toBe(2)

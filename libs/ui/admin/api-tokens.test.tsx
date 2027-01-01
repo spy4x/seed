@@ -191,6 +191,7 @@ describe("the API tokens page", () => {
   it("shows each token's owner, name, group and access, state and dates", async () => {
     await mount(tokensPage().node)
     const list = text(`[data-e2e="admin-api-tokens-list"]`)
+    expect(text(`thead`)).toContain(`Token or app`)
 
     expect(text(`[data-e2e="admin-api-token-owner-42"]`)).toBe("Ada Lovelace")
     expect(find(`[data-e2e="admin-api-token-owner-42"]`).getAttribute("href")).toBe(
@@ -260,6 +261,20 @@ describe("the API tokens page", () => {
     expect(text(`[data-e2e="admin-api-tokens-apps"]`)).toBe("App credentials")
     expect(find(`[data-e2e="admin-api-tokens-apps"]`).getAttribute("href"))
       .toBe("/api-tokens/apps")
+  })
+
+  it(`directs the operator to their profile only for their own live tokens and apps`, async () => {
+    const tokens: AdminApiToken[] = [
+      live,
+      mine,
+      { ...app, owner: mine.owner },
+      { ...revoked, owner: mine.owner },
+      { ...mine, id: `${mine.id}5`, state: `expired` },
+    ]
+    await mount(tokensPage({ list: { ...page, tokens } }).node)
+    const cells = document.querySelectorAll(`tbody td:last-child`)
+    const hint = `Manage this in your app profile.`
+    expect([...cells].map((cell) => cell.textContent)).toEqual([`Revoke`, hint, hint, ``, ``])
   })
 
   it("offers revoke on someone else's live token only, never on a revoked one or the operator's", async () => {
@@ -468,6 +483,7 @@ describe("the person's tabs", () => {
     await mount(panel(NO_CONFIRM))
     const count = find(`[data-e2e="admin-person-api-tokens-count"]`)
     expect(count.textContent).toBe("2 tokens and apps")
+    expect(count.getAttribute("tabindex")).toBe("-1")
     expect(document.activeElement === count).toBe(true)
   })
 
@@ -491,6 +507,7 @@ describe("the person's tabs", () => {
     await mount(panel(NO_CONFIRM))
     const count = find(`[data-e2e="admin-person-devices-count"]`)
     expect(count.textContent).toBe("1 device")
+    expect(count.getAttribute("tabindex")).toBe("-1")
     expect(document.activeElement === count).toBe(true)
   })
 

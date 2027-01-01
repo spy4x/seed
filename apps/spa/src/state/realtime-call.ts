@@ -10,7 +10,7 @@ import {
 import { apiFetch as send } from "@spy4x/platform/api"
 import { errorText, translatedError } from "@ui/shell/message.ts"
 import { languages } from "../i18n.ts"
-import { sessionState } from "./session.ts"
+import { clearSession, currentSignIn, sessionState } from "./session.ts"
 
 /**
  * What is this app's about the calls port (ADR 003): where the call route is, which user a call is
@@ -24,10 +24,13 @@ export const CALL_BASE_URL = "/api/call"
 /**
  * Signs the page out, as an answer of `unauthorized` must: the session ended, or the cookie now
  * belongs to somebody else. The app then drops the socket, the cursors and the data it holds.
+ * `signIn` is the sign-in the refused request started under ({@link currentSignIn}). An answer to
+ * an earlier one says nothing about the person signed in now, so it does nothing.
  */
-export function signOutPage(): void {
+export function signOutPage(signIn: number | undefined): void {
+  if (signIn !== currentSignIn()) return
   if (sessionState.value.user === null && !sessionState.value.isMfaRequired) return
-  sessionState.value = { ...sessionState.value, user: null, isMfaRequired: false }
+  clearSession()
 }
 
 /** What {@link createAppCallPort} is built from. */
@@ -42,7 +45,7 @@ export interface AppCallPortOptions {
    * socket that is about to open.
    */
   socketFirstOpen?: () => Promise<void> | null
-  /** Defaults to {@link signOutPage}. */
+  /** Defaults to {@link signOutPage} for the sign-in the call started under. */
   onUnauthorized?: () => void
   /** Defaults to the global `fetch`; a test passes its own. */
   fetch?: typeof fetch
@@ -51,7 +54,9 @@ export interface AppCallPortOptions {
 /**
  * The calls port of one signed-in user: HTTP always, the socket in front of it when there is one.
  * An `unauthorized` answer over either signs the page out, which is how a page with no socket
- * learns that its session ended.
+ * learns that its session ended. The port outlives a sign-in: the same person can sign in again
+ * under it, and a retry can start on it after somebody else signed in. So each call notes its own
+ * sign-in, and one started while the page is not signed in as `userId` never signs it out.
  */
 export function createAppCallPort(options: AppCallPortOptions): CallPort {
   const http = createHttpCallPort({
@@ -67,7 +72,14 @@ export function createAppCallPort(options: AppCallPortOptions): CallPort {
       firstOpenWait: socketFirstOpen && { pending: socketFirstOpen },
     })
     : http
-  return withTranslatedErrors(withUnauthorizedHook(port, options.onUnauthorized ?? signOutPage))
+  const watched = () => {
+    const signIn = sessionState.value.user?.id === options.userId ? currentSignIn() : undefined
+    return withUnauthorizedHook(port, options.onUnauthorized ?? (() => signOutPage(signIn)))
+  }
+  return withTranslatedErrors({
+    command: (...call) => watched().command(...call),
+    query: (...call) => watched().query(...call),
+  })
 }
 
 /**
@@ -111,7 +123,8 @@ export function canCallAs(
  * A request to a REST route, a read or a write. It names the user the page was started for, as a
  * call does, and an `unauthorized` answer signs the page out: the session ended, or the cookie now
  * belongs to somebody else. A refused read leaves a device copy alone; a refused write changes
- * nothing on the other user's account, because the server refuses it before the route runs.
+ * nothing on the other user's account, because the server refuses it before the route runs. An
+ * answer that comes back after a new sign-in leaves that one alone ({@link signOutPage}).
  *
  * A page with nobody signed in names nobody and is never signed out by an answer: the start-up
  * read of `/api/auth/me`, the second-factor step and sign-in itself work as they always did.
@@ -126,18 +139,19 @@ export function canCallAs(
 export async function apiAsUser<T>(path: string, init?: RequestInit, fetcher: typeof send = send) {
   const named = new Headers(init?.headers).has(REALTIME_USER_HEADER)
   const userId = named ? undefined : sessionState.value.user?.id
+  const signIn = currentSignIn()
   const result = userId === undefined
     ? await fetcher<T>(path, init)
     : await fetcher<T>(path, { ...init, headers: asUser(userId, init?.headers) })
   if (result.ok) return result
-  if (userId !== undefined && result.status === 401) signOutPage()
+  if (userId !== undefined && result.status === 401) signOutPage(signIn)
   return { ...result, error: translatedError(languages.translator.peek(), result.error) }
 }
 
 /**
  * {@link apiAsUser} for a store that reads the answer itself, such as the invitations store, which
  * needs more of a refusal than `apiFetch` keeps. Same rule: the request names the page's user, and
- * a 401 signs the page out.
+ * a 401 signs the page out, unless a new sign-in replaced the one it was sent under.
  */
 export async function fetchAsUser(
   url: string,
@@ -146,8 +160,9 @@ export async function fetchAsUser(
 ): Promise<Response> {
   const userId = sessionState.value.user?.id
   if (userId === undefined) return await fetcher(url, init)
+  const signIn = currentSignIn()
   const response = await fetcher(url, { ...init, headers: asUser(userId, init?.headers) })
-  if (response.status === 401) signOutPage()
+  if (response.status === 401) signOutPage(signIn)
   return response
 }
 

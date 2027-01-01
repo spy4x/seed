@@ -23,10 +23,10 @@ The five rules that matter most:
 4. **One map, one way, one recipe.** Every doc is reachable from one map, every repeated shape has
    a recipe to copy, and every name means one thing.
 5. **Files small enough to read whole.** No source file is over 800 lines outside the
-   translations, and a ratchet stops the number of test files over it from growing.
+   translations, and the test files already over it are listed by path, so no new one joins them.
 
-What Seed lacks most: an agent can **operate** only a little of it (it reads the operator area and
-retries failed jobs; other admin actions need a person's password). Its reading and writing side
+What Seed lacks most: an agent can **operate** only a little of it (it reads the operator area,
+retries failed jobs and sends password resets). Its reading and writing side
 is already strong.
 
 ## The definition
@@ -42,7 +42,7 @@ person gains or loses, because nothing here may become harder for a person to re
 | One map links every doc                                        | `tests/docs-map.test.ts`               | one place to start      |
 | One way per thing, with a recipe to copy for each shape        | review: a new shape adds its recipe    | fewer patterns to learn |
 | Names are unique: two modules never share a name               | review                                 | less confusion          |
-| Files small enough to read whole                               | no source over 800; a ratchet on tests | less scrolling          |
+| Files small enough to read whole                               | no source over 800; large tests listed | less scrolling          |
 | A search finds source, not copies                              | `.ignore` skips translations and locks | the same                |
 | Docs say only what is true                                     | checks on claims a command can verify  | trust in what they read |
 
@@ -144,48 +144,40 @@ fresh agent three standard tasks and records the time, steps, tokens and cost of
 
 Measured on 2026-12-02.
 
-| What                       | Today                                                                                                |
-| -------------------------- | ---------------------------------------------------------------------------------------------------- |
-| Rules loaded every session | `AGENTS.md` 133 lines, `AGENTS.seed.md` 58: about 3,000 tokens                                       |
-| Orientation for a feature  | the docs map, `handoff.md` and `aggregates.md`: about 42 KB, 10,000 tokens                           |
-| All docs                   | 68 top-level pages, 635 KB; every one linked from the map, which a test holds                        |
-| Checks                     | one command; a passing test run prints one line; one file runs alone                                 |
-| CI                         | a green pull request pipeline takes 9 minutes (median of 78), 16 at the 90th percentile              |
-| Large files                | 67 TypeScript files over 800 lines outside the translations, 28 of them not tests                    |
-| Hub files                  | `deno.jsonc` changed in 189 of 644 commits since 2026-10-01; `schema.sql` 89, `apps/api/index.ts` 83 |
-| API errors                 | one closed body with a code and a sentence (tested) and a request id                                 |
-| Logs                       | the API logger writes JSON lines with the request id; `console` is refused in server code           |
-| Guard tests                | a failure names the rule, its doc and the fix, then the offending list (since 2026-12-08)            |
-| Red pipelines              | 17 of the last 21 list the service containers as failed next to the real step (Woodpecker's view)    |
-| Operating                  | `/api/health`; operator MCP reads and retries failed jobs; other admin actions need a person's password |
-| MCP                        | notes tools on `/api/v1/mcp` with a personal token (`docs/mcp.md`); operator reads and failed job retry on `/api/admin/mcp` |
+| What                       | Today                                                                                                                           |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Rules loaded every session | `AGENTS.md` 133 lines, `AGENTS.seed.md` 58: about 3,000 tokens                                                                  |
+| Orientation for a feature  | the docs map, `handoff.md` and `aggregates.md`: about 42 KB, 10,000 tokens                                                      |
+| All docs                   | 68 top-level pages, 635 KB; every one linked from the map, which a test holds                                                   |
+| Checks                     | one command; a passing test run prints one line; one file runs alone                                                            |
+| CI                         | a green pull request pipeline takes 9 minutes (median of 78), 16 at the 90th percentile                                         |
+| Large files                | 67 TypeScript files over 800 lines outside the translations, 28 of them not tests                                               |
+| Hub files                  | `deno.jsonc` changed in 189 of 644 commits since 2026-10-01; `schema.sql` 89, `apps/api/index.ts` 83                            |
+| API errors                 | one closed body with a code and a sentence (tested) and a request id                                                            |
+| Logs                       | the API logger writes JSON lines with the request id; `console` is refused in server code                                       |
+| Guard tests                | a failure names the rule, its doc and the fix, then the offending list (since 2026-12-08)                                       |
+| Red pipelines              | 17 of the last 21 list the service containers as failed next to the real step (Woodpecker's view)                               |
+| Operating                  | `/api/health`; operator MCP reads, retries failed jobs and sends password resets                                                |
+| MCP                        | notes tools on `/api/v1/mcp` with a personal token (`docs/mcp.md`); operator tools on `/api/admin/mcp` (`docs/operator-mcp.md`) |
 
 Strong already: one check command with quiet output, the docs map and its test, recipes for the
 common shapes, the error body, the `.ignore` for search, and a local stack per browser test.
 
 ## The rules and where they live
 
-| Rule                                            | Where                                             | Check                                                            |
-| ----------------------------------------------- | ------------------------------------------------- | ---------------------------------------------------------------- |
+| Rule                                            | Where                                             | Check                                                                                                                                    |
+| ----------------------------------------------- | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | A failure says what to do, with a request id    | Seed's `AGENTS.md`; the `tests` skill for checks  | code and sentence: `api-error-shape`; job rows' request id: `job-request-id.integration.test.ts`; console calls: `console-calls.test.ts` |
-| An agent goes through a person's door           | Seed's `AGENTS.md`                                | operator MCP: `operator-mcp.integration.test.ts`                 |
-| Checks fast, quiet and honest                   | the `tests` skill; Seed's `infra/scripts/test.ts` | the runner                                                       |
-| One map, one way, one recipe                    | Seed's `AGENTS.md` ("Adding a feature")           | `docs-map`                                                       |
-| Files small enough to read whole                | Seed's `AGENTS.md`                                | `tests/file-size.test.ts`                                        |
-| User text is data; secrets never reach an agent | Seed's `AGENTS.md`                                | notes MCP: `mcp.integration.test.ts`; operator tools: `operator-mcp.test.ts` |
-| Readable by people first                        | the global rules, "Language style" (unchanged)    | review                                                           |
+| An agent goes through a person's door           | Seed's `AGENTS.md`                                | operator MCP: `operator-mcp.integration.test.ts`                                                                                         |
+| Checks fast, quiet and honest                   | the `tests` skill; Seed's `infra/scripts/test.ts` | the runner                                                                                                                               |
+| One map, one way, one recipe                    | Seed's `AGENTS.md` ("Adding a feature")           | `docs-map`                                                                                                                               |
+| Files small enough to read whole                | Seed's `AGENTS.md`                                | `tests/file-size.test.ts` and its list, `tests/large-files.txt`                                                                          |
+| User text is data; secrets never reach an agent | Seed's `AGENTS.md`                                | notes MCP: `mcp.integration.test.ts`; operator tools: `operator-mcp.test.ts`                                                             |
+| Readable by people first                        | the global rules, "Language style" (unchanged)    | review                                                                                                                                   |
 
 Seed's `AGENTS.md` reaches every product, because a product takes Seed's changes as a patch
 ([Building a product on Seed](products.md)). The global rules hold what applies to every
 repository, Seed or not.
-
-## Work for Seed
-
-Most valuable first:
-
-1. Operate Seed by an agent: the operator MCP server's mail resend
-   ([#2446](https://github.com/spy4x/seed/issues/2446)), through the admin app's own checks and
-   audit.
 
 ## Sources
 

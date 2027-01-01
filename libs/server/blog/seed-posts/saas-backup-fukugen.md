@@ -9,7 +9,7 @@ tldr:
   - データベース、アップロードされたファイル、サーバーにしかない鍵を、別のプロバイダーのバケットにバックアップします。
   - バックアップを証明するのはリストアだけです。予備のデータベースに戻してみましょう。Seedならコマンド4つです。
   - Seedはresticで毎日pg_dump、ファイル、Webプッシュの鍵を保存し、最後のバックアップが2日前になると知らせます。
-  - ポイントインタイムリカバリはないので最大1日分の書き込みを失う可能性があり、保存済みデータの読み直しも自動ではしません。
+  - ポイントインタイムリカバリはないので最大1日分の書き込みを失う可能性があります。
 topic: ガイド
 intro: "自分のサーバーで動かすSaaSは、ディスクが壊れるまでは安上がりです。何をバックアップし、どこに置き、リストアが動くことをどう確かめるかを、Seedに入っているバックアップを例に説明します。"
 relatedFeature: deploy
@@ -84,8 +84,8 @@ resticが自分で`pg_dump`を実行し、`pg_dump`が失敗したら何も保�
 
 ```sh
 deno task compose exec db psql -d postgres -c 'CREATE DATABASE "<db>_restore_test"'
-deno task compose run --rm backup restore
-deno task compose run --rm -e PGDATABASE=<db>_restore_test backup restore <snapshot id>
+deno task compose run --build --rm backup restore
+deno task compose run --build --rm -e PGDATABASE=<db>_restore_test backup restore <snapshot id>
 deno task compose exec db psql -d <db>_restore_test -c '\dt'
 ```
 
@@ -112,7 +112,7 @@ Seedはスクリプト自体もテストしています。`deno task test:backup
 ## Seedのバックアップがしないことは？
 
 - 好きな時点に戻すことはできません。ダンプは1日1回なので、障害で最大1日分の書き込みを失う可能性があり、サーバー1台のたいていのプロダクトにはこれが妥当な割り切りです。SeedはWALをアーカイブしません。1時間分の注文が消えるだけでも困るプロダクトなら、それは別途必要です。
-- 保存済みデータを自分で読み直しはしません。`restic check`はリポジトリの構造を検証し、`--read-data`は保存されたすべてのパックを読みます（[resticのドキュメント](https://restic.readthedocs.io/en/stable/045_working_with_repos.html)）。ただしスクリプトはどちらも実行しません。手動なら`deno task compose run --rm backup restic check --read-data-subset=10%`で実行できます。
+- 毎週すべてのパックを読み直すわけではありません。Seedは毎週[`restic check --read-data-subset`](https://restic.readthedocs.io/en/stable/045_working_with_repos.html)でリポジトリの構造を検証し、20分割したデータを順番に1つずつ読み直します。全パックを一度に読むには、`deno task compose run --rm backup restic check --read-data`を実行します。
 - リストアの練習を代わりにはしてくれません。CIが証明するのはスクリプトで、あなたのバケットはあなたが確かめる番です。
 - 環境ファイルは保存しません（意図的です）。
 - SSH経由では書けないので、リポジトリはS3のバケットである必要があります。

@@ -13,7 +13,7 @@ arrives, the host answers with Traefik's own self-signed one. Plain `http://` on
 
 | Variable                | What it does                                              | Default      |
 | ----------------------- | --------------------------------------------------------- | ------------ |
-| `TRAEFIK_ACME_EMAIL`    | Where Let's Encrypt sends expiry notices. Set a real one. | empty        |
+| `TRAEFIK_ACME_EMAIL`    | Contact address for the Let's Encrypt account.            | empty        |
 | `TRAEFIK_CERT_RESOLVER` | The resolver the production routes ask for a certificate. | `myresolver` |
 
 `infra/compose/compose.proxy.yml` defines that resolver: Let's Encrypt over port 80, with the
@@ -29,18 +29,20 @@ certificates in `.volumes/traefik/letsencrypt/acme.json`. The proxy serves nothi
    ```
 
 2. Fix that host's DNS record, and wait until `dig +short <host>` answers the server's address.
-3. Restart the proxy, in the app's directory on the server:
+3. Restart the existing proxy on the server so it keeps its certificate folder.
+   For Podman, use `podman restart traefik`.
 
    ```sh
-   deno task proxy:stop && deno task proxy:start
+   docker restart traefik
    ```
 
 Do not retry again and again while DNS is still wrong. Let's Encrypt allows 5 failed validations per
 host per hour, then gives one back every 12 minutes
-([rate
-limits](https://letsencrypt.org/docs/rate-limits/#authorization-failures-per-identifier-per-account)).
+([rate limits][rate]).
 A deploy that recreates the app's containers also retries every host still without a certificate; a
 deploy that changes nothing does not.
+
+[rate]: https://letsencrypt.org/docs/rate-limits/#authorization-failures-per-identifier-per-account
 
 ## Redirect other hosts to the website
 

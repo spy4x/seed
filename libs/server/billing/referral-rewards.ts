@@ -17,11 +17,13 @@ import { periodCharge } from "./fake-payments.ts"
 import { notHandedOver } from "./seat-sync.ts"
 
 /**
- * Rewards referrals: one month of each group's own plan, as credit on its customer's balance at the
- * payment provider. The friend's group gets it after its first payment, the referrer's 31 days
- * later, once it has paid itself. A refunded or disputed first payment, or one card behind both
- * groups, refuses the referral instead. The friend's payment that counts is always the first one
- * found, stored with its customer, even after its group changed owner.
+ * Rewards referrals: one member's monthly price of each group's own plan, capped at its own first
+ * payment, as credit on its customer's balance at the payment provider. A zero first payment or a
+ * payment currency that differs from the plan currency settles the side with amount 0 and no
+ * provider call. The friend's group gets it after its first payment, the referrer's 31 days later,
+ * once it has paid itself. A refunded or disputed first payment, or one card behind both groups,
+ * refuses the referral instead. The friend's payment that counts is always the first one found,
+ * stored with its customer, even after its group changed owner.
  *
  * **Never credited twice.** A credit's row is committed before the provider is called, one per
  * referral and side, holding exactly what is sent. While the provider has not confirmed it, each run
@@ -73,7 +75,8 @@ interface DueSide {
   /** The customer whose first payment earns this credit: the one above, or the friend's that paid. */
   payerId: string
   planId: string | null
-  quantity: number | null
+  /** Whether the group pays its plan's founding rate. */
+  founding: boolean
   /** The customer whose first payment is compared: the referrer's, or the friend's that paid. */
   otherCustomerId: string | null
 }
@@ -147,16 +150,18 @@ export function referralRewardsJob(
         })
         return
       }
+      // The referral before its credit, the order that starting a credit locks them in.
       await sql.begin(async (tx) => {
+        if (side === ReferralSide.Referrer) {
+          await tx`
+            UPDATE referrals SET status = ${ReferralStatus.Rewarded}
+            WHERE id = ${referralId} AND status = ${ReferralStatus.Pending}
+          `
+        }
         await tx`
           UPDATE referral_credits
           SET credited_at = ${now()}, provider_credit_id = ${answer.value.id}, failed_at = NULL
           WHERE referral_id = ${referralId} AND side = ${side} AND credited_at IS NULL
-        `
-        if (side !== ReferralSide.Referrer) return
-        await tx`
-          UPDATE referrals SET status = ${ReferralStatus.Rewarded}
-          WHERE id = ${referralId} AND status = ${ReferralStatus.Pending}
         `
       })
     }
@@ -191,13 +196,13 @@ export function referralRewardsJob(
     const due = await sql<DueSide[]>`
       WITH payable AS (
         SELECT subscriptions.group_id, subscriptions.provider_customer_id, subscriptions.plan_id,
-          subscriptions.quantity
+          subscriptions.founding
         FROM subscriptions JOIN groups ON groups.id = subscriptions.group_id
         WHERE subscriptions.ever_active AND subscriptions.provider_customer_id IS NOT NULL
           AND groups.deleted_at IS NULL AND ${notHandedOver(sql)}
       )
       SELECT r.id AS referral_id, sides.side, payable.group_id, r.first_paid_at,
-        payable.provider_customer_id AS customer_id, payable.plan_id, payable.quantity,
+        payable.provider_customer_id AS customer_id, payable.plan_id, payable.founding,
         CASE sides.side WHEN ${ReferralSide.Friend}
           THEN COALESCE(r.paid_customer_id, payable.provider_customer_id)
           ELSE payable.provider_customer_id END AS payer_id,
@@ -221,8 +226,8 @@ export function referralRewardsJob(
       if (outOfTime()) return
       const isFriend = row.side === ReferralSide.Friend
       const plan = row.planId ? findPlan(row.planId, plans) : null
-      const amount = plan && periodCharge(plan, BillingPeriod.Monthly, row.quantity ?? 1)
-      if (!amount && row.firstPaidAt) continue
+      const monthly = plan && periodCharge(plan, BillingPeriod.Monthly, 1, row.founding)
+      if (!monthly && row.firstPaidAt) continue
 
       const own = await firstPayment(row, row.payerId)
       if (own === undefined || !own && !isFriend) continue
@@ -254,31 +259,50 @@ export function referralRewardsJob(
         `
         continue
       }
-      if (!plan || !amount) continue
-      // The group may have been deleted, or changed owner or plan, since it was selected. A transfer of
-      // ownership and a deletion lock its row first, as this does, so one still committing is waited
-      // for, and the second statement sees what it wrote. Neither locks a referral, and the purge of
-      // deleted groups locks the group before the referral, as this does, so none can deadlock here.
-      // Both locks are gone before the provider is called.
+      if (!own || !plan || !monthly) continue
+      const sameCurrency = own.currency.toUpperCase() === plan.currency.toUpperCase()
+      if (!sameCurrency) {
+        log.warn(`referral payment currency differs from plan currency; no credit is given`, {
+          referralId: row.referralId,
+          side: SIDE_KEYS[row.side],
+          paymentCurrency: own.currency,
+          planCurrency: plan.currency,
+        })
+      }
+      const amount = sameCurrency ? Math.min(monthly, Math.max(0, own.amount)) : 0
+      // The group may have been deleted, or changed owner, plan or founding rate, since it was
+      // selected. A transfer of ownership and a deletion lock its row first, as this does, so one
+      // still committing is waited for, and the second statement sees what it wrote. Everything
+      // here locks the group, then the referral, then its credit, as the purge of deleted groups
+      // does, so none can deadlock. All locks are gone before the provider is called.
       const [credit] = await sql.begin(async (tx) => {
         if (!await lockActiveGroup(tx, row.groupId)) return []
-        return await tx<StartedCredit[]>`
+        const startedAt = now()
+        const settledAt = amount === 0 ? startedAt : null
+        const [inserted] = await tx<StartedCredit[]>`
           INSERT INTO referral_credits
-            (referral_id, side, customer_id, amount, currency, started_at)
+            (referral_id, side, customer_id, amount, currency, started_at, credited_at)
           SELECT r.id, ${row.side}::int, ${row.customerId}, ${amount}::bigint, ${plan.currency},
-            ${now()}::timestamptz
+            ${startedAt}::timestamptz, ${settledAt}::timestamptz
           FROM referrals r JOIN subscriptions ON subscriptions.group_id = ${row.groupId}
           WHERE r.id = ${row.referralId} AND r.status = ${ReferralStatus.Pending}
             AND subscriptions.provider_customer_id = ${row.customerId}
             AND subscriptions.plan_id = ${row.planId}
-            AND subscriptions.quantity IS NOT DISTINCT FROM ${row.quantity}::int
+            AND subscriptions.founding = ${row.founding}
             AND subscriptions.ever_active AND ${notHandedOver(sql)}
           FOR UPDATE OF r
           ON CONFLICT (referral_id, side) DO NOTHING
           RETURNING referral_id, side, customer_id, amount, currency, started_at
         `
+        if (inserted && amount === 0 && row.side === ReferralSide.Referrer) {
+          await tx`
+            UPDATE referrals SET status = ${ReferralStatus.Rewarded}
+            WHERE id = ${row.referralId} AND status = ${ReferralStatus.Pending}
+          `
+        }
+        return inserted ? [inserted] : []
       })
-      if (credit) await send(credit)
+      if (credit && amount > 0) await send(credit)
     }
   }
 }

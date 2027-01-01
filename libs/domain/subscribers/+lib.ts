@@ -35,16 +35,18 @@ export const SUBSCRIBER_TOKEN_MAX_LENGTH = 2048
 const pageLanguage = { "language?": type.enumerated(...LANGUAGES) } as const
 
 /**
- * Longest form ticket a subscribe request may carry. A real one is under 200 characters; the cap
- * only bounds what an HMAC check reads.
+ * Longest form ticket a subscribe request may carry. The cap bounds what an HMAC check reads.
  */
 export const SUBSCRIBE_TICKET_MAX_LENGTH = 512
+
+/** A form ticket younger than this is refused: a person types an address, a script posts at once. */
+export const SUBSCRIBE_TICKET_MIN_AGE_MS = 2_000
 
 /**
  * The body of a subscribe request: the address to confirm, the list to join, the page's language,
  * the form's signed ticket, the empty honeypot field every form renders, and the bot check's token
- * while it is on. The ticket is optional here so a body without one gets the same 202 as any other,
- * not an answer that names it.
+ * while it is on. The ticket is optional here so a body without one gets the same refusal as any
+ * other unusable ticket, not a bad-field answer.
  */
 export const subscribeSchema = type({
   email: `string <= ${EMAIL_INPUT_MAX_LENGTH}`,

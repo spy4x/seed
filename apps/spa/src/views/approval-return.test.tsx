@@ -9,15 +9,19 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, it } from "@std/t
 import { Window } from "happy-dom"
 import { render, type VNode } from "preact"
 import { act } from "preact/test-utils"
-import { Router } from "wouter-preact"
+import { Route, Router } from "wouter-preact"
+import { stub } from "@std/testing/mock"
+import { startBotCheck } from "../state/bot-check.ts"
 import { memoryLocation } from "wouter-preact/memory-location"
 import appEn from "@i18n/app/en.ts"
 import { memoryStorage } from "@spy4x/platform/browser/storage"
 import { withNext } from "@ui/shell/progressive.tsx"
 import { ResetPasswordScreen } from "@ui/auth/password-reset-screen.tsx"
+import { configureModules, startModules, stopChanges } from "../modules.ts"
 import { sessionState, type SessionUser } from "../state/session.ts"
 import { forgetSentCode } from "../state/sign-in-code.ts"
 import { rememberKeep } from "../state/guest.ts"
+import { takeHandedOffAddress } from "../state/address-handoff.ts"
 import { forgetApprovalSignIn } from "../state/approval-return.ts"
 import { AuthView } from "./AuthView.tsx"
 import { ConfirmSignUpView } from "./ConfirmSignUpView.tsx"
@@ -98,6 +102,8 @@ beforeEach(() => {
 afterEach(async () => {
   await act(() => render(null, root))
   root.remove()
+  stopChanges()
+  configureModules({})
   sessionState.value = signedOut
   globalThis.fetch = own.fetch
   forgetApprovalSignIn()
@@ -114,11 +120,34 @@ function signedInAs(user: SessionUser): void {
   sessionState.value = { ...sessionState.value, user }
 }
 
+/** A guest whose device holds no unsent edits, so `/keep/taken` switches without asking. */
+function guestWithNothingUnsent(): void {
+  configureModules({ realtime: false, offline: false })
+  signedInAs(GUEST)
+  const databases = { list: () => Promise.resolve([]), delete: () => Promise.resolve() }
+  startModules(GUEST.id, { pull: () => {}, check: () => Promise.resolve() }, { databases })
+}
+
+/** The Google account the guest tried belongs to someone else, with nothing left to prove. */
+const TAKEN = {
+  "GET /api/auth/guest/switch": () =>
+    Response.json({
+      switch: {
+        method: `google`,
+        maskedEmail: `a***@example.com`,
+        needsPassword: false,
+        needsCode: false,
+        groups: [],
+        notes: 0,
+      },
+    }),
+}
+
 /** Opens `view` at `path` over an API that answers `answers` by `<method> <path>`, else `{}`. */
 async function open(
   view: VNode,
   path: string,
-  answers: Record<string, () => Response> = {},
+  answers: Record<string, () => Response | Promise<Response>> = {},
 ): Promise<string[]> {
   globalThis.fetch = ((input: string, init?: RequestInit) => {
     const at = new URL(input, `http://app.localhost`).pathname
@@ -373,6 +402,97 @@ describe(`signing in on the way to an app's approval`, () => {
   })
 })
 
+describe(`Turnstile on mail forms`, () => {
+  beforeEach(() => {
+    Object.assign(globalThis, { window })
+    startBotCheck(`test-key`)
+  })
+  afterEach(() => {
+    startBotCheck(undefined)
+    Reflect.deleteProperty(globalThis, `window`)
+    Reflect.deleteProperty(globalThis, `turnstile`)
+  })
+
+  it(`loads no script on password sign-in and hands the email to the code form`, async () => {
+    using append = stub(document.head, `append`)
+    const signIn = () => <AuthView screen="sign-in" />
+    const history = await open(
+      <>
+        <Route path="/sign-in" component={signIn} />
+        <Route path="/sign-in/code" component={SignInCodeView} />
+      </>,
+      withNext(`/sign-in`, APPROVAL),
+    )
+    await type(`input[name=login]`, `ada@example.com`)
+    expect(append.calls).toHaveLength(0)
+    await press(`[data-e2e=link-sign-in]`)
+    expect(posted).toEqual({})
+    expect(history.at(-1)).toBe(withNext(`/sign-in/code`, APPROVAL))
+    const email = find(`[data-e2e=sign-in-code-email]`) as HTMLInputElement
+    expect(email.value).toBe(`ada@example.com`)
+    const script = append.calls[0].args[0] as HTMLScriptElement
+    expect(script.src).toContain(`challenges.cloudflare.com`)
+  })
+
+  it(`renders Send a new code with the password-reset action after expiry`, async () => {
+    const actions: string[] = []
+    const render = (_: HTMLElement, { action }: { action: string }) => void actions.push(action)
+    Object.assign(globalThis, { turnstile: { render } })
+    await open(<ForgotPasswordView />, `/forgot-password`, {
+      "GET /api/auth/password/reset": waiting(`ada@example.com`),
+      "POST /api/auth/password/reset/verify": () => Response.json({}, { status: 410 }),
+    })
+    actions.length = 0
+    await type(`[data-e2e=mailed-code-step-code]`, `Ab3_-x9Z`)
+    expect(actions).toEqual([`password-reset`])
+  })
+})
+
+describe(`requesting another code after expiry`, () => {
+  const flows = [
+    [`/sign-in/code`, SignInCodeView, `code`, `code`, appEn["SignInCodeScreen.sendFailed"]],
+    [
+      `/forgot-password`,
+      ForgotPasswordView,
+      `password/reset`,
+      `password/forgot`,
+      appEn["PasswordResetScreen.forgotFailed"],
+    ],
+  ] as const
+  for (const [path, View, waitingAt, sendTo, message] of flows) {
+    it(`${path} focuses each resend failure and clears it as the retry starts`, async () => {
+      let request = Promise.withResolvers<Response>()
+      await open(<View />, path, {
+        [`GET /api/auth/${waitingAt}`]: waiting(`ada@example.com`),
+        [`POST /api/auth/${waitingAt}/verify`]: () => Response.json({}, { status: 410 }),
+        [`POST /api/auth/${sendTo}`]: () => request.promise,
+      })
+      const field = `[data-e2e=mailed-code-step-code]`
+      const resend = `[data-e2e=code-dead-new]`
+      await type(field, `Ab3_-x9Z`)
+      expect(document.activeElement).toBe(find(resend))
+      expect(root.querySelectorAll(`[role=alert]`).length).toBe(0)
+      await press(resend)
+      for (let attempt = 0; attempt < 2; attempt++) {
+        request.resolve(Response.json({}, { status: 503 }))
+        await act(settle)
+        const alert = find(`[role=alert]`)
+        expect(alert.textContent).toContain(message)
+        expect(document.activeElement).toBe(alert)
+
+        request = Promise.withResolvers<Response>()
+        await press(resend)
+        expect(root.querySelectorAll(`[role=alert]`).length).toBe(0)
+        expect(find(resend).getAttribute(`aria-busy`)).toBe(`true`)
+      }
+      request.resolve(Response.json({ ok: true }))
+      await act(settle)
+      expect(document.activeElement).toBe(find(field))
+      expect(root.textContent).not.toContain(message)
+    })
+  }
+})
+
 describe(`signing up by code from an invitation link`, () => {
   const invite = `/invite/abc`
   /** Where the new account lands, by whether the sign-up accepted the invitation. */
@@ -517,6 +637,48 @@ describe(`opening a sign-in page for an approval while signed in`, () => {
   })
 })
 
+describe(`returning to the address form from a sign-up code`, () => {
+  for (
+    const [name, guest, next, back] of [
+      [
+        `a guest keeping an account for approval`,
+        true,
+        withKept(APPROVAL),
+        withNext(`/keep`, APPROVAL),
+      ],
+      [`a guest with no return page`, true, withKept(null), `/keep`],
+      [`a guest with a direct return page`, true, `/notes/abc`, withNext(`/keep`, `/notes/abc`)],
+      [
+        `a guest with an unsafe nested page`,
+        true,
+        withKept(`//evil.example`),
+        withNext(`/keep`, `/notes`),
+      ],
+      [`a new account`, false, APPROVAL, withNext(`/sign-up`, APPROVAL)],
+    ] as const
+  ) {
+    it(`changes the address for ${name}`, async () => {
+      if (guest) signedInAs(GUEST)
+      const history = await open(<SignUpCodeView />, withNext(`/sign-up/code`, next), {
+        "GET /api/auth/password/sign-up": pendingSignUp,
+      })
+      await press(`[data-e2e=mailed-code-step-change-email]`)
+      const handed = takeHandedOffAddress()
+      expect(history.at(-1)).toBe(back)
+      expect(posted).toHaveProperty(`/api/auth/password/sign-up/cancel`)
+      expect(handed).toBe(guest ? null : `ada@example.com`)
+    })
+
+    it(`starts again after expiry for ${name}`, async () => {
+      if (guest) signedInAs(GUEST)
+      await open(<SignUpCodeView />, withNext(`/sign-up/code`, next), {
+        "GET /api/auth/password/sign-up": () => Response.json({ pending: null }),
+      })
+      expect(find(`[data-e2e=sign-up-expired] a`).getAttribute(`href`)).toBe(back)
+    })
+  }
+})
+
 describe(`a guest on the way to an app's approval`, () => {
   it(`keeps the approval when the address belongs to another account`, async () => {
     signedInAs(GUEST)
@@ -574,19 +736,9 @@ describe(`a guest on the way to an app's approval`, () => {
   })
 
   it(`loads the approval after switching to that account`, async () => {
-    signedInAs(GUEST)
+    guestWithNothingUnsent()
     await open(<GuestTakenView />, withNext(`/keep/taken`, APPROVAL), {
-      "GET /api/auth/guest/switch": () =>
-        Response.json({
-          switch: {
-            method: `google`,
-            maskedEmail: `a***@example.com`,
-            needsPassword: false,
-            needsCode: false,
-            groups: [],
-            notes: 0,
-          },
-        }),
+      ...TAKEN,
       "POST /api/auth/guest/switch": () =>
         Response.json({ secondFactorPending: false, movedGroups: 0 }),
       "GET /api/auth/me": () => Response.json(ACCOUNT),
@@ -597,20 +749,10 @@ describe(`a guest on the way to an app's approval`, () => {
   })
 
   it(`loads the approval after a provider said the account is taken, whose way back has no query`, async () => {
-    signedInAs(GUEST)
+    guestWithNothingUnsent()
     rememberKeep({ method: `google`, next: APPROVAL })
     await open(<GuestTakenView />, `/keep/taken`, {
-      "GET /api/auth/guest/switch": () =>
-        Response.json({
-          switch: {
-            method: `google`,
-            maskedEmail: `a***@example.com`,
-            needsPassword: false,
-            needsCode: false,
-            groups: [],
-            notes: 0,
-          },
-        }),
+      ...TAKEN,
       "POST /api/auth/guest/switch": () =>
         Response.json({ secondFactorPending: true, movedGroups: 0 }),
     })
@@ -620,20 +762,10 @@ describe(`a guest on the way to an app's approval`, () => {
   })
 
   it(`leaves out an approval kept for another provider's attempt`, async () => {
-    signedInAs(GUEST)
+    guestWithNothingUnsent()
     rememberKeep({ method: `github`, next: APPROVAL })
     await open(<GuestTakenView />, `/keep/taken`, {
-      "GET /api/auth/guest/switch": () =>
-        Response.json({
-          switch: {
-            method: `google`,
-            maskedEmail: `a***@example.com`,
-            needsPassword: false,
-            needsCode: false,
-            groups: [],
-            notes: 0,
-          },
-        }),
+      ...TAKEN,
       "POST /api/auth/guest/switch": () =>
         Response.json({ secondFactorPending: true, movedGroups: 0 }),
     })

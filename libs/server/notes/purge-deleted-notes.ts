@@ -12,15 +12,16 @@ export interface PurgeNotesResult {
  * `now`. Its audit rows stay: they hold no note body. A note deleted exactly on the boundary stays
  * until the next run.
  *
- * `now` is a parameter so a test sets the clock. The worker passes the current time.
+ * Use the same database clock that sets deleted_at unless a test supplies `now`.
  */
 export async function purgeDeletedNotes(
   sql: postgres.Sql,
-  now: Date = new Date(),
+  now?: Date,
 ): Promise<PurgeNotesResult> {
   const removed = await sql`
     DELETE FROM notes
-    WHERE deleted_at < ${now}::timestamptz - make_interval(days => ${NOTE_RESTORE_DAYS})
+    WHERE deleted_at < COALESCE(${now ?? null}::timestamptz, CURRENT_TIMESTAMP)
+      - make_interval(days => ${NOTE_RESTORE_DAYS})
     RETURNING id
   `
   return { removed: removed.length }

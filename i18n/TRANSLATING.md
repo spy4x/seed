@@ -13,14 +13,23 @@ their own catalogs; this folder holds only Seed's words.
 | `mail`    | E-mails (#277)                                                  | the worker     |
 | `errors`  | The API's error codes, keyed by code, shown by both apps (#275) | the SPA, admin |
 
+For `app` and `admin`, edit the feature's English file, for example `i18n/app/billing/en.ts` or
+`i18n/admin/audit/en.ts`. Translations and their locks live beside it.
+Each `i18n/<namespace>/<language>.ts` in these namespaces imports and spreads every feature
+so the apps still load one module per language. For a new folder, add a catalog for every
+language (an empty object until translated) and add it to every joining file.
+
+The website follows the same pattern by page or area. Edit `i18n/site/home/en.ts` for the home
+page, for example. The [product guide](../docs/start-a-product.md) lists the website folders.
+
 The languages are `LANGUAGES` in `libs/domain/identity/preferences.ts`. Adding one is an entry
-there, a file per namespace here, and in each app a module listing its catalogs
+there, a file per namespace and feature here, and in each app a module listing its catalogs
 (`apps/spa/src/i18n/<language>.ts`, `apps/admin/src/i18n/<language>.ts`) with a loader line for it
 in `apps/spa/src/i18n.ts` and `apps/admin/src/i18n.ts`.
 
-A key is `<Component>.<field>`, such as `Frame.signOut`. Keys are unique across namespaces: one
-translator holds them all. Code names every key as a quoted literal, so the check below can tell
-when a key is no longer used.
+A key is `<Component>.<field>`, such as `Frame.signOut`. Keep keys unique within each
+namespace, across all its features. Code names every key as a quoted literal, so the check below
+can tell when a key is no longer used.
 
 A `{name}` in a message is a value the code fills in: keep every one, spelled the same. `<value>…</value>`
 marks a span the code draws, such as a link; keep the tags around the same words. A message that is
@@ -29,19 +38,27 @@ language.
 
 ## The loop
 
-A code change does steps 1 and 2 and stops there. The translation pass (step 5 of "How to
-translate") does steps 3 to 5, one language per agent or person. The test fails until it is done.
+A pull request changes `en.ts` alone and stops after step 2. Missing, stale, extra and orphan
+translations pass on pull requests and `main` (screens fall back to English for missing keys);
+empty messages and wrong placeholders, tags or plural forms still fail. Stale messages do not fall
+back to English, so if you change a message's meaning or placeholders, give the English message a
+new key instead of editing the existing one.
+
+Translations land in a daily batch (one language per agent or person), and releases block until
+every translation is current.
 
 1. Change the English in `en.ts`, and name the key in the code.
-2. Run `deno task test`. `i18n/i18n.test.ts` lists every message that is missing, extra, empty, or
-   out of date because its English changed, every one whose placeholders, tags or plural forms
-   differ from the English, and every English key no code names.
-3. Translate what it lists in the pass's language.
-4. Run `deno task i18n:stamp`. It records in `<language>.lock` which English each translation was
-   made from.
-5. Run `deno task test` again. It passes once every language matches the English.
+2. Run `deno task test`. `i18n/i18n.test.ts` fails on empty messages, mismatched placeholders, tags
+   or plural forms, and any English key no code names.
+3. Run `deno task i18n:pending` to list every pending translation (missing, stale, extra, orphan
+   and blocking), grouped by language. Pass `--strict` to exit 1 when any remain.
+4. Translate what it lists in the pass's language.
+5. Run `deno task i18n:stamp <language>` (or `deno task i18n:stamp` for all languages). It records
+   in `<language>.lock` which English each translation was made from.
+6. Run `deno task i18n:pending --strict` and `deno task test`. Both pass once every language matches
+   the English.
 
-Stamp only after the translation is done: a stamp tells the test that the translation is current.
+Stamp only after the translation is done: a stamp tells the check that the translation is current.
 `rg` skips the translations and the `.lock` stamps (`.ignore`); `rg --no-ignore-dot` searches them.
 
 ## How to translate
@@ -64,6 +81,9 @@ like a machine made it, so:
 6. A second reader checks every new translation, Russian included: a separate agent that
    translates it back to English and compares the meaning with the source. Never ask the owner to
    read a translation; the owner reports one that reads badly.
+7. In a new or edited French message, write each no-break space (before `:` `;` `!` `?` and inside
+   guillemets) as the escape `\u00a0`: an editing tool can turn the character itself into a plain
+   space unnoticed. Existing literal ones may stay.
 
 ## Glossary
 
@@ -158,7 +178,7 @@ quotes of the language: „…“ in German, «…» in Spanish, Russian and Ara
 Portuguese and Simplified Chinese, «…» with non-breaking spaces inside in French, 「…」 in Japanese.
 French puts a non-breaking space before `: ; ! ?`. An editor or an agent's edit tool often saves a
 typed non-breaking space as a plain one, so add it with GNU sed on the line you changed:
-`sed -i '<line>s/ \([:;!?]\)/\xc2\xa0\1/g' i18n/<namespace>/fr.ts`. Then run
+`sed -i '<line>s/ \([:;!?]\)/\xc2\xa0\1/g' i18n/app/<feature>/fr.ts`. Then run
 `deno task test i18n/i18n.test.ts`: it names every French key that still has a plain space there.
 
 Chinese and Japanese use full-width punctuation (，。：！？) and no space between words. Japanese adds

@@ -1,12 +1,14 @@
 import { expect } from "@std/expect"
-import { afterEach, describe, it } from "@std/testing/bdd"
+import { afterEach, beforeEach, describe, it } from "@std/testing/bdd"
 import { ConnectionLostError, RealtimeRequestError } from "@spy4x/realtime"
 import type { AvailableCallPort } from "@spy4x/realtime/calls"
+import { memoryStorage } from "@spy4x/platform/browser/storage"
 import type { User } from "@domain/identity"
 import type { apiFetch as sendApi } from "@spy4x/platform/api"
 import { apiFetch } from "./api.ts"
-import { apiAsUser, canCallAs, createAppCallPort } from "./realtime-call.ts"
-import { sessionState } from "./session.ts"
+import { bootstrapSession, signIn, useFlagStorage } from "./auth.ts"
+import { apiAsUser, canCallAs, createAppCallPort, fetchAsUser } from "./realtime-call.ts"
+import { clearSession, sessionState } from "./session.ts"
 import { languages } from "../i18n.ts"
 
 interface Sent {
@@ -72,12 +74,14 @@ describe("the app's calls port", () => {
 
   it("signs the page out when a call over HTTP is answered unauthorized", async () => {
     signedInAs(7)
+    sessionState.value = { ...sessionState.value, viewAs: { operatorId: 7, operatorName: "Ada" } }
     const { fetch } = server([[401, UNAUTHORIZED]])
     const port = createAppCallPort({ userId: 7, fetch })
 
     await expect(port.query("group.list")).rejects.toBeInstanceOf(RealtimeRequestError)
 
     expect(sessionState.value.user).toBeNull()
+    expect(sessionState.value.viewAs).toBeUndefined()
   })
 
   it("signs the page out when a call over the socket is answered unauthorized, and does not ask HTTP", async () => {
@@ -321,5 +325,173 @@ describe("the SPA's one REST function", () => {
     await apiFetch("/api/auth/password/check", { method: "POST", body: "{}" })
 
     expect(sent[0].headers["x-realtime-user"]).toBeUndefined()
+  })
+})
+
+describe("a refusal and the sign-in its request started under (#2928)", () => {
+  const realFetch = globalThis.fetch
+  /** Who the sign-in routes answer with, and the status they answer. */
+  let person: Record<string, unknown>
+  let signInStatus: number
+  /** Every other request waits for this, then is refused as `unauthorized`. */
+  let refusal: PromiseWithResolvers<void>
+  let refused: number
+
+  const hold = async () => {
+    await refusal.promise
+    refused++
+  }
+  const answer = (async (url: string) => {
+    if (url.startsWith("/api/auth/")) return Response.json(person, { status: signInStatus })
+    await hold()
+    return Response.json(UNAUTHORIZED, { status: 401 })
+  }) as unknown as typeof fetch
+  const httpPort = () => createAppCallPort({ userId: 7, fetch: answer })
+  const socketOnly = () =>
+    createAppCallPort({
+      userId: 7,
+      fetch: answer,
+      socket: socketPort(true, async () => {
+        await hold()
+        throw new RealtimeRequestError("unauthorized", "another user")
+      }).port,
+    })
+  const requests: [string, () => Promise<unknown>][] = [
+    ["a query over HTTP", () => httpPort().query("group.list")],
+    ["a command over HTTP", () => httpPort().command("note.create", {}, { idempotencyKey: "k-1" })],
+    ["a query over the socket", () => socketOnly().query("group.list")],
+    ["apiAsUser", () => apiAsUser("/api/groups")],
+    ["fetchAsUser", () => fetchAsUser("/api/groups")],
+  ]
+  /** Lets the server refuse what waits, and waits until the page has handled every refusal. */
+  const refuse = async (...waiting: Promise<unknown>[]) => {
+    const before = refused
+    refusal.resolve()
+    await Promise.allSettled(waiting)
+    expect(refused - before).toBe(waiting.length)
+  }
+
+  beforeEach(async () => {
+    useFlagStorage(memoryStorage())
+    globalThis.fetch = answer
+    person = { id: 7 }
+    signInStatus = 200
+    refusal = Promise.withResolvers()
+    refused = 0
+    await signIn("ada", "secret")
+  })
+  afterEach(() => {
+    refusal.resolve()
+    globalThis.fetch = realFetch
+    useFlagStorage(undefined)
+    sessionState.value = { ...sessionState.value, viewAs: undefined }
+  })
+
+  for (const [name, start] of requests) {
+    it(`${name}: old refusals leave the same person's next sign-in alone`, async () => {
+      const late = [start(), start()]
+      clearSession()
+      await signIn("ada", "secret")
+
+      await refuse(...late)
+
+      expect(sessionState.value.user?.id).toBe(7)
+    })
+
+    it(`${name}: two refusals of the current sign-in sign the page out once`, async () => {
+      const users: (number | null)[] = []
+      const stop = sessionState.subscribe(({ user }) => void users.push(user?.id ?? null))
+
+      await refuse(start(), start())
+      stop()
+
+      expect(users).toEqual([7, null])
+    })
+  }
+
+  it("leaves another person's sign-in alone", async () => {
+    const late = apiAsUser("/api/groups")
+    clearSession()
+    person = { id: 8 }
+    await signIn("bob", "secret")
+
+    await refuse(late)
+
+    expect(sessionState.value.user?.id).toBe(8)
+  })
+
+  it("leaves a support view alone when only its operator changed", async () => {
+    person = { id: 7, viewAs: { operatorId: 1, operatorName: null } }
+    await bootstrapSession()
+    const late = apiAsUser("/api/groups")
+    person = { id: 7, viewAs: { operatorId: 2, operatorName: null } }
+    await bootstrapSession()
+
+    await refuse(late)
+
+    expect(sessionState.value.viewAs?.operatorId).toBe(2)
+  })
+
+  it("keeps one port working when the same person signs in again without signing out", async () => {
+    const port = httpPort()
+    const late = port.query("group.list")
+    await signIn("ada", "secret")
+
+    await refuse(late)
+    expect(sessionState.value.user?.id).toBe(7)
+
+    await refuse(port.query("group.list"))
+    expect(sessionState.value.user).toBeNull()
+  })
+
+  it("leaves another person alone when an old port starts a call after they signed in", async () => {
+    const port = httpPort()
+    clearSession()
+    person = { id: 8 }
+    await signIn("bob", "secret")
+
+    await refuse(port.command("note.create", {}, { idempotencyKey: "k-1" }))
+
+    expect(sessionState.value.user?.id).toBe(8)
+  })
+
+  it("leaves the one-time code step alone when an old port starts a call during it", async () => {
+    const port = httpPort()
+    clearSession()
+    signInStatus = 202
+    await signIn("bob", "secret")
+
+    await refuse(port.query("group.list"))
+
+    expect(sessionState.value.isMfaRequired).toBe(true)
+  })
+
+  it("signs the page out for a request sent while the new sign-in is being announced", async () => {
+    clearSession()
+    let first: Promise<unknown> | undefined
+    const stop = sessionState.subscribe(({ user }) => {
+      if (user) first ??= apiAsUser("/api/groups")
+    })
+    await signIn("ada", "secret")
+    stop()
+
+    await refuse(first!)
+
+    expect(sessionState.value.user).toBeNull()
+  })
+
+  it("signs the page out after a profile update, which is not a new sign-in", async () => {
+    const waiting = apiAsUser("/api/groups")
+    sessionState.value = { ...sessionState.value, user: { ...sessionState.value.user! } }
+
+    await refuse(waiting)
+
+    expect(sessionState.value.user).toBeNull()
+  })
+
+  it("keeps the page signed in when a request that names its own user is refused", async () => {
+    await refuse(apiAsUser("/api/groups", { headers: { "x-realtime-user": "7" } }))
+
+    expect(sessionState.value.user?.id).toBe(7)
   })
 })

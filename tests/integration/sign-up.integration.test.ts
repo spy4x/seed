@@ -11,7 +11,8 @@ import type { EmailMessage } from "@spy4x/email/message"
 import { HONEYPOT_FIELD_NAME } from "@spy4x/platform/universal/honeypot"
 import { AuthAuditEventType } from "@domain/identity"
 import { BOT_CHECK_OFF } from "../../apps/api/_testing/bot-check.ts"
-import { AppDbBase } from "../../apps/api/services/db-base.ts"
+import { MailTransport } from "@server/mail/mail.ts"
+import { AppDbBase } from "@server/db/db-base.ts"
 import { createSignIn, type SignIn } from "../../apps/api/services/sign-in.ts"
 import { SignUpOutcome } from "../../apps/api/services/sign-up.ts"
 import type { APIContext } from "../../apps/api/_types.ts"
@@ -225,6 +226,7 @@ function authApp(signIn: SignIn): Hono<APIContext> {
       signIn,
       emit: () => {},
       botCheck: BOT_CHECK_OFF,
+      mail: { transport: MailTransport.Console },
       mutationGuards: testMutationGuards,
       rateLimits: createAuthRateLimits(generousLimits),
       totpFailures: fakeTotpFailures([]),
@@ -270,7 +272,10 @@ async function withFixture(body: (fixture: Fixture) => Promise<void>): Promise<v
     })
     const sender = recordingSender()
     const store = createPostgresAuthStore(sql)
-    const processor = createOutboxProcessor(sql, { store, sender, brand: BRAND, log: () => {} })
+    const processor = createOutboxProcessor({
+      sql,
+      mail: { store, sender, brand: BRAND, log: () => {} },
+    })
     const mailTo = async (email: string) => {
       await processor.drainOnce()
       const mail = sender.sent.findLast((sent) => sent.to === email)
@@ -443,6 +448,7 @@ Deno.test("an account with no group and German saved gets a German first group a
 for (
   const [stored, header, expected] of [
     ["de", undefined, GERMAN_FIRST_GROUP],
+    ["de", "en", GERMAN_FIRST_GROUP],
     ["en", "de", "Personal"],
   ] as const
 ) {
@@ -461,16 +467,19 @@ for (
 
       const { userId } = JSON.parse(verified.text)
       expect(await ownGroupNames(fixture.sql, userId)).toEqual([expected])
+      const requests = await fixture.sql`
+        SELECT to_jsonb(r)->>'language' AS language FROM starter_data_requests r`
+      expect(requests.map((r) => r.language)).toEqual([stored])
     })
   })
 }
 
 for (
-  const [header, expected] of [
-    ["de-DE,de;q=0.9,en;q=0.8", GERMAN_FIRST_GROUP],
-    [undefined, "Personal"],
-    ["xx,zz", "Personal"],
-    [";;=*,", "Personal"],
+  const [header, expected, language] of [
+    ["de-DE,de;q=0.9,en;q=0.8", GERMAN_FIRST_GROUP, `de`],
+    [undefined, "Personal", `en`],
+    ["xx,zz", "Personal", `en`],
+    [";;=*,", "Personal", `en`],
   ] as const
 ) {
   Deno.test(`a direct sign-up from a browser asking ${header ?? "nothing"} names the first group ${expected}`, async () => {
@@ -484,6 +493,9 @@ for (
 
       const { userId } = JSON.parse(signedUp.text)
       expect(await ownGroupNames(fixture.sql, userId)).toEqual([expected])
+      const requests = await fixture.sql`
+        SELECT to_jsonb(r)->>'language' AS language FROM starter_data_requests r`
+      expect(requests.map((r) => r.language)).toEqual([language])
     })
   })
 }

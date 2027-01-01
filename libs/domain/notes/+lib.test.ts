@@ -12,13 +12,11 @@ import {
   NOTE_TITLE_MAX_LENGTH,
   noteCreatePayloadSchema,
   noteCreateRequestSchema,
-  noteDeleteRequestSchema,
+  noteDeletePayloadSchema,
   NoteError,
   noteListPayloadSchema,
   noteMovePayloadSchema,
-  noteMoveRequestSchema,
   noteRestorePayloadSchema,
-  noteRestoreRequestSchema,
   noteUpdateRequestSchema,
   NoteVersionConflictError,
   parseNoteExportEntry,
@@ -90,7 +88,11 @@ describe("note requests", () => {
         body: "",
         version: 1.5,
       }],
-      ["a delete with a string version", noteDeleteRequestSchema, { version: "2" }],
+      ["a socket delete with a string version", noteDeletePayloadSchema, {
+        groupId,
+        id,
+        version: "2",
+      }],
       ["a socket create without a group", noteCreatePayloadSchema, { id, title: "a", body: "" }],
       ["a list above the largest page", noteListPayloadSchema, { groupId, limit: 101 }],
       ["a list with an empty cursor", noteListPayloadSchema, { groupId, cursor: "" }],
@@ -98,7 +100,11 @@ describe("note requests", () => {
         groupId,
         deleted: "true",
       }],
-      ["a restore with a field of its own", noteRestoreRequestSchema, { version: 2 }],
+      ["a socket restore with a field of its own", noteRestorePayloadSchema, {
+        groupId,
+        id,
+        version: 2,
+      }],
       ["a socket restore without a note", noteRestorePayloadSchema, { groupId }],
     ] as const
   ) {
@@ -107,8 +113,7 @@ describe("note requests", () => {
     })
   }
 
-  it("accepts an empty restore body, a socket restore and a list of deleted notes", () => {
-    expect(parseNoteRequest(noteRestoreRequestSchema, {})).toEqual({})
+  it("accepts a socket restore and a list of deleted notes", () => {
     expect(parseNoteRequest(noteRestorePayloadSchema, { groupId, id })).toEqual({ groupId, id })
     expect(parseNoteRequest(noteListPayloadSchema, { groupId, deleted: true }).deleted).toBe(true)
   })
@@ -219,12 +224,12 @@ describe("note move request", () => {
   const toGroupId = "7b6d8d6c-1af5-4f04-8ae4-b1ee5d111003"
 
   it("accepts the target group and one to NOTE_MOVE_MAX distinct note ids", () => {
-    const one = parseNoteMoveRequest(noteMoveRequestSchema, { toGroupId, noteIds: [id] }, groupId)
+    const parse = (noteIds: string[]) =>
+      parseNoteMoveRequest(noteMovePayloadSchema, { groupId, toGroupId, noteIds }, groupId)
     const many = Array.from({ length: NOTE_MOVE_MAX }, () => uuidV7())
 
-    expect(one).toEqual({ toGroupId, noteIds: [id] })
-    expect(parseNoteMoveRequest(noteMoveRequestSchema, { toGroupId, noteIds: many }, groupId))
-      .toEqual({ toGroupId, noteIds: many })
+    expect(parse([id])).toEqual({ groupId, toGroupId, noteIds: [id] })
+    expect(parse(many)).toEqual({ groupId, toGroupId, noteIds: many })
   })
 
   it("refuses an empty list, too many notes, a repeated note and a field it does not know", () => {
@@ -238,16 +243,20 @@ describe("note move request", () => {
     ]
 
     for (const value of refused) {
-      expect(codeOf(() => parseNoteMoveRequest(noteMoveRequestSchema, value, groupId))).toBe(
-        "INVALID_REQUEST",
-      )
+      expect(
+        codeOf(() => parseNoteMoveRequest(noteMovePayloadSchema, { groupId, ...value }, groupId)),
+      ).toBe("INVALID_REQUEST")
     }
   })
 
   it("answers SAME_GROUP when the target is the group the notes are in", () => {
     expect(
       codeOf(() =>
-        parseNoteMoveRequest(noteMoveRequestSchema, { toGroupId: groupId, noteIds: [id] }, groupId)
+        parseNoteMoveRequest(
+          noteMovePayloadSchema,
+          { groupId, toGroupId: groupId, noteIds: [id] },
+          groupId,
+        )
       ),
     ).toBe("SAME_GROUP")
   })
@@ -356,5 +365,50 @@ describe("reading a note from an export file", () => {
       `A note can carry at most ${NOTE_TAG_MAX} tags`,
     )
     expect(performance.now() - started).toBeLessThan(1_000)
+  })
+
+  it("drops repeated tag ids before counting and checks unique values", () => {
+    const ids = Array.from(
+      { length: NOTE_TAG_MAX + 1 },
+      (_, i) => `0199f2a0-0000-7000-8000-${String(i + 1).padStart(12, "0")}`,
+    )
+    const repeated = [...ids.slice(0, NOTE_TAG_MAX), ids[0], ids[1]]
+    const parsed = parseNoteExportEntry({ ...entry, tagIds: repeated })
+    expect(parsed.tagIds).toEqual(ids.slice(0, NOTE_TAG_MAX))
+
+    expect(problem({ ...entry, tagIds: ids })).toBe(
+      `A note can carry at most ${NOTE_TAG_MAX} tags`,
+    )
+    expect(
+      problem({ ...entry, tagIds: [...ids.slice(0, NOTE_TAG_MAX - 1), ids[0], ids[0], "nope"] }),
+    )
+      .toBe(`the tag id is not valid`)
+
+    expect(problem({ ...entry, tagIds: Array(1_001).fill(ids[0]) })).toBe(
+      `A note can carry at most ${NOTE_TAG_MAX} tags`,
+    )
+  })
+
+  it("accepts dates at the export bounds and refuses dates outside them", () => {
+    const min = "1970-01-01T00:00:00.000Z"
+    const max = "2100-01-01T00:00:00.000Z"
+    const parsed = parseNoteExportEntry({ ...entry, createdAt: min, updatedAt: max })
+    expect(parsed.createdAt).toEqual(new Date(min))
+    expect(parsed.updatedAt).toEqual(new Date(max))
+
+    for (const outOfRange of ["1969-12-31T23:59:59.999Z", "9999-01-01T00:00:00.000Z"]) {
+      expect(problem({ ...entry, createdAt: outOfRange })).toBe(
+        "the creation date must be a date and time",
+      )
+      expect(problem({ ...entry, updatedAt: outOfRange })).toBe(
+        "the last change date must be a date and time",
+      )
+    }
+  })
+
+  it("refuses a note with 400,000 unknown keys on the first one", () => {
+    const huge: Record<string, unknown> = { ...entry }
+    for (let i = 0; i < 400_000; i++) huge[`k${i}`] = 1
+    expect(problem(huge)).toBe(`it holds "k0", which a note does not have`)
   })
 })

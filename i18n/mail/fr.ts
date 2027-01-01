@@ -103,6 +103,11 @@ export default {
     "{provider} a été dissocié de votre compte sur {host} le {when}. Vous ne pouvez plus l’utiliser pour vous connecter.",
   "SignInMethodMail.unlinkedNotYou":
     "Si ce n’était pas vous, connectez-vous, changez votre mot de passe et associez à nouveau {provider}.",
+  "EmailChangedMail.subject": "Votre adresse e-mail de connexion a été modifiée",
+  "EmailChangedMail.changed":
+    "L’adresse e-mail de connexion de votre compte sur {host} a été modifiée le {when}.",
+  "EmailChangedMail.notYou":
+    "Si ce n’était pas vous, connectez-vous avec une autre méthode pour la remettre et changez votre mot de passe, ou contactez l’équipe de {host}.",
   "ApiTokenMail.subject": "Un nouveau jeton d’API a été créé",
   "ApiTokenMail.created":
     "Un jeton d’API nommé « {name} » a été créé pour votre compte sur {host}.",
@@ -127,6 +132,22 @@ export default {
   "AppCredentialsMail.sendsBackTo": "L’application vous renverra vers {host}.",
   "AppCredentialsMail.notYou":
     "Si ce n’était pas vous, changez votre mot de passe et supprimez les identifiants dans votre profil.",
+  "PersonalBillingMail.trialWhat":
+    "Votre essai du forfait {plan} se termine le <strong>{date}</strong>.",
+  "PersonalBillingMail.trialWithCard":
+    "L’abonnement démarrera alors et votre carte sera débitée. Pour l’arrêter, résiliez avant cette date depuis votre profil.",
+  "PersonalBillingMail.trialWithoutCard":
+    "Pour garder le forfait, ajoutez une carte dans votre profil avant cette date. À la fin de l’essai, l’abonnement démarrera et votre carte sera débitée. Sans carte, vous passerez au forfait Gratuit.",
+  "PersonalBillingMail.paymentWhat": "Un paiement pour votre forfait {plan} a échoué.",
+  "PersonalBillingMail.paymentKept":
+    "Vous gardez le forfait jusqu’au <strong>{date}</strong> pendant que nous retentons le paiement. Pour le conserver au-delà, mettez à jour la carte dans votre profil.",
+  "PersonalBillingMail.paymentFree":
+    "Vous êtes maintenant au forfait Gratuit. Pour retrouver votre forfait, mettez à jour la carte dans votre profil.",
+  "PersonalBillingMail.planWhat":
+    "Votre forfait {plan} a été résilié et se termine le <strong>{date}</strong>. Vous passerez ensuite au forfait Gratuit.",
+  "PersonalBillingMail.planNext":
+    "Vous avez changé d’avis ? Renouvelez-le dans votre profil avant cette date.",
+
   "BillingNoticeMail.paidPlan": "payant",
   "BillingNoticeMail.trialSubject": "Votre essai du forfait {plan} se termine le {date}",
   "BillingNoticeMail.trialWhat":

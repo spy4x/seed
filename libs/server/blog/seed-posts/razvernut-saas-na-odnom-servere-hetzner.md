@@ -4,7 +4,7 @@ language: ru
 translationOf: deploy-saas-to-one-hetzner-server
 title: От git clone до продакшена на одном сервере Hetzner
 seoTitle: Как развернуть SaaS на сервере Hetzner и сколько это стоит
-description: Как развернуть SaaS на Seed на одном сервере Hetzner, по шагам, и сколько это стоит в месяц против Vercel Pro и Supabase Pro. Цены проверены 3 ноября 2026 года.
+description: Как развернуть SaaS на Seed на одном сервере Hetzner, по шагам, и сколько это стоит в месяц против Vercel Pro и Supabase Pro. Цены проверены 3 ноября 2026.
 tldr:
   - Один сервер с Ubuntu, Docker, DNS-записи и один файл окружения, потом deno task deploy.
   - Миграции, сертификаты и прокси запускаются сами; бэкапы — ещё один шаг.

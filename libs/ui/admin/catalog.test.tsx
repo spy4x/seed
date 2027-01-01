@@ -771,6 +771,7 @@ describe("the item editor's share links", () => {
     onCopy: (sourceId: string) => calls.push(["copy", sourceId]),
     posts: false,
     writing: null,
+    postReady: null,
     texts: {},
     onWrite: (sourceId: string) => calls.push(["write", sourceId]),
     onCopyText: (sourceId: string) => calls.push(["copy text", sourceId]),
@@ -839,6 +840,41 @@ describe("the item editor's share links", () => {
       .toBe(false)
   })
 
+  it("announces writing and success in place, but never a failed rewrite (#2609)", async () => {
+    const calls: unknown[][] = []
+    const show = (patch: Partial<CatalogShareLinksState>) =>
+      mount(
+        <ItemEditor
+          calls={calls}
+          item={ITEM_SAVED}
+          shareLinks={share(calls, { posts: true, ...patch })}
+        />,
+      )
+    await show({})
+    const status = find("[data-e2e=catalog-item-links] [role=status]")
+    expect(status.getAttribute("aria-live")).toBe("polite")
+    expect(status.getAttribute("aria-atomic")).toBe("true")
+    expect(status.textContent).toBe("")
+    const button = write(rows()[0])!
+    button.focus()
+    await show({ writing: ZALO })
+    expect(status.textContent).toBe("Writing a post for Zalo group A…")
+    await clickOn(button)
+    expect(calls).toEqual([])
+    const texts = { [ZALO]: "First" }
+    await show({ texts, postReady: ZALO })
+    expect(status.textContent).toBe("Post for Zalo group A is ready.")
+    expect(document.activeElement).toBe(button)
+    await show({ texts, writing: ZALO })
+    expect(status.textContent).toBe("Writing a post for Zalo group A…")
+    await show({ texts })
+    expect(status.textContent).toBe("")
+    expect(find<HTMLTextAreaElement>("[data-e2e=catalog-item-post]").value).toBe("First")
+    await show({ texts: { ...texts, [FRIENDS]: "Second" }, postReady: FRIENDS })
+    expect(status.textContent).toBe("")
+    expect(rows()[1].querySelector("[role=status]")!.textContent).toBe("Post for Friends is ready.")
+  })
+
   it("shows a written text in a labelled read-only block with a Copy text button", async () => {
     const calls: unknown[][] = []
     await mount(
@@ -855,7 +891,13 @@ describe("the item editor's share links", () => {
     expect(text.readOnly).toBe(true)
     expect(text.dir).toBe("auto")
     expect(text.getAttribute("aria-label")).toBe("Post for Friends")
-    await clickOn(friends.querySelector("[data-e2e=catalog-item-post-copy]")!)
+    expect(text.rows).toBeGreaterThan(6)
+    expect(write(friends)!.textContent).toBe("Write again")
+    expect(write(friends)!.getAttribute("aria-label")).toBe("Write again for Friends")
+    expect(write(zalo)!.textContent).toBe("Write a post")
+    const copy = friends.querySelector("[data-e2e=catalog-item-post-copy]")!
+    expect(copy.getAttribute("aria-label")).toBe("Copy text for Friends")
+    await clickOn(copy)
     expect(calls).toEqual([["copy text", FRIENDS]])
   })
 
@@ -865,10 +907,11 @@ describe("the item editor's share links", () => {
       <ItemEditor
         calls={calls}
         item={ITEM_SAVED}
-        shareLinks={share(calls, { texts: { [FRIENDS]: "Hello" } })}
+        shareLinks={share(calls, { texts: { [FRIENDS]: "Hello" }, postReady: FRIENDS })}
       />,
     )
     expect(document.querySelector("[data-e2e=catalog-item-post]") === null).toBe(true)
+    expect(document.querySelector("[data-e2e=catalog-item-links] [role=status]")).toBeNull()
   })
 
   it("shows the last 30 days per link and in the header, with a way to Stats", async () => {
@@ -989,6 +1032,74 @@ describe("the item editor", () => {
     await clickOn(button("Publish"))
     expect(calls).toEqual([["publish"]])
   })
+
+  const alt = { vi: `Áo`, en: `Shirt` }
+  for (
+    const { name, colourId, descriptions, colours, change, initial = alt } of [
+      {
+        name: `send only the colour after a description refresh`,
+        colours: [RED],
+        change: { colourId: RED },
+      },
+      {
+        name: `send only descriptions after a colour refresh`,
+        descriptions: [`Back`],
+        change: { alt: { ...alt, en: `Back` } },
+      },
+      {
+        name: `clear only the colour`,
+        colourId: RED,
+        colours: [``],
+        change: { colourId: null },
+      },
+      {
+        name: `clear one description and keep the other language`,
+        descriptions: [``],
+        change: { alt: { ...alt, en: `` } },
+      },
+      {
+        name: `send both changed fields`,
+        descriptions: [`Front`],
+        colours: [RED],
+        change: { alt: { ...alt, en: `Front` }, colourId: RED },
+      },
+      { name: `close without saving untouched fields` },
+      {
+        name: `leave a missing description absent after reverting to empty`,
+        initial: { vi: alt.vi },
+        descriptions: [`Back`, ``],
+      },
+      {
+        name: `close without saving reverted fields`,
+        descriptions: [`Back`, alt.en],
+        colours: [RED, ``],
+      },
+    ]
+  ) {
+    it(`photo details: ${name}`, async () => {
+      const calls: unknown[][] = []
+      const photo = { ...ITEM_SAVED.photos[0], alt: initial, colourId: colourId ?? null }
+      const item = { ...ITEM_SAVED, photos: [photo] }
+      await mount(<ItemEditor calls={calls} item={item} />)
+      await clickOn(find(`[data-e2e=catalog-item-photo-menu]`))
+      await clickOn(find(`[data-e2e=catalog-item-photo-edit]`))
+      const updated = { ...photo, alt: { en: `New` }, colourId: RED }
+      await mount(<ItemEditor calls={calls} item={{ ...item, photos: [updated] }} />)
+      for (const text of descriptions ?? []) {
+        await type(find<HTMLInputElement>(`[data-e2e=catalog-item-photo-alt][lang=en]`), text)
+      }
+      for (const id of colours ?? []) {
+        const select = find<HTMLSelectElement>(`[data-e2e=catalog-item-photo-colour]`)
+        select.value = id
+        await act(() => {
+          select.dispatchEvent(new window.Event(`change`, { bubbles: true }) as unknown as Event)
+        })
+      }
+      await clickOn(find(`[data-e2e=catalog-item-photo-save]`))
+      expect(calls).toEqual(change ? [[`photo`, photo.id, change]] : [])
+      expect(document.querySelector(`[data-e2e=catalog-item-photo-dialog]`)).toBeNull()
+    })
+  }
 
   it("makes a photo the cover from its row's menu, named for the photo, and keeps focus on it", async () => {
     const calls: unknown[][] = []
@@ -1334,6 +1445,7 @@ const emptyShare: CatalogShareLinksState = {
   onCopy: () => {},
   posts: true,
   writing: null,
+  postReady: null,
   texts: {},
   onWrite: () => {},
   onCopyText: () => {},

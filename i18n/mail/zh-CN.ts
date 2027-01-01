@@ -73,6 +73,10 @@ export default {
     "{when}，你在 {host} 的账号取消关联了 {provider}，之后无法再用它登录。",
   "SignInMethodMail.unlinkedNotYou":
     "如果这不是你本人，请登录、修改密码，然后重新关联 {provider}。",
+  "EmailChangedMail.subject": "你的登录邮箱已更改",
+  "EmailChangedMail.changed": "{when}，你在 {host} 的账号更改了登录邮箱。",
+  "EmailChangedMail.notYou":
+    "如果这不是你本人，请使用其他方式登录以改回原邮箱并修改密码，或联系 {host} 的团队。",
   "ApiTokenMail.subject": "已创建新的 API 令牌",
   "ApiTokenMail.created": "你在 {host} 的账号创建了一个名为“{name}”的 API 令牌。",
   "ApiTokenMail.readUntil": "它可以读取群组“{group}”，将于{date}过期。",
@@ -93,6 +97,19 @@ export default {
     "名为“{name}”的凭据已于{date}创建。应用可以用它请求访问你的账号。在你批准之前，任何应用都无法读取你的数据。",
   "AppCredentialsMail.sendsBackTo": "应用会将你带回 {host}。",
   "AppCredentialsMail.notYou": "如果这不是你本人，请修改密码，并在个人资料中删除这组凭据。",
+  "PersonalBillingMail.trialWhat": "你的 {plan} 试用期将于<strong>{date}</strong>结束。",
+  "PersonalBillingMail.trialWithCard":
+    "届时订阅将开始，并从你的银行卡扣款。如果不想继续，请在此之前到个人资料页取消。",
+  "PersonalBillingMail.trialWithoutCard":
+    "如果想保留这个套餐，请在此之前到个人资料页添加银行卡。试用期结束时，订阅将开始，并从你的银行卡扣款。如果没有添加银行卡，你会转为免费版。",
+  "PersonalBillingMail.paymentWhat": "你的 {plan} 套餐有一笔付款失败了。",
+  "PersonalBillingMail.paymentKept":
+    "我们会重新尝试扣款，在<strong>{date}</strong>之前你仍可继续使用这个套餐。如果之后还想继续使用，请到个人资料页更新银行卡。",
+  "PersonalBillingMail.paymentFree": "你现已转为免费版。如果想恢复套餐，请到个人资料页更新银行卡。",
+  "PersonalBillingMail.planWhat":
+    "你的 {plan} 套餐已取消，将于<strong>{date}</strong>结束，之后你会转为免费版。",
+  "PersonalBillingMail.planNext": "改变主意了？在此之前到个人资料页续订即可。",
+
   "BillingNoticeMail.paidPlan": "付费",
   "BillingNoticeMail.trialSubject": "你的 {plan} 试用期将于{date}结束",
   "BillingNoticeMail.trialWhat": "“{group}”的 {plan} 试用期将于<strong>{date}</strong>结束。",

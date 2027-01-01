@@ -1,6 +1,7 @@
 import type { JSX } from "preact"
 import { useEffect, useRef } from "preact/hooks"
 import { Button } from "@spy4x/preact-ui/button"
+import { ErrorState } from "@spy4x/preact-ui/error-state"
 import { Link } from "@spy4x/preact-ui/link"
 import {
   type ExistingAccountAnswer,
@@ -28,6 +29,12 @@ export interface SignUpCodeScreenProps {
    * was guessed at too often), and `undefined` while that is not known yet.
    */
   pending: WaitingPasswordSignUp | null | undefined
+  /** Why `pending` could not be read: shown with "Try again" while it is not known. */
+  loadError: string | null
+  /** `pending` is being read: the message and "Try again" stay, and a second press is refused. */
+  loading: boolean
+  /** "Try again": the app reads `pending` once more. */
+  onRetry: () => void
   /** The right code found an account that already uses the address. Nothing was created. */
   exists: ExistingAccountAnswer | null
   /** How long a code works, in minutes. */
@@ -46,6 +53,8 @@ export interface SignUpCodeScreenProps {
   onResend: () => void
   /** "Use a different address": the app forgets this sign-up and returns to the form. */
   onDifferentAddress: () => void
+  /** The address form to return to after expiry, including its checked return page. */
+  startAgain?: string
   /** "Sign in instead": the app opens sign-in, handing it the address in memory. */
   onSignInInstead: () => void
   /** "Forgot your password?": the app opens the reset page, handing it the address in memory. */
@@ -74,11 +83,30 @@ export function SignUpCodeScreen(props: SignUpCodeScreenProps): JSX.Element {
   if (pending === undefined) {
     return (
       <AuthCard title={t.t(`SignUpCodeScreen.title`)} e2e="sign-up-code">
-        <p class="text-sm text-muted">{t.t(`SignUpCodeScreen.loading`)}</p>
+        {props.loadError === null
+          ? <p class="text-sm text-muted">{t.t(`SignUpCodeScreen.loading`)}</p>
+          : (
+            <>
+              <ErrorState message={props.loadError} />
+              <Button
+                type="button"
+                class="w-full"
+                busy={props.loading}
+                busyLabel={t.t(`SignUpCodeScreen.loading`)}
+                onClick={props.onRetry}
+                data-e2e="sign-up-code-retry"
+              >
+                {t.t(`GuestScreens.tryAgain`)}
+              </Button>
+            </>
+          )}
       </AuthCard>
     )
   }
-  if (pending === null) return <Expired minutes={minutes} next={next} navigate={navigate} />
+  if (pending === null) {
+    const href = props.startAgain ?? withNext(SCREEN_PATHS.signUp, next)
+    return <Expired minutes={minutes} href={href} navigate={navigate} />
+  }
   return <CheckInbox {...props} pending={pending} />
 }
 
@@ -231,7 +259,7 @@ function AccountExists(
 
 /** "This sign-up expired": no sign-up waits for a code any more. */
 function Expired(
-  { minutes, next, navigate }: { minutes: number; next: string | null; navigate?: Navigate },
+  { minutes, href, navigate }: { minutes: number; href: string; navigate?: Navigate },
 ): JSX.Element {
   const start = useRef<HTMLDivElement>(null)
   const t = useAppText()
@@ -245,7 +273,7 @@ function Expired(
       e2e="sign-up-expired"
     >
       <div ref={start}>
-        <Button href={withNext(SCREEN_PATHS.signUp, next)} navigate={navigate} class="w-full">
+        <Button href={href} navigate={navigate} class="w-full">
           {t.t(`SignUpCodeScreen.startAgain`)}
         </Button>
       </div>

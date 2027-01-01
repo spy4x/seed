@@ -22,6 +22,7 @@ const COPIED = [
   `e2e/mpa/run.sh`,
   `.woodpecker/ci.yml`,
   `infra/compose/compose.shared.yml`,
+  `infra/compose/compose.proxy.yml`,
   `infra/backup/restore.test.sh`,
   `libs/server/db/schema.sql`,
 ]
@@ -89,8 +90,8 @@ const FILES: Script = { path: `tests/files/run.sh`, args: [] }
 const BACKUP: Script = { path: `infra/backup/test-local.sh`, args: [] }
 const STACK_ENV = { DB_NAME: `test`, CONTAINER_PROVIDER: `engine` }
 const SPA: Script = { path: `e2e/spa/run.sh`, args: [], env: { ...STACK_ENV, SERVERS: `3` } }
-/** API, worker, SPA stand-in, proxy and two websites. */
-const MPA: Script = { path: `e2e/mpa/run.sh`, args: [], env: { ...STACK_ENV, SERVERS: `6` } }
+/** API, worker, SPA stand-in, proxy and three websites. */
+const MPA: Script = { path: `e2e/mpa/run.sh`, args: [], env: { ...STACK_ENV, SERVERS: `7` } }
 /** API, worker, nginx and proxy. */
 const SPA_NGINX: Script = { ...SPA, env: { ...STACK_ENV, SPA_SERVER: `nginx`, SERVERS: `4` } }
 
@@ -193,6 +194,16 @@ const made = (calls: string[][]) =>
     [`run`, `create`].includes(verb) || (verb === `build` && second !== `--help`) ||
     (verb === `network` && second === `create`)
   )
+
+Deno.test(`e2e/spa/run.sh builds both images on the host network to avoid orphaned pasta helpers (#2987)`, async () => {
+  await withCheckout(async ({ command, calls }) => {
+    const result = await finish(command(SPA))
+    expect(result.code, result.stderr).toBe(0)
+    const builds = made(await calls(`engine`)).filter(([, verb]) => verb === `build`)
+    expect(builds).toHaveLength(2)
+    for (const build of builds) expect(build.includes(`--network=host`)).toBe(true)
+  })
+})
 
 const NAMED = [THROWAWAY, FILES, BACKUP, SPA]
 
@@ -336,8 +347,10 @@ for (const script of [THROWAWAY, FILES, SPA, SPA_NGINX, MPA]) {
       const started = (await calls(`deno`)).filter(([, , , args]) =>
         /(\+main|spa-shell|proxy)\.ts$|^serve |^nginx |^task .*e2e|^test |^final$/.test(args)
       )
-      // The servers and Playwright, or the one command.
-      expect(started).toHaveLength(script.env?.SERVERS ? Number(script.env.SERVERS) + 1 : 1)
+      // The servers and Playwright, the two file-store test runs, or the one command.
+      expect(started).toHaveLength(
+        script.env?.SERVERS ? Number(script.env.SERVERS) + 1 : script === FILES ? 2 : 1,
+      )
       for (const [leak, mark, apiHost, args] of started) {
         expect(
           [leak, mark.replace(/-\d+$/, ``)],

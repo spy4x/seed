@@ -10,11 +10,13 @@ import {
   CATALOG_AUDIT_KINDS,
   CATALOG_INDEXNOW_JOB,
   CATALOG_PHOTOS_MAX,
+  CATALOG_SOURCE_ENTITY,
   CatalogError,
   type CatalogItemFields,
   catalogPhotoObjectKey,
   CatalogVersionConflictError,
 } from "@domain/catalog"
+import { SITE_LANGUAGES } from "@domain/identity"
 import { type CatalogActor, PostgresCatalog } from "@server/catalog/postgres-catalog.ts"
 import {
   readPublicCatalog,
@@ -37,6 +39,7 @@ import {
   createPublicCatalogRoute,
 } from "../../apps/api/routes/catalog.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
+import { scansOf, type Statement } from "./query-plan.ts"
 
 /**
  * The catalog against a real Postgres with every migration applied: the admin's writes and
@@ -47,11 +50,15 @@ import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
  * they are missing rather than skipping.
  */
 
-/** Runs `body` in a fresh database, with every query the client sends pushed to `queries`. */
+/**
+ * Runs `body` in a fresh database, with every query the client sends pushed to `queries`, and to
+ * `sent` with its parameters.
+ */
 async function withSchema(
-  body: (sql: postgres.Sql, queries: string[]) => Promise<void>,
+  body: (sql: postgres.Sql, queries: string[], sent: Statement[]) => Promise<void>,
 ): Promise<void> {
   const queries: string[] = []
+  const sent: Statement[] = []
   const settings = buildPostgresOptions(requireDbConnection())
   const admin = postgres({ ...settings, max: 1, onnotice: () => {} })
   const schema = `catalog_test_${uuidV7().replaceAll(`-`, ``)}`
@@ -61,11 +68,14 @@ async function withSchema(
     transform: postgres.camel,
     database: schema,
     onnotice: () => {},
-    debug: (_connection, query) => queries.push(query),
+    debug: (_connection, query, parameters) => {
+      queries.push(query)
+      sent.push({ query, parameters })
+    },
   })
   try {
     await createTestDatabase(admin, schema)
-    await body(sql, queries)
+    await body(sql, queries, sent)
   } finally {
     await sql.end({ timeout: 5 })
     await dropTestDatabase(admin, schema)
@@ -186,6 +196,41 @@ Deno.test(`an item keeps its colours, sizes and sold-out sizes, with one audit r
 
     const [row] = await catalog.listItems()
     expect(row).toMatchObject({ id, stock: `some-sold-out`, photoCount: 0, coverId: null })
+  })
+})
+
+Deno.test(`photo edits keep omitted fields and clear only explicit values`, async () => {
+  await withSchema(async (sql) => {
+    const catalog = new PostgresCatalog(sql)
+    const actor = await operator(sql)
+    const { fields, red, blue } = jacket()
+    const item = await catalog.createItem(uuidV7(), fields, actor)
+    const id = uuidV7()
+    const { photo } = (await catalog.addPhoto(item.id, id, original(id), actor))!
+    const initial = { alt: { en: `Front` }, colourId: red }
+    expect(await catalog.updatePhoto(item.id, id, initial, actor)).toEqual({ ...photo, ...initial })
+
+    const alt = { en: `Back`, vi: `Mặt sau` }
+    const edited = await catalog.updatePhoto(item.id, id, { alt }, actor).catch((error) => error)
+    expect(edited).toEqual({ ...photo, alt, colourId: red })
+    const latest = { ...photo, alt, colourId: blue }
+    expect(await catalog.updatePhoto(item.id, id, { colourId: blue }, actor)).toEqual(latest)
+    expect(await catalog.updatePhoto(item.id, id, {}, actor)).toEqual(latest)
+
+    const other = await catalog.createItem(uuidV7(), jacket({ slug: `other` }).fields, actor)
+    for (const colourId of [other.colours[0].id, uuidV7()]) {
+      const change = { alt: {}, colourId }
+      expect(await refusal(() => catalog.updatePhoto(item.id, id, change, actor))).toBe(
+        `INVALID_REQUEST`,
+      )
+      expect((await catalog.getItem(item.id))!.photos).toEqual([latest])
+    }
+
+    expect(await catalog.updatePhoto(item.id, id, { colourId: null }, actor)).toEqual({
+      ...photo,
+      alt,
+    })
+    expect(await catalog.updatePhoto(item.id, id, { alt: {} }, actor)).toEqual(photo)
   })
 })
 
@@ -902,6 +947,19 @@ Deno.test(`the website's list shows each item's sizes and colours, sold out when
   })
 })
 
+Deno.test(`the website's list finds the sold-out rows of an item through their unique index`, async () => {
+  await withSchema(async (sql, _queries, sent) => {
+    await readPublicCatalog(sql, { currency: `VND`, languages: [`en`] })
+    const reads = sent.filter(({ query }) => /ORDER BY (s|c)\.item_id/.test(query))
+    expect(reads.length).toBe(2)
+
+    for (const read of reads) {
+      expect(await scansOf(sql, read, `catalog_sold_out`, `item_id`))
+        .toEqual([`catalog_sold_out_unique by item_id`])
+    }
+  })
+})
+
 Deno.test(`the sample catalog seeds once, with five published items`, async () => {
   await withSchema(async (sql) => {
     await seedSampleCatalog(sql)
@@ -921,6 +979,7 @@ Deno.test(`sources keep their order and utm_source, and a deleted one takes its 
     const actor = await operator(sql)
     const catalog = new PostgresCatalog(sql)
     const [zalo, insta] = [uuidV7(), uuidV7()]
+    await catalog.reorderSources([], actor)
     await catalog.createSource(zalo, { name: `Zalo group A`, slug: `zalo-a` }, actor)
     // A retried create answers the first; another source with the same utm_source is refused.
     await catalog.createSource(zalo, { name: `Zalo group A`, slug: `zalo-a` }, actor)
@@ -949,12 +1008,26 @@ Deno.test(`sources keep their order and utm_source, and a deleted one takes its 
       [`instagram`, 0],
     ])
     expect(await catalog.itemLinks(item.id)).toEqual([])
-    expect((await auditKinds(sql)).filter((kind) => kind.includes(`source`))).toEqual([
+    const events = await sql<{ eventKind: string; details: unknown }[]>`
+      SELECT event_kind, details FROM audit_events WHERE entity_type = ${CATALOG_SOURCE_ENTITY}
+      ORDER BY id
+    `
+    expect(events.map((event) => event.eventKind)).toEqual([
+      CATALOG_AUDIT_KINDS.sourcesReordered,
       CATALOG_AUDIT_KINDS.sourceCreated,
       CATALOG_AUDIT_KINDS.sourceCreated,
       CATALOG_AUDIT_KINDS.sourcesReordered,
       CATALOG_AUDIT_KINDS.sourceUpdated,
       CATALOG_AUDIT_KINDS.sourceDeleted,
+    ])
+    // The names at the time of each change survive the rename and deletion.
+    expect(events.map((event) => event.details)).toEqual([
+      { ids: [], names: [] },
+      { slug: `zalo-a`, name: `Zalo group A` },
+      { slug: `instagram`, name: `Instagram` },
+      { ids: [insta, zalo], names: [`Instagram`, `Zalo group A`] },
+      { slug: `zalo-b`, name: `Zalo group B` },
+      { slug: `zalo-b`, name: `Zalo group B`, links: `1` },
     ])
   })
 })
@@ -1171,7 +1244,7 @@ async function publishedJacket(sql: postgres.Sql, actor: CatalogActor) {
 
 const JACKET_PAGES = [
   `https://www.example.com/jackets/zip-jacket`,
-  `https://www.example.com/de/jackets/zip-jacket`,
+  ...(SITE_LANGUAGES.includes(`de`) ? [`https://www.example.com/de/jackets/zip-jacket`] : []),
 ]
 
 Deno.test(`IndexNow hears an item's page once when it is published, and again when it is hidden (#898)`, async () => {

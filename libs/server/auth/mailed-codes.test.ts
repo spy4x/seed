@@ -2,7 +2,7 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { ChallengeOutcome } from "@spy4x/server/auth"
 import { MemoryAuthStore } from "@spy4x/server/auth/memory-store"
-import { MAILED_CODE_MAX_GUESSES, mailedCodes } from "./mailed-codes.ts"
+import { MAILED_CODE_MAX_GUESSES, mailedCodes, minutesLeft } from "./mailed-codes.ts"
 
 const NOW = new Date("2026-10-23T10:00:00Z")
 const minutesLater = (minutes: number) => new Date(NOW.getTime() + minutes * 60_000)
@@ -16,6 +16,16 @@ const BOB = { id: "01900000-0000-7000-8000-000000000003", email: "bob@example.co
 /** A code that is not `code`, of the same shape. */
 const other = (code: string) => (code[0] === "A" ? "B" : "A") + code.slice(1)
 
+describe("minutesLeft", () => {
+  it("rounds the time left up to whole minutes", () => {
+    const leftAt = (ms: number) => minutesLeft(new Date(NOW.getTime() + ms), NOW)
+
+    expect(leftAt(600_000)).toBe(10)
+    expect(leftAt(599_999)).toBe(10)
+    expect(leftAt(1)).toBe(1)
+  })
+})
+
 describe("mailed codes", () => {
   it("makes an 8-character base64url code that works once", async () => {
     const store = new MemoryAuthStore()
@@ -24,6 +34,18 @@ describe("mailed codes", () => {
     expect(code).toMatch(/^[A-Za-z0-9_-]{8}$/)
     expect(await codes.attempt(store, ANN, code, NOW)).toBe(ChallengeOutcome.Matched)
     expect(await codes.attempt(store, ANN, code, NOW)).toBe(ChallengeOutcome.Missing)
+  })
+
+  it("matches a kept code again until its new end, and refuses another one", async () => {
+    const store = new MemoryAuthStore()
+    const code = await codes.issue(store, ANN, UNTIL, NOW)
+    await codes.attempt(store, ANN, code, NOW)
+    await codes.keep(store, ANN, ` ${code}`, minutesLater(20), NOW)
+
+    expect(await codes.attempt(store, ANN, other(code), UNTIL)).toBe(ChallengeOutcome.WrongGuess)
+    expect(await codes.attempt(store, ANN, code, UNTIL)).toBe(ChallengeOutcome.Matched)
+    await codes.keep(store, ANN, code, minutesLater(20), UNTIL)
+    expect(await codes.attempt(store, ANN, code, minutesLater(20))).toBe(ChallengeOutcome.Missing)
   })
 
   it("accepts a code with spaces a mail app added", async () => {

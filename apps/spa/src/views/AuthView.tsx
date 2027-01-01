@@ -29,9 +29,13 @@ import { useApprovalReturn } from "../state/approval-return.ts"
 import { SIGN_UP_OFFLINE } from "@ui/auth/sign-up-code-screen.tsx"
 import {
   BOT_CHECK_ACTIONS,
+  type Language,
   OAUTH_NOTICE_PARAM,
   oauthNotice,
   type OAuthProviderId,
+  securityPagePath,
+  siteLanguage,
+  sitePath,
 } from "@domain/identity"
 import { botCheckProps, refuseBotCheck } from "../state/bot-check.ts"
 import {
@@ -46,9 +50,17 @@ import { rememberSentCode } from "../state/sign-in-code.ts"
 import { codeFailureMessage } from "./SignInCodeView.tsx"
 import { listProviders } from "../state/sign-in-methods.ts"
 import { lastSignIn, lastSignInHint } from "../state/last-sign-in.ts"
-import { takeHandedOffAddress } from "../state/address-handoff.ts"
+import { handOffAddress, takeHandedOffAddress } from "../state/address-handoff.ts"
 import { sessionState } from "../state/session.ts"
-import { demoMode, guestMode, signUpMode, siteOrigin } from "../state/demo.ts"
+import {
+  billingMode,
+  demoMode,
+  guestMode,
+  securityPage,
+  signUpMode,
+  siteOrigin,
+} from "../state/demo.ts"
+import { sellingOn } from "../native-app.ts"
 import { notesOn } from "../modules.ts"
 import { appSignInAvailable, startAppSignIn, takeAppSignInRefusal } from "../app-sign-in.ts"
 
@@ -75,11 +87,11 @@ export function AuthView({ screen }: { screen: AuthScreenKind }) {
     return notice ? { key: OAUTH_NOTICE_KEYS[notice] } : null
   })
   const [busy, setBusy] = useState(false)
+  const [recovery, setRecovery] = useState(false)
   const [last, setLast] = useState(() => lastSignInHint())
   const [providers, setProviders] = useState<OAuthProviderId[]>([])
   // An address another page handed over: "Sign in instead" after a sign-up found its
-  // account, or "Use a different address" back to the sign-up form. It fills the login field, and
-  // focus goes to the field after it.
+  // account, or back to sign-up to edit it. "Start again" hands over a blank field to focus.
   const [handed] = useState(() => (screen === "one-time-code" ? null : takeHandedOffAddress()))
   useEffect(() => {
     if (handed === null) return
@@ -215,6 +227,8 @@ export function AuthView({ screen }: { screen: AuthScreenKind }) {
       setError(
         result.offline
           ? { key: SIGN_UP_OFFLINE }
+          : recovery && result.refusal?.reason === `CODE_INCORRECT`
+          ? `AuthScreen.recoveryRejected`
           : result.refusal
           ? { error: result.refusal }
           : result.error
@@ -255,17 +269,16 @@ export function AuthView({ screen }: { screen: AuthScreenKind }) {
     )
   }
 
-  /**
-   * "Email me a sign-in code": with an address in the field it sends the code and
-   * opens the code step; with a username or nothing, it opens the code page with the field to fill.
-   */
   const [linkBusy, setLinkBusy] = useState(false)
-  // The screen's one widget: "Email me a code" spends its token, so a refusal belongs to it.
   const botCheckAction = screen === `sign-up`
     ? BOT_CHECK_ACTIONS.signUp
     : BOT_CHECK_ACTIONS.signInCode
+  const botCheck = screen === `one-time-code` ? null : botCheckProps(botCheckAction, t)
+  /** Password sign-in has no widget. When a check is required, ask on the code form. */
   const emailLink = async (login: string, honeypot: string) => {
-    if (!login.includes("@")) {
+    const hasAddress = login.includes("@")
+    if (!hasAddress || (screen === `sign-in` && botCheck)) {
+      if (hasAddress) handOffAddress(login)
       navigate(withNext(SCREEN_PATHS.signInCode, next))
       return
     }
@@ -283,6 +296,16 @@ export function AuthView({ screen }: { screen: AuthScreenKind }) {
     navigate(withNext(SCREEN_PATHS.signInCode, next))
   }
 
+  /** A page of the website in the reader's language, or the main one where it has no such page. */
+  const site = (path: string) =>
+    `${siteOrigin.value}${sitePath(siteLanguage(t.language as Language), path)}`
+  const dataProtectionPath = securityPagePath(securityPage.value ?? ``)
+  const message = messageText(t, error)
+  const fields = screen === `sign-up` && error && typeof error === `object` && `error` in error
+    ? error.error.fields
+    : undefined
+  const emailOnly = fields?.email && Object.keys(fields).length === 1
+
   return (
     <AuthScreen
       screen={screen}
@@ -290,7 +313,7 @@ export function AuthView({ screen }: { screen: AuthScreenKind }) {
       signInAgain={hasSession && !isSignedIn}
       isMfaRequired={session.isMfaRequired}
       busy={busy}
-      error={messageText(t, error)}
+      error={emailOnly && message ? { message, field: `login` } : message}
       navigate={navigate}
       next={next}
       providers={providers}
@@ -301,8 +324,12 @@ export function AuthView({ screen }: { screen: AuthScreenKind }) {
       demo={demoMode.value}
       guest={guestMode.value}
       inviteOnly={signUpMode.value === `invite`}
-      legal={siteOrigin.value
-        ? { terms: `${siteOrigin.value}/terms`, privacy: `${siteOrigin.value}/privacy` }
+      legal={siteOrigin.value ? { terms: site(`/terms`), privacy: site(`/privacy`) } : null}
+      dataProtectionHref={siteOrigin.value && dataProtectionPath
+        ? site(dataProtectionPath)
+        : undefined}
+      price={billingMode.value && sellingOn()
+        ? { href: siteOrigin.value && site(`/pricing`) }
         : null}
       onForgetLastSignIn={() => {
         lastSignIn.forget()
@@ -313,12 +340,18 @@ export function AuthView({ screen }: { screen: AuthScreenKind }) {
       passkeyAutofill={autofill}
       onEmailLink={(login, honeypot) => void emailLink(login, honeypot)}
       linkBusy={linkBusy}
-      botCheck={screen === `one-time-code` ? null : botCheckProps(botCheckAction, t)}
+      botCheck={botCheck}
       defaultLogin={handed ?? undefined}
       onSignIn={({ login, password }: AuthCredentials) => attempt(() => signIn(login, password))}
       onSignUp={({ login, password }: AuthCredentials, honeypot) =>
         void requestSignUp(login, password, honeypot)}
-      onOneTimeCode={(code) => attempt(() => checkTotp(code))}
+      recovery={recovery}
+      recoveryRejected={error === `AuthScreen.recoveryRejected`}
+      onRecoveryChange={(useRecovery) => {
+        setError(null)
+        setRecovery(useRecovery)
+      }}
+      onOneTimeCode={(code) => attempt(() => checkTotp(recovery ? { code } : code))}
     />
   )
 }

@@ -22,7 +22,13 @@ import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
 import type { Page } from "@playwright/test"
 import { expect, test } from "./fixtures/stack.ts"
 import { gotoApp } from "./fixtures/app.ts"
-import { CLAUDE_CODE, newAccount, password, removeAccount } from "./fixtures/approval.ts"
+import {
+  CLAUDE_CODE,
+  newAccount,
+  password,
+  removeAccount,
+  waitForClient,
+} from "./fixtures/approval.ts"
 
 const appBase = "http://app.localhost"
 const endpoint = `${appBase}/api/v1/mcp`
@@ -115,6 +121,7 @@ test("an app finds the server, is approved after sign-in, works on the notes, an
     const approval = String(kept.opens)
     expect(approval.startsWith(`${appBase}/authorize?`), approval).toBe(true)
 
+    await waitForClient(api, approval)
     await page.goto(approval)
     await expect(page).toHaveURL((url) => url.pathname === "/sign-in")
     await expect(page.getByText("Sign in to continue connecting the app.")).toBeVisible()
@@ -200,12 +207,15 @@ test("a person creates credentials for an app, it connects with them, and deleti
     const { kept, oauth } = provider(redirectUrl, state, client)
     const first = connect(oauth)
     await expect(first.connected).rejects.toThrow(UnauthorizedError)
-    await page.goto(String(kept.opens))
-    await expect(page.getByRole("heading", { level: 1 })).toContainText(name)
-    await page.locator("[data-e2e=approval-password]").fill(password)
-    const sentBack = page.waitForRequest((request) => request.url().startsWith(redirectUrl))
-    await page.locator("[data-e2e=approval-approve]").click()
+    // Keep the callback error page in its own tab so it cannot interrupt the profile navigation.
+    const approval = await context.newPage()
+    await approval.goto(String(kept.opens))
+    await expect(approval.getByRole("heading", { level: 1 })).toContainText(name)
+    await approval.locator("[data-e2e=approval-password]").fill(password)
+    const sentBack = approval.waitForRequest((request) => request.url().startsWith(redirectUrl))
+    await approval.locator("[data-e2e=approval-approve]").click()
     const answer = new URL((await sentBack).url())
+    await approval.close()
     expect(answer.searchParams.get("state")).toBe(state)
     await first.transport.finishAuth(answer.searchParams.get("code") ?? "")
 

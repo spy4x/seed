@@ -24,7 +24,8 @@ import type {
 import { useAppText } from "../shell/i18n.ts"
 import type { ImportKindView, ImportKindWords } from "./import-kinds.ts"
 import { type Message, messageText } from "../shell/message.ts"
-import { ScreenForm } from "../shell/progressive.tsx"
+import { type Navigate, ScreenForm } from "../shell/progressive.tsx"
+import { ImportSaveRefusal } from "./import-plan.tsx"
 
 /** The mapper's root id: a field's select is `import-mapper-<key>`, which the main button focuses. */
 export const IMPORT_MAPPER_ID = "import-mapper"
@@ -82,6 +83,12 @@ export interface ImportReadyProps {
   cancelling?: boolean
   /** Deletes the import with its file, once the person confirmed it. */
   onCancel?: () => void
+  groupName: string
+  /** The person may choose the group's plan: its owner. */
+  mayUpgrade?: boolean
+  /** The plan refused the save just now, on this page: its notice takes focus. */
+  refused?: boolean
+  navigate?: Navigate
 }
 
 /**
@@ -128,9 +135,9 @@ export function CancelImport(
 
 /**
  * A read import: the mapper, the check's line, the review's rows when the kind has a review, the
- * refused rows past the preview, the main button and "Cancel import". The main button is disabled
- * only offline or while a cancel runs: with a required field unmapped it moves focus to that field,
- * and with no row to save it says why.
+ * refused rows past the preview, the plan's notice after a save it refused, the main button and
+ * "Cancel import". The main button is disabled only offline or while a cancel runs: with a
+ * required field unmapped it moves focus to that field, and with no row to save it says why.
  */
 export function ImportReadyStep(props: ImportReadyProps): JSX.Element {
   const { summary, words, check, mapping, committing = false, keep = [] } = props
@@ -185,6 +192,7 @@ export function ImportReadyStep(props: ImportReadyProps): JSX.Element {
       }}
     >
       <div ref={form} class="flex flex-col gap-6">
+        <ImportSaveRefusal {...props} />
         <ImportMapper
           id={IMPORT_MAPPER_ID}
           header={preview?.columns ?? null}
@@ -225,7 +233,7 @@ export function ImportReadyStep(props: ImportReadyProps): JSX.Element {
             </Notice>
           </div>
         )}
-        <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <div class="flex flex-col gap-2 sm:flex-row sm:justify-end">
           <CancelImport
             cancelling={props.cancelling}
             disabled={props.offline || committing}

@@ -20,13 +20,14 @@ import { createAuthRateLimits } from "../middlewares/auth-rate-limits.ts"
 import { createLockout } from "@spy4x/server/lockout"
 import { MemoryLockoutStore } from "@spy4x/server/lockout/memory-store"
 import { PASSWORD_LOCK_POLICY } from "../services/password-failures.ts"
-import { PasswordLockedError } from "../services/password-locked.ts"
+import { PasswordLockedError } from "@server/auth/password-locked.ts"
 import type { RateLimitStore } from "@spy4x/platform/rate-limit"
 import { createAuthRoute } from "./auth.ts"
 import { DEMO_ADMIN_ELSEWHERE } from "../middlewares/admin-host.ts"
 import { PUBLIC_DEMO_ADMIN } from "@server/auth/demo-accounts.ts"
 import { apiError } from "../_testing/api-error.ts"
 import { BOT_CHECK_OFF } from "../_testing/bot-check.ts"
+import { MailTransport } from "@server/mail/mail.ts"
 import {
   anonymousRoutes,
   brokenStore,
@@ -133,7 +134,7 @@ describe("auth routes rate-limit", () => {
     onStoreError: () => {},
   }
 
-  const otpPaths = ["/auth/totp/check", "/auth/totp/connect/finish"]
+  const otpPaths = ["/auth/totp/check", "/auth/totp/recover", "/auth/totp/connect/finish"]
   const strictByIpRoutes = anonymousRoutes.filter((route) => route.body)
   const otpRoutes = sessionRoutes.filter((route) => otpPaths.includes(route.path))
   const strictByUserRoutes = sessionRoutes.filter((route) =>
@@ -273,6 +274,7 @@ describe("auth routes rate-limit", () => {
         emailCodeFailures: fakeTotpFailures([]),
         requestEmailCode: () => Promise.resolve(),
         botCheck: BOT_CHECK_OFF,
+        mail: { transport: MailTransport.Console },
       }),
       buildAuthData(),
     )
@@ -285,14 +287,14 @@ describe("auth routes rate-limit", () => {
     expect(statuses).toEqual([401, 401, 200, 401, 200, 401, 401, 429, 429])
   })
 
-  it("counts totp/check and totp/connect/finish against one one-time-code budget", async () => {
+  it("counts every one-time-code route against one one-time-code budget", async () => {
     const { app, calls } = buildApp(undefined, {
       rateLimits: createAuthRateLimits(tightLimits),
       succeed: false,
     })
     const statuses = []
     for (let attempt = 0; attempt < 6; attempt++) {
-      statuses.push((await send(app, otpRoutes[attempt % 2], sameOriginHeaders)).status)
+      statuses.push((await send(app, otpRoutes[attempt % 3], sameOriginHeaders)).status)
     }
 
     expect(statuses.slice(5)).toEqual([429])
@@ -644,6 +646,18 @@ describe("auth routes lock a sign-in name after repeated wrong passwords", () =>
     return { ...built, clock, signIn }
   }
 
+  for (const login of [`alice@example.com`, `unknown@example.com`]) {
+    it(`gives the same sign-in refusal for ${login} with a wrong password`, async () => {
+      const { signIn } = lockedApp()
+      const response = await signIn(0, login, `wrong-horse`)
+      expect(response.status).toBe(401)
+      expect(await apiError(response)).toMatchObject({
+        reason: `INVALID_CREDENTIALS`,
+        message: `Invalid e-mail, username or password`,
+      })
+    })
+  }
+
   it("locks the name for a minute after six wrong passwords from six addresses, and says when to try again", async () => {
     const { signIn, calls } = lockedApp()
     const statuses = []
@@ -799,7 +813,9 @@ describe("auth routes on the public demo (docs/demo.md)", () => {
       succeed: false,
     })
 
-    expect((await checkPassword(app, demoLogin)).status).toBe(401)
+    const response = await checkPassword(app, demoLogin)
+    expect(response.status).toBe(401)
+    expect((await apiError(response)).reason).toBe(`INVALID_CREDENTIALS`)
     expect(passwordFailureCalls).toEqual([])
   })
 
@@ -919,6 +935,13 @@ describe("password/check budgets around the device cookie (#1071)", () => {
     expect(response.status).toBe(401)
     expect(response.headers.getSetCookie().some((line) => line.startsWith(`sign_in_device=`)))
       .toBe(false)
+  })
+
+  it(`gives the same refusal with a remembered device`, async () => {
+    const { app } = buildApp(null, { succeed: false })
+    const response = await send(app, signInRoute, { ...oneAddress, cookie: await deviceCookie() })
+    expect(response.status).toBe(401)
+    expect((await apiError(response)).reason).toBe(`INVALID_CREDENTIALS`)
   })
 
   it("refuses a sign-in with a device cookie without checking the password while the device budget's store is down", async () => {

@@ -4,14 +4,14 @@ language: es
 translationOf: supastarter-alternatives
 title: "Alternativas a Supastarter: boilerplates SaaS gratis y de pago para equipos"
 seoTitle: "Alternativas a Supastarter: boilerplates SaaS para equipos"
-description: "Supastarter cuesta de 349 a 1499 dólares en un pago. Alternativas gratis y de pago con organizaciones y cobro por asiento, cada dato con su fuente, y los cobros en Latinoamérica."
+description: "Supastarter cuesta de 349 a 1499 dólares en un pago. Alternativas gratis y de pago con equipos y cobro por asiento, con fuentes, y cobros en Latinoamérica."
 tldr:
   - Supastarter es un kit de pago para Next.js, Nuxt o TanStack Start, por 349, 799 o 1499 dólares en un solo pago.
   - Seed es una alternativa gratis con licencia MIT, con grupos, roles y cobro por miembro con Stripe.
   - El rival de pago más cercano es Makerkit; el gratuito más pequeño, el Next.js SaaS Starter.
   - Quédate con Supastarter si quieres Vue, otro proveedor de pagos además de Stripe o ejemplos de IA.
 topic: Preguntas
-intro: "Supastarter es uno de los kits SaaS de pago más completos, con organizaciones, cobro por asiento y cinco proveedores de pago. También cuesta de 349 a 1499 dólares. Lo comparé con las alternativas gratis y de pago que también manejan equipos, con una fuente para cada dato."
+intro: "Supastarter es uno de los kits SaaS de pago más completos, con organizaciones, cobro por asiento y cuatro proveedores de pago. También cuesta de 349 a 1499 dólares. Lo comparé con las alternativas gratis y de pago que también manejan equipos, con una fuente para cada dato."
 relatedFeature: groups
 coverAlt: "Un largo bote de remo violeta con muchos remos y asientos vacíos, amarrado a un muelle donde está atracado un yate gris con una etiqueta de precio en blanco."
 author: Anton Shubin
@@ -20,43 +20,53 @@ publishAt: 2026-11-04T09:00:00Z
 newsletter: false
 ---
 
-Las principales alternativas a Supastarter para un producto que se vende a equipos son Seed, un
-boilerplate gratis con licencia MIT que trae grupos, roles y cobro por miembro con Stripe, y
-Makerkit, un kit de pago desde 299 dólares. Si buscas una base gratuita más pequeña, están el
-Next.js SaaS Starter y Open SaaS, aunque ahí los equipos o los cobros te tocan a ti. Supastarter
-cuesta 349, 799 o 1499 dólares en un solo pago y admite más proveedores de pago que cualquiera de
-ellos.
+Si cobras a cada empresa según el tamaño de su equipo, probaría Seed como alternativa gratuita a
+Supastarter. Incluye grupos, roles y cobro por miembro con Stripe. Makerkit es la opción de pago más
+parecida.
 
-Yo hago Seed, así que no soy neutral. Por eso cada dato sobre otro producto enlaza a su fuente,
-leí cada página el 4 de noviembre de 2026, y hay una sección sobre cuándo conviene más
-Supastarter. ¿Un dato quedó viejo? [Abre un issue](https://github.com/spy4x/seed/issues) y lo
-corrijo.
+Imagina que desarrollas la aplicación por tu cuenta y se la vendes a una agencia. Necesitas una
+licencia para un desarrollador. Cuando la agencia incorpora a otra diseñadora, lo que cambia es la
+suscripción de la agencia.
 
-## ¿Qué incluye Supastarter?
+Yo desarrollo Seed. Los precios, incluidos los del resumen, y las estrellas de GitHub son los que vi
+el 4 de noviembre de 2026. Si algo ha cambiado,
+[avísame en GitHub](https://github.com/spy4x/seed/issues) y lo corrijo.
 
-[Supastarter](https://supastarter.dev/) es un boilerplate de pago para Next.js, Nuxt o TanStack
-Start. Su página principal muestra tres precios de pago único, con actualizaciones de por vida:
+## ¿Qué licencia necesito?
 
-- **Solo**, 349 dólares: un desarrollador, proyectos personales ilimitados, uso comercial.
-- **Startup**, 799 dólares: hasta cinco desarrolladores, proyectos del equipo, una consultoría de
-  60 minutos y soporte prioritario por correo.
-- **Agency**, 1499 dólares: hasta diez desarrolladores, proyectos de clientes, marca blanca y un
-  canal privado de Discord con el fundador.
+[Supastarter](https://supastarter.dev/) ofrecía estos precios el 4 de noviembre de 2026. El pago era
+único e incluía actualizaciones de por vida.
 
-Trae inicio de sesión con Better Auth (contraseña, passkeys, enlaces mágicos, OAuth y segundo
-factor); organizaciones con invitaciones, roles y cobro por asiento; Stripe, Lemon Squeezy, Polar,
-Creem y Dodo Payments; un superadmin que puede entrar como un usuario; i18n; un blog en MDX y
-documentación; tareas en segundo plano con trigger.dev o QStash; almacenamiento S3; Sentry, y un
-ejemplo de chatbot con IA. Prisma o Drizzle van por defecto sobre PostgreSQL, y su
-[documentación](https://supastarter.dev/docs/nextjs) tiene guías de despliegue para Vercel,
-Render, Fly.io, Netlify, Docker, Coolify y Railway.
+| Licencia | USD  | Desarrolladores | Proyectos ilimitados | Extras                                         |
+| -------- | ---- | --------------- | -------------------- | ---------------------------------------------- |
+| Solo     | 349  | 1               | Personales           | Uso comercial                                  |
+| Startup  | 799  | Hasta 5         | Del equipo           | Consulta de 60 minutos y prioridad por correo  |
+| Agency   | 1499 | Hasta 10        | De clientes          | Marca blanca y Discord privado con el fundador |
 
-La [licencia](https://supastarter.dev/legal/license) te deja crear y vender todos los productos
-que quieras, para ti o para clientes. No puedes redistribuir el código ni compartir la licencia, y
-un repositorio público necesita el permiso del autor. No encontré una política de reembolsos en las
+La [licencia](https://supastarter.dev/legal/license) te deja crear y vender todos los productos que
+quieras, para ti o para clientes. No puedes redistribuir el código ni compartir la licencia, y un
+repositorio público necesita el permiso del autor. No encontré una política de reembolsos en las
 páginas que leí: pregunta antes de comprar.
 
-## Comparativa: Supastarter frente a sus alternativas
+## ¿Qué pasa al incorporar a la diseñadora?
+
+La agencia puede invitarla a su organización en Supastarter, darle un rol y pagar por plaza.
+Admite cuatro proveedores de pago: Stripe, Polar, Creem y Dodo Payments.
+
+Better Auth gestiona el acceso con contraseña, clave de acceso, enlace por correo u OAuth y permite
+añadir un segundo factor. El superadministrador puede entrar como otro usuario.
+
+Incluye traducciones, blog y documentación en MDX y un ejemplo de chatbot con IA. Para las tareas en
+segundo plano tienes trigger.dev o QStash, para los archivos S3 y para los errores Sentry.
+
+Prisma o Drizzle usan PostgreSQL por defecto. Las
+[guías de despliegue](https://supastarter.dev/docs/nextjs) cubren Vercel, Render, Fly.io, Netlify,
+Docker, Coolify y Railway.
+
+## ¿Qué plantillas cobran por miembro?
+
+Estos eran los precios y las funciones el 4 de noviembre de 2026. «No figura» indica que la página
+no mencionaba la función. Puedes añadirla tú.
 
 | Boilerplate                                                    | Precio                                   | Licencia                    | Stack                                    | Equipos y roles       | Hosting                                    |
 | -------------------------------------------------------------- | ---------------------------------------- | --------------------------- | ---------------------------------------- | --------------------- | ------------------------------------------ |
@@ -66,78 +76,91 @@ páginas que leí: pregunta antes de comprar.
 | [Next.js SaaS Starter](https://github.com/nextjs/saas-starter) | Gratis                                   | MIT                         | Next.js, Drizzle; Postgres               | Owner y Member        | Vercel                                     |
 | [Open SaaS](https://github.com/wasp-lang/open-saas)            | Gratis                                   | MIT                         | Wasp (React, Node.js, Prisma); Postgres  | No figura             | Railway o Fly.io, o cualquier hosting      |
 
-"No figura" significa que las páginas del producto no lo mencionan, no que no se pueda añadir. La
-página de precios de Makerkit tacha 349 y 649 USD y cobra 299 y 599; sus preguntas frecuentes aún
-citan 349 y 649. La [página de comparación](/es/compare) pone 19 funciones de seis boilerplates en
-una tabla.
+Makerkit mostraba una oferta y mantenía los precios tachados en las preguntas frecuentes. La
+[tabla comparativa](/es/compare) recoge 20 funciones de seis plantillas.
 
 ## ¿Y los cobros si estás en Latinoamérica?
 
-Mira esto antes que el stack. Según la [lista de países de Stripe](https://stripe.com/global),
-consultada el 4 de noviembre de 2026, Stripe admite empresas de España y México, pero Argentina y
-Colombia no aparecen. Seed y el Next.js SaaS Starter cobran solo con Stripe. Supastarter tiene
-cinco proveedores, y dos de ellos, [Lemon Squeezy](https://www.lemonsqueezy.com/) y
-[Polar](https://polar.sh/), se presentan como merchant of record: venden en tu nombre y se ocupan
-de los impuestos. Comprueba con cada proveedor si trabaja con tu país; yo no lo verifiqué. Para Seed,
-un proveedor merchant of record es una idea abierta
-([#584](https://github.com/spy4x/seed/issues/584)), no un plan.
+El 4 de noviembre de 2026 encontré España y México en la
+[lista de Stripe](https://stripe.com/global). Argentina y Colombia no figuraban. Seed y el Next.js
+SaaS Starter solo cobran con Stripe.
 
-Seed sí habla español, en la app, el panel de administración, el sitio y los correos, entre nueve
-idiomas.
+Si quieres que otro se ocupe de los impuestos sobre las ventas, puedes quedarte con Seed. Con
+[Managed Payments](https://github.com/spy4x/seed/blob/main/docs/billing.md#managed-payments),
+Stripe vende en tu nombre como comerciante registrado (merchant of record) y declara los impuestos,
+una vez que apruebe tu cuenta. Si Stripe no acepta empresas de tu país, esto no te sirve.
 
-## ¿Hay una alternativa gratis a Supastarter con equipos y cobros?
+[Polar](https://polar.sh/) también se presenta como merchant of record. Para Polar elegiría Supastarter,
+porque Seed solo cobra con Stripe. Lo primero que comprobaría es si acepta empresas de mi país.
 
-Sí, y es justo el hueco que dejan la mayoría de los kits gratuitos. Se quedan en el inicio de
-sesión y Stripe Checkout; los equipos, los roles y un precio por miembro son la parte por la que
-ibas a pagar Supastarter.
+## ¿Qué incluye la opción gratuita?
 
-**Seed** hace esa parte. Cada persona recibe un grupo al registrarse, con roles de lector, editor,
-administrador y propietario, y Stripe cobra por miembro, con un plan gratis, 14 días de prueba y un
-periodo de gracia tras un pago fallido. Inicio de sesión con contraseña, passkeys, códigos por
-correo, Google y GitHub, y una app autenticadora como segundo factor. Una app de administración en
-su propio dominio encuentra a una persona, devuelve un pago y anota cada acción en un registro de
-auditoría. Además de lo que lista Supastarter, Seed tiene actualizaciones en tiempo real por
-WebSocket, una app que abre sin conexión y deja en cola los cambios, y monitorización del servidor
-(VictoriaMetrics, Grafana) y copias de seguridad en su archivo Compose.
+El código de Seed es gratuito. Al registrarse, la agencia recibe su propio grupo.
 
-**El Next.js SaaS Starter**, unas 16 300 estrellas en GitHub, es el pequeño y honesto: correo y
-contraseña, Stripe Checkout, equipos con Owner y Member. Lo lees en una tarde y construyes el
-resto.
+Si activas la facturación y mantienes los planes predeterminados, en Free solo se puede invitar a
+lectores. Para invitar a la diseñadora como editora, la agencia necesita Pro. Basta con la prueba
+de 14 días.
 
-**Open SaaS**, también unas 16 300 estrellas, trae panel de administración, subida de archivos a
-S3, tareas en segundo plano y Stripe, Polar o Lemon Squeezy, pero su README no menciona equipos.
+En Pro, enviar la invitación no añade ninguna plaza. Cuando la diseñadora acepta, Stripe cuenta
+una plaza más, incluso si se une como lectora. Si falla el cobro, hay un periodo de gracia.
 
-## ¿Cuánto suma el hosting?
+Puedes entrar con contraseña, clave de acceso, código por correo, Google o GitHub y añadir una
+aplicación de autenticación como segundo factor. Para devolver un pago busca al cliente en el panel
+de administración, que tiene su propio dominio y registra cada acción.
 
-La licencia se paga una vez; la factura del hosting, cada mes. Las guías de despliegue de
-Supastarter empiezan por Vercel, y un Postgres gestionado como Supabase es una de sus guías de base
-de datos. Seed corre en un solo servidor que alquilas. Mueve el control para comparar Vercel Pro y
-Supabase Pro con Seed en un servidor de Hetzner:
+La diseñadora puede abrir la aplicación sin conexión y dejar los cambios en cola. Las
+actualizaciones llegan en tiempo real por WebSocket. Seed ofrece nueve idiomas, incluido el español
+en la aplicación, el panel, la web y los correos, y el árabe de derecha a izquierda.
+
+Incluí en Docker Compose las copias de seguridad y la monitorización con VictoriaMetrics y Grafana.
+
+El Next.js SaaS Starter se lee en una tarde. Tienes correo y contraseña, Stripe Checkout y equipos
+con los roles Owner y Member. El cobro por plaza lo añades tú.
+
+Open SaaS trae panel de administración, subidas a S3, tareas en segundo plano y pagos con Stripe,
+Polar o Lemon Squeezy. Lemon Squeezy ya no admite registros nuevos y
+[cierra el 31 de marzo de 2027](https://www.lemonsqueezy.com/). El README de Open SaaS no mencionaba
+equipos.
+
+Cuando lo consulté, cada proyecto rondaba las 16.300 estrellas en GitHub.
+
+## ¿Cuánto pago al mes por el alojamiento?
+
+Las guías de Supastarter empiezan con Vercel e incluyen Supabase para gestionar Postgres. También
+puedes instalar Supastarter con Docker en un servidor alquilado, como hago con Seed. ¿Cuánto
+pagarías por delegar esa gestión?
+
+Esta era mi estimación mensual para un desarrollador el 4 de noviembre de 2026. Mueve el control
+para cambiar el tamaño del equipo de desarrollo.
 
 <HostingCost server="cx23" developers={1} />
 
-Con un desarrollador, Seed en el CX23 cuesta 12,48 € al mes y el par gestionado, 45 dólares. Cómo
-poner Seed en un servidor: la [guía de despliegue](/es/docs/deploy). Supastarter también corre en
-Docker en tu propio servidor: la diferencia de arriba es el precio del camino gestionado, no de
-Supastarter.
+| Seed / Hetzner CX23 | Vercel Pro + Supabase Pro |
+| ------------------- | ------------------------- |
+| 12,48 €             | 45 USD                    |
 
-## ¿Cuándo conviene más Supastarter?
+Así puedes [instalar Seed en tu servidor](/es/docs/deploy).
 
-- **Escribes Vue.** Supastarter tiene una edición con Nuxt. Seed es Preact y Makerkit, React.
-- **Necesitas hoy otro proveedor que no sea Stripe.** Supastarter tiene cinco; Seed, solo Stripe.
-- **Quieres cobro por uso, entrar como un usuario o un ejemplo de chatbot con IA.** Supastarter
-  lista los tres. Seed no tiene ninguno.
-- **Despliegas en Vercel o en serverless.** Seed necesita un servidor que controles.
-- **Quieres una consultoría pagada y un vendedor que responda.** Startup y Agency la incluyen. Seed
-  tiene los issues de GitHub y a mí.
+## ¿Cuándo compraría Supastarter?
 
-Y pesa los riesgos de Seed: es un proyecto joven con un solo mantenedor. Su API y su worker corren
-en Deno, Node o Bun ([documentación](https://github.com/spy4x/seed/blob/main/docs/apps.md)), pero
-sus tareas y tests todavía necesitan Deno.
+Si usara Vue, compraría la edición Nuxt. Seed usa Preact y Makerkit usa React. También elegiría
+Supastarter para Vercel o serverless, porque Seed necesita un servidor que controles.
 
-## ¿Cómo pruebo Seed antes de gastar 349 dólares?
+Supastarter también ofrece cobro por uso y el ejemplo de chatbot. En Seed tendrías que añadirlos tú.
+Donde Supastarter permite que soporte entre como otro usuario, Seed abre una vista de solo lectura
+de la app de esa persona.
 
-Abre la [demo en vivo](https://app.seedsaas.com): un clic te mete en una cuenta de invitado con
-datos de ejemplo, y en dos minutos creas un equipo, invitas a alguien y abres los cobros. Si te
-sirve, clona [el repositorio](https://github.com/spy4x/seed). Si no, Supastarter es un buen kit, y
-las [alternativas a ShipFast](/es/blog/alternativas-a-shipfast) comparan siete más.
+Para hablar con el vendedor, miraría Startup o Agency. En Seed me encuentras en GitHub. Es un
+proyecto joven y lo mantengo yo solo.
+
+La [API y el proceso en segundo plano](https://github.com/spy4x/seed/blob/main/docs/apps.md)
+funcionan en Deno, Node.js o Bun. Para las tareas y las pruebas necesitas Deno.
+
+## ¿Qué puedo probar como invitado?
+
+Si vendes a particulares, en [alternativas a ShipFast](/es/blog/alternativas-a-shipfast) comparo
+siete opciones. Para la agencia dedicaría dos minutos a esta prueba antes de clonar
+[el repositorio](https://github.com/spy4x/seed).
+
+En la pantalla de acceso a [Seed](https://app.seedsaas.com), elige la demo como invitado. Abre la
+lista de miembros del grupo del que eres propietario. ¿Quién puede editar y quién solo puede leer?

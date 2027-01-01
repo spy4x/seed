@@ -10,7 +10,7 @@ import { team, withSchema } from "./group-team.ts"
 import { capturingLogger, loggingProcessor } from "./job-logs.ts"
 
 /**
- * The cancel a transfer of ownership queues for the previous owner's renewing subscription, against
+ * The cancel a transfer of ownership queues for the previous owner's subscription, against
  * a real Postgres built from schema.sql: what `handOverBilling` queues, and what the worker's job
  * asks the provider. Needs "DB_HOST", "DB_USER", "DB_PASS" and "DB_NAME"
  * (`test:integration:throwaway`); it fails when they are missing.
@@ -53,7 +53,7 @@ async function handedOverCustomers(sql: postgres.Sql, groupId: string): Promise<
   `).map((row) => row.providerCustomerId)
 }
 
-Deno.test("a transfer queues the cancel only for a subscription that still renews", async (t) => {
+Deno.test("a transfer queues the cancel for every subscription that has not ended", async (t) => {
   await withSchema(async (sql) => {
     await t.step(
       "a group with no subscription queues none, and its customer is handed over",
@@ -80,14 +80,17 @@ Deno.test("a transfer queues the cancel only for a subscription that still renew
       expect(await handedOverCustomers(sql, groupId)).toEqual([`cus_${groupId}`])
     })
 
-    await t.step("a subscription already cancelled at its period's end queues none", async () => {
-      const groupId = await newGroup(sql)
-      await subscribe(sql, groupId, { cancelAtPeriodEnd: true })
+    await t.step(
+      "a subscription stored as ending with its period queues the cancel too",
+      async () => {
+        const groupId = await newGroup(sql)
+        await subscribe(sql, groupId, { cancelAtPeriodEnd: true })
 
-      await handOver(sql, groupId)
+        await handOver(sql, groupId)
 
-      expect(await cancelJobs(sql, groupId)).toEqual([])
-    })
+        expect(await cancelJobs(sql, groupId)).toHaveLength(1)
+      },
+    )
 
     await t.step("a renewing subscription is transferred and its cancel queued", async () => {
       const { repository, groupId, owner, admin } = await team(sql)
@@ -163,7 +166,7 @@ const mail = {
 
 /** The worker's processor over every job, with `provider`. */
 function worker(sql: postgres.Sql, provider: BillingProvider) {
-  return { processor: createOutboxProcessor(sql, mail, provider) }
+  return { processor: createOutboxProcessor({ sql, mail, provider }) }
 }
 
 /** A group whose renewing subscription was handed over, with its cancel queued. */
@@ -194,17 +197,40 @@ Deno.test("the worker cancels the handed-over subscription at its period's end",
       },
     )
 
+    // https://github.com/spy4x/seed/issues/2369
+    await t.step("the job flags a renewing subscription without a customer and ends", async () => {
+      const groupId = await newGroup(sql)
+      await subscribe(sql, groupId)
+      await sql`UPDATE subscriptions SET provider_customer_id = NULL WHERE group_id = ${groupId}`
+      await handOver(sql, groupId)
+      const { provider, calls } = cancelProvider()
+      const { lines, log } = capturingLogger()
+      const processor = loggingProcessor(sql, mail, log, undefined, { provider })
+
+      expect((await processor.drainOnce()).failed).toBe(0)
+      expect((await cancelJobs(sql, groupId))[0].processed).toBe(true)
+      expect(calls).toEqual([])
+      expect(lines).toContainEqual(expect.objectContaining({
+        level: `error`,
+        msg: `renewing subscription sub_${groupId} of group ${groupId} was not cancelled: ` +
+          `the provider customer is missing`,
+      }))
+    })
+
     const leftAlone: [string, (groupId: string) => Promise<unknown>][] = [
+      [
+        `ending without a customer`,
+        (groupId) =>
+          sql`
+            UPDATE subscriptions SET provider_customer_id = NULL, cancel_at_period_end = TRUE
+            WHERE group_id = ${groupId}
+          `,
+      ],
       [`gone`, (groupId) => sql`DELETE FROM subscriptions WHERE group_id = ${groupId}`],
       [
         `ended`,
         (groupId) =>
           sql`UPDATE subscriptions SET status = ${BillingStatus.Canceled} WHERE group_id = ${groupId}`,
-      ],
-      [
-        `already cancelled at its period's end by the webhook`,
-        (groupId) =>
-          sql`UPDATE subscriptions SET cancel_at_period_end = TRUE WHERE group_id = ${groupId}`,
       ],
       [
         `replaced by the new owner's, on a customer never handed over`,
@@ -217,17 +243,38 @@ Deno.test("the worker cancels the handed-over subscription at its period's end",
       ],
     ]
     for (const [state, change] of leftAlone) {
-      await t.step(`a subscription ${state} gets no call`, async () => {
+      await t.step(`a subscription ${state} gets no call or error`, async () => {
         const groupId = await handedOverGroup(sql)
         await change(groupId)
+        const { provider, calls } = cancelProvider()
+        const { lines, log } = capturingLogger()
+        const processor = loggingProcessor(sql, mail, log, undefined, { provider })
+
+        expect((await processor.drainOnce()).failed).toBe(0)
+
+        expect((await cancelJobs(sql, groupId))[0].processed).toBe(true)
+        expect(calls).toEqual([])
+        expect(lines.filter((line) => line.level === `error`)).toEqual([])
+      })
+    }
+
+    // https://github.com/spy4x/seed/issues/2639
+    await t.step(
+      "one stored as ending is cancelled too: its renewal may be back on at the provider",
+      async () => {
+        const groupId = await newGroup(sql)
+        await subscribe(sql, groupId, { cancelAtPeriodEnd: true })
+        await handOver(sql, groupId)
         const { provider, calls } = cancelProvider()
 
         expect((await worker(sql, provider).processor.drainOnce()).failed).toBe(0)
 
-        expect((await cancelJobs(sql, groupId))[0].processed).toBe(true)
-        expect(calls).toEqual([])
-      })
-    }
+        expect(calls).toMatchObject([{
+          subscriptionId: `sub_${groupId}`,
+          cancelAtPeriodEnd: true,
+        }])
+      },
+    )
 
     // https://github.com/spy4x/seed/issues/2664: the same key got the first failure back each time.
     await t.step("a failed call is retried with a new key each time and succeeds", async () => {
@@ -247,19 +294,26 @@ Deno.test("the worker cancels the handed-over subscription at its period's end",
       expect(new Set(calls.map((call) => call.idempotencyKey)).size).toBe(2)
     })
 
-    await t.step("with billing off the job logs an error and ends", async () => {
-      const groupId = await handedOverGroup(sql)
-      const { lines, log } = capturingLogger()
-      const processor = loggingProcessor(sql, mail, log)
+    for (
+      const [reason, provider] of [
+        [`billing off`, undefined],
+        [`no cancellation support`, {} as BillingProvider],
+      ] as const
+    ) {
+      await t.step(`with ${reason} the job logs an error and ends`, async () => {
+        const groupId = await handedOverGroup(sql)
+        const { lines, log } = capturingLogger()
+        const processor = loggingProcessor(sql, mail, log, undefined, { provider })
 
-      expect((await processor.drainOnce()).failed).toBe(0)
+        expect((await processor.drainOnce()).failed).toBe(0)
 
-      expect((await cancelJobs(sql, groupId))[0].processed).toBe(true)
-      expect(lines).toContainEqual(expect.objectContaining({
-        level: `error`,
-        msg: `the handed-over subscription sub_${groupId} of group ${groupId} was not ` +
-          `cancelled: billing is off, or its provider cannot cancel at a period's end`,
-      }))
-    })
+        expect((await cancelJobs(sql, groupId))[0].processed).toBe(true)
+        expect(lines).toContainEqual(expect.objectContaining({
+          level: `error`,
+          msg: `the handed-over subscription sub_${groupId} of group ${groupId} was not ` +
+            `cancelled: billing is off, or its provider cannot cancel at a period's end`,
+        }))
+      })
+    }
   })
 })

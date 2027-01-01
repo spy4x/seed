@@ -13,12 +13,13 @@ import {
   type UserPushTokenPublic,
 } from "@domain/identity"
 import { AccountDelete, type AccountDeleteProps } from "./account-delete.tsx"
-import { ApiTokens, type ApiTokensProps } from "../tokens/api-tokens.tsx"
+import { ApiTokens, type ApiTokensProps } from "../tokens/+lib.ts"
 import type { EmailChangeProps } from "./email-screen.tsx"
 import {
   GuestAccountDelete,
   type GuestAccountDeleteProps,
   GuestAccountRow,
+  type GuestActionProps,
   GuestSignInMethods,
 } from "./guest-profile.tsx"
 import {
@@ -35,16 +36,19 @@ import { TelegramLink, type TelegramLinkProps } from "./profile-telegram.tsx"
 import { WeeklyDigestSection, type WeeklyDigestSectionProps } from "./profile-weekly-digest.tsx"
 import { SecuritySection } from "./profile-security.tsx"
 import {
-  type Navigate,
   PROFILE_SECTIONS,
   profilePath,
   type ProfileSectionId,
   SCREEN_PATHS,
 } from "../shell/progressive.tsx"
-import { type ProviderProof, providerProofOf } from "../auth/provider-proof.tsx"
+import {
+  type ProviderProof,
+  providerProofOf,
+  signInMethodName,
+  type SignInMethodsProps,
+  type TwoFactorProof,
+} from "../auth/+lib.ts"
 import { SignedInDevices, type SignedInDevicesProps } from "./signed-in-devices.tsx"
-import { signInMethodName, type SignInMethodsProps } from "../auth/sign-in-methods.tsx"
-import type { TwoFactorProof } from "../auth/two-factor.ts"
 import { useAppText } from "../shell/i18n.ts"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 
@@ -127,7 +131,7 @@ export const PROFILE_SECTION_TEXT: Record<
   "danger-zone": { label: `ProfileScreen.dangerZone`, description: `ProfileScreen.dangerZoneText` },
 }
 
-export interface ProfileScreenProps {
+export interface ProfileScreenProps extends GuestActionProps {
   /** The open section, or `null` on `/profile` itself: the list on a phone. */
   section: ProfileSectionId | null
   /** The signed-in user, or `null` when nobody is signed in. */
@@ -210,7 +214,8 @@ export interface ProfileScreenProps {
   onStartTotp?: () => void
   /** Drops what was typed in the "Turn on" dialog and its errors, when the person closes it. */
   onCancelStartTotp?: () => void
-  onFinishTotp?: () => void
+  onFinishTotp?: () => Promise<string[] | undefined>
+  onDownloadCodes?: (codes: string[]) => void
   /** Drops an enrolment under way, when the person closes the set-up dialog. */
   onCancelTotp?: () => void
   /**
@@ -236,15 +241,13 @@ export interface ProfileScreenProps {
    */
   accountDeletion?: Omit<AccountDeleteProps, "twoFactor" | "navigate" | "providerProof">
   /**
-   * Set for a guest account, which has no sign-in method: the Profile says so with a way to
-   * keep it, shows no password or two-factor rows, and deletes with a typed word.
+   * Guests have no sign-in method, password or two-factor rows and delete with a typed word.
    */
   guest?: GuestAccountDeleteProps
   /** The Account section's "Your data" row. Without it the row is left out. */
   dataExport?: DataExportRowProps
   /** The Account section's "Profile picture" row; its `src` is the intro's avatar too. */
   picture?: PictureRowProps
-  navigate?: Navigate
 }
 
 /**
@@ -406,18 +409,28 @@ function ProfileSection(
           onEmailOpened={props.onEmailOpened}
           onRetryEmail={props.onRetryEmail}
           providerProof={providerProof}
-          guestRow={props.guest && <GuestAccountRow navigate={props.navigate} />}
+          guestRow={props.guest && (
+            <GuestAccountRow
+              demo={props.demo}
+              signUpUrl={props.signUpUrl}
+              navigate={props.navigate}
+            />
+          )}
           dataExport={props.dataExport}
           picture={props.picture}
         />
       )
     case "security":
-      // A guest has no password, two-factor or method to list: one way to keep the account, then
+      // A guest has no password, two-factor or method to list: show the empty state, then
       // the signed-in devices.
       if (props.guest) {
         return (
           <>
-            <GuestSignInMethods navigate={props.navigate} />
+            <GuestSignInMethods
+              demo={props.demo}
+              signUpUrl={props.signUpUrl}
+              navigate={props.navigate}
+            />
             {props.devices && <SignedInDevices {...props.devices} />}
           </>
         )
@@ -445,6 +458,7 @@ function ProfileSection(
           onStartTotp={props.onStartTotp}
           onCancelStartTotp={props.onCancelStartTotp}
           onFinishTotp={props.onFinishTotp}
+          onDownloadCodes={props.onDownloadCodes}
           onCancelTotp={props.onCancelTotp}
           onDisableTotp={props.onDisableTotp}
           onCancelDisableTotp={props.onCancelDisableTotp}

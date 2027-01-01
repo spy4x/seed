@@ -151,6 +151,8 @@ export default {
   "Reason.ID_ALREADY_EXISTS": "Esto ya existe. Recarga la página y vuelve a intentarlo.",
   "Reason.IMPORT_BUSY": "Todavía estamos con esta importación. Vuelve a intentarlo en un momento.",
   "Reason.IMPORT_REFUSED": "No podemos importar este archivo. No se cambió nada.",
+  "Reason.IMPORT_UPLOAD_FINISHED": "Este archivo ya se importó. Busca el grupo en tu lista.",
+  "Reason.IMPORT_UPLOAD_INCOMPLETE": "El archivo no llegó completo. Vuelve a elegirlo.",
   "Reason.INTERNAL_ERROR": "Algo falló por nuestra parte. Vuelve a intentarlo.",
   "Reason.INVALID_CURSOR": "La lista cambió. Recarga la página.",
   "Reason.INVALID_REQUEST": "Hay algo que no es válido. Revísalo y vuelve a intentarlo.",
@@ -165,12 +167,19 @@ export default {
   "Reason.ITEM_NOT_FOUND": "Este artículo ya no existe.",
   "Reason.FREE_GROUP_LIMIT_REACHED":
     "Ya tienes todos los grupos que permite el plan Gratis. Mejora el plan de uno o elimina otro para crear uno nuevo.",
+  "Reason.FREE_IMPORT_LIMIT_REACHED":
+    "Ya importaste todos los grupos que permite el plan Gratis. Un grupo eliminado sigue contando durante 30 días. Elige un plan de pago para uno de ellos o vuelve a intentarlo más tarde.",
   "Reason.LAST_GROUP": "Necesitas al menos un grupo. Crea otro primero.",
   "Reason.LAST_OWNER":
     "Un grupo necesita un propietario. Primero cede la propiedad a otro miembro.",
   "Reason.LINK_NOT_FOUND": "Este enlace ya no existe.",
   "Reason.MEMBER_NOT_FOUND": "Esta persona no es miembro del grupo.",
   "Reason.MFA_REQUIRED": "Primero escribe tu código de un solo uso.",
+  "Reason.FOUNDING_SOLD_OUT": "No quedan plazas de fundador. Ahora se aplica el precio normal.",
+  "Reason.PLAN_OWNED": "Este grupo ya es dueño de su plan, así que no hay nada más que pagar.",
+  "Reason.PRODUCT_NOT_ON_SALE":
+    "Ese precio no está a la venta ahora. Recarga la página para ver el actual.",
+  "Reason.SINGLE_PURCHASE": "Un plan se compra una sola vez, de uno en uno.",
   "Reason.VIEW_ONLY": "Estás viendo esta cuenta como su titular, así que no puedes cambiarla.",
   "Reason.HAS_SHARES": "Este canal ya tiene entradas compartidas, así que solo puedes archivarlo.",
   "Reason.NAME_MISMATCH": "Ese no es el nombre del grupo. Escríbelo tal como aparece.",
@@ -189,6 +198,14 @@ export default {
   "Reason.ORDER_STALE":
     "La lista cambió después de cargar esta página. Recarga y vuelve a intentarlo.",
   "Reason.PARTS_MISSING": "Faltan algunas partes de esta subida. Envíalas y vuelve a intentarlo.",
+  "Reason.INVALID_CREDENTIALS":
+    "El correo electrónico, el nombre de usuario o la contraseña son incorrectos.",
+  "Reason.CODE_INCORRECT": "El código es incorrecto. Vuelve a intentarlo.",
+  "Reason.EMAIL_TAKEN": "Otra cuenta usa esta dirección de correo. Prueba con otra.",
+  "Reason.METHOD_IS_LAST": "Añade otra forma de iniciar sesión antes de eliminar esta.",
+  "Reason.PASSWORD_ALREADY_SET": "Ya tienes una contraseña. Cámbiala en su lugar.",
+  "Reason.SIGN_IN_CODE_UNCONFIRMED":
+    "No se ha confirmado el correo de esta cuenta. Restablece la contraseña para iniciar sesión.",
   "Reason.PASSWORD_INVALID": "La contraseña no es correcta. Vuelve a intentarlo.",
   "Reason.PASSWORD_LOCKED":
     "Demasiadas contraseñas incorrectas. Espera un rato y vuelve a intentarlo.",
@@ -214,27 +231,34 @@ export default {
   "Reason.ROLE_TOO_HIGH": "El rol de un token no puede ser más alto que el tuyo.",
   "Reason.SAME_GROUP": "Esto ya está en ese grupo.",
   "Reason.SEARCH_RATE_LIMITED": "Demasiadas búsquedas. Espera un minuto y vuelve a intentarlo.",
+  "Reason.SEARCH_TOO_SLOW": "La búsqueda tardó demasiado. Prueba con menos palabras o con otras.",
   "Reason.SEAT_PRICE_NOT_ACCEPTED": "Confirma que cada miembro nuevo aumenta la factura del grupo.",
   "Reason.SHARE_NOT_FOUND": "Esta entrada ya no está compartida en ese canal.",
   "Reason.SIGN_UP_CLOSED":
     "En este servidor solo puedes registrarte con una invitación. Pide una a un miembro.",
+  "Reason.SIGN_UP_CODES_UNAVAILABLE":
+    "Ahora mismo no podemos enviar códigos de registro por correo. Inténtalo de nuevo más tarde.",
   "Reason.SLUG_LOCKED":
     "La dirección ya no se puede editar una vez publicada la entrada. Usa «Cambiar URL» para cambiarla.",
   "Reason.SLUG_TAKEN": "Esta dirección ya está en uso. Elige otra.",
   "Reason.SLUG_UNCHANGED": "Esa ya es la dirección actual.",
+  "Reason.SUBSCRIBE_TICKET_REFUSED":
+    "El formulario aún no estaba listo, así que no se ha enviado nada. Espera unos segundos y vuelve a intentarlo.",
   "Reason.SOURCE_NOT_FOUND": "Esta fuente ya no existe.",
   "Reason.TAG_LIMIT_REACHED": "Este grupo no admite más etiquetas. Elimina una primero.",
   "Reason.TAG_NAME_TAKEN": "Ya existe una etiqueta con este nombre.",
   "Reason.TAG_NOT_FOUND": "Esta etiqueta ya no existe.",
   "Reason.TOKEN_ALREADY_REVOKED": "Este token ya estaba revocado.",
-  "Reason.TOKEN_INVALID": "Falta el token, o se revocó o caducó.",
+  "Reason.TOKEN_INVALID":
+    "Falta el token o la aprobación de la app, o se ha revocado o ha caducado.",
   "Reason.TOKEN_NOT_FOUND": "Este token ya no existe.",
   "Reason.CREDENTIALS_NOT_FOUND": "Estas credenciales ya no existen.",
   "Reason.TOKEN_SCOPE": "Este token no tiene permiso para hacer esto.",
   "Reason.TOO_MANY": "Ya no caben más. Elimina uno primero.",
   "Reason.TOO_MANY_CHANNELS": "Ya no caben más canales. Elimina uno primero.",
   "Reason.TOO_MANY_LINKS": "No caben más enlaces. Quita uno primero.",
-  "Reason.TOO_MANY_TOKENS": "No caben más tokens. Revoca uno primero.",
+  "Reason.TOO_MANY_TOKENS":
+    "Has alcanzado el límite conjunto de tokens y apps aprobadas. Revoca un token o el acceso de una app y vuelve a intentarlo.",
   "Reason.TOO_MANY_CREDENTIALS": "No caben más credenciales. Elimina algunas primero.",
   "Reason.TOO_SOON": "Ya lo pediste hace menos de un día. Vuelve a intentarlo mañana.",
   "Reason.FILES_OFF":
@@ -243,10 +267,11 @@ export default {
   "Reason.AI_OFF":
     "Para escribir publicaciones hace falta un modelo de lenguaje, y este servidor no tiene ninguno.",
   "Reason.AI_BUDGET_SPENT":
-    "Se agotaron los tokens de este mes para escribir publicaciones. Inténtalo más tarde.",
+    "El catálogo alcanzó el límite de redacción de publicaciones para 30 días. Inténtalo más tarde.",
   "Reason.AI_FAILED": "El modelo no escribió la publicación. Inténtalo más tarde.",
   "Reason.UNKNOWN_PLAN": "Este plan no existe.",
-  "Reason.UNKNOWN_PRODUCT": "Este producto no existe.",
+  "Reason.UNKNOWN_PRODUCT":
+    "Este producto ya no está a la venta. Recarga la página para ver qué puedes comprar.",
   "Reason.UPLOADS_PENDING": "Espera a que terminen de subirse los archivos.",
   "Reason.UPLOAD_BUDGET": "Llegaste al límite de subidas por hora. Vuelve a intentarlo más tarde.",
   "Reason.UPLOAD_NOT_FOUND": "Esta subida ya no existe.",

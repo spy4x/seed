@@ -3,6 +3,7 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import {
   assertRoomFor,
+  BillingStatus,
   FREE_PLAN_ID,
   NO_REFUSALS,
   noteCapRefusalOf,
@@ -12,6 +13,7 @@ import {
   plansMayRefuse,
   PRO_PLAN_ID,
   readGroupBilling,
+  roomRefusalOf,
   toGroupBilling,
   toPlanRefusal,
 } from "@domain/billing"
@@ -26,6 +28,68 @@ function plansWithFree(limits: Plan["entitlements"]["limits"]): Plan[] {
 
 /** A catalog whose free plan allows nothing: no note, no file, no member but the owner. */
 const NOTHING = plansWithFree(testLimits(0, { maxMembers: 1 }))
+
+describe("handover trial days in group billing", () => {
+  const now = new Date("2026-10-02T10:00Z")
+  const plans = [TEST_FREE_PLAN, { ...TEST_PRO_PLAN, id: "team" }]
+  const ending = {
+    groupId: "019bb3fb-957c-7000-8000-000000000000",
+    providerSubscriptionId: "sub_1",
+    planId: "team",
+    status: BillingStatus.Active,
+    currentPeriodEnd: new Date("2026-10-15T10:01Z"),
+    cancelAtPeriodEnd: true,
+    cancelAt: null,
+    pastDueSince: null,
+    trialEnd: null,
+    quantity: 1,
+    everActive: true,
+    period: null,
+  }
+  const pastDue = {
+    ...ending,
+    status: BillingStatus.PastDue,
+    pastDueSince: new Date("2026-10-01T10:00Z"),
+  }
+  const owner = GroupRole.OWNER
+  for (
+    const [name, subscription, customer, days] of [
+      ["rounds up remaining time on a custom plan", ending, false, 14],
+      ["limits past due time to grace", pastDue, false, 2],
+      ["gives zero after grace", { ...pastDue, pastDueSince: new Date("2026-09-28") }, false, 0],
+      ["gives zero at period end", { ...ending, currentPeriodEnd: now }, false, 0],
+      ["gives zero without a subscription", null, false, 0],
+      ["gives zero with a current customer", ending, true, 0],
+    ] as const
+  ) {
+    it(name, () => {
+      const view = toGroupBilling(subscription, owner, true, customer, now, 3, 1, true, plans)
+      expect(view).toMatchObject({ handoverTrialDays: days })
+      expect(readGroupBilling(JSON.parse(JSON.stringify(view)))).toEqual(view)
+    })
+  }
+
+  for (
+    const [name, role, enabled, handedOver] of [
+      ["with billing disabled", owner, false, true],
+      ["for a nonmanager", GroupRole.EDITOR, true, true],
+      ["without a handover", owner, true, false],
+    ] as const
+  ) {
+    it(`omits days ${name}`, () => {
+      const view = toGroupBilling(ending, role, enabled, false, now, 3, 1, handedOver, plans)
+      expect("handoverTrialDays" in view).toBe(false)
+      expect(readGroupBilling(JSON.parse(JSON.stringify(view)))).toEqual(view)
+    })
+  }
+
+  it("rejects malformed days", () => {
+    const view = toGroupBilling(null, owner, true, false, now, 3, 1, true)
+    for (const handoverTrialDays of [null, -1, 1.5, "10", Number.MAX_SAFE_INTEGER + 1]) {
+      expect(readGroupBilling({ ...view, handoverTrialDays })).toBeNull()
+    }
+  })
+})
 
 describe("the actions a plan refuses", () => {
   it("are those whose cap is 0 on the group's plan, and only with billing on", () => {
@@ -100,6 +164,73 @@ describe("the refusal of one more note", () => {
     expect(noteCapRefusalOf({ ...group, planId: PRO_PLAN_ID, notesUsed: 99 }, TEN)).toBeNull()
     expect(noteCapRefusalOf({ ...group, enabled: false, notesUsed: 99 }, TEN)).toBeNull()
     expect(noteCapRefusalOf({ ...group, notesUsed: null }, TEN)).toBeNull()
+  })
+})
+
+describe("the refusal of one more record under several limits", () => {
+  const group = {
+    enabled: true,
+    planId: FREE_PLAN_ID,
+    canManage: true,
+    notesUsed: 10,
+    membersUsed: 1,
+  }
+  const CAPS = plansWithFree(testLimits(null, { maxNotes: 10, maxMembers: 3, storageBytes: 5 }))
+
+  it("names the first limit with no room, and none while each has room", () => {
+    expect(roomRefusalOf(group, ["maxMembers", "maxNotes"], CAPS)).toEqual({
+      code: "PLAN_LIMIT_REACHED",
+      entitlement: "maxNotes",
+      limit: 10,
+      canUpgrade: true,
+    })
+    expect(roomRefusalOf({ ...group, notesUsed: 9 }, ["maxMembers", "maxNotes"], CAPS)).toBeNull()
+    expect(roomRefusalOf(group, [], CAPS)).toBeNull()
+    expect(roomRefusalOf({ ...group, enabled: false }, ["maxNotes"], CAPS)).toBeNull()
+  })
+
+  it("needs no count for a cap of 0, and refuses nothing for a count it does not know", () => {
+    const unknown = { ...group, notesUsed: null }
+    expect(roomRefusalOf(unknown, ["maxNotes"], NOTHING)).toMatchObject({ limit: 0 })
+    expect(roomRefusalOf(unknown, ["maxNotes"], CAPS)).toBeNull()
+    expect(roomRefusalOf(group, ["storageBytes"], CAPS)).toBeNull()
+  })
+})
+
+describe("member usage in group billing", () => {
+  const now = new Date("2026-10-02T10:00Z")
+  const viewer = GroupRole.VIEWER
+  const view = toGroupBilling(null, viewer, true, false, now, 7, 2, false, TEST_PLANS)
+
+  it("reports actual membership below, at and over a cap, including a zero cap", () => {
+    for (const [cap, members] of [[3, 2], [3, 3], [3, 4], [0, 1]]) {
+      const catalog = plansWithFree(testLimits(null, { maxMembers: cap }))
+      const read = toGroupBilling(null, viewer, true, false, now, 7, members, false, catalog)
+      expect(read.membersUsed).toBe(members)
+    }
+  })
+
+  it("uses the gift cap while the underlying plan is unlimited", () => {
+    const plans = plansWithFree(testLimits(null))
+    const gift = { planId: PRO_PLAN_ID, endsAt: null, endedAt: null }
+    const free = toGroupBilling(null, viewer, true, false, now, 7, 2, false, plans)
+    const gifted = toGroupBilling(null, viewer, true, false, now, 7, 2, false, plans, gift)
+    expect(free.membersUsed).toBeNull()
+    expect(gifted.membersUsed).toBe(2)
+  })
+
+  it("reads whole member counts including zero from JSON", () => {
+    for (const membersUsed of [0, 4]) {
+      expect(readGroupBilling({ ...view, membersUsed })?.membersUsed).toBe(membersUsed)
+    }
+  })
+
+  it("treats missing or invalid member counts as unknown without hiding malformed billing", () => {
+    for (const membersUsed of [undefined, null, -1, 1.5, "2"]) {
+      const sent = JSON.parse(JSON.stringify({ ...view, membersUsed }))
+      expect(readGroupBilling(sent)).toEqual({ ...view, membersUsed: null })
+      expect(readGroupBilling({ ...sent, enabled: 1 })).toBeNull()
+    }
   })
 })
 

@@ -1,3 +1,4 @@
+import { seedGroup } from "./commands.ts"
 import { type APIRequestContext, expect } from "@playwright/test"
 import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
 import { payForGroup, signUpWithCode } from "./sign-up.ts"
@@ -12,6 +13,22 @@ export const CLAUDE_AI = "https://claude.ai/oauth/mcp-oauth-client-metadata"
 export const CLAUDE_CODE = "https://claude.ai/oauth/claude-code-client-metadata"
 
 export const password = "Passw0rd!"
+
+/**
+ * Waits until the API draws the approval page at `url` for the signed-in `api`. The API loads the
+ * app's document from claude.ai on a short budget and keeps only a success, so one slow load would
+ * show the browser a dead end.
+ */
+export async function waitForClient(api: APIRequestContext, url: string): Promise<void> {
+  await expect.poll(
+    // A GET that throws would end the poll at once, without the message below.
+    () => api.get(url, { timeout: 10_000 }).then((response) => response.text()).catch(String),
+    {
+      message: `the API could not load the app's document from claude.ai: ${url}`,
+      timeout: 30_000,
+    },
+  ).toContain(`data-e2e="approval-approve"`)
+}
 
 /** Signs `email` up over the API as `api` and returns the id of its own group. */
 export async function newAccount(
@@ -35,11 +52,7 @@ export async function newGroup(
   name: string,
 ): Promise<void> {
   const id = uuidV7()
-  const group = await api.post(`${origin}/api/groups`, {
-    headers: { origin, "sec-fetch-site": "same-origin" },
-    data: { id, name },
-  })
-  expect(group.status(), await group.text()).toBe(201)
+  await seedGroup(api, { origin, "sec-fetch-site": "same-origin" }, { id, name })
   await payForGroup(api, origin, id)
 }
 

@@ -98,7 +98,7 @@ export function AdminContactLinksScreen(props: AdminContactLinksScreenProps): JS
   }, [focusOn, links, props.busy])
 
   return (
-    <div ref={page} class="flex flex-col gap-8">
+    <div ref={page} class="flex flex-col gap-4">
       <PageHeader
         title={t.t(`AdminContactLinks.title`)}
         subtitle={t.t(`AdminContactLinks.subtitle`)}
@@ -341,8 +341,9 @@ export function AdminContactLinkEditorScreen(
 
   const field = VALUE_FIELDS[value.kind]
   const normalized = normalizeContactValue(value.kind, value.value)
-  const labelHint = LABEL_HINTS[value.kind]
-    ? t.t(LABEL_HINTS[value.kind]!)
+  const hintKey = LABEL_HINTS[value.kind]
+  const labelHint = hintKey
+    ? t.t(hintKey)
     : t.t(`AdminContactLinks.labelHint`, { kind: CONTACT_KIND_NAMES[value.kind] })
   const opens = normalized !== `` && contactValueProblem(value.kind, normalized) === null
     ? contactHref(value.kind, normalized)
@@ -428,7 +429,7 @@ export function AdminContactLinkEditorScreen(
             />
           </Field>
           <ErrorState message={errors.form ?? null} />
-          <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <div class="flex flex-col gap-2 sm:flex-row sm:justify-end">
             <Button
               href={back.href}
               navigate={navigate}

@@ -106,6 +106,8 @@ export interface OverviewScreenProps {
   views: Readonly<Record<string, WidgetView>>
   onRetry: (id: string) => void
   onHide: (id: string) => void
+  /** A fresh focus request when Undo brings back the last hidden widget. */
+  restored?: { id: string } | null
   /**
    * Every widget the person's role sees, hidden ones included, for the Customise dialog, each
    * named by the `app` catalog key of its name.
@@ -230,6 +232,11 @@ export function OverviewScreen(props: OverviewScreenProps): JSX.Element {
       page.current.querySelector<HTMLElement>("[data-e2e=overview-all-hidden-customise]")
     next?.focus()
   }, [props.widgets.length])
+  useEffect(() => {
+    if (!props.restored || props.customising) return
+    page.current?.querySelector<HTMLElement>(`[data-e2e="overview-widget-${props.restored.id}"]`)
+      ?.focus()
+  }, [props.restored])
   // When the Customise dialog closes (Done, the ✕ or Escape), the dialog puts focus back where it
   // was when it opened. Two cases need help: the "All widgets are hidden" card's button opened it
   // (focus goes back to that button while it is still there), and that button is gone by the time
@@ -564,15 +571,17 @@ function OverviewWidgetCard(
     ? view.draw(load.data, { periods, endsToday, format, days: inLanguage(format, t.language) })
     : null
   const savedAt = load.status === "ready" ? load.savedAt : null
+  const asOf = savedAt !== null && t.t(`OverviewScreen.asOf`, { time: format.time(savedAt) })
   return (
     <WidgetCard
       title={t.t(widget.titleKey)}
       // An empty chart is one line: it takes a number's height, not the chart's.
       size={drawing?.status === "empty" ? "stat" : widget.size}
       status={drawing ? drawing.status : load.status === "error" ? "error" : "loading"}
-      caption={savedAt === null
-        ? drawing?.caption
-        : t.t(`OverviewScreen.asOf`, { time: format.time(savedAt) })}
+      // A saved copy keeps the widget's own caption; the no-break space keeps the dot with it.
+      caption={asOf && drawing?.caption
+        ? <>{drawing.caption}{`\u00a0· `}{asOf}</>
+        : asOf || drawing?.caption}
       loadingLabel={t.t(view.loadingKey)}
       errorMessage={t.t(view.errorKey)}
       onRetry={onRetry}

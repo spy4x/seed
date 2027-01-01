@@ -12,6 +12,7 @@ import {
 import {
   GUEST_PATHS,
   GuestTakenScreen,
+  type GuestTakenScreenProps,
   type KeepMethod,
   KeepScreen,
   TryScreen,
@@ -40,44 +41,51 @@ import {
   takeKeep,
 } from "../state/guest.ts"
 import { createSignInMethodsStore, listProviders } from "../state/sign-in-methods.ts"
+import { configUnavailable, demoMode } from "../state/demo.ts"
 import { sessionState } from "../state/session.ts"
 import { rememberSentCode } from "../state/sign-in-code.ts"
-import { notesOn } from "../modules.ts"
+import { checkGuestQueue, notesOn, recallUser } from "../modules.ts"
+import { refusedInView } from "./view-only.ts"
 
 /** Where a new guest lands: the notes, where the starter note waits, or the overview without them. */
 const guestHome = () => homePath(notesOn())
 
 /**
- * `/try`: starts a guest account with a `POST` as the page opens, then replaces itself
+ * `/try` needs the config before starting a guest, so the public demo can ask first. It replaces itself
  * with the app, so Back never lands here again. A browser that already has a guest goes straight
  * in; one with a full account is told so and nothing is made.
  */
 export function TryView() {
   const [, navigate] = useLocation()
   const next = readNext(useQuery(), homePath(notesOn()))
-  const [state, setState] = useState<TryState>({ kind: "working" })
+  const [state, setState] = useState<TryState>(() => {
+    if (sessionState.value.user) return { kind: `working` }
+    if (configUnavailable.value) return { kind: `failed` }
+    return { kind: demoMode.value ? `notice` : `working` }
+  })
   const started = useRef(false)
   const run = async () => {
+    if (configUnavailable.value) return location.reload()
+    if (started.current) return
+    started.current = true
     setState({ kind: "working" })
-    const answer = await startGuest()
+    const answer = await startGuest(recallUser)
     // A reload, as every sign-in does, so the app starts its modules for the new account; replacing
     // this page keeps Back from landing on `/try` again.
     if (answer.kind === "started" || answer.kind === "already-guest") {
       location.replace(next ?? guestHome())
       return
     }
+    started.current = false
     setState(answer.kind === "rate-limited" ? answer : { kind: answer.kind })
   }
   useEffect(() => {
     const user = sessionState.value.user
     if (user && !isGuestSession(user)) return setState({ kind: "signed-in" })
     if (user) return location.replace(next ?? guestHome())
-    // Once, even when a development build runs effects twice.
-    if (started.current) return
-    started.current = true
-    void run()
+    if (state.kind === `working`) void run()
   }, [])
-  return <TryScreen state={state} onRetry={() => void run()} navigate={navigate} />
+  return <TryScreen state={state} onStart={() => void run()} navigate={navigate} />
 }
 
 /** "your e-mail address", "Google": what the kept method was, for the success line. */
@@ -143,7 +151,8 @@ export function KeepView() {
   useEffect(() => {
     const status = store.passkeyStatus.value
     if (status?.kind === "added") {
-      void bootstrapSession().then(() => setKept("passkey"))
+      // A failed refresh must not sign out the guest or undo a sign-out while it was in flight.
+      void bootstrapSession(() => sessionState.value.user).then(() => setKept("passkey"))
       setBusy(null)
     } else if (status?.kind === "cancelled") {
       setBusy(null)
@@ -215,11 +224,24 @@ export function withKept(next: string | null): string {
   return `${GUEST_PATHS.keep}?${query}`
 }
 
+/** A switch the guest asked for. It lives in memory only: it holds the other account's password. */
+interface GuestSwitch {
+  /** The guest who asked, and the only one it may be done for. */
+  guestId: number
+  choice: "move" | "delete"
+  password?: string
+  otp?: string
+}
+
 /**
  * `/keep/taken`: the method belonged to another account. Reads the waiting choice and
  * answers it: a switch reloads onto that account's first page with a status line, "Keep the guest
  * account" goes back to `/keep`. Both keep an app's approval the person came for: in `?next=`, or
  * kept by `/keep` for the provider's round trip, whose way back carries none.
+ *
+ * Edits this device has not sent yet are looked for first. A move sends them as the guest, once
+ * the person agrees, and goes ahead only when none is left, so the groups arrive with the newest
+ * text. A delete says they go too.
  */
 export function GuestTakenView() {
   const [, navigate] = useLocation()
@@ -229,10 +251,14 @@ export function GuestTakenView() {
   const [state, setState] = useState<GuestSwitchState | null | undefined>(undefined)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<Message | null>(null)
+  const [asked, setAsked] = useState<
+    GuestSwitch & Pick<NonNullable<GuestTakenScreenProps["confirming"]>, "queue"> | null
+  >(null)
+  const running = useRef(false)
+  const shown = useRef(true)
   useEffect(() => {
-    let shown = true
     void readGuestSwitch().then((found) => {
-      if (!shown) return
+      if (!shown.current) return
       setState(found ?? null)
       const pending = takeKeep()
       if (pending?.next && pending.method === found?.method) {
@@ -240,37 +266,68 @@ export function GuestTakenView() {
       }
     })
     return () => {
-      shown = false
+      shown.current = false
     }
   }, [])
+  /** One step: up to the question, or to the switch when nothing is left to ask or to send. */
+  const run = async (to: GuestSwitch, confirmed: boolean) => {
+    // Read at once: two presses in one tick come before the page is drawn busy.
+    if (running.current) return
+    running.current = true
+    setAsked(null)
+    setError(null)
+    setBusy(true)
+    try {
+      const queue = confirmed && to.choice === "delete"
+        ? "empty"
+        : await checkGuestQueue(to.guestId, confirmed ? "send" : "inspect")
+      const isStillGuest = isGuestSession() && sessionState.value.user?.id === to.guestId
+      if (!shown.current || !isStillGuest) return
+      if (!confirmed && (to.choice === "delete" || queue === "pending")) {
+        return setAsked({ ...to, queue })
+      }
+      if (queue !== "empty") {
+        return setError({
+          key: queue === "conflict" ? `GuestScreens.moveConflict` : `GuestScreens.moveBlocked`,
+        })
+      }
+      const answer = await switchFromGuest(to.choice, to.password, to.otp)
+      if (!answer.ok) return setError(answer.error)
+      if (isApprovalPath(next)) {
+        location.replace(
+          answer.result.secondFactorPending ? withNext(SCREEN_PATHS.oneTimeCode, next) : next,
+        )
+        return
+      }
+      // Another account now: a reload starts the app for it, as a sign-in does. The Profile says
+      // how many groups came along (`?moved=`).
+      location.replace(`${SCREEN_PATHS.profile}?moved=${answer.result.movedGroups}`)
+    } finally {
+      running.current = false
+      setBusy(false)
+    }
+  }
   return (
     <GuestTakenScreen
       state={state}
       busy={busy}
+      confirming={asked}
       error={messageText(t, error)}
       navigate={navigate}
       onKeep={async () => {
+        if (refusedInView()) return
         setBusy(true)
         await cancelGuestSwitch()
         setBusy(false)
         navigate(withNext(GUEST_PATHS.keep, next), { replace: true })
       }}
-      onSwitch={async (choice, password, otp) => {
-        setError(null)
-        setBusy(true)
-        const answer = await switchFromGuest(choice, password, otp)
-        setBusy(false)
-        if (!answer.ok) return setError(answer.error)
-        if (isApprovalPath(next)) {
-          location.replace(
-            answer.result.secondFactorPending ? withNext(SCREEN_PATHS.oneTimeCode, next) : next,
-          )
-          return
-        }
-        // Another account now: a reload starts the app for it, as a sign-in does. The Profile says
-        // how many groups came along (`?moved=`).
-        location.replace(`${SCREEN_PATHS.profile}?moved=${answer.result.movedGroups}`)
+      onSwitch={(choice, password, otp) => {
+        if (refusedInView()) return
+        const guestId = sessionState.value.user?.id
+        if (guestId !== undefined) void run({ guestId, choice, password, otp }, false)
       }}
+      onConfirm={() => asked && void run(asked, true)}
+      onCancel={() => setAsked(null)}
     />
   )
 }

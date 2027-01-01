@@ -73,7 +73,9 @@ function detail(groupId: string, groupName: string): AdminBillingDetail {
       trialEnd: null,
       pastDueSince: null,
       everActive: true,
+      hasPaid: true,
       handedOver: false,
+      founding: false,
       previousOwner: null,
       period: BillingPeriod.Monthly,
       updatedAt: `2026-10-17T10:00:00.000Z`,
@@ -84,6 +86,7 @@ function detail(groupId: string, groupName: string): AdminBillingDetail {
     operatorIsMember: false,
     graceDays: 7,
     gift: null,
+    purchases: [],
     referrals: { referredBy: null, referrals: [] },
   }
 }

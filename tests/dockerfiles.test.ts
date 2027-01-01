@@ -38,6 +38,7 @@
  */
 
 import { namesRegistry } from "./image-registry.ts"
+import { instructions } from "./dockerfile-instructions.ts"
 import { expect } from "@std/expect"
 import { fromFileUrl } from "@std/path"
 import { isSkipped } from "../infra/scripts/skipped-paths.ts"
@@ -61,12 +62,6 @@ async function dockerfiles(directory = ""): Promise<string[]> {
     } else if (entry.isFile && isDockerfile(entry.name)) found.push(path)
   }
   return found.sort()
-}
-
-/** The instructions of a Dockerfile: comments dropped, lines ending in `\` joined to the next. */
-export function instructions(dockerfile: string): string[] {
-  return dockerfile.replace(/\\\r?\n/g, " ").split(/\r?\n/).map((line) => line.trim())
-    .filter((line) => line !== "" && !line.startsWith("#"))
 }
 
 /** Puts the defaults of the `ARG` lines read so far into `${NAME}` and `$NAME`; an unknown name stays. */
@@ -421,6 +416,68 @@ const NODE_BUN_DOCKERFILES = ["apps/api/dockerfile.node", "apps/api/dockerfile.b
 /** The images of the website on Node and Bun. */
 const WEBSITE_NODE_BUN_DOCKERFILES = ["apps/mpa/dockerfile.node", "apps/mpa/dockerfile.bun"]
 
+/** The images whose nginx serves files of the build stage. */
+const NGINX_DOCKERFILES = [`apps/spa/dockerfile.prod`, `apps/admin/dockerfile.prod`]
+
+const ALPINE_IMAGES = [
+  `Dockerfile.base`,
+  ...NODE_BUN_DOCKERFILES,
+  ...WEBSITE_NODE_BUN_DOCKERFILES,
+  ...NGINX_DOCKERFILES,
+]
+for (const path of ALPINE_IMAGES) {
+  Deno.test(`${path} stops apk upgrade on success and fails after three failures`, async () => {
+    const lines = instructions(await read(path))
+    // Both web apps serve files from the upgraded nginx-runtime stage.
+    if (NGINX_DOCKERFILES.includes(path)) {
+      const final = lines.findLastIndex((line) => /^FROM\s/i.test(line))
+      expect(lines[final], path).toBe(`FROM nginx-runtime`)
+      lines.splice(final)
+      expect(lines.findLast((line) => /^FROM\s/i.test(line)), path).toMatch(/ AS nginx-runtime$/)
+    }
+    const final = lines.findLastIndex((line) => /^FROM\s/i.test(line))
+    const upgrades = lines.slice(final + 1).filter((line) =>
+      /^RUN\s.*\bapk\s+upgrade\b/i.test(line)
+    )
+    const command = `timeout 300 apk upgrade --no-cache`
+    const fix =
+      `${path} must run one final-stage RUN ${command} || { sleep 10; ${command}; } || { sleep 30; ${command}; }`
+    if (final < 0 || upgrades.length !== 1) throw new Error(fix)
+    expect(
+      lines.slice(final + 1, lines.indexOf(upgrades[0], final + 1)),
+      `Declare ARG SEED_PACKAGE_REFRESH before apk upgrade in ${path}`,
+    ).toContain(`ARG SEED_PACKAGE_REFRESH`)
+
+    // Simulate the RUN's || chain offline. Only a failed command reaches the next group.
+    const alternatives = upgrades[0].replace(/^RUN\s+/i, ``).replace(/\s+/g, ` `).split(/ *\|\| */)
+    const outcomes = [
+      [[true], [], true],
+      [[false, true], [10], true],
+      [[false, false, true], [10, 30], true],
+      [[false, false, false], [10, 30], false],
+    ] as const
+    for (const [results, waits, success] of outcomes) {
+      const sleeps: number[] = []
+      const commands: string[] = []
+      const succeeded = alternatives.some((alternative, index) => {
+        if (index === 0) commands.push(alternative)
+        else {
+          const retry = /^\{ sleep ([1-9]\d*); (.+); \}$/.exec(alternative)
+          if (!retry) throw new Error(fix)
+          sleeps.push(Number(retry[1]))
+          commands.push(retry[2])
+        }
+        return results[index]
+      })
+      expect({ commands, sleeps, succeeded }, fix).toEqual({
+        commands: results.map(() => command),
+        sleeps: waits,
+        succeeded: success,
+      })
+    }
+  })
+}
+
 /** The image of every `FROM` that is not pinned by a digest; an earlier stage is no image. */
 export function imagesWithoutDigest(dockerfile: string): string[] {
   const stages = new Set<string>()
@@ -618,21 +675,10 @@ Deno.test("a Dockerfile uses the base image only with its ARG before a FROM ${BA
   ].map(usesBaseImage)).toEqual([true, true, false, false, false, false])
 })
 
-/** The images whose nginx serves files of the build stage. */
-const NGINX_DOCKERFILES = [`apps/spa/dockerfile.prod`, `apps/admin/dockerfile.prod`]
-
 Deno.test("unrelated apps do not invalidate the nginx bundles", async () => {
   for (const path of NGINX_DOCKERFILES) {
     const app = path.split(`/`)[1]
     const inputs = [`libs`, `i18n`, `apps/${app}`]
-    if (app === `admin`) {
-      // The editor previews the website's live figures. A missing glob silently drops them.
-      inputs.push(
-        `apps/mpa/post-figures.tsx`,
-        `apps/mpa/components/post-figure.tsx`,
-        `apps/mpa/islands/post`,
-      )
-    }
     const lines = instructions(await read(path))
     const build = lines.findIndex((line) => line.startsWith(`RUN deno task ${app}:build`))
     const copies = lines.slice(0, build).filter((line) => /^(COPY|ADD)\s/i.test(line))

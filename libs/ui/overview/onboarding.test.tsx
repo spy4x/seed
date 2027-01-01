@@ -30,6 +30,7 @@ const NAMES = [
   "cancelAnimationFrame",
   "HTMLElement",
   "Element",
+  "MutationObserver",
   "innerWidth",
   "innerHeight",
 ] as const
@@ -63,6 +64,7 @@ let root: HTMLElement | null = null
 
 afterEach(async () => {
   if (root) await act(() => render(null, root!))
+  Reflect.deleteProperty(document, "elementsFromPoint")
   root?.remove()
   root = null
 })
@@ -161,6 +163,16 @@ describe("first-steps card", () => {
     expect(lines[3]).toContain("Turn on notifications")
     expect(lines[4]).toContain("Set up two-factor sign-in")
     expect(control("Verify email").getAttribute("href")).toBe("/profile/account?verify")
+  })
+
+  it("omits the sample group explanation for an open demo invite and a real completed invite", async () => {
+    const { update } = await mount({ demo: true })
+    expect(stepLines()[2]).toContain("To do: Invite someone to your group")
+    expect(stepLines()[2]).not.toContain("sample group")
+
+    await update({ demo: false, steps: { ...NONE, memberInvited: true } })
+    expect(stepLines()[2]).toContain("Done: Invite someone to your group")
+    expect(stepLines()[2]).not.toContain("sample group")
   })
 
   it("draws its action as a secondary button, so the page header keeps the one filled button", async () => {
@@ -339,9 +351,10 @@ describe("first-steps tour", () => {
     bottom.innerHTML =
       `<button data-e2e="account-menu-button" aria-label="Account: ada@example.com">A</button>`
     window.document.body.appendChild(bottom)
-    // happy-dom lays nothing out; the tour names only a target that has a box.
+    // happy-dom has no layout or hit testing. Give the tour an exposed target.
     const account = bottom.firstElementChild as unknown as HTMLElement
-    account.getBoundingClientRect = () => ({ width: 48, height: 48 }) as DOMRect
+    account.getBoundingClientRect = () => new window.DOMRect(0, 0, 48, 48)
+    document.elementsFromPoint = () => [account]
     try {
       await mount({ tourOpen: true, tourIndex: TOUR_STEPS.length - 1 })
       expect(control("Go to Account").textContent).not.toContain("@")
@@ -366,8 +379,8 @@ describe("first-steps tour", () => {
         `<button data-e2e="account-menu-button" aria-label="Account: ada@example.com">A</button></div>`
       window.document.body.appendChild(shell as never)
       const target = shell.querySelector<HTMLElement>(TOUR_STEPS[index].target as string)!
-      // happy-dom lays nothing out; the tour names only a target that has a box.
-      target.getBoundingClientRect = () => ({ width: 48, height: 48 }) as DOMRect
+      target.getBoundingClientRect = () => new window.DOMRect(0, 0, 48, 48)
+      document.elementsFromPoint = () => [target]
       let clicks = 0
       target.addEventListener("click", (event) => {
         clicks++
@@ -588,6 +601,45 @@ describe("first steps under a plan that refuses actions", () => {
     await press("Finish")
 
     expect(calls.log).toEqual(["dismiss"])
+  })
+})
+
+describe("a demo guest's folded first-steps row", () => {
+  const row = () => document.querySelector("details")!
+  const guest = { demo: true, guest: true }
+
+  it("opens when a Dismiss was not saved, and stays open once the error clears", async () => {
+    const { update } = await mount(guest)
+    expect(row().open).toBe(false)
+
+    await update({ error: "Try again later" })
+    expect(row().open).toBe(true)
+
+    await update({ error: null })
+    expect(row().open).toBe(true)
+  })
+
+  it("is open from the first render when the card comes back with an error", async () => {
+    await mount({ ...guest, error: "Try again later" })
+
+    expect(row().open).toBe(true)
+  })
+
+  it("stays closed after the person closes it, while no new error arrives", async () => {
+    const { update } = await mount({ ...guest, error: "Try again later" })
+    row().open = false
+
+    await update({ tourIndex: 1 })
+
+    expect(row().open).toBe(false)
+  })
+
+  it("shows a decorative chevron in its summary that turns when the row opens", async () => {
+    await mount(guest)
+
+    const chevron = row().querySelector("summary svg")
+    expect(chevron?.getAttribute("aria-hidden")).toBe("true")
+    expect(chevron?.getAttribute("class")).toContain("group-open/steps:rotate-180")
   })
 })
 

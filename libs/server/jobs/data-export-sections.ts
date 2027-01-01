@@ -28,6 +28,8 @@ export interface DataExportSection {
   name: string
   /** The columns, in order: the JSON keys of every row and the CSV header. */
   columns: readonly string[]
+  /** JSON read as text so postgres.camel cannot rename or merge keys inside it. */
+  jsonColumns?: readonly string[]
   /** The person's rows, oldest first, with exactly {@link columns} as fields. */
   rows(
     sql: postgres.Sql | postgres.TransactionSql,
@@ -310,6 +312,31 @@ export const DATA_EXPORT_SECTIONS: readonly DataExportSection[] = [
       ORDER BY billing_gifts.given_at, billing_gifts.id`,
   },
   {
+    // One-time purchases for groups the person owns. Provider ids (checkout, customer, payment)
+    // are left out.
+    name: `purchases`,
+    columns: [
+      `id`,
+      `groupId`,
+      `productId`,
+      `quantity`,
+      `amount`,
+      `currency`,
+      `decimals`,
+      `purchasedAt`,
+      `refundedAt`,
+    ],
+    rows: (sql, userId) =>
+      sql`SELECT billing_purchases.id, billing_purchases.group_id, billing_purchases.product_id,
+        billing_purchases.quantity, billing_purchases.amount, billing_purchases.currency,
+        billing_purchases.decimals, billing_purchases.purchased_at, billing_refunds.refunded_at
+      FROM billing_purchases
+      JOIN group_members ON group_members.group_id = billing_purchases.group_id
+        AND group_members.user_id = ${userId} AND group_members.role = 4
+      LEFT JOIN billing_refunds ON billing_refunds.payment_id = billing_purchases.payment_id
+      ORDER BY billing_purchases.purchased_at, billing_purchases.id`,
+  },
+  {
     // The unsubscribe key is left out: it is a secret.
     name: `newsletters`,
     columns: [`list`, `email`, `subscribedAt`],
@@ -328,9 +355,19 @@ export const DATA_EXPORT_SECTIONS: readonly DataExportSection[] = [
       ORDER BY created_at, id`,
   },
   {
+    // Every comment the person wrote, regardless of status; the moderating operator is left out.
+    name: `blog_comments`,
+    columns: [`id`, `postId`, `body`, `status`, `createdAt`, `moderatedAt`],
+    rows: (sql, userId) =>
+      sql`SELECT id, post_id, body, status, created_at, moderated_at
+      FROM blog_comments WHERE user_id = ${userId}
+      ORDER BY created_at, id`,
+  },
+  {
     // The imports the person started, in groups they still belong to: never the file's bytes or
-    // its rows, only what the import was and what it did (docs/imports.md).
+    // its rows, only the import details, the person's decisions and the outcome (docs/imports.md).
     name: `imports`,
+    jsonColumns: [`mapping`, `options`, `choices`],
     columns: [
       `id`,
       `groupId`,
@@ -344,10 +381,16 @@ export const DATA_EXPORT_SECTIONS: readonly DataExportSection[] = [
       `createdAt`,
       `committedAt`,
       `undoneAt`,
+      `mapping`,
+      `options`,
+      `choices`,
+      `keep`,
+      `skippedCount`,
     ],
     rows: (sql, userId) =>
       sql`SELECT id, group_id, kind, file_name, file_size, row_count, saved_count, error_count,
-        failure, created_at, committed_at, undone_at
+        failure, created_at, committed_at, undone_at, mapping::text, options::text, choices::text,
+        keep, skipped_count
       FROM imports
       WHERE user_id = ${userId} AND group_id IN (${memberOf(sql, userId)})
       ORDER BY created_at, id`,

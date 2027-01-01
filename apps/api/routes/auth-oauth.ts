@@ -13,22 +13,24 @@ import {
   type OAuthProvidersResponse,
   type PendingSignUpResponse,
   signInMethodProofSchema,
+  signInReviewAnswerSchema,
+  type SignInReviewResponse,
   signUpInvitationSchema,
 } from "@domain/identity"
 import { referralCodeFrom } from "@domain/billing"
 import { validate } from "@spy4x/validation"
 import { readApiJson } from "@api/services/json-body.ts"
 import type { AppAuthState, SignIn } from "@api/services/sign-in.ts"
-import { pageOrNull, UnlinkOutcome } from "@api/services/oauth-sign-in.ts"
+import { pageOrNull, ReviewOutcome, UnlinkOutcome } from "@api/services/oauth-sign-in.ts"
 import type { AppHandOffStore } from "@api/services/oauth-app-hand-off.ts"
 import { UserSignedOutEvent } from "@api/cqrs/events.ts"
-import { PasswordLockedError, passwordLockedMessage } from "@api/services/password-locked.ts"
+import { PasswordLockedError, passwordLockedMessage } from "@server/auth/password-locked.ts"
 import { PROVIDER_PROOF_REQUIRED, signedUpProfile, signUpClosed } from "./auth-answers.ts"
 import { SignUpClosedError } from "@api/services/sign-up-gate.ts"
 import type { APIContext } from "../_types.ts"
 import type { MutationGuards } from "../middlewares/mutation-guards.ts"
 import type { AuthRateLimits } from "../middlewares/auth-rate-limits.ts"
-import { visitorRequestInfo } from "../services/client-ip.ts"
+import { visitorRequestInfo } from "@server/http/client-ip.ts"
 import { errorResponse, validationResponse } from "../services/error-response.ts"
 
 /** What the provider sign-in routes call. `index.ts` passes the app's singletons; tests pass fakes. */
@@ -70,6 +72,9 @@ export const METHOD_NOT_FOUND = "This sign-in method is already unlinked."
 /** The answer when the method to unlink is the only way into the account. */
 export const METHOD_IS_LAST = "This is your only way to sign in. Add another one first."
 
+/** The answer when the session or the password went away while the review was answered. */
+export const REVIEW_REFUSED = "Nothing was changed. Sign in with your password and answer again."
+
 /** A key id as the methods card sends it: decimal digits and nothing else. */
 const KEY_ID = /^[1-9][0-9]{0,9}$/
 
@@ -98,23 +103,41 @@ export async function refusalWithoutProof(
   // the first method is what keeping the account means. A kept account is proven as before.
   if (state.user.guestSince) return null
   if (await signIn.hasPassword(state.user.id)) {
-    if (password === undefined) {
-      return errorResponse(c, `bad_request`, { message: "Invalid password" })
-    }
-    try {
-      if (!(await signIn.checkPassword(state.user.id, password))) {
-        return errorResponse(c, `bad_request`, { message: "Invalid password" })
-      }
-    } catch (error) {
-      // Too many wrong passwords at the signed-in steps: the lock they all share runs.
-      if (!(error instanceof PasswordLockedError)) throw error
-      c.header("Retry-After", String(Math.ceil(error.retryAfterMs / 1000)))
-      return errorResponse(c, `rate_limited`, {
-        message: passwordLockedMessage(error.retryAfterMs),
+    return await refusalWithoutPassword(signIn, c, state, password)
+  }
+  if (!(await signIn.confirmedByProvider(state))) {
+    return errorResponse(c, `bad_request`, { message: PROVIDER_PROOF_REQUIRED })
+  }
+  return null
+}
+
+/** `null` when `password` is the account's; otherwise, on an account without one too, the refusal. */
+async function refusalWithoutPassword(
+  signIn: Pick<SignIn, "checkPassword">,
+  c: Context<APIContext>,
+  state: AppAuthState,
+  password: string | undefined,
+): Promise<Response | null> {
+  if (password === undefined) {
+    return errorResponse(c, `bad_request`, {
+      message: "Invalid password",
+      reason: `PASSWORD_INVALID`,
+    })
+  }
+  try {
+    if (!(await signIn.checkPassword(state.user.id, password))) {
+      return errorResponse(c, `bad_request`, {
+        message: "Invalid password",
+        reason: `PASSWORD_INVALID`,
       })
     }
-  } else if (!(await signIn.confirmedByProvider(state))) {
-    return errorResponse(c, `bad_request`, { message: PROVIDER_PROOF_REQUIRED })
+  } catch (error) {
+    // Too many wrong passwords at the signed-in steps: the lock they all share runs.
+    if (!(error instanceof PasswordLockedError)) throw error
+    c.header("Retry-After", String(Math.ceil(error.retryAfterMs / 1000)))
+    return errorResponse(c, `rate_limited`, {
+      message: passwordLockedMessage(error.retryAfterMs),
+    })
   }
   return null
 }
@@ -140,6 +163,13 @@ export function createOAuthRoute(
     })}`
   const refuseWithoutProof = (c: Context<APIContext>, state: AppAuthState) =>
     refusalWithoutProof(signIn, c, state)
+  const announceSignOut = (c: Context<APIContext>, { user }: AppAuthState) =>
+    emit(
+      new UserSignedOutEvent({
+        userId: user.id,
+        request: visitorRequestInfo(c),
+      }),
+    )
 
   /** The provider a route's `:provider` names, when it is on. */
   const providerOf = (c: Context<APIContext>) => {
@@ -147,9 +177,12 @@ export function createOAuthRoute(
     return id !== null && oauth.providers().includes(id) ? id : null
   }
 
-  /** The sign-in page saying `notice`, still on the way to the page a start was asked for. */
+  /** The sign-in page saying `notice`, still on the way to the page the sign-in was started for. */
   const toSignIn = (c: Context<APIContext>, notice: OAuthNotice) => {
-    const next = c.req.path.endsWith("/start") ? pageOrNull(c.req.query(NEXT_PARAM)) : null
+    const id = oauthProviderId(c.req.param("provider"))
+    const next = c.req.path.endsWith("/start")
+      ? pageOrNull(c.req.query(NEXT_PARAM))
+      : id && oauth.wantedPage(c, id)
     return c.redirect(page(withNotice(OAUTH_PAGES.signIn, notice, next)), 302)
   }
   /**
@@ -222,12 +255,7 @@ export function createOAuthRoute(
         else if (result.kind === "notice") {
           if (result.notice === "kept") {
             // Every guest session ended with the keep: their sockets close.
-            emit(
-              new UserSignedOutEvent({
-                userId: c.get("auth")!.user.id,
-                request: visitorRequestInfo(c),
-              }),
-            )
+            announceSignOut(c, c.get("auth")!)
           }
           const reportTo = result.notice === "kept"
             ? OAUTH_PAGES.keep
@@ -316,6 +344,35 @@ export function createOAuthRoute(
     .get(`/methods`, isAuthenticated2FA, rateLimits.normal, async (c) => {
       return c.json(await oauth.methods(c.get("auth")!))
     })
+    .get(`/methods/review`, isAuthenticated2FA, rateLimits.normal, async (c) => {
+      const review = await oauth.review(c.get("auth")!)
+      return c.json({ review } satisfies SignInReviewResponse)
+    })
+    // Both answers ask for the password itself: a sign-in of a moment ago may have used one of the
+    // ways in the person is deciding about.
+    .post(
+      `/methods/review`,
+      isAuthenticated2FA,
+      mutationGuards.signedIn,
+      rateLimits.strictByUser,
+      async (c) => {
+        const body = validate(signInReviewAnswerSchema, await readApiJson(c))
+        if (body.error) return validationResponse(c, body.error.details)
+        const state = c.get("auth")!
+        const refusal = await refusalWithoutPassword(signIn, c, state, body.data.password)
+        if (refusal) return refusal
+        const outcome = await oauth.answerReview(c, state, body.data.answer)
+        if (outcome === ReviewOutcome.Refused) {
+          return errorResponse(c, `conflict`, { message: REVIEW_REFUSED })
+        }
+        if (outcome === ReviewOutcome.AlreadyEnded) {
+          return c.json({ signedOut: false, alreadyEnded: true })
+        }
+        // As after an unlink: the sockets of the sessions that ended close.
+        if (outcome !== ReviewOutcome.Kept) announceSignOut(c, state)
+        return c.json({ signedOut: outcome === ReviewOutcome.RemovedAndSignedOut })
+      },
+    )
     // A POST, not a link: another site must not be able to start a link for a signed-in person.
     // It asks for what the deletion asks: the password, or for an account without one a
     // sign-in with a provider a moment ago. A new provider account is a new way in, and a
@@ -354,16 +411,11 @@ export function createOAuthRoute(
           return errorResponse(c, `not_found`, { message: METHOD_NOT_FOUND })
         }
         if (outcome === UnlinkOutcome.LastMethod) {
-          return errorResponse(c, `conflict`, { message: METHOD_IS_LAST })
+          return errorResponse(c, `conflict`, { message: METHOD_IS_LAST, reason: `METHOD_IS_LAST` })
         }
         // The method's sessions ended with it: their sockets close. The sockets of the person's
         // other sessions reconnect by themselves.
-        emit(
-          new UserSignedOutEvent({
-            userId: state.user.id,
-            request: visitorRequestInfo(c),
-          }),
-        )
+        announceSignOut(c, state)
         return c.json({ signedOut: outcome === UnlinkOutcome.UnlinkedAndSignedOut })
       },
     )

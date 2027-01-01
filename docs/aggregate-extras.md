@@ -20,7 +20,8 @@ command, `group.updateDetails`.
    Add a `CHECK` for a limit the database can hold. Mirror it in `libs/server/db/schema.sql`.
 2. **Domain.** Add the field to `Group` and `GroupSummary` in `libs/domain/groups/group.ts`. Write
    one parser per field that throws `GroupError` with `INVALID_REQUEST`. Settings that change
-   together share one command, so one request is one audit row.
+   together share one command. Send at least one field and leave out any you want to preserve.
+   A time zone change gets a separate audit row, even when other details change too.
 3. **Repository.** Add the column to the selects, `toGroup` and `toSummary`. The write is
    `updateGroupDetails` in `libs/server/groups/group-lifecycle.ts`. It locks the member's row and
    checks the role. In the same transaction it calls `auditGroupEvent()` and
@@ -36,8 +37,8 @@ command, `group.updateDetails`.
 
 A setting that existing groups must have from the start, such as the time zone, has no default
 state to show: the migration fills every row (the time zone takes the owner's), then sets
-`NOT NULL`. A setting the client may leave out of the details request (the time zone again) keeps
-older clients working: absent means unchanged.
+`NOT NULL`. The server keeps the current value of each omitted detail, so older clients can
+still save edits without knowing about a new field.
 
 A colour is a lower-case `#rrggbb`, checked with `isHexColor` from
 `@spy4x/platform/universal/color`. Draw text on it with `readableTextColor`. New fields on
@@ -81,13 +82,12 @@ group's activity panel and the admin audit log. Seed's own files stay untouched.
        key: `GroupActivity.baseCurrencyChanged`,
        values: { from: details.from, to: details.to },
      }),
-     describe: (who, { from, to }) => `${who} changed the main currency from ${from} to ${to}`,
    }]
    ```
 
-3. **Add the words.** Put `label`'s key in every `i18n/admin/*.ts` and `message`'s key in every
-   `i18n/app/*.ts`, as [Translating](../i18n/TRANSLATING.md) says. The panel fills in `{who}`; wrap
-   what members typed in `<value>…</value>`, as Seed's messages do:
+3. **Add the words.** Put `label`'s key in `i18n/admin/audit/en.ts` and `message`'s key in
+   `i18n/app/groups/en.ts`, as [Translating](../i18n/TRANSLATING.md) says. The panel fills in
+   `{who}`. Wrap what members typed in `<value>…</value>`, as Seed's messages do:
    `"<who>{who}</who> changed the main currency from <value>{from}</value> to <value>{to}</value>"`.
    A value that is money is an `ActivityMoney`, `{ money: { amount, currency } }`, the amount an
    integer in the currency's smallest unit: the panel writes it in that currency and the person's
@@ -95,7 +95,7 @@ group's activity panel and the admin audit log. Seed's own files stay untouched.
    `decimals`. The admin app's group page receives no number of a product kind unless the entry
    lists its key in `adminNumbers`, such as `from` and `to`, so a private amount stays out of it.
 
-The panel, `describeActivity` and the admin audit log, with its event filter, then name the event.
+The panel, the admin audit log and its event filter then name the event.
 A kind Seed already has keeps Seed's sentence, and a kind nobody registered reads "changed something
 in the group".
 
@@ -153,33 +153,47 @@ A change that a person should hear about, and did not make, writes a notificatio
 1. **Same transaction.** Call `createNotification(tx, …)` from `@server/notifications` after the
    change, inside its transaction. The row then exists exactly when the change does.
 2. **A kind.** Add it to `NotificationKind` in `libs/domain/notifications`. Its sentence goes in
-   `notificationMessage`, with its key in every `i18n/app/*.ts`.
+   `notificationMessage`, with its key in `i18n/app/account/en.ts`
+   ([Translating](../i18n/TRANSLATING.md)).
 3. **A payload and a link.** The payload holds only the facts the sentence needs, never a note body
    or an address. The link is an in-app path; anything else is refused.
 4. **A test.** Add one per writer to `tests/integration/notifications.integration.test.ts`.
 
 Nothing else is needed. `createNotification` sends `user_notification` in the same transaction,
 and the API turns it into a hint on the person's sockets. The inbox and Telegram say the same
-sentence, in the person's language.
+sentence. Telegram and push use the saved language. On Automatic, they use the language of
+the first device's region format when supported, otherwise English.
 
 To also reach the person's phone or desktop, pass `{ push: true }`:
 `createNotification(tx, input, { push: true })`. When the person has a device, it writes a row of
 `push_messages` and queues the `push.notification` job (`libs/server/jobs/push-notification.ts`)
 that names it, in the same transaction, so a rollback sends nothing; the job deletes the row when
 it is done, and the nightly cleanup removes one left by a job given up. The worker then pushes the
-same sentence, in the person's saved language, to every device that has notifications on, opening
+same sentence to every device that has notifications on, opening
 the notification's link. A sentence longer than a push title's 120 characters is cut there with `…`
 and carried whole in the body. Nothing is sent when the person has no device, has been deleted or
-blocked, or the notification is gone by then. A device the push service refuses is logged and not
-retried, since a retry would push again to the devices that already got it. Without `push`, nothing
-is pushed: the kinds Seed itself writes leave it out.
+blocked, or the notification is gone by then. A device the push service refuses, or does not accept
+within 5 seconds, is logged and not retried, since a retry would push again to the devices that
+already got it.
+
+At most 3 pushes wait for one person (`MAX_WAITING_PUSHES`). A notification written while 3 wait, or
+at the same moment as another transaction queues a push for that person, is not pushed. It is still
+in their inbox.
+
+Seed requests a push for invitations to accounts that verified the address and are not members
+yet, role changes and ownership transfers (by the owner, a supervisor or account deletion).
+Only the first three invitations per recipient in a rolling hour can trigger web push and
+Telegram alerts, across all senders. Removing a member does not send a web push.
 
 ## Give a new account starter data
 
 A new account should not open onto an empty app. Sign-up queues one worker job per account with
-`tx.starterData.queue(user.id)`. The job, `starterDataJob` in `libs/server/jobs/starter-data.ts`,
+`tx.starterData.queue(user.id, language)`, using the same language as the first group.
+The job, `starterDataJob` in `libs/server/jobs/starter-data.ts`,
 creates one welcome note. Sign-up never waits for it and never fails because of it. With the notes
-off (`NOTES=false`) the job still runs and skips only the welcome note.
+off (`NOTES=false`) the job still runs and skips only the welcome note. The note names the group it
+is in and is written in the account's saved language, else the sign-up's, else the first device's,
+else English.
 
 1. Add your data inside `starterDataJob`, after the welcome note and outside its notes check, so it
    runs with the notes off too. Use your repository's own create, with the person as the actor.

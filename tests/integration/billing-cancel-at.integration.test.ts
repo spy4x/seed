@@ -20,16 +20,20 @@ import {
   FREE_PLAN_ID,
   personalReference,
   PRO_PLAN_ID,
+  type Product,
 } from "@domain/billing"
 import { AccountDeletionBlockReason } from "@domain/identity"
 import { accountDeletionBlockers } from "@server/auth/account-deletion.ts"
+import { readAdminUserParts } from "@server/auth/admin-users.ts"
 import {
   listAdminBillingCustomers,
   readAdminBillingFigures,
 } from "@server/billing/admin-billing.ts"
 import { HANDOVER_CANCEL_JOB } from "@server/billing/handover-cancel.ts"
+import { queueMissedOwnedPlanCancels } from "@server/billing/owned-plans.ts"
 import { PostgresPersonalBillingRepository } from "@server/billing/personal-billing.ts"
 import { PostgresBillingRepository } from "@server/billing/postgres-billing-repository.ts"
+import { refusalOf } from "@server/billing/subscription-store.ts"
 import { readAdminGroup } from "@server/groups/admin-groups.ts"
 import { buildDataExport } from "@server/jobs/data-export.ts"
 import { createOutboxProcessor } from "@server/jobs/wiring.ts"
@@ -106,16 +110,19 @@ function worker(sql: postgres.Sql) {
       return Promise.resolve({ ok: true, id: String(sent.length) })
     },
   } as unknown as EmailSender
-  const processor = createOutboxProcessor(
+  const processor = createOutboxProcessor({
     sql,
-    { store: {} as never, sender, brand: { webAppUrl: "http://app.localhost" }, log: () => {} },
+    mail: {
+      store: {} as never,
+      sender,
+      brand: { webAppUrl: "http://app.localhost" },
+      log: () => {},
+    },
     provider,
-    null,
-    7,
-    true,
-    null,
-    JOBS_ON_TEST_PLANS,
-  )
+    graceDays: 7,
+    trialRequiresCard: true,
+    jobs: JOBS_ON_TEST_PLANS,
+  })
   return { cancels, sent, drain: async () => (await processor.drainOnce()).failed }
 }
 
@@ -247,7 +254,7 @@ Deno.test("the owner is mailed once that the plan ends, with its date", async (t
 
       const { sent, drain } = worker(sql)
       expect(await drain()).toBe(0)
-      const day = new Intl.DateTimeFormat("en", { dateStyle: "long", timeZone: "UTC" })
+      const day = new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "UTC" })
         .format(PERIOD_END)
       expect(sent.map((mail) => mail.to)).toEqual(["dated@example.com"])
       expect(sent[0].subject).toContain(`ends on ${day}`)
@@ -260,7 +267,7 @@ Deno.test("the owner is mailed once that the plan ends, with its date", async (t
 
       const { sent, drain } = worker(sql)
       expect(await drain()).toBe(0)
-      const day = new Intl.DateTimeFormat("en", { dateStyle: "long", timeZone: "UTC" })
+      const day = new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "UTC" })
         .format(LATER)
       expect(sent.map((mail) => mail.to)).toEqual(["trial@example.com"])
       expect(sent[0].subject).toContain(`ends on ${day}`)
@@ -290,13 +297,13 @@ Deno.test("a group handed over after a portal cancellation lets the new owner ch
 
     expect(await repository.transferOwnership(groupId, admin, owner)).toBe(true)
 
-    expect(await jobsOf(sql, groupId)).not.toContain(HANDOVER_CANCEL_JOB)
+    expect(await jobsOf(sql, groupId)).toContain(HANDOVER_CANCEL_JOB)
     expect(await run(admin)).toBe("opened")
     expect(requests).toMatchObject([{ trialDays: 11 }])
   })
 })
 
-Deno.test("a group handed over with a later end date is cancelled at its period's end first", async () => {
+Deno.test("a group handed over with a later end date blocks the new owner until period-end cancel", async () => {
   await withSchema(async (sql) => {
     const members = await team(sql)
     const { repository, groupId, owner, admin } = members
@@ -318,22 +325,6 @@ Deno.test("a group handed over with a later end date is cancelled at its period'
 
     expect(await run(admin)).toBe("opened")
     expect(requests).toMatchObject([{ trialDays: 11 }])
-  })
-})
-
-Deno.test("the queued cancel is not sent when the subscription ends within its period by then", async () => {
-  await withSchema(async (sql) => {
-    const { repository, groupId, owner, admin } = await team(sql)
-    const billing = new PostgresBillingRepository(sql, TEST_PLANS)
-    await billing.applyEvent(event(groupId, {}))
-    expect(await repository.transferOwnership(groupId, admin, owner)).toBe(true)
-    expect(await jobsOf(sql, groupId)).toContain(HANDOVER_CANCEL_JOB)
-
-    await billing.applyEvent(event(groupId, { cancelAt: PERIOD_END }))
-
-    const { cancels, drain } = worker(sql)
-    expect(await drain()).toBe(0)
-    expect(cancels).toEqual([])
   })
 })
 
@@ -406,6 +397,121 @@ Deno.test("an account is told the day its group's plan ends before it can be del
     expect(await blocker({})).toEqual({
       reason: AccountDeletionBlockReason.Subscription,
       endsAt: null,
+    })
+  })
+})
+
+Deno.test("past-due recovery with cancel_at queues the plan-ending notice once", async () => {
+  await withSchema(async (sql) => {
+    const { groupId } = await team(sql)
+    const billing = new PostgresBillingRepository(sql, TEST_PLANS)
+    const kinds = (kind: string) =>
+      jobsOf(sql, groupId).then((all) => all.filter((k) => k === kind))
+
+    await billing.applyEvent(
+      event(groupId, { status: SubscriptionStatus.PastDue, cancelAt: PERIOD_END }),
+    )
+    expect(await kinds("billing.payment-failed-mail")).toHaveLength(1)
+    expect(await kinds("billing.plan-ending-mail")).toHaveLength(0)
+
+    await billing.applyEvent(
+      event(groupId, { status: SubscriptionStatus.Active, cancelAt: PERIOD_END }),
+    )
+    expect(await kinds("billing.plan-ending-mail")).toHaveLength(1)
+
+    await billing.applyEvent(event(groupId, { status: SubscriptionStatus.Active, cancelAt: LATER }))
+    expect(await kinds("billing.plan-ending-mail")).toHaveLength(1)
+  })
+})
+
+Deno.test("clearing cancel_at on a trial reschedules the trial-ending reminder", async () => {
+  await withSchema(async (sql) => {
+    const { groupId } = await team(sql)
+    const billing = new PostgresBillingRepository(sql, TEST_PLANS)
+    const trial = {
+      status: SubscriptionStatus.Trialing,
+      trialEnd: new Date(NOW.getTime() + 2 * DAY),
+    }
+    const trialNotices = () =>
+      sql`SELECT id FROM outbox_events WHERE aggregate_id = ${groupId} AND event_kind = 'billing.trial-ending-mail'`
+
+    await billing.applyEvent(event(groupId, { ...trial, cancelAt: PERIOD_END }))
+    expect(await trialNotices()).toHaveLength(1)
+
+    expect(await worker(sql).drain()).toBe(0)
+    expect(await trialNotices()).toHaveLength(0)
+
+    await billing.applyEvent(event(groupId, { ...trial, cancelAt: null }))
+    expect(await trialNotices()).toHaveLength(1)
+  })
+})
+
+Deno.test("owned-plan cancel skips cancel_at within period and cancels a later date", async () => {
+  await withSchema(async (sql) => {
+    const billing = new PostgresBillingRepository(sql, TEST_PLANS)
+    const proOnce: Product = {
+      id: "pro-once",
+      amount: 4900,
+      currency: "EUR",
+      grantsPlan: PRO_PLAN_ID,
+    }
+    const owned = async (subscription: Partial<SubscriptionEvent["subscription"]>) => {
+      const { groupId } = await team(sql)
+      await billing.applyEvent(event(groupId, subscription))
+      await sql`
+        INSERT INTO billing_purchases (
+          id, group_id, checkout_id, product_id, quantity, amount, currency, decimals, purchased_at
+        ) VALUES (
+          ${uuidV7()}, ${groupId}, ${`cs_${groupId}`}, ${proOnce.id}, 1, 4900, 'EUR', 2, now()
+        )
+      `
+      return groupId
+    }
+    const within = await owned({ cancelAt: PERIOD_END })
+    const noPeriod = await owned({ currentPeriodEnd: null, cancelAt: PERIOD_END })
+    const after = await owned({ cancelAt: LATER })
+
+    expect(await queueMissedOwnedPlanCancels(sql, NOW, TEST_PLANS, [proOnce])).toBe(1)
+    expect(await jobsOf(sql, within)).not.toContain("billing.owned-plan-cancel")
+    expect(await jobsOf(sql, noPeriod)).not.toContain("billing.owned-plan-cancel")
+    expect(await jobsOf(sql, after)).toContain("billing.owned-plan-cancel")
+  })
+})
+
+Deno.test("refusalOf treats cancel_at within period as stale and a later date as renewing", async () => {
+  await withSchema(async (sql) => {
+    const sub = (cancelAt: Date | null) => event("ref", { cancelAt }).subscription
+    expect(await sql.begin((tx) => refusalOf(tx, sub(PERIOD_END)))).toBe("stale")
+    expect(await sql.begin((tx) => refusalOf(tx, sub(LATER)))).toBe("refused")
+  })
+})
+
+Deno.test("admin person detail and account deletion handle cancel_at", async () => {
+  await withSchema(async (sql) => {
+    const userId = await insertUser(sql)
+    const billing = new PostgresBillingRepository(sql, TEST_PLANS)
+    const ownedGroup = async (subscription: Partial<SubscriptionEvent["subscription"]>) => {
+      const { groupId } = await team(sql)
+      await sql`DELETE FROM group_members WHERE group_id = ${groupId}`
+      await sql`UPDATE groups SET owner_user_id = ${userId} WHERE id = ${groupId}`
+      await sql`INSERT INTO group_members (group_id, user_id, role, added_by_user_id) VALUES (${groupId}, ${userId}, 4, ${userId})`
+      await billing.applyEvent(event(groupId, subscription))
+      return groupId
+    }
+    const within = await ownedGroup({ cancelAt: PERIOD_END })
+    const after = await ownedGroup({ cancelAt: LATER })
+    await billing.applyEvent(
+      event(personalReference(userId), { planId: TEST_USER_PLAN.id, cancelAt: PERIOD_END }),
+    )
+
+    const { groups } = await readAdminUserParts(sql, userId)
+    expect(groups.find((g) => g.id === within)?.billingContinues).toBe(false)
+    expect(groups.find((g) => g.id === after)?.billingContinues).toBe(true)
+
+    const blockers = await accountDeletionBlockers(sql, userId)
+    expect(blockers.find((b) => b.groupId === null)).toMatchObject({
+      reason: AccountDeletionBlockReason.PlanEnding,
+      endsAt: PERIOD_END.toISOString(),
     })
   })
 })

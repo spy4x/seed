@@ -615,11 +615,25 @@ export interface CatalogCategoryDraft {
 /** The category editor's errors, by field: `slug`, `name:<language>`, and `form`. */
 export type CatalogFormErrors = Partial<Record<string, string>>
 
+/** The initial read failed, so there are no fields to edit yet. */
+export function CatalogReadError({ onRetry }: { onRetry: () => void }): JSX.Element {
+  const t = useAdminText()
+  return (
+    <div class="flex flex-col items-center gap-3">
+      <ErrorState message={t.t(`AdminCatalog.error`)} />
+      <Button variant="secondary" onClick={onRetry}>
+        {t.t(`AdminCatalog.retry`)}
+      </Button>
+    </div>
+  )
+}
+
 export interface AdminCatalogCategoryEditorScreenProps {
   /** The category as saved, or `null` on the create page. */
   category: CatalogCategory | null
   languages: readonly string[]
   loading: boolean
+  onRetry?: () => void
   notFound: boolean
   value: CatalogCategoryDraft
   onChange: (value: CatalogCategoryDraft) => void
@@ -652,7 +666,7 @@ export function AdminCatalogCategoryEditorScreen(
     if (first) root.current?.querySelector<HTMLElement>(`#${catalogFieldId(first)}`)?.focus()
   }, [errors])
 
-  if (props.notFound || (props.loading && !category)) {
+  if (props.notFound || props.onRetry || (props.loading && !category)) {
     return (
       <Stack gap="xl">
         <PageHeader back={back} navigate={navigate} title={t.t(`AdminCatalogCategory.title`)} />
@@ -670,6 +684,8 @@ export function AdminCatalogCategoryEditorScreen(
               />
             </div>
           )
+          : props.onRetry
+          ? <CatalogReadError onRetry={props.onRetry} />
           : (
             <div role="status" aria-label={t.t(`AdminCatalogCategory.loading`)}>
               <LoadingSkeleton rows={2} class="max-w-md" />
@@ -746,7 +762,7 @@ export function AdminCatalogCategoryEditorScreen(
               />
             </Field>
             <ErrorState message={errors.form ?? null} />
-            <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <div class="flex flex-col gap-2 sm:flex-row sm:justify-end">
               <Button
                 href={back.href}
                 navigate={navigate}

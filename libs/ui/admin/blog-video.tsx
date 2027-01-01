@@ -103,7 +103,8 @@ export interface AdminBlogVideoScreenProps {
   pending: AdminBlogVideoAction | null
   /** The server's reason for each asset's last refused upload. */
   assetErrors: Partial<Record<PostVideoAsset, string>>
-  onUpload: (asset: PostVideoAsset, file: File) => void
+  /** Omit when Files is off to hide uploads and thumbnail candidates. */
+  onUpload?: (asset: PostVideoAsset, file: File) => void
   onChoose: (name: PostVideoThumbnailCandidate) => void
   /** Why the last confirmed withdraw was refused, shown in its dialog. */
   withdrawError: string | null
@@ -629,11 +630,7 @@ function DraftForm(
           />
           <ErrorState focusOnAppear message={other || null} dataE2E="admin-blog-video-error" />
           {block && <ApproveReason {...block} />}
-          {
-            // On a phone the primary button is on top at full width, Save draft under it; from
-            // `sm` up they are a row at the right, the primary button last.
-          }
-          <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <div class="flex flex-col gap-2 sm:flex-row sm:justify-end">
             <Button
               type="submit"
               variant="secondary"

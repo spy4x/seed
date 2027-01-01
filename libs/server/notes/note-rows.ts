@@ -13,17 +13,18 @@ import {
   lockActorRole,
   recordGroupChange,
 } from "@server/groups/group-change-log.ts"
-import { recordTombstones } from "@server/groups/group-changes.ts"
-import { writeAuditEvent } from "@server/groups/audit.ts"
+import {
+  LARGE_ROWS_PER_SEQUENCE,
+  passRowSequences,
+  recordTombstones,
+} from "@server/groups/group-changes.ts"
+import { AUDIT_TEXT_MAX, writeAuditEvent } from "@server/groups/audit.ts"
 import type { AttachmentKind } from "@server/attachments/kind.ts"
 import { groupAttachmentUsage } from "@server/attachments/postgres-attachment-repository.ts"
 import { attachmentKinds } from "@server/attachments/registry.ts"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { NOTES_ON } from "./setup.ts"
 import { PostgresNoteRepository } from "./postgres-note-repository.ts"
-
-/** The longest note title an audit event keeps, so the log never holds more than a line of text. */
-export const AUDIT_TITLE_MAX = 100
 
 /**
  * Sets the tags of a note to those of `tagIds` that exist in the note's group. An id the group has
@@ -70,7 +71,7 @@ async function mapTagsOnMove(
     SELECT source.name, source.color
     FROM tags source
     WHERE source.group_id = ${input.fromGroupId}
-      AND source.id IN (SELECT tag_id FROM note_tags WHERE note_id IN ${transaction(noteIds)})
+      AND source.id IN (SELECT tag_id FROM note_tags WHERE note_id = ANY(${noteIds}::uuid[]))
   `
   if (carried.length > 0) {
     const copies = carried.map((tag) => ({
@@ -117,7 +118,7 @@ async function mapTagsOnMove(
     INNER JOIN tags source ON source.id = links.tag_id AND source.group_id = ${input.fromGroupId}
     INNER JOIN tags target
       ON target.group_id = ${input.toGroupId} AND lower(target.name) = lower(source.name)
-    WHERE links.note_id IN ${transaction(noteIds)}
+    WHERE links.note_id = ANY(${noteIds}::uuid[])
     ON CONFLICT DO NOTHING
   `
   await transaction`
@@ -125,7 +126,7 @@ async function mapTagsOnMove(
     USING tags
     WHERE note_tags.tag_id = tags.id
       AND tags.group_id = ${input.fromGroupId}
-      AND note_tags.note_id IN ${transaction(noteIds)}
+      AND note_tags.note_id = ANY(${noteIds}::uuid[])
   `
 }
 
@@ -182,7 +183,10 @@ export interface MoveNoteRowsInput {
   /** The notes to move, all of which must be live in the source; `null` moves every live note. */
   noteIds: readonly string[] | null
   actorId: number
-  /** The sequence of the change recorded on the target for this move; the notes are stamped. */
+  /**
+   * The sequence of the change recorded on the target for this move: the first one the notes are
+   * stamped with.
+   */
   changeSequence: string
   /** The target's cap on notes, `null` for none. */
   allowance: number | null
@@ -201,10 +205,12 @@ export interface MoveNoteRowsInput {
  * transaction (which has locked both groups and checked the roles): the notes change group, their
  * version grows by one so an edit made on the old version conflicts, and the target's caps
  * (`maxNotes`, `maxAttachments`, `storageBytes`) are counted after the update. The notes' tags
- * follow by name (`mapTagsOnMove`). Throws `NOTE_NOT_FOUND` when a named note is not live in the
- * source, a `PlanError` when the target would pass a cap, and `TagError("TAG_LIMIT_REACHED")` when
- * the notes' tags would pass its cap on tags; the caller's transaction takes the move back.
- * Returns how many notes moved.
+ * follow by name (`mapTagsOnMove`). Each {@link LARGE_ROWS_PER_SEQUENCE} notes, in the order of their
+ * old sequence, take the next one, so the changes pull can page them, and the target's counter moves
+ * past the last. Throws `NOTE_NOT_FOUND` when a named note is not live in the source, a
+ * `PlanError` when the target would pass a cap, and `TagError("TAG_LIMIT_REACHED")` when the notes'
+ * tags would pass its cap on tags; the caller's transaction takes the move back. Returns how many
+ * notes moved.
  */
 export async function moveNoteRows(
   transaction: postgres.TransactionSql,
@@ -216,18 +222,30 @@ export async function moveNoteRows(
         version = version + 1,
         updated_by_user_id = ${input.actorId},
         updated_at = CURRENT_TIMESTAMP,
-        change_sequence = ${input.changeSequence}::bigint
-    WHERE group_id = ${input.fromGroupId}
-      AND deleted_at IS NULL
-      ${
-    input.noteIds === null ? transaction`` : transaction`AND id IN ${transaction(input.noteIds)}`
+        change_sequence = ${input.changeSequence}::bigint + paged.batch
+    FROM (
+      SELECT id,
+        (row_number() OVER (ORDER BY change_sequence, id) - 1)
+          / ${LARGE_ROWS_PER_SEQUENCE}::int AS batch
+      FROM notes
+      WHERE group_id = ${input.fromGroupId}
+        AND deleted_at IS NULL
+        ${
+    input.noteIds === null ? transaction`` : transaction`AND id = ANY(${input.noteIds}::uuid[])`
   }
-    RETURNING id
+    ) AS paged
+    -- IS TRUE keeps the group index out of the outer side. Without statistics Postgres starts
+    -- there, expects one note, and runs the subselect again for every note it finds.
+    WHERE notes.id = paged.id
+      AND (group_id = ${input.fromGroupId}) IS TRUE
+      AND deleted_at IS NULL
+    RETURNING notes.id
   `
   // One missing note refuses the whole move, and the transaction takes the others back.
   if (input.noteIds !== null && moved.length !== input.noteIds.length) {
     throw new NoteError("NOTE_NOT_FOUND", "Note not found")
   }
+  await passRowSequences(transaction, input.toGroupId, input.changeSequence, moved.length)
   const movedIds = moved.map((row) => row.id)
   await mapTagsOnMove(transaction, input, movedIds)
   if (moved.length > 0 && input.allowance !== null) {
@@ -238,7 +256,7 @@ export async function moveNoteRows(
   if (moved.length > 0 && caps && (caps.maxFiles !== null || caps.maxBytes !== null)) {
     const [{ count: movedFiles }] = await transaction<{ count: number }[]>`
       SELECT count(*)::int AS count FROM note_attachments
-      WHERE note_id IN ${transaction(movedIds)}
+      WHERE note_id = ANY(${movedIds}::uuid[])
     `
     if (movedFiles > 0) {
       const kinds = input.attachmentKinds ?? attachmentKinds(NOTES_ON)
@@ -254,7 +272,7 @@ export async function moveNoteRows(
 export interface NoteRowsInput {
   groupId: string
   actorId: number
-  /** The sequence of the change the caller recorded for this write; the notes are stamped. */
+  /** The sequence of the change the caller recorded for this write: the first the notes take. */
   changeSequence: string
   requestId?: string
 }
@@ -265,19 +283,22 @@ const NOTE_ROWS_BATCH = 1_000
 /**
  * Many creates at once, for a caller that has locked the group, checked the actor's role and
  * recorded one change for them all (an import): the notes, then one `note.created` audit row each,
- * as a create writes. Counts against no cap; the caller checks its own. Returns the new ids.
+ * as a create writes. Each {@link LARGE_ROWS_PER_SEQUENCE} notes take the next sequence, and the
+ * group's counter moves past the last. Counts against no cap; the caller checks its own. Returns the
+ * new ids.
  */
 export async function insertNoteRows(
   transaction: postgres.TransactionSql,
   input: NoteRowsInput,
   notes: readonly { title: string; body: string }[],
 ): Promise<string[]> {
-  const rows = notes.map((note) => ({
+  const first = BigInt(input.changeSequence)
+  const rows = notes.map((note, index) => ({
     id: uuidV7(),
     group_id: input.groupId,
     title: note.title,
     body: note.body,
-    change_sequence: input.changeSequence,
+    change_sequence: String(first + BigInt(Math.floor(index / LARGE_ROWS_PER_SEQUENCE))),
     created_by_user_id: input.actorId,
     updated_by_user_id: input.actorId,
   }))
@@ -286,6 +307,7 @@ export async function insertNoteRows(
     await transaction`INSERT INTO notes ${transaction(batch)}`
     await auditNoteRows(transaction, input, NOTE_EVENTS.created, batch.map((row) => row.id))
   }
+  await passRowSequences(transaction, input.groupId, input.changeSequence, rows.length)
   return rows.map((row) => row.id)
 }
 
@@ -334,7 +356,7 @@ async function auditNoteRows(
       event_kind, actor_user_id, group_id, request_id, entity_type, entity_id, details
     )
     SELECT ${eventKind}, ${input.actorId}, ${input.groupId}, ${input.requestId || null}, 'note',
-      notes.id, jsonb_build_object('title', left(notes.title, ${AUDIT_TITLE_MAX}))
+      notes.id, jsonb_build_object('title', left(notes.title, ${AUDIT_TEXT_MAX}))
     FROM notes WHERE notes.id IN ${transaction(ids)}
     ORDER BY notes.id
   `

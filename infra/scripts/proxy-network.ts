@@ -95,6 +95,62 @@ export async function startProxy(
   return `started`
 }
 
+/** Only explicit Compose actions can replace or remove another checkout's shared proxy. */
+export async function runProxyTask(
+  provider: ContainerProvider,
+  args: string[],
+  composeDir: string,
+  ask: (command: string[]) => Promise<{ code: number; stdout: string }>,
+  run: RunContainerCli,
+  inherit: (command: string[]) => Promise<number>,
+): Promise<number> {
+  if (args.includes(`--up`) || args.includes(`--down`)) {
+    // A failed inspect alone cannot distinguish a missing container from an engine error.
+    const containers = await ask([
+      provider,
+      `container`,
+      `ls`,
+      `-a`,
+      `--filter`,
+      `name=traefik`,
+      `--format`,
+      `{{.Names}}`,
+    ])
+    if (containers.code !== 0) {
+      throw new Error(`Check that ${provider} can list Traefik containers.`)
+    }
+    if (containers.stdout.split(/\r?\n/).includes(`traefik`)) {
+      const result = await ask([
+        provider,
+        `container`,
+        `inspect`,
+        `-f`,
+        `{{index .Config.Labels "com.docker.compose.project.working_dir"}}`,
+        `traefik`,
+      ])
+      const owner = result.stdout.replace(/\r?\n$/, ``)
+      if (result.code !== 0 || !owner.startsWith(`/`)) {
+        throw new Error(
+          `Cannot verify who owns Traefik. Check its Compose working directory label.`,
+        )
+      }
+      if (owner !== composeDir) {
+        throw new Error(`Run this task from the project that owns Traefik (${owner}).`)
+      }
+    }
+  }
+  if (args.includes(`--down`)) return await inherit(proxyCompose(provider, `down`))
+  if (await ensureProxyNetwork(provider, run)) {
+    console.log(`Created the ${PROXY_NETWORK} network`)
+  }
+  if (args.includes(`--up`)) return await inherit(proxyCompose(provider, `up`, `-d`))
+  if (args.includes(`--start`)) {
+    const result = await startProxy(provider, ask, inherit)
+    if (result === `started`) console.log(`Started Traefik`)
+  }
+  return 0
+}
+
 if (import.meta.main) {
   const { readEnvFile } = await import(`./env-file.ts`)
   const envVars = await readEnvFile(`./infra/envs/.env`).catch((error) => {
@@ -108,22 +164,10 @@ if (import.meta.main) {
     const inherit = async ([program, ...args]: string[]) =>
       (await new Deno.Command(program, { args, stdout: `inherit`, stderr: `inherit` }).output())
         .code
-    // `--down` is `proxy:stop`: it creates no network.
-    if (Deno.args.includes(`--down`)) {
-      Deno.exit(await inherit(proxyCompose(provider, `down`)))
-    }
-    if (await ensureProxyNetwork(provider, runContainerCli)) {
-      console.log(`Created the ${PROXY_NETWORK} network`)
-    }
-    // `--up` is `proxy:start`.
-    if (Deno.args.includes(`--up`)) {
-      Deno.exit(await inherit(proxyCompose(provider, `up`, `-d`)))
-    }
-    // `--start` is `deno task dev`'s first step.
-    if (Deno.args.includes(`--start`)) {
-      const result = await startProxy(provider, (command) => runCommand(command), inherit)
-      if (result === `started`) console.log(`Started Traefik`)
-    }
+    const composeDir = await Deno.realPath(`infra/compose`)
+    Deno.exit(
+      await runProxyTask(provider, Deno.args, composeDir, runCommand, runContainerCli, inherit),
+    )
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error))
     Deno.exit(1)

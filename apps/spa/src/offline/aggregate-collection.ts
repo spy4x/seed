@@ -1,3 +1,4 @@
+import { RealtimeRequestError } from "@spy4x/realtime"
 import {
   type Collection,
   type CollectionDefinition,
@@ -44,6 +45,7 @@ export interface AggregateCollectionOptions<P extends { groupId: string }, S ext
    * differs between the two reads `kind`.
    */
   fields(payload: P, kind: "create" | "update"): Record<string, unknown>
+  matchesUpdate?: CollectionDefinition<P, S, S>["matchesUpdate"]
   /** Reads a failed call: `classifyByCode` of the kind's error codes, or its own function. */
   classify(error: unknown): SendFailure
   /** Keys of the `app` catalog kept with the queued write. */
@@ -63,6 +65,7 @@ export function aggregateCollection<P extends { groupId: string }, S extends Que
     name: o.name,
     database: o.database,
     store: o.store,
+    matchesUpdate: o.matchesUpdate,
     toCall({ kind, entityId, payload, baseVersion }) {
       const base = { groupId: payload.groupId, id: entityId }
       if (kind === "delete") {
@@ -85,7 +88,7 @@ export function aggregateCollection<P extends { groupId: string }, S extends Que
     messages: o.messages,
     cache: {
       put: (item) => o.cache.put(item),
-      remove: (id) => o.cache.remove(id),
+      remove: (id, payload) => o.cache.remove(id, payload.groupId),
     },
     itemId: (item) => item.id,
     queuedItem: (entry) =>
@@ -101,7 +104,10 @@ export function aggregateCollection<P extends { groupId: string }, S extends Que
       }),
     applyEdit: o.applyEdit,
     dependencies: o.dependencies,
-    inScope: (entry, groupId) => entry.payload.groupId === groupId,
+    // A refused delete stays in the queue for resolution, but must no longer hide the row.
+    inScope: (entry, groupId) =>
+      entry.payload.groupId === groupId &&
+      !(entry.kind === "delete" && entry.status === "conflict"),
   })
 }
 
@@ -138,14 +144,20 @@ export function aggregateOps<
   I extends { groupId: string; id: string },
 >(o: AggregateOpsOptions<L, P, S, I>) {
   /** The group's rows as this person sees them, with the queued writes applied. */
-  async function list(layer: L, groupId: string): Promise<S[]> {
+  async function list(layer: L, groupId: string, rows?: S[]): Promise<S[]> {
     const { cache, collection } = o.parts(layer)
-    const shown = await collection.overlay(await cache.read(groupId), groupId)
+    const shown = await collection.overlay(rows ?? await cache.read(groupId), groupId)
     return o.order ? shown.sort(o.order) : shown
   }
 
   async function find(layer: L, groupId: string, id: string): Promise<S | undefined> {
-    return (await list(layer, groupId)).find((item) => item.id === id)
+    const { cache, collection } = o.parts(layer)
+    let shown: S[]
+    if (cache.readOne) {
+      const row = await cache.readOne(groupId, id)
+      shown = await collection.overlay(row ? [row] : [], groupId)
+    } else shown = await list(layer, groupId)
+    return shown.find((item) => item.id === id)
   }
 
   async function answer(
@@ -155,9 +167,31 @@ export function aggregateOps<
     id: string,
   ): Promise<S> {
     if (outcome.kind === "failed") throw outcome.error
+    const collection = o.parts(layer).collection
+    const entry = collection.outbox.entries().find((e) => e.entityId === id)
+    // A delete discovered during submit absorbs the edit. Leave the text in the editor.
+    if (entry?.kind === "delete") throw new Error(`The delete blocked the ${o.label} save`)
     const item = await find(layer, groupId, id)
+    // A gone conflict removed the cached row. Render the queued edit without changing its kind
+    // in storage or losing the version it was based on.
+    if (!item && outcome.kind === "queued" && entry?.kind === "update") {
+      const [queued] = collection.applyQueued([], [{ ...entry, kind: "create" }], groupId)
+      if (queued) return { ...queued, version: entry.baseVersion }
+    }
     if (!item) throw new Error(`The ${o.label} is not in the local store`)
     return item
+  }
+
+  /**
+   * A new write of a row whose delete was refused answers that conflict: drop the refused delete
+   * first, or the queue ignores the write.
+   */
+  async function dropRefusedDelete(layer: L, id: string): Promise<void> {
+    const { outbox } = o.parts(layer).collection
+    const refused = outbox.entries().find((e) =>
+      e.entityId === id && e.kind === "delete" && e.status === "conflict"
+    )
+    if (refused) await outbox.useTheirs(refused)
   }
 
   return {
@@ -184,24 +218,46 @@ export function aggregateOps<
       })
       return await answer(outcome, layer, input.groupId, input.id)
     },
-    async update(layer: L, input: I & { version: number }): Promise<S> {
+    async update(
+      layer: L,
+      input: I & { version: number },
+      guard?: (current: Readonly<OutboxEntry<P, S>> | undefined) => boolean,
+    ): Promise<S> {
+      await dropRefusedDelete(layer, input.id)
       const outcome = await o.parts(layer).collection.outbox.submit({
         kind: "update",
         entityId: input.id,
         payload: o.payload(input),
         version: input.version,
-      })
+      }, guard)
       return await answer(outcome, layer, input.groupId, input.id)
     },
-    async delete(layer: L, input: { groupId: string; id: string; version: number }): Promise<void> {
+    async delete(layer: L, input: { groupId: string; id: string; version: number }) {
       const known = await find(layer, input.groupId, input.id)
-      const outcome = await o.parts(layer).collection.outbox.submit({
+      await dropRefusedDelete(layer, input.id)
+      const { outbox } = o.parts(layer).collection
+      const entry = outbox.entries().find((e) => e.entityId === input.id)
+      const outcome = await outbox.submit({
         kind: "delete",
         entityId: input.id,
         payload: o.tombstone(input.groupId, known),
         version: input.version,
       })
       if (outcome.kind === "failed") throw outcome.error
+      if (outcome.kind === "conflict") {
+        if (outcome.reason === "version") {
+          throw new RealtimeRequestError("conflict", "Changed", { code: "VERSION_CONFLICT" })
+        }
+        if (outcome.reason === "gone") {
+          const code = `${o.label.toUpperCase()}_NOT_FOUND`
+          throw new RealtimeRequestError("not_found", "Not found", { code }, { reason: code })
+        }
+        throw new Error(`The server refused to delete the ${o.label}`)
+      }
+      // A refused create can also be dropped. Only a pending create belongs in Undo.
+      if (outcome.kind === "dropped" && entry?.kind === "create" && entry.status === "pending") {
+        return entry.payload
+      }
     },
   }
 }

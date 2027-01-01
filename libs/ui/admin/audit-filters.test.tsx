@@ -148,6 +148,7 @@ describe("the audit log's filter bar", () => {
     const calls: unknown[][] = []
     await mount(screen(calls))
     await click("[data-e2e=filter-event]")
+    expect(itemTexts()).toContain("Account: Kept all sign-in methods after password reset")
     await type("[data-e2e=filter-menu-search]", "signed up")
     expect(itemTexts()).toContain("Account: Signed up")
     expect(itemTexts()).not.toContain("Account: Signed in")
@@ -163,6 +164,18 @@ describe("the audit log's filter bar", () => {
     await choose("operator", "Grace Hopper")
 
     expect(calls).toEqual([[filtered({ operator: 7 })]])
+  })
+
+  it("shows the address once when it stands in for the operator's name", async () => {
+    const cases = [
+      [{ ...grace, name: grace.email }, grace.email],
+      [grace, "Grace Hopper (grace@example.com)"],
+      [{ ...grace, email: null }, grace.name],
+    ] as const
+    for (const [operator, label] of cases) {
+      await mount(screen([], { operators: [operator], filter: filtered({ operator: 7 }) }))
+      expect(chips()[0]?.replace(/[\u2066-\u2069]/g, "")).toBe(`Done by operator: ${label}`)
+    }
   })
 
   it("filters by a date range typed into the date menu", async () => {
@@ -184,9 +197,28 @@ describe("the audit log's filter bar", () => {
     expect(
       [...document.querySelectorAll("[data-e2e^=date-range-preset-]")].map((b) => b.textContent),
     ).toEqual(["Last 7 days", "Last 30 days", "Last 90 days", "Custom…"])
+    expect(has('[data-e2e^=date-range-preset-][aria-pressed="true"]')).toBe(false)
     await click("[data-e2e=date-range-preset-last-7-days]")
 
     expect(calls).toEqual([[filtered({ from: "2026-10-09", to: "2026-10-15" })]])
+  })
+
+  it("marks the matching UTC preset when the date menu reopens", async () => {
+    using _time = new FakeTime(new Date("2026-10-15T23:30:00Z"))
+    const cases = [
+      ["2026-10-09", "last-7-days"],
+      ["2026-09-16", "last-30-days"],
+      ["2026-07-18", "last-90-days"],
+      ["2026-10-15", "custom"],
+      [null, "custom"],
+    ] as const
+    for (const [from, preset] of cases) {
+      await mount(screen([], { filter: filtered({ from, to: "2026-10-15" }) }))
+      await click("[data-e2e=filter-dates]")
+      const button = find(`[data-e2e=date-range-preset-${preset}]`)
+      expect(button.getAttribute("aria-pressed")).toBe("true")
+      await click("[data-e2e=filter-dates]")
+    }
   })
 
   it("takes both dates away when their chip is removed, keeping the rest", async () => {
@@ -278,7 +310,9 @@ describe("the audit log's filter bar", () => {
       ]
     ) {
       await mount(screen(calls, { filter: filtered({ ...part, person: "ada" }) }))
+      find(CLEAR).focus()
       await click(CLEAR)
+      expect(document.activeElement === find(PERSON)).toBe(true)
     }
     expect(calls).toEqual(Array(5).fill([filtered({ person: "ada" })]))
   })
@@ -311,6 +345,20 @@ describe("the audit log's filter bar", () => {
 })
 
 describe("the audit log's IP address field", () => {
+  it("keeps partial addresses left to right", async () => {
+    await mount(screen([], { filter: filtered({ ip: "10." }) }))
+    expect(find(IP).getAttribute("dir")).toBe("ltr")
+  })
+
+  it("requests a text keyboard for IPv6 prefixes", async () => {
+    const calls: unknown[][] = []
+    await mount(screen(calls))
+    expect(find(IP).getAttribute("inputmode")).toBe("text")
+    await type(IP, "2001:db8:")
+    await enter(IP)
+    expect(calls).toEqual([[filtered({ ip: "2001:db8:" }), true]])
+  })
+
   it("sends the address once typing pauses, trimmed, replacing the history entry", async () => {
     const calls: unknown[][] = []
     using time = new FakeTime()

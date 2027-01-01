@@ -154,6 +154,8 @@ describe("a customer in the admin panel whose subscription has an end date", () 
     trialEnd: null,
     pastDueSince: null,
     everActive: true,
+    hasPaid: true,
+    founding: false,
     handedOver: false,
     previousOwner: null,
     period: BillingPeriod.Monthly,
@@ -178,13 +180,13 @@ describe("a customer in the admin panel whose subscription has an end date", () 
     })
   })
 
-  it("shows a trial's end, or the date when it comes first", () => {
+  it("shows when a trial ends: the cancellation date when set, else the trial's end", () => {
     const trial = { status: BillingStatus.Trialing, trialEnd: PERIOD_END.toISOString() }
     expect(dateOf({ ...trial, cancelAt: SOONER.toISOString() })).toEqual({
       kind: "trial_ends",
       at: SOONER.toISOString(),
     })
-    expect(dateOf({ ...trial, cancelAt: LATER.toISOString() })?.at).toBe(PERIOD_END.toISOString())
+    expect(dateOf({ ...trial, cancelAt: LATER.toISOString() })?.at).toBe(LATER.toISOString())
   })
 
   it("shows a past-due plan kept until the date when that comes before its grace ends", () => {

@@ -4,7 +4,7 @@ language: fr
 translationOf: ctrl-k-command-palette-offline
 title: "Comment créer une palette de commandes Ctrl+K qui marche hors ligne"
 seoTitle: "Palette de commandes Ctrl+K hors ligne : comment la créer"
-description: "Une palette de commandes Ctrl+K doit piloter toute l’app, pardonner les fautes et la mauvaise disposition de clavier, et marcher hors ligne. Voici comment Seed la construit à partir d’une seule liste de commandes."
+description: "Une palette de commandes Ctrl+K doit piloter toute l’app, pardonner fautes et mauvais clavier, et marcher hors ligne. Seed la bâtit à partir d’une liste."
 tldr:
   - "Une palette de commandes sert à piloter toute l’app. Pages, créations et réglages sont tous des commandes, et un réglage s’applique dès qu’on appuie sur Enter."
   - "Comparer les débuts de mots, tolérer une faute par mot et relire la requête dans l’autre disposition de clavier. Alors « notse » trouve Notes et « ntvf » trouve Theme."

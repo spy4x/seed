@@ -4,7 +4,7 @@ import { type Context } from "hono"
 import { UserRole } from "@domain/identity"
 import { DEV_ADMIN_EMAIL, PUBLIC_DEMO_ADMIN } from "@server/auth/demo-accounts.ts"
 import { createPostgresAuthStore } from "@spy4x/server/auth/postgres"
-import { AppDbBase } from "../../apps/api/services/db-base.ts"
+import { AppDbBase } from "@server/db/db-base.ts"
 import { createApiApp } from "../../apps/api/app.ts"
 import { PASSWORD_METHOD } from "@spy4x/server/auth/password"
 import { type AppAuthState, createSignIn } from "../../apps/api/services/sign-in.ts"
@@ -283,7 +283,7 @@ Deno.test("what a visitor can start with a seeded address between the wipe and t
     }
 
     await createAdmin(db, sql, PEPPER, PASSWORD)
-    expect(await seedDemo(db, sql, options)).toBe(true)
+    expect(await seedDemo(sql, options)).toBe(true)
     await sql`INSERT INTO demo_seeds (data_seed) VALUES (${options.dataSeed})`
 
     // The day's population, the private administrator and the marker are there: the worker is done.

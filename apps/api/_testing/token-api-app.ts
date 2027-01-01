@@ -89,6 +89,7 @@ import {
   createGroupMembersHandler,
 } from "../features/groups/handlers.ts"
 import { createTokenApiResources } from "../features/token-api-resources.ts"
+import { OpenReads } from "../middlewares/open-reads.ts"
 import { createTokenRateLimits } from "../middlewares/token-rate-limits.ts"
 import {
   createTokenApiRoute,
@@ -222,7 +223,8 @@ export function tokenApiAppOn(plans: EntitlementGate[`plans`], usage: UsageOf) {
     notesSetup: NotesSetup = NOTES_ON,
     extra: TokenApiResource[] = [],
     filesOn = true,
-  ) => buildApp(plans, usage, limit, ipStoreDown, notesSetup, extra, filesOn)
+    countError: Error | null = null,
+  ) => buildApp(plans, usage, limit, ipStoreDown, notesSetup, extra, filesOn, countError)
 }
 
 /** What one person may sign in the test app: two files, a mebibyte in all. */
@@ -243,6 +245,7 @@ function buildApp(
   notesSetup: NotesSetup,
   extra: TokenApiResource[],
   filesOn: boolean,
+  countError: Error | null,
 ) {
   const groups = roles({
     [`${groupId}:${OWNER}`]: GroupRole.OWNER,
@@ -260,6 +263,9 @@ function buildApp(
     attachments: () => attachments,
     groups,
     files: files.store,
+    recordFileAccess: () => {
+      throw new Error(`A personal token cannot act as an operator`)
+    },
     plans: {
       of: () =>
         Promise.resolve({
@@ -302,6 +308,7 @@ function buildApp(
             [...notes.notes.values()].filter((note) => note.groupId === group).length,
           ),
       }),
+      exists: { maxNotes: async (group, id) => (await notes.get(group, id)) !== null },
     }, ENTITLEMENT_NEEDS),
   })
   commands.register(NoteCreateCommand, createNoteCreateHandler(dependencies))
@@ -367,13 +374,13 @@ function buildApp(
     GroupChangesQuery,
     inGroup((repository) =>
       createGroupChangesHandler(repository, {
-        // `current` echoes the window, so a test can see the route passed it on.
-        read: (_group, after, window) =>
+        // Echo the optional paging inputs so tests can see which reached the reader.
+        read: (_group, after, window, fullReadSince) =>
           Promise.resolve({
             status: `changes`,
             after,
             through: after,
-            current: window ?? after,
+            current: fullReadSince ?? window ?? after,
             more: false,
             upserts: {},
             tombstones: [],
@@ -419,6 +426,7 @@ function buildApp(
   queries.register(UnnamedQuery, () => (handled.push("UnnamedQuery"), Promise.resolve("served")))
   const refusals: string[] = []
   const reported: unknown[] = []
+  const counted: string[] = []
   const storeErrors: unknown[] = []
   const limits = createTokenRateLimits({
     windowMs: 60_000,
@@ -437,10 +445,14 @@ function buildApp(
     queryBus: queries,
     limitByIp: limits.failuresByIp,
     limitByToken: limits.byToken,
+    openReads: new OpenReads(),
     auditRefusal: (_c, tokenId, reason) => (
       refusals.push(`${tokenId} ${reason}`), Promise.resolve()
     ),
     reportError: (_c, error) => void reported.push(error),
+    // The group of every counted request, in order; with `countError`, every count fails with it.
+    countCall: (_c, group) =>
+      countError ? Promise.reject(countError) : (counted.push(group), Promise.resolve()),
   }, resources)
   // `parseAuth` sets a signed-in session here, as it would for a browser with a cookie: the token
   // API must not use it.
@@ -451,7 +463,7 @@ function buildApp(
     await next()
   })
   app.route("/v1", route)
-  return { app, notes, tags, files, refusals, limits, storeErrors, handled, reported }
+  return { app, notes, tags, files, refusals, limits, storeErrors, handled, reported, counted }
 }
 
 export function headers(token?: string, ip = "198.51.100.7"): Record<string, string> {

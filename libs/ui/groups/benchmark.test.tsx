@@ -73,7 +73,7 @@ function count(selector: string): number {
 
 /** The key hint a button draws for its hotkey, or `null` without one. */
 function hintOf(button: Element): string | null {
-  return button.querySelector("[data-hotkey-hint]")?.textContent ?? null
+  return button.nextElementSibling?.querySelector("[data-hotkey-hint]")?.textContent ?? null
 }
 
 /** Clicks `element` and returns whether its default action was cancelled. */
@@ -167,6 +167,22 @@ describe("BenchmarkScreen", () => {
     )
     expect(focused()).toBe("benchmark-summary")
     expect(find("[data-e2e=benchmark-summary]").textContent).toContain("6 of 6")
+  })
+
+  it("shows both dropped percentages and ignores an over-budget sweep", async () => {
+    const steps = done.map((step) => {
+      if (step.id === `steadyScroll`) return { ...step, value: 4.9 }
+      if (step.id === `scroll`) return { ...step, value: 18 }
+      return step
+    })
+    await mount(screen({ state: `done`, steps, json }))
+    const rows = find(`[data-e2e=benchmark-steps]`).textContent
+    expect(rows).toContain(`Scroll at 3,000 px/s`)
+    expect(rows).toContain(`4.9% of frames dropped`)
+    expect(rows).toContain(`Scroll the full list in 2 s`)
+    expect(rows).toContain(`Stress test · No budget`)
+    expect(rows).toContain(`18% of frames dropped`)
+    expect(find(`[data-e2e=benchmark-summary]`).textContent).toContain(`6 of 6`)
   })
 
   it("makes Copy results the one primary button of a finished run", async () => {

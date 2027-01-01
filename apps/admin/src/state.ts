@@ -5,6 +5,13 @@ import type { AuthCredentials } from "@spy4x/preact-system/auth-form"
 import type { AdminOperator } from "@ui/admin/user-screen.tsx"
 import { type ErrorAnswer, errorText, translatedError } from "@ui/shell/message.ts"
 import { adminText } from "./i18n.ts"
+import type { BlogEditorState } from "./modules/blog/state.ts"
+import type {
+  CatalogCategoryEditorState,
+  CatalogItemEditorState,
+  CatalogSourceEditorState,
+} from "./modules/catalog/state.ts"
+import { createOwedSignOut } from "@platform/owed-sign-out.ts"
 import { type PaletteRecent, paletteRecent } from "@platform/palette-recent.ts"
 import { browserStorage } from "@spy4x/platform/browser/storage"
 import type { KeyValueStore } from "@spy4x/platform/universal/key-value-store"
@@ -93,6 +100,22 @@ export interface AdminSessionState {
   error: string | null
 }
 
+type AdminDraft =
+  | { path: string; kind: `blog`; editor: BlogEditorState }
+  | {
+    path: string
+    kind: `item`
+    editor: Pick<CatalogItemEditorState, `id` | `createId` | `item` | `value` | `links`>
+  }
+  | { path: string; kind: `category`; editor: CatalogCategoryEditorState }
+  | { path: string; kind: `source`; editor: CatalogSourceEditorState }
+
+/** Only the mounted editor can supply an unsaved draft when the session expires. */
+export interface AdminDraftRecovery {
+  capture?: () => AdminDraft | undefined
+  resume?: AdminDraft
+}
+
 /** The operator the person page needs: who they are and their role. */
 export function operatorOf(user: User): AdminOperator {
   return { id: user.id, role: user.role }
@@ -177,42 +200,27 @@ export function createAdminStore(
     error: null,
   })
 
+  let drafts: AdminDraftRecovery = {}
+  let expired: { owner: number; draft: AdminDraft } | undefined
+
   function signedOut(error: string | null = null): void {
+    drafts = {}
     recent.forget()
     session.value = { step: "credentials", user: null, busy: false, error }
   }
 
-  /**
-   * The owed sign-out: `undefined` when none is, `userId: undefined` when it names nobody (the
-   * code step). A stored value of any other shape is still owed, unnamed, as in the SPA.
-   */
-  function owedSignOut(): { userId: number | undefined } | undefined {
-    const stored = flags.getItem(SIGN_OUT_OWED)
-    if (stored === null) return undefined
-    try {
-      const value: unknown = JSON.parse(stored)
-      const userId = typeof value === `object` && value !== null && `userId` in value
-        ? value.userId
-        : undefined
-      return { userId: Number.isSafeInteger(userId) ? userId as number : undefined }
-    } catch (_notJson) {
-      return { userId: undefined }
-    }
+  function expire(started: AdminSessionState): void {
+    if (started !== session.peek() || started.busy || !started.user) return
+    const draft = drafts.capture?.()
+    expired = draft && { owner: started.user.id, draft }
+    signedOut(adminText().t(`AdminApp.signInExpired`))
   }
 
-  /**
-   * Sends the owed sign-out, if any, naming its user. Answers whether the page must stay signed
-   * out: yes when the server ended the session or could not be reached (the flag stays then); no
-   * when nothing was owed or the server refused it with 401 because the cookie is now another's.
-   */
-  async function settleOwedSignOut(): Promise<boolean> {
-    const owed = owedSignOut()
-    if (!owed) return false
-    const result = await attempt(() => api.signOut(owed.userId))
-    if (!result.ok && result.status !== 401) return true
-    flags.removeItem(SIGN_OUT_OWED)
-    return result.ok
-  }
+  const owed = createOwedSignOut({
+    key: SIGN_OUT_OWED,
+    send: (userId) => api.signOut(userId),
+    storage: flags,
+  })
 
   /** Applies a sign-in answer: a user signs in, a 202 asks for the code. */
   function applySignIn(result: AdminApiResult<User | PendingSecondFactor>): void {
@@ -220,18 +228,22 @@ export function createAdminStore(
       session.value = { ...session.value, busy: false, error: result.error.message }
       return
     }
-    flags.removeItem(SIGN_OUT_OWED)
+    owed.forget()
     if (result.status === 202) {
       session.value = { step: "one-time-code", user: null, busy: false, error: null }
       return
     }
-    session.value = { step: "signed-in", user: result.data as User, busy: false, error: null }
+    const user = result.data as User
+    drafts = expired?.owner === user.id && hasAdminAccess(user) ? { resume: expired.draft } : {}
+    expired = undefined
+    session.value = { step: "signed-in", user, busy: false, error: null }
   }
 
   /** One call to the API for a module. A failed call answers its message; a 401 signs out. */
   const request: AdminFetch = async <T>(path: string, init?: RequestInit) => {
+    const started = session.peek()
     const result = await attempt(() => api.fetch<T>(path, init))
-    if (!result.ok && result.status === 401) signedOut()
+    if (!result.ok && result.status === 401) expire(started)
     return result
   }
 
@@ -239,11 +251,21 @@ export function createAdminStore(
     session,
     request,
     /** Signs the app out after a 401 to a call that did not go through `request`. */
-    signedOut: () => signedOut(),
+    get signedOut() {
+      const started = session.peek()
+      return () => expire(started)
+    },
+    get drafts() {
+      return drafts
+    },
+
+    /** Sends an owed sign-out again whenever the browser comes back online. */
+    watchOwedSignOut: owed.watchOnline,
 
     /** Sends an owed sign-out first, then reads the session the cookie holds, if any. */
     async start(): Promise<void> {
-      if (await settleOwedSignOut()) return signedOut()
+      const outcome = await owed.settle()
+      if (outcome === `ended` || outcome === `kept`) return signedOut()
       const result = await attempt(() => api.me())
       if (result.ok) return applySignIn(result)
       if (result.status === 401) return signedOut()
@@ -261,8 +283,7 @@ export function createAdminStore(
       session.value = { ...session.value, busy: true, error: null }
       const result = await attempt(() => api.oneTimeCode(otp))
       if (result.ok) {
-        flags.removeItem(SIGN_OUT_OWED)
-        session.value = { step: "signed-in", user: result.data, busy: false, error: null }
+        applySignIn(result)
       } else if (result.status === 401) {
         signedOut(adminText().t(`AdminApp.signInExpired`))
       } else {
@@ -278,13 +299,15 @@ export function createAdminStore(
      * groups opened, so the next operator on the device sees none.
      */
     async signOut(): Promise<void> {
+      session.value = { ...session.value, busy: true }
+      expired = undefined
       // Forgotten before the call too, so a page closed while it runs keeps no picks.
       recent.forget()
       const userId = session.value.user?.id
       // Owed before the call, so a page closed while it runs still owes it.
-      flags.setItem(SIGN_OUT_OWED, userId === undefined ? `1` : JSON.stringify({ userId }))
+      owed.owe(userId)
       const result = await attempt(() => api.signOut(userId))
-      if (result.ok || result.status === 401) flags.removeItem(SIGN_OUT_OWED)
+      if (result.ok || result.status === 401) owed.forget()
       signedOut()
     },
   }

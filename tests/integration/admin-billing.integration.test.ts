@@ -70,13 +70,14 @@ async function subscribe(
   await sql`
     INSERT INTO subscriptions (
       group_id, provider_subscription_id, plan_id, status, current_period_end, cancel_at_period_end,
-      provider_event_at, provider_event_rank, past_due_since, trial_end, quantity
+      provider_event_at, provider_event_rank, past_due_since, trial_end, quantity, ever_active
     ) VALUES (
       ${groupId}, ${`sub_${groupId.replaceAll(`-`, ``)}`},
       ${seed.planId === undefined ? PRO_PLAN_ID : seed.planId}, ${seed.status},
       ${new Date(NOW.getTime() + 20 * DAY)}, ${seed.cancelAtPeriodEnd ?? false}, ${NOW}, 2,
       ${seed.status === BillingStatus.PastDue ? NOW : null}, ${trialEnd},
-      ${seed.quantity === undefined ? 1 : seed.quantity}
+      ${seed.quantity === undefined ? 1 : seed.quantity},
+      ${[BillingStatus.Active, BillingStatus.PastDue].includes(seed.status)}
     )
   `
   return groupId
@@ -121,6 +122,7 @@ Deno.test(`admin billing: monthly revenue and counts match a hand count of the s
       trialsEndingSoon: 1,
       ending: 1,
       lastEventAt: NOW.toISOString(),
+      foundingOffers: [],
     })
   })
 })

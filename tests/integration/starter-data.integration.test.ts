@@ -4,12 +4,7 @@ import postgres from "postgres"
 import { PostgresGroupRepository } from "@server/groups/postgres-group-repository.ts"
 import { createOutboxProcessor } from "@server/jobs/wiring.ts"
 import { type JobDeps, JOBS } from "@server/jobs/registry.ts"
-import {
-  scheduleStarterData,
-  STARTER_DATA_JOB,
-  starterDataJob,
-  WELCOME_NOTE_TITLE,
-} from "@server/jobs/starter-data.ts"
+import { scheduleStarterData, STARTER_DATA_JOB, starterDataJob } from "@server/jobs/starter-data.ts"
 import { freePlanAllowsNothing } from "@domain/billing"
 import { GroupRole } from "@domain/groups"
 import { JOB_AGGREGATE } from "@server/jobs/jobs.ts"
@@ -20,8 +15,11 @@ import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { expectVersion7Ids } from "./ids.ts"
 import { TEST_FREE_PLAN, TEST_PLANS, testLimits } from "../../libs/domain/billing/test-plans.ts"
-import { AppDbBase } from "../../apps/api/services/db-base.ts"
-import { NOTES_OFF } from "@server/notes/setup.ts"
+import { AppDbBase } from "@server/db/db-base.ts"
+import { NOTES_OFF, NOTES_ON } from "@server/notes/setup.ts"
+import { translatorFor } from "@server/mail/mail.ts"
+import { type Language, LANGUAGES } from "@domain/identity"
+import { backdateAccounts } from "../../apps/worker/demo/history.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /** Runs `body` on a fresh database built from schema.sql. */
@@ -76,7 +74,9 @@ Deno.test("a new account gets one welcome note from the worker, however often th
   await withSchema(async (sql) => {
     const { userId, groupId } = await signedUpPerson(sql)
     await sql.begin((tx) => scheduleStarterData(tx, userId))
-    const [request] = await sql<{ id: string }[]>`SELECT id FROM starter_data_requests`
+    const [request] = await sql<{ id: string; language: string | null }[]>`
+      SELECT id, language FROM starter_data_requests`
+    expect(request.language).toBeNull()
 
     await t.step(
       "the sign-up's transaction writes no note, only the request and the job",
@@ -90,10 +90,10 @@ Deno.test("a new account gets one welcome note from the worker, however often th
     )
 
     await t.step("the worker creates the note in the first group, by the person", async () => {
-      const result = await createOutboxProcessor(sql, mailOff(sql)).drainOnce()
+      const result = await createOutboxProcessor({ sql, mail: mailOff(sql) }).drainOnce()
       expect(result.failed).toBe(0)
       const notes = await notesOf(sql, groupId)
-      expect(notes.map((note) => note.title)).toEqual([WELCOME_NOTE_TITLE])
+      expect(notes.map((note) => note.title)).toEqual(["Welcome"])
       expect(notes[0].createdByUserId).toBe(userId)
     })
 
@@ -108,7 +108,7 @@ Deno.test("a new account gets one welcome note from the worker, however often th
       // The outbox row put back as unprocessed, as a crash after the commit would leave it.
       await sql`UPDATE outbox_events SET processed_at = NULL, available_at = now()
         WHERE aggregate_type = ${JOB_AGGREGATE} AND aggregate_id = ${request.id}`
-      await createOutboxProcessor(sql, mailOff(sql)).drainOnce()
+      await createOutboxProcessor({ sql, mail: mailOff(sql) }).drainOnce()
       expect(await notesOf(sql, groupId)).toHaveLength(1)
     })
 
@@ -132,7 +132,7 @@ Deno.test("the welcome note goes in the person's first group, and a request with
       const second = uuidV7()
       await new PostgresGroupRepository(sql).create({ id: second, name: "Team" }, first.userId)
       await sql.begin((tx) => scheduleStarterData(tx, first.userId))
-      await createOutboxProcessor(sql, mailOff(sql)).drainOnce()
+      await createOutboxProcessor({ sql, mail: mailOff(sql) }).drainOnce()
       expect(await notesOf(sql, first.groupId)).toHaveLength(1)
       expect(await notesOf(sql, second)).toHaveLength(0)
     })
@@ -149,7 +149,7 @@ Deno.test("the welcome note goes in the person's first group, and a request with
         const newcomer = await signedUpPerson(sql)
         await joinAsEditor(team.groupId, newcomer.userId, team.userId)
         await sql.begin((tx) => scheduleStarterData(tx, newcomer.userId))
-        await createOutboxProcessor(sql, mailOff(sql)).drainOnce()
+        await createOutboxProcessor({ sql, mail: mailOff(sql) }).drainOnce()
         expect(await notesOf(sql, newcomer.groupId)).toHaveLength(1)
         expect(await notesOf(sql, team.groupId)).toHaveLength(0)
       },
@@ -163,7 +163,7 @@ Deno.test("the welcome note goes in the person's first group, and a request with
         await joinAsEditor(team.groupId, member.userId, team.userId)
         await sql`UPDATE groups SET deleted_at = now() WHERE id = ${member.groupId}`
         await sql.begin((tx) => scheduleStarterData(tx, member.userId))
-        const result = await createOutboxProcessor(sql, mailOff(sql)).drainOnce()
+        const result = await createOutboxProcessor({ sql, mail: mailOff(sql) }).drainOnce()
         expect(result.failed).toBe(0)
         expect(await notesOf(sql, team.groupId)).toHaveLength(0)
         const [row] = await sql<{ doneAt: Date | null }[]>`
@@ -178,7 +178,7 @@ Deno.test("the welcome note goes in the person's first group, and a request with
         const person = await signedUpPerson(sql)
         await sql`UPDATE groups SET deleted_at = now() WHERE id = ${person.groupId}`
         await sql.begin((tx) => scheduleStarterData(tx, person.userId))
-        const result = await createOutboxProcessor(sql, mailOff(sql)).drainOnce()
+        const result = await createOutboxProcessor({ sql, mail: mailOff(sql) }).drainOnce()
         expect(result.failed).toBe(0)
         expect(await notesOf(sql, person.groupId)).toHaveLength(0)
         const [row] = await sql<{ doneAt: Date | null }[]>`
@@ -218,7 +218,7 @@ Deno.test("the welcome note is made once after a crash between the note and its 
 
     await starterDataJob(sql)(eventOf(requestId))
 
-    expect((await notesOf(sql, groupId)).map((note) => note.title)).toEqual([WELCOME_NOTE_TITLE])
+    expect((await notesOf(sql, groupId)).map((note) => note.title)).toEqual(["Welcome"])
     const [row] = await sql<{ doneAt: Date | null }[]>`
       SELECT done_at FROM starter_data_requests WHERE id = ${requestId}`
     expect(row.doneAt).not.toBeNull()
@@ -236,6 +236,139 @@ Deno.test("four workers running the same job at once make one welcome note", asy
 
     expect(results.map((result) => result.status)).toEqual(Array(4).fill("fulfilled"))
     expect(await notesOf(sql, groupId)).toHaveLength(1)
+  })
+})
+
+Deno.test("the welcome note is in the reader's language and names the group it is in", async (t) => {
+  await withSchema(async (sql) => {
+    /** A person whose first group has `group` as its name, with a queued request. */
+    async function reader(
+      { group, requested, saved, firstLocale }: {
+        group: string
+        requested?: Language
+        saved?: Language
+        firstLocale?: string
+      },
+    ) {
+      const person = await signedUpPerson(sql, group)
+      await sql.begin((tx) => scheduleStarterData(tx, person.userId, requested))
+      if (saved) {
+        await sql`INSERT INTO user_preferences (user_id, value, version)
+          VALUES (${person.userId}, ${sql.json({ language: saved })}, 1)`
+      }
+      if (firstLocale) {
+        await sql`INSERT INTO user_preferences (user_id, first_locale)
+          VALUES (${person.userId}, ${firstLocale})`
+      }
+      const [{ id }] = await sql<{ id: string }[]>`
+        SELECT id FROM starter_data_requests WHERE user_id = ${person.userId}`
+      return { ...person, requestId: id }
+    }
+    const written = async (person: { requestId: string; groupId: string }) => {
+      await starterDataJob(sql)(eventOf(person.requestId))
+      const [{ title, body }] = await notesOf(sql, person.groupId)
+      return { title, body }
+    }
+    const noteIn = (language: Language, group: string) => ({
+      title: translatorFor(language).t("WelcomeNote.title"),
+      body: translatorFor(language).t("WelcomeNote.body", { group }),
+    })
+
+    const cases: (Parameters<typeof reader>[0] & { name: string; in: Language; title: string })[] =
+      [
+        {
+          name: "a German sign-up",
+          group: "Persönlich",
+          requested: "de",
+          in: "de",
+          title: "Willkommen",
+        },
+        {
+          name: "saved English over a German sign-up",
+          group: "Persönlich",
+          requested: "de",
+          saved: "en",
+          in: "en",
+          title: "Welcome",
+        },
+        {
+          name: "saved German over an English sign-up",
+          group: "Personal",
+          requested: "en",
+          saved: "de",
+          in: "de",
+          title: "Willkommen",
+        },
+        { name: "no known language", group: "Personal", in: "en", title: "Welcome" },
+        {
+          name: "a German first device and no sign-up language",
+          group: "Persönlich",
+          firstLocale: "de-DE",
+          in: "de",
+          title: "Willkommen",
+        },
+      ]
+    for (const { name, in: language, title, ...account } of cases) {
+      await t.step(name, async () => {
+        const note = await written(await reader(account))
+        expect(note.title).toBe(title)
+        expect(note).toEqual(noteIn(language, account.group))
+        expect(note.body).toContain(account.group)
+      })
+    }
+
+    await t.step("an unknown stored language is written in English", async () => {
+      const person = await reader({ group: "Personal" })
+      await sql`UPDATE starter_data_requests SET language = 'xx' WHERE id = ${person.requestId}`
+      expect(await written(person)).toEqual(noteIn("en", "Personal"))
+    })
+
+    await t.step("a group renamed before the job runs is named by its new name", async () => {
+      const person = await reader({ group: "Personal" })
+      await sql`UPDATE groups SET name = 'Home' WHERE id = ${person.groupId}`
+      await new PostgresGroupRepository(sql).create({ id: uuidV7(), name: "Team" }, person.userId)
+      const { body } = await written(person)
+      expect(body).toContain("called Home;")
+    })
+
+    await t.step("a group name with replacement patterns is inserted as it is", async () => {
+      const { body } = await written(await reader({ group: "$& {group} <value>" }))
+      expect(body).toContain("called $& {group} <value>;")
+    })
+
+    await t.step("every other language has its own text with the group's name", async () => {
+      const english = await written(await reader({ group: "Home" }))
+      for (const language of LANGUAGES.filter((language) => language !== "en")) {
+        const { title, body } = await written(await reader({ group: "Home", requested: language }))
+        expect(title).not.toBe(english.title)
+        expect(body).toContain("Home")
+        expect(body).not.toBe(english.body)
+      }
+    })
+
+    await t.step("a retry after the language changed leaves the one note as it was", async () => {
+      const person = await reader({ group: "Personal", requested: "de" })
+      const first = await written(person)
+      await sql`INSERT INTO user_preferences (user_id, value, version)
+        VALUES (${person.userId}, ${sql.json({ language: "fr" })}, 1)`
+      await sql`UPDATE starter_data_requests SET done_at = NULL WHERE id = ${person.requestId}`
+      await starterDataJob(sql)(eventOf(person.requestId))
+      expect((await notesOf(sql, person.groupId)).map(({ title, body }) => ({ title, body })))
+        .toEqual([first])
+    })
+
+    await t.step("the demo's seeded account gets English naming its group", async () => {
+      const person = await reader({ group: "Home" })
+      await backdateAccounts(
+        sql,
+        [{ userId: person.userId, joined: new Date(), device: null }],
+        NOTES_ON,
+      )
+      // The demo's history, not the job, wrote this one.
+      const [note] = await notesOf(sql, person.groupId)
+      expect(note.title).toBe("Welcome")
+      expect(note.body).toContain("called Home;")
+    })
   })
 })
 
@@ -304,7 +437,7 @@ Deno.test("the welcome note respects the group's plan cap", async (t) => {
   })
 })
 
-Deno.test("the welcome note is written after the sample data, so the page hears of it once the demo selected the sample group", async () => {
+Deno.test("the welcome note is written after the sample data", async () => {
   // The public demo's sample data selects the busy sample group (docs/demo.md). The page reads the
   // selection again on the next group change it hears of, which is the welcome note.
   await withSchema(async (sql) => {
@@ -317,7 +450,7 @@ Deno.test("the welcome note is written after the sample data, so the page hears 
       },
     })(eventOf(requestId))
     expect(notesWhenSampled).toEqual([0])
-    expect((await notesOf(sql, groupId)).map((note) => note.title)).toEqual([WELCOME_NOTE_TITLE])
+    expect((await notesOf(sql, groupId)).map((note) => note.title)).toEqual(["Welcome"])
   })
 })
 

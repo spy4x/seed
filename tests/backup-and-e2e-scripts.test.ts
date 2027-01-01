@@ -35,6 +35,398 @@ function parseCalls(log: string): string[][] {
   return log.split(`\x1e`).filter(Boolean).map((record) => record.split(`\0`).slice(0, -1))
 }
 
+Deno.test(`backup receives the active Compose profiles and the Garage mount`, async () => {
+  const { services } = parse(await read(`infra/compose/compose.shared.yml`)) as {
+    services: { backup: { environment: string[]; volumes: unknown[] } }
+  }
+  expect(services.backup.environment).toContain(`COMPOSE_PROFILES=\${COMPOSE_PROFILES:-}`)
+  expect(services.backup.environment).toContain(`FILES_DIR=/run/files`)
+  expect(services.backup.volumes).toContain(`../../.volumes/garage:/run/files:ro,z`)
+  expect(services.backup.volumes).toContain(`backup-state:/var/lib/backup-state`)
+  expect(services.backup.environment).toContain(`BACKUP_CHECK_FILE=/var/lib/backup-state/check`)
+})
+
+const SETTLED = new Date(Date.now() - 5 * 60 * 1000)
+
+// Stop the real scheduler at its first sleep, or its RUNS-th. During that sleep Garage writes its
+// first snapshot with APPEARS set, or loses all with LOST set. The doubles record only effects.
+const backupCommands = `
+restic() {
+  echo "$*" >> calls
+  if [[ -n "\${FAIL:-}" && "$*" == *"$FAIL"* ]]; then return 3; fi
+  if [[ "$*" == "snapshots --json --host test --tag files,run-"* ]]; then
+    printf '[{"short_id":"badf11e5"}]\\n'
+    return 0
+  fi
+  if [[ "$*" == *"--tag files "* ]]; then
+    if [[ "$RESULT" = rotate ]]; then mkdir -p files/meta/snapshots/03; return; fi
+    if [[ "$RESULT" = truncate ]]; then : > files/meta/snapshots/01/db.sqlite; return; fi
+    if [[ "$RESULT" = modify ]]; then echo changed >> files/meta/snapshots/01/db.sqlite; return; fi
+    if [[ "$RESULT" = delete ]]; then rm -rf files/meta/snapshots/01; return; fi
+    return "$RESULT"
+  fi
+}
+psql() { echo status >> calls; }
+sleep() {
+  echo "delay $1"
+  if [ -n "\${APPEARS:-}" ]; then
+    mkdir -p files/data files/meta/snapshots/01
+    echo metadata > files/meta/snapshots/01/db.sqlite
+    touch -d '5 minutes ago' files/meta/snapshots/01/db.sqlite
+  fi
+  if [ -n "\${LOST:-}" ]; then rm -r files/meta/snapshots/01; fi
+  echo >> slept
+  [ "$(wc -l < slept)" -lt "\${RUNS:-1}" ] || exit 42
+}
+export -f restic psql sleep
+exec bash "$@"
+`
+
+/** The two calls that mark an unfinished run's snapshots and thin out every marked one. */
+const thinning = (run: string | undefined) => [
+  `tag --host test --tag ${run} --add incomplete`,
+  `forget --host test --tag incomplete --group-by host,paths --keep-daily 7 --keep-weekly 4 ` +
+  `--keep-monthly 6 --prune`,
+]
+
+/** Runs backup.sh in `dir` against the command doubles. */
+function runBackup(dir: string, mode: string, extra: Record<string, string>) {
+  return new Deno.Command(`bash`, {
+    args: [
+      `-c`,
+      backupCommands,
+      `bash`,
+      fromFileUrl(new URL(`infra/backup/backup.sh`, ROOT)),
+      mode,
+    ],
+    cwd: dir,
+    clearEnv: true,
+    env: {
+      PATH: `/usr/bin:/bin`,
+      PROJECT: `test`,
+      PGHOST: `db`,
+      PGUSER: `test`,
+      PGDATABASE: `test`,
+      PGPASSWORD: `test`,
+      RESTIC_PASSWORD: `test`,
+      RESTIC_REPOSITORY: `repo`,
+      BACKUP_OK_FILE: `ok`,
+      BACKUP_CHECK_FILE: `check`,
+      RESULT: `0`,
+      ...extra,
+    },
+  }).output()
+}
+
+Deno.test(`weekly readback reports an unsaved schedule without failing the daily backup`, async () => {
+  const dir = await tempDir()
+  try {
+    await Deno.mkdir(`${dir}/check`)
+    const run = await runBackup(dir, `schedule`, {})
+    expect(run.code).toBe(42)
+    const output = new TextDecoder().decode(run.stdout)
+    expect(output).toContain(`Could not save the weekly check schedule.`)
+    expect(output).toMatch(/Backup done\.[\s\S]*Backup check failed\.\ndelay 86400/)
+    expect(output).not.toContain(`BACKUP FAILED.`)
+  } finally {
+    await Deno.remove(dir, { recursive: true })
+  }
+})
+
+Deno.test(`weekly readback survives restarts and retries a failed part the next week (#2141)`, async () => {
+  const dir = await tempDir()
+  try {
+    const schedule = async (fail = ``) => {
+      const run = await runBackup(dir, `schedule`, { FAIL: fail })
+      expect(run.code).toBe(42)
+      return new TextDecoder().decode(run.stdout)
+    }
+    const nextWeek = async () => await Deno.utime(`${dir}/check`, 0, 0)
+    const failed = await schedule(`check`)
+    expect(failed).toMatch(/Backup done\.[\s\S]*Backup check failed\.\ndelay 86400/)
+    expect(failed).not.toContain(`BACKUP FAILED.`)
+    expect(await Deno.stat(`${dir}/ok`)).toBeDefined()
+    await schedule()
+    await nextWeek()
+    expect(await schedule()).toContain(`Backup check passed.`)
+    await nextWeek()
+    await schedule()
+    const calls = await Deno.readTextFile(`${dir}/calls`)
+    expect(calls.match(/^check .+$/gm)).toEqual(
+      [1, 1, 2].map((part) => `check --read-data-subset=${part}/20`),
+    )
+    expect(calls.match(/^status$/gm)).toHaveLength(4)
+    for (const part of [`20`, `bad`]) {
+      await Deno.writeTextFile(`${dir}/check`, part + `\n`)
+      await nextWeek()
+      await schedule()
+      expect(await Deno.readTextFile(`${dir}/check`)).toBe(part === `20` ? `1\n` : `2\n`)
+    }
+  } finally {
+    await Deno.remove(dir, { recursive: true })
+  }
+})
+
+for (
+  const [scenario, profiles, store, result, expected, delay] of [
+    [`rejects missing data (#2860)`, `backup,files,monitoring`, `no data`, 0, `reject`, 3600],
+    [`requires a mount path with files enabled`, `files`, `unset`, 0, `reject`, 3600],
+    [`rejects linked data`, `files`, `link:data`, 0, `reject`, 3600],
+    [`rejects linked snapshots`, `files`, `link:meta/snapshots`, 0, `reject`, 3600],
+    [`rejects a linked folder`, `files`, `link:meta/snapshots/01`, 0, `reject`, 3600],
+    [`rejects a linked db`, `files`, `link:meta/snapshots/01/db.sqlite`, 0, `reject`, 3600],
+    [`waits for snapshots`, `files`, `no snapshots`, 0, `reject`, 3600],
+    [
+      `waits for the first snapshot in an empty folder`,
+      `backup, files `,
+      `empty`,
+      0,
+      `reject`,
+      3600,
+    ],
+    [`waits for a Garage that has not started`, `files`, `nothing`, 0, `reject`, 3600],
+    [`rejects linked data with no snapshot`, `files`, `empty link:data`, 0, `reject`, 3600],
+    [
+      `rejects a linked empty snapshots folder`,
+      `files`,
+      `empty link:meta/snapshots`,
+      0,
+      `reject`,
+      3600,
+    ],
+    [`rejects a snapshot without db.sqlite`, `*`, `no db`, 0, `reject`, 3600],
+    [`rejects a zero-byte db.sqlite`, `files`, `zero`, 0, `reject`, 3600],
+    [`rejects a directory named db.sqlite`, `files`, `directory`, 0, `reject`, 3600],
+    [
+      `saves the older settled snapshot when a newer one is empty`,
+      `files`,
+      `partial`,
+      0,
+      `copy`,
+      86400,
+    ],
+    [
+      `saves the older settled snapshot when a newer one is still being written`,
+      `files`,
+      `fresh-newest`,
+      0,
+      `copy`,
+      86400,
+    ],
+    [
+      `saves the older settled snapshot when a newer one is a symlink`,
+      `files`,
+      `link-newest`,
+      0,
+      `copy`,
+      86400,
+    ],
+    [`saves the newest snapshot when two are settled`, `files`, `two-settled`, 0, `copy`, 86400],
+    [`rejects a store whose only snapshot is fresh`, `files`, `fresh-only`, 0, `reject`, 3600],
+    [
+      `saves the settled snapshot when Garage rotates during copy`,
+      `files`,
+      `ready`,
+      `rotate`,
+      `copy`,
+      86400,
+    ],
+    [`rejects modification during the copy`, `files`, `ready`, `modify`, `copy`, 3600],
+    [`rejects truncation during the copy`, `files`, `ready`, `truncate`, `copy`, 3600],
+    [`rejects deletion during the copy`, `files`, `ready`, `delete`, `copy`, 3600],
+    [`saves a complete store with empty data`, `backup,files`, `ready`, 0, `copy`, 86400],
+    [`ignores stale files when disabled`, `backup`, `ready`, 0, `skip`, 86400],
+    [`ignores similarly named profiles`, `backup,myfiles,files2`, `ready`, 0, `skip`, 86400],
+    [`saves an explicit store outside Compose`, undefined, `ready`, 0, `copy`, 86400],
+    [`works without a store outside Compose`, undefined, `unset`, 0, `skip`, 86400],
+    [`retries a locked file backup hourly`, `files`, `ready`, 11, `copy`, 3600],
+    [`retries other restic failures daily`, `files`, `ready`, 3, `copy`, 86400],
+  ] as const
+) {
+  Deno.test(`backup ${scenario}`, async () => {
+    const dir = await tempDir()
+    try {
+      const snapshots = `${dir}/files/meta/snapshots`
+      const linked = store.match(/link:(.+)$/)?.[1]
+      const empty = store === `empty` || store.startsWith(`empty `)
+      if (store !== `no data` && store !== `nothing`) {
+        await Deno.mkdir(`${dir}/files/data`, { recursive: true })
+      }
+      if (store !== `no snapshots` && store !== `nothing`) {
+        await Deno.mkdir(empty ? snapshots : `${snapshots}/01`, { recursive: true })
+        if (store === `directory`) await Deno.mkdir(`${snapshots}/01/db.sqlite`)
+        else if (!empty && store !== `no db`) {
+          await Deno.writeTextFile(`${snapshots}/01/db.sqlite`, store === `zero` ? `` : `metadata`)
+          if (store !== `fresh-only`) {
+            await Deno.utime(`${snapshots}/01/db.sqlite`, SETTLED, SETTLED)
+          }
+        }
+        if (store === `partial`) await Deno.mkdir(`${snapshots}/02`)
+        if (store === `fresh-newest` || store === `two-settled`) {
+          await Deno.mkdir(`${snapshots}/02`)
+          await Deno.writeTextFile(`${snapshots}/02/db.sqlite`, `metadata-2`)
+          if (store === `two-settled`) {
+            await Deno.utime(`${snapshots}/02/db.sqlite`, SETTLED, SETTLED)
+          }
+        }
+        if (store === `link-newest`) {
+          await Deno.mkdir(`${dir}/target-snap`)
+          await Deno.writeTextFile(`${dir}/target-snap/db.sqlite`, `metadata-2`)
+          await Deno.utime(`${dir}/target-snap/db.sqlite`, SETTLED, SETTLED)
+          const link = await new Deno.Command(`bash`, {
+            args: [`-c`, `ln -s "$1" "$2"`, `bash`, `${dir}/target-snap`, `${snapshots}/02`],
+          }).output()
+          expect(link.success).toBe(true)
+        }
+      }
+      if (linked) {
+        const path = `${dir}/files/${linked}`
+        await Deno.rename(path, `${dir}/target`)
+        const link = await new Deno.Command(`bash`, {
+          args: [`-c`, `ln -s "$1" "$2"`, `bash`, `${dir}/target`, path],
+        }).output()
+        expect(link.success).toBe(true)
+      }
+      const env: Record<string, string> = { RESULT: String(result) }
+      if (profiles !== undefined) env.COMPOSE_PROFILES = profiles
+      if (store !== `unset`) env.FILES_DIR = `files`
+      const run = (mode: string) => runBackup(dir, mode, env)
+      const rejectedAfterCopy = result === `modify` || result === `truncate` || result === `delete`
+      const incomplete = expected === `reject` || rejectedAfterCopy
+      const success = !incomplete && (result === 0 || result === `rotate`)
+      const once = await run(`once`)
+      expect(once.success).toBe(success)
+      const output = new TextDecoder().decode(once.stdout)
+      if (incomplete) expect(output).toMatch(/Garage.*(data|snapshot)/i)
+      expect(output.includes(`Backup done.`)).toBe(success)
+      const calls = await Deno.readTextFile(`${dir}/calls`)
+      expect(calls.includes(`status`)).toBe(success)
+      expect(calls).not.toContain(`check --read-data-subset`)
+      expect(calls).toContain(`--tag db`)
+      const run1 = calls.match(/--tag db --tag (run-\d+) /)?.[1]
+      const chosenSnapshot = store === `two-settled` ? `02` : `01`
+      const files = calls.split(`\n`).filter((call) => call.includes(`--tag files `))
+      expect(files).toEqual(
+        expected === `copy`
+          ? [
+            `backup --host test --tag files --tag ${run1} ` +
+            `--exclude files/meta/snapshots/* --exclude !files/meta/snapshots/${chosenSnapshot} ` +
+            `-- files/data files/meta/snapshots`,
+          ]
+          : [],
+      )
+      expect(calls.split(`\n`).filter((call) => call === `forget badf11e5`)).toEqual(
+        rejectedAfterCopy ? [`forget badf11e5`] : [],
+      )
+      // Only a run that did not finish is marked and thinned, and only marked snapshots are.
+      expect(calls.split(`\n`).filter((call) => /^tag |--tag incomplete/.test(call))).toEqual(
+        success ? [] : thinning(run1),
+      )
+      if (success) await Deno.stat(`${dir}/ok`)
+      else await expect(Deno.stat(`${dir}/ok`)).rejects.toBeInstanceOf(Deno.errors.NotFound)
+      if (result === `delete`) {
+        await Deno.mkdir(`${snapshots}/01`, { recursive: true })
+        await Deno.writeTextFile(`${snapshots}/01/db.sqlite`, `metadata`)
+        await Deno.utime(`${snapshots}/01/db.sqlite`, SETTLED, SETTLED)
+      }
+      if (result === `rotate`) {
+        await Deno.remove(`${snapshots}/03`, { recursive: true })
+      }
+      const schedule = await run(`schedule`)
+      expect(schedule.code).toBe(42)
+      const scheduled = new TextDecoder().decode(schedule.stdout)
+      expect(scheduled).toContain(`delay ${delay}\n`)
+      expect(scheduled.includes(`Backup check passed.`)).toBe(success)
+      expect(scheduled.includes(`BACKUP FAILED.`)).toBe(!success && !scenario.startsWith(`waits `))
+    } finally {
+      await Deno.remove(dir, { recursive: true })
+    }
+  })
+}
+
+for (
+  const [scenario, appears, failures] of [
+    [`is quiet once, then fails every hour while no snapshot comes`, ``, 2],
+    [`completes without a failure when the first snapshot comes in time`, `yes`, 0],
+  ] as const
+) {
+  Deno.test(`scheduled backup ${scenario}`, async () => {
+    const dir = await tempDir()
+    try {
+      const runs = appears ? 2 : 3
+      const env = { FILES_DIR: `files`, RUNS: String(runs), APPEARS: appears }
+      const output = new TextDecoder().decode((await runBackup(dir, `schedule`, env)).stdout)
+      const lines = output.split(`\n`).filter((line) =>
+        /BACKUP FAILED|Waiting|done|delay/.test(line)
+      )
+        .map((line) => line.replace(/^\S+Z /, ``))
+      const waiting = `Waiting for Garage's first metadata snapshot. The next try is in an hour.`
+      expect(lines).toEqual([
+        waiting,
+        `delay 3600`,
+        ...appears
+          ? [`Backup done.`, `delay 86400`]
+          : Array(failures).fill([`BACKUP FAILED. The next try is in an hour.`, `delay 3600`])
+            .flat(),
+      ])
+      const calls = await Deno.readTextFile(`${dir}/calls`)
+      expect(calls.split(`\n`).filter((call) => call === `status`).length).toBe(appears ? 1 : 0)
+      if (appears) await Deno.stat(`${dir}/ok`)
+      else await expect(Deno.stat(`${dir}/ok`)).rejects.toBeInstanceOf(Deno.errors.NotFound)
+    } finally {
+      await Deno.remove(dir, { recursive: true })
+    }
+  })
+}
+
+Deno.test(`scheduled backup fails at once when a store it saved loses its snapshots`, async () => {
+  const dir = await tempDir()
+  try {
+    await Deno.mkdir(`${dir}/files/data`, { recursive: true })
+    await Deno.mkdir(`${dir}/files/meta/snapshots/01`, { recursive: true })
+    await Deno.writeTextFile(`${dir}/files/meta/snapshots/01/db.sqlite`, `metadata`)
+    await Deno.utime(`${dir}/files/meta/snapshots/01/db.sqlite`, SETTLED, SETTLED)
+    const env = { FILES_DIR: `files`, RUNS: `2`, LOST: `yes` }
+    const output = new TextDecoder().decode((await runBackup(dir, `schedule`, env)).stdout)
+    expect(output).toContain(`Backup done.`)
+    expect(output).not.toContain(`Waiting for`)
+    expect(output).toContain(`BACKUP FAILED. The next try is in an hour.`)
+  } finally {
+    await Deno.remove(dir, { recursive: true })
+  }
+})
+
+for (
+  const [scenario, store, fail, code, marked] of [
+    [`marks a run whose dump fails`, `no store`, `--tag db `, 3, true],
+    [`marks a run whose web push keys fail to save`, `no store`, `--tag vapid `, 3, true],
+    [`keeps the run's exit code when marking fails`, `empty store`, `--add incomplete`, 76, true],
+    [`keeps the run's exit code when thinning fails`, `empty store`, `--tag incomplete`, 76, true],
+    [`does not mark a run whose final clean-up fails`, `no store`, `--keep-within`, 3, false],
+  ] as const
+) {
+  Deno.test(`backup ${scenario}`, async () => {
+    const dir = await tempDir()
+    try {
+      await Deno.writeTextFile(`${dir}/vapid.json`, `{}`)
+      const env: Record<string, string> = { VAPID_FILE: `vapid.json`, FAIL: fail }
+      if (store === `empty store`) env.FILES_DIR = `files`
+      const once = await runBackup(dir, `once`, env)
+      expect(once.code).toBe(code)
+      const calls = (await Deno.readTextFile(`${dir}/calls`)).split(`\n`)
+      const run = calls.join(`\n`).match(/--tag db --tag (run-\d+) /)?.[1]
+      const expected = !marked ? [] : thinning(run)
+      // A failed `restic tag` leaves nothing marked, so there is nothing to thin yet.
+      expect(calls.filter((call) => /^tag |--tag incomplete/.test(call))).toEqual(
+        fail === `--add incomplete` ? expected.slice(0, 1) : expected,
+      )
+      expect(calls).not.toContain(`status`)
+    } finally {
+      await Deno.remove(dir, { recursive: true })
+    }
+  })
+}
+
 Deno.test(`infra/backup/test-local.sh passes one single-line POSTGRES_IMAGE to build and run`, async () => {
   const compose = await read(`infra/compose/compose.shared.yml`)
   const matches = [...compose.matchAll(/^ *- POSTGRES_IMAGE=(.+)$/gm)].map((match) => match[1])

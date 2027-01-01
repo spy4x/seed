@@ -3,7 +3,8 @@ import { expect } from "@std/expect"
 import { Hono, type MiddlewareHandler } from "hono"
 import postgres from "postgres"
 import { BOT_CHECK_OFF } from "../../apps/api/_testing/bot-check.ts"
-import { AppDbBase } from "../../apps/api/services/db-base.ts"
+import { MailTransport } from "@server/mail/mail.ts"
+import { AppDbBase } from "@server/db/db-base.ts"
 import { createSignIn } from "../../apps/api/services/sign-in.ts"
 import {
   createPasswordFailures,
@@ -24,7 +25,7 @@ import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { checkedError } from "../../apps/api/_testing/api-error.ts"
 import { wireGroupTransferHandler } from "../../apps/api/cqrs/command-handlers/group-transfer-wiring.ts"
-import { PasswordLockedError } from "../../apps/api/services/password-locked.ts"
+import { PasswordLockedError } from "@server/auth/password-locked.ts"
 import { SecondFactorStatus } from "@spy4x/server/sign-in"
 import { GroupError, GroupRole, GroupTransferCommand } from "@domain/groups"
 import { UserMFAStatus } from "@domain/identity"
@@ -124,6 +125,7 @@ async function buildApp(sql: postgres.Sql) {
       signIn,
       emit: () => {},
       botCheck: BOT_CHECK_OFF,
+      mail: { transport: MailTransport.Console },
       mutationGuards: createMutationGuards(WEB_APP_URL),
       rateLimits: openAuthLimits,
       totpFailures: openLockout,
@@ -194,12 +196,12 @@ async function buildApp(sql: postgres.Sql) {
 }
 
 /**
- * A refusal's code and message: the parts two answers must share. The request's own id differs
+ * A refusal's code, reason and message: the parts two answers must share. The request's own id differs
  * between any two requests, so it is left out.
  */
-function refusal(body: unknown): { code: string; message: string } {
-  const { code, message } = checkedError(body)
-  return { code, message }
+function refusal(body: unknown) {
+  const { code, message, reason } = checkedError(body)
+  return reason ? { code, message, reason } : { code, message }
 }
 
 Deno.test("repeated wrong passwords lock one account for a short time", async (t) => {
@@ -216,6 +218,9 @@ Deno.test("repeated wrong passwords lock one account for a short time", async (t
       for (let guess = 0; guess < 6; guess++) {
         known.push(await attempt("ada@example.com", `wrong-guess-${guess}`))
         unknown.push(await attempt("nobody@example.com", `wrong-guess-${guess}`))
+      }
+      for (const answer of known) {
+        expect(answer.body).toMatchObject({ reason: `INVALID_CREDENTIALS` })
       }
       expect(known.map((answer) => answer.status)).toEqual([401, 401, 401, 401, 401, 401])
     })
@@ -312,9 +317,10 @@ Deno.test("an account with a password turns two-factor on only with that passwor
       expect((await post("/auth/totp/connect/start", {})).body).toEqual({
         code: "bad_request",
         message: "Invalid password",
+        reason: `PASSWORD_INVALID`,
       })
       expect((await post("/auth/totp/connect/start", { password: "wrong-guess" })).body)
-        .toEqual({ code: "bad_request", message: "Invalid password" })
+        .toEqual({ code: "bad_request", message: "Invalid password", reason: `PASSWORD_INVALID` })
       expect(await sql`SELECT 1 FROM user_totp`).toEqual([])
     })
 
@@ -398,7 +404,6 @@ Deno.test("a group transfer counts its wrong passwords on the account's one lock
     const handle = wireGroupTransferHandler({
       db: new AppDbBase({ sql }),
       signIn,
-      eventBus: { emit: () => {} },
     })
     const transfer = (password: string) =>
       handle(

@@ -6,6 +6,358 @@ rule_files:
 evaluation_interval: 1h
 
 tests:
+  # The API may never start, or stop after a successful probe. Vector retains the last gauge.
+  - interval: 1h
+    input_series:
+      - series: 'up{project="cold",job="vector"}'
+        values: '1x2'
+      - series: 'up{project="stopped",job="vector"}'
+        values: '1x2'
+      - series: 'api_last_success_timestamp_seconds{project="stopped"}'
+        values: '-300 -300 7200'
+      - series: 'api_last_success_timestamp_seconds{project="cold"}'
+        values: '_ _ 7200'
+      - series: 'up{project="healthy",job="vector"}'
+        values: '1x2'
+      - series: 'api_last_success_timestamp_seconds{project="healthy"}'
+        values: '0 3600 7200'
+      - series: 'up{project="transient",job="vector"}'
+        values: '1x2'
+      - series: 'api_last_success_timestamp_seconds{project="transient"}'
+        values: '0 0 7200'
+      - series: 'up{job="vector"}'
+        values: '1x2'
+      - series: 'up{project="blind",job="vector"}'
+        values: '0x2'
+    alert_rule_test:
+      - eval_time: 0h
+        groupname: api
+        alertname: ApiDown
+        exp_alerts: []
+      - eval_time: 1h
+        groupname: api
+        alertname: ApiDown
+        exp_alerts:
+          - exp_labels: { project: cold, severity: critical }
+            exp_annotations:
+              summary: 'cold: API health check failed'
+              description: 'Check the API container, database and connectivity from Vector to /api/health.'
+          - exp_labels: { project: stopped, severity: critical }
+            exp_annotations:
+              summary: 'stopped: API health check failed'
+              description: 'Check the API container, database and connectivity from Vector to /api/health.'
+      - eval_time: 2h
+        groupname: api
+        alertname: ApiDown
+        exp_alerts: []
+
+  - interval: 1h
+    input_series:
+      - series: 'up{project="east",job="vector",instance="vector:9598"}'
+        values: '_ 0 1'
+      - series: 'up{project="west",job="vector"}'
+        values: '_ 0 1'
+      - series: 'up{project="healthy",job="vector"}'
+        values: '_ 1 1'
+      - series: 'up{job="vector"}'
+        values: '_ 0 0'
+      - series: 'up{project="",job="vector",instance="other"}'
+        values: '_ 0 0'
+      - series: 'up{project="healthy",job="postgres"}'
+        values: '_ 0 0'
+    alert_rule_test:
+      - eval_time: 0h
+        groupname: monitoring
+        alertname: VectorDown
+        exp_alerts: []
+      - eval_time: 1h
+        groupname: monitoring
+        alertname: VectorDown
+        exp_alerts:
+          - exp_labels: { project: east, severity: critical }
+            exp_annotations:
+              summary: 'east: vmagent cannot scrape Vector'
+              description: 'Check the Vector container and connectivity from vmagent to vector:9598.'
+          - exp_labels: { project: west, severity: critical }
+            exp_annotations:
+              summary: 'west: vmagent cannot scrape Vector'
+              description: 'Check the Vector container and connectivity from vmagent to vector:9598.'
+      - eval_time: 2h
+        groupname: monitoring
+        alertname: VectorDown
+        exp_alerts: []
+
+  # A stopped worker leaves due jobs behind. The exporter still reports their age.
+  - interval: 1h
+    input_series:
+      - series: 'pg_queue_oldest_due_seconds{project="stopped",job="postgres"}'
+        values: '300 301 0'
+      - series: 'pg_queue_oldest_due_seconds{project="healthy",job="postgres"}'
+        values: '0 300 0'
+      - series: 'pg_queue_oldest_due_seconds{job="postgres"}'
+        values: '600x2'
+    alert_rule_test:
+      - eval_time: 0h
+        groupname: queue
+        alertname: QueueStalled
+        exp_alerts: []
+      - eval_time: 1h
+        groupname: queue
+        alertname: QueueStalled
+        exp_alerts:
+          - exp_labels: { project: stopped, severity: critical }
+            exp_annotations:
+              summary: 'stopped: a job has been due for over 5 minutes'
+              description: 'Check the worker logs and the oldest due job on the System page.'
+      - eval_time: 2h
+        groupname: queue
+        alertname: QueueStalled
+        exp_alerts: []
+
+  # Both a failed query and a failed scrape lose the gauge. Both recover.
+  - interval: 1h
+    input_series:
+      - series: 'up{project="query",job="postgres",instance="postgres-prometheus-exporter:9187"}'
+        values: '1x2'
+      - series: 'up{project="down",job="postgres",instance="postgres-prometheus-exporter:9187"}'
+        values: '0 0 1'
+      - series: 'up{project="empty",job="postgres",instance="postgres-prometheus-exporter:9187"}'
+        values: '1x2'
+      - series: 'up{job="postgres",instance="postgres-prometheus-exporter:9187"}'
+        values: '0x2'
+      - series: 'up{project="other",job="postgres",instance="other:9187"}'
+        values: '1x2'
+      - series: 'pg_queue_oldest_due_seconds{project="empty",job="postgres"}'
+        values: '0x2'
+      - series: 'pg_queue_oldest_due_seconds{project="query",job="postgres"}'
+        values: '_ _ 0'
+      - series: 'pg_queue_oldest_due_seconds{project="down",job="postgres"}'
+        values: '_ _ 0'
+    alert_rule_test:
+      - eval_time: 0h
+        groupname: queue
+        alertname: QueueUnreadable
+        exp_alerts: []
+      - eval_time: 1h
+        groupname: queue
+        alertname: QueueUnreadable
+        exp_alerts:
+          - exp_labels: { project: query, severity: critical }
+            exp_annotations:
+              summary: 'query: cannot read the job queue'
+              description: &queue_description 'Check Postgres and the postgres-prometheus-exporter logs.'
+          - exp_labels: { project: down, severity: critical }
+            exp_annotations:
+              summary: 'down: cannot read the job queue'
+              description: *queue_description
+      - eval_time: 2h
+        groupname: queue
+        alertname: QueueUnreadable
+        exp_alerts: []
+
+  - interval: 1m
+    input_series:
+      - series: 'billing_webhook_failures_total{project="first",status="500"}'
+        values: '_x60 1000'
+      - series: 'billing_webhook_failures_total{project="busy",status="500"}'
+        values: '7x59 8'
+      - series: 'billing_webhook_failures_total{project="reset",status="500"}'
+        values: '7x59 1'
+      - series: 'billing_webhook_failures_total{project="quiet",status="500"}'
+        values: '_x55 1x5'
+      - series: 'billing_webhook_failures_total{project="once",status="400"}'
+        values: '_x60 1'
+      - series: 'billing_webhook_failures_total{project="another",status="400"}'
+        values: '2x59 3'
+      - series: 'billing_webhook_failures_total{project="twice",status="400"}'
+        values: '_x59 1 2'
+      - series: 'billing_webhook_failures_total{project="gap",status="500"}'
+        values: '7x39 _x20 7'
+      - series: 'billing_webhook_failures_total{project="noise",status="400"}'
+        values: '7x39 _x20 8'
+      - series: 'billing_webhook_failures_total{project="gap",status="400"}'
+        values: '7x39 _x20 9'
+      - series: 'billing_unapplied_payments_total{project="first",outcome="unknown_price"}'
+        values: '_x60 1000'
+      - series: 'billing_unapplied_payments_total{project="first",outcome="refused"}'
+        values: '4x59 5'
+      - series: 'billing_unapplied_payments_total{project="second",outcome="bought_twice"}'
+        values: '3x59 1'
+      - series: 'billing_unapplied_payments_total{project="quiet",outcome="refused"}'
+        values: '7x59 7'
+      - series: 'billing_unapplied_payments_total{project="gap",outcome="unknown_price"}'
+        values: '7x39 _x20 7'
+      - series: 'billing_unapplied_payments_total{project="gap",outcome="refused"}'
+        values: '7x39 _x20 8'
+      - series: 'billing_unapplied_payments_total{outcome="refused"}'
+        values: '0x59 1'
+      - series: 'billing_webhook_failures_total{status="500"}'
+        values: '0x59 1'
+      - series: 'billing_webhook_failures_total{status="400"}'
+        values: '0x59 2'
+    alert_rule_test:
+      - eval_time: 1h
+        groupname: api
+        alertname: BillingWebhookFailures
+        exp_alerts:
+          - exp_labels: { project: first, severity: critical, status: '500' }
+            exp_annotations:
+              summary: 'first: billing webhook returned HTTP 500'
+              description: &billing_description 'Check payment deliveries and the API log for POST /api/webhooks/billing.'
+          - exp_labels: { project: busy, severity: critical, status: '500' }
+            exp_annotations:
+              summary: 'busy: billing webhook returned HTTP 500'
+              description: *billing_description
+          - exp_labels: { project: reset, severity: critical, status: '500' }
+            exp_annotations:
+              summary: 'reset: billing webhook returned HTTP 500'
+              description: *billing_description
+      - eval_time: 1h
+        groupname: api
+        alertname: BillingSignatureFailures
+        exp_alerts:
+          - exp_labels: { project: gap, severity: warning, status: '400' }
+            exp_annotations:
+              summary: 'gap: billing webhook returned HTTP 400'
+              description: *billing_description
+          - exp_labels: { project: twice, severity: warning, status: '400' }
+            exp_annotations:
+              summary: 'twice: billing webhook returned HTTP 400'
+              description: *billing_description
+
+      - eval_time: 1h
+        groupname: api
+        alertname: BillingPaymentUnapplied
+        exp_alerts:
+          - exp_labels: { project: first, severity: critical, outcome: unknown_price }
+            exp_annotations:
+              summary: 'first: payment gave no plan (unknown_price)'
+              description: &payment_description 'Find the event in the API log and reconcile the payment in Stripe.'
+          - exp_labels: { project: first, severity: critical, outcome: refused }
+            exp_annotations:
+              summary: 'first: payment gave no plan (refused)'
+              description: *payment_description
+          - exp_labels: { project: second, severity: critical, outcome: bought_twice }
+            exp_annotations:
+              summary: 'second: payment gave no plan (bought_twice)'
+              description: *payment_description
+          - exp_labels: { project: gap, severity: critical, outcome: refused }
+            exp_annotations:
+              summary: 'gap: payment gave no plan (refused)'
+              description: *payment_description
+
+  # At the hourly evaluation only the last five minutes count. The two quiet projects
+  # have five failures between them, and one had another failure six minutes ago.
+  - interval: 1m
+    input_series:
+      - series: 'api_requests_total{project="mixed",status="5xx"}'
+        values: '0x59 2'
+      - series: 'api_requests_total{project="mixed",status="socket_error"}'
+        values: '0x59 3'
+      - series: 'api_requests_total{project="socket",status="socket_error"}'
+        values: '0x59 5'
+      - series: 'api_requests_total{project="http",status="5xx"}'
+        values: '0x59 5'
+      - series: 'api_requests_total{project="below",status="5xx"}'
+        values: '0x53 1x5 5'
+      - series: 'api_requests_total{project="below",status="4xx"}'
+        values: '0x59 10'
+      - series: 'api_requests_total{project="other",status="socket_error"}'
+        values: '0x59 1'
+      - series: 'api_requests_total{status="socket_error"}'
+        values: '0x59 5'
+    alert_rule_test:
+      - eval_time: 1h
+        groupname: api
+        alertname: ApiErrors
+        exp_alerts:
+          - exp_labels: { project: mixed, severity: critical }
+            exp_annotations:
+              summary: 'mixed: 5 API failures in 5 minutes (HTTP 5xx or unexpected WebSocket errors)'
+              description: &api_description 'Read the API log in Grafana (VictoriaLogs, container_name: the api container) and the error tracker.'
+          - exp_labels: { project: socket, severity: critical }
+            exp_annotations:
+              summary: 'socket: 5 API failures in 5 minutes (HTTP 5xx or unexpected WebSocket errors)'
+              description: *api_description
+          - exp_labels: { project: http, severity: critical }
+            exp_annotations:
+              summary: 'http: 5 API failures in 5 minutes (HTTP 5xx or unexpected WebSocket errors)'
+              description: *api_description
+
+  # Five website failures in the last five minutes alert. "first" has no series before its first
+  # failures and "reset" restarts its counter. "spread" has five failures, one of them six minutes ago.
+  - interval: 1m
+    input_series:
+      - series: 'website_requests_total{project="five",status="5xx"}'
+        values: '0x59 5'
+      - series: 'website_requests_total{project="first",status="5xx"}'
+        values: '_x60 50'
+      - series: 'website_requests_total{project="reset",status="5xx"}'
+        values: '7x59 5'
+      - series: 'website_requests_total{project="four",status="5xx"}'
+        values: '0x59 4'
+      - series: 'website_requests_total{project="spread",status="5xx"}'
+        values: '0x53 1x5 5'
+      - series: 'website_requests_total{project="refused",status="4xx"}'
+        values: '0x59 10'
+      - series: 'website_requests_total{project="healthy",status="2xx"}'
+        values: '0x59 10'
+      - series: 'api_requests_total{project="apionly",status="5xx"}'
+        values: '0x59 5'
+      - series: 'website_requests_total{status="5xx"}'
+        values: '0x59 5'
+    alert_rule_test:
+      - eval_time: 1h
+        groupname: website
+        alertname: WebsiteErrors
+        exp_alerts:
+          - exp_labels: { project: five, severity: critical }
+            exp_annotations:
+              summary: 'five: 5 website failures in 5 minutes (HTTP 5xx)'
+              description: &website_description 'Read the website log in Grafana (VictoriaLogs, container_name: the mpa container).'
+          - exp_labels: { project: first, severity: critical }
+            exp_annotations:
+              summary: 'first: 50 website failures in 5 minutes (HTTP 5xx)'
+              description: *website_description
+          - exp_labels: { project: reset, severity: critical }
+            exp_annotations:
+              summary: 'reset: 5 website failures in 5 minutes (HTTP 5xx)'
+              description: *website_description
+      # Website failures are not API failures: only the project with its own shows up.
+      - eval_time: 1h
+        groupname: api
+        alertname: ApiErrors
+        exp_alerts:
+          - exp_labels: { project: apionly, severity: critical }
+            exp_annotations:
+              summary: 'apionly: 5 API failures in 5 minutes (HTTP 5xx or unexpected WebSocket errors)'
+              description: 'Read the API log in Grafana (VictoriaLogs, container_name: the api container) and the error tracker.'
+
+  # Daily successes cannot clear a failed weekly readback. The next good check does.
+  - interval: 1h
+    input_series:
+      - series: 'backup_check_failed{project="seed"}'
+        values: '1 _x167 0'
+      - series: 'backup_check_failed{project="other"}'
+        values: '0'
+      - series: 'backup_last_success_timestamp_seconds{project="seed"}'
+        values: '0x23 86400x23'
+      - series: 'backup_last_success_timestamp_seconds{project="manual"}'
+        values: '0'
+    alert_rule_test:
+      - eval_time: 167h
+        groupname: backup
+        alertname: BackupCheckFailed
+        exp_alerts:
+          - exp_labels: { project: seed, severity: critical }
+            exp_annotations:
+              summary: 'seed: the weekly backup check failed'
+              description: 'Read the restic error in deno task compose logs backup and follow docs/backups.md.'
+      - eval_time: 168h
+        groupname: backup
+        alertname: BackupCheckFailed
+        exp_alerts: []
+
   # The backup service completes a run every 24 hours. Vector keeps the gauge while it runs.
   - interval: 1h
     input_series:

@@ -12,7 +12,8 @@
  *   before, the second factor and every other sign-in method of the account go too:
  *   whoever added them never proved they own the address. An account waiting to be deleted is
  *   restored by the reset, unless it keeps a second factor: then the sign-in that gives the code
- *   restores it.
+ *   restores it. The passkeys and linked providers that stay are the person's to review: the
+ *   reset records its time for that (`@server/auth/sign-in-review.ts`).
  *
  * @module
  */
@@ -66,13 +67,18 @@ export interface PasswordResetOperations {
   /**
    * Checks `code` against this browser's reset request. The right code answers a token that
    * {@link finishPasswordReset} takes with the new password, and keeps the request waiting as long
-   * as the token works.
+   * as the token works. Its answer can be lost, so the same code then works again in this browser
+   * and answers a new token, which replaces the one before.
    */
   verifyPasswordReset(c: Context, code: string): Promise<PasswordResetVerification>
   /**
    * Sets the new password with `token`, for the address of this browser's reset request, as
    * {@link resetPassword} does. On success every reset request and code of the address ends and
    * the cookie goes. `false` when no request waits or the reset is refused.
+   *
+   * Its answer can be lost too: the same browser that sends the same token and password again is
+   * answered `true`, and nothing is written, for a few minutes and while that password is still the
+   * account's.
    */
   finishPasswordReset(c: Context, token: string, newPassword: string): Promise<boolean>
   /**
@@ -82,10 +88,17 @@ export interface PasswordResetOperations {
    * ends too. An account waiting to be deleted is restored: the code proved the mailbox, so the
    * person is back. One that keeps its second factor goes on waiting, with the new password, until
    * a sign-in gives the code. `c`, when given, names the request in the restore's audit row.
+   * `requestId`, when given, is the reset request this finishes, in the same transaction.
    * `false`, and the password unchanged, when the token is wrong, expired, already used or
    * replaced, the new password is refused, or no live account signs in with the address.
    */
-  resetPassword(email: string, code: string, newPassword: string, c?: Context): Promise<boolean>
+  resetPassword(
+    email: string,
+    code: string,
+    newPassword: string,
+    c?: Context,
+    requestId?: string,
+  ): Promise<boolean>
 }
 
 /** Builds the password-reset operations over the sign-in's own parts. */
@@ -103,6 +116,16 @@ export function createPasswordResetOperations(own: SignInParts): PasswordResetOp
   async function waitingResetRequest(c: Context, now: Date) {
     const id = await passwordResetCookie.idOf(c)
     return id ? await db.passwordReset.find(id, now) : null
+  }
+
+  /**
+   * Whether this step already set `newPassword` with `token` for the request `id`, and its answer
+   * was lost. Checked against the account's password of now, so one changed since is no success.
+   */
+  async function alreadyFinished(id: string, token: string, newPassword: string) {
+    const finished = await db.passwordReset.findFinished(id, token)
+    const key = finished && await db.authStore.findKey(PASSWORD_METHOD, finished.email)
+    return !!key?.secret && (await hasher.verify(newPassword, key.secret)).valid
   }
   const operations: PasswordResetOperations = {
     async requestPasswordReset(c, email) {
@@ -151,37 +174,60 @@ export function createPasswordResetOperations(own: SignInParts): PasswordResetOp
         return { outcome: PasswordResetOutcome.Expired }
       }
       if (!request) return await end()
-      const guessed = await PASSWORD_RESET_CODES.attempt(db.authStore, request, code, now)
-      if (guessed === ChallengeOutcome.WrongGuess) {
-        return { outcome: PasswordResetOutcome.WrongCode }
+      // One transaction, but a wrong code still counts: a refusal returns, it does not throw.
+      const verified = await db.begin(async (tx): Promise<PasswordResetVerification> => {
+        await tx.passwordReset.lockCodeStep(request.id)
+        const guessed = await PASSWORD_RESET_CODES.attempt(tx.authStore, request, code, now)
+        if (guessed === ChallengeOutcome.WrongGuess) {
+          return { outcome: PasswordResetOutcome.WrongCode }
+        }
+        if (guessed !== ChallengeOutcome.Matched) return { outcome: PasswordResetOutcome.Expired }
+        // A code is mailed only to an account that resets; one gone since is refused like a late
+        // code.
+        const issued = await issuePasswordReset(tx.authStore, request.email, now)
+        if (!issued) return { outcome: PasswordResetOutcome.Expired }
+        // The request waits as long as the token works, so the new password can follow. After the
+        // token, the order `resetPassword` takes the two in.
+        if (!(await tx.passwordReset.extend(request.id, issued.expiresAt, now))) {
+          return { outcome: PasswordResetOutcome.Expired }
+        }
+        // The answer can be lost on its way: the same code must then work again.
+        await PASSWORD_RESET_CODES.keep(tx.authStore, request, code, issued.expiresAt, now)
+        return { outcome: PasswordResetOutcome.Verified, token: issued.code }
+      })
+      if (verified.outcome === PasswordResetOutcome.Expired) return await end()
+      if (verified.outcome === PasswordResetOutcome.Verified) {
+        await passwordResetCookie.set(c, request.id)
       }
-      if (guessed !== ChallengeOutcome.Matched) return await end()
-      // A code is mailed only to an account that resets; one gone since is refused like a late code.
-      const issued = await issuePasswordReset(db.authStore, request.email, now)
-      if (!issued) return await end()
-      // The request waits as long as the token works, so the new password can follow.
-      await db.passwordReset.extend(request.id, issued.expiresAt, now)
-      await passwordResetCookie.set(c, request.id)
-      return { outcome: PasswordResetOutcome.Verified, token: issued.code }
+      return verified
     },
 
     async finishPasswordReset(c, token, newPassword) {
-      const request = await waitingResetRequest(c, new Date())
-      if (!request) {
-        passwordResetCookie.clear(c)
-        return false
-      }
-      if (!(await operations.resetPassword(request.email, token, newPassword, c))) return false
-      await PASSWORD_RESET_CODES.forget(db.authStore, request.email)
-      await db.passwordReset.removeFor(request.email)
-      passwordResetCookie.clear(c)
-      return true
+      const id = await passwordResetCookie.idOf(c)
+      const request = id ? await db.passwordReset.find(id, new Date()) : null
+      const reset = request !== null &&
+        await operations.resetPassword(request.email, token, newPassword, c, request.id)
+      if (reset) await PASSWORD_RESET_CODES.forget(db.authStore, request.email)
+      const finished = reset || (!!id && await alreadyFinished(id, token, newPassword))
+      if (finished || !request) passwordResetCookie.clear(c)
+      return finished
     },
 
-    async resetPassword(rawEmail, code, newPassword, c) {
+    async resetPassword(rawEmail, code, newPassword, c, requestId) {
       const email = normalizeEmail(rawEmail)
       if (email === null) return false
-      // Hashed before the transaction, as at sign-up, so no pool connection waits on PBKDF2.
+      // A first check, so a wrong token counts and costs no hash. A live one is rolled back: only
+      // the last transaction spends it, so a refused password leaves it working.
+      const live = new Error("the reset token is live")
+      try {
+        await db.begin(async (tx) => {
+          if (await consumePasswordReset(tx.authStore, email, code, new Date())) throw live
+        })
+        return false
+      } catch (error) {
+        if (error !== live) throw error
+      }
+      // Hashed between the transactions, so no pool connection or lock waits on PBKDF2.
       let secret: string
       try {
         secret = await hasher.hash(newPassword)
@@ -192,12 +238,16 @@ export function createPasswordResetOperations(own: SignInParts): PasswordResetOp
       const now = new Date()
       // One transaction, but a wrong code still counts: the refusal returns, it does not throw.
       return await db.begin(async (tx) => {
-        // Taken first: an address move of this account waits, or this reset waits for it. The
-        // delete for good of the account takes this key first too.
-        await tx.lockPasswordKey({ subject: email })
+        // Order changes of this account before waiting for the code. Another user's claim
+        // deletes unproven keys while holding the address, so only lock a proven key here.
+        const initial = await tx.authStore.findKey(PASSWORD_METHOD, email)
+        if (initial) {
+          await tx.lockAuthUser(initial.userId)
+          if (initial.provenAt !== null) await tx.lockPasswordKey({ keyId: initial.id })
+        }
         if (!(await consumePasswordReset(tx.authStore, email, code, now))) return false
         const key = await tx.authStore.findKey(PASSWORD_METHOD, email)
-        if (!key || key.email === null) return false
+        if (!key || key.id !== initial?.id || key.email !== email) return false
         const user = await tx.authStore.findUser(key.userId)
         if (!user || user.deletedAt !== null) return false
         // The code reached the mailbox, so the address is proven: this user now owns it. Proven
@@ -209,6 +259,11 @@ export function createPasswordResetOperations(own: SignInParts): PasswordResetOp
             await tx.authStore.proveKey(key.id, now)
           } catch (error) {
             if (error instanceof AuthConflictError) return false
+            // A winning claim can delete this key before proveKey reads it.
+            if (
+              error instanceof RangeError &&
+              (await tx.authStore.findKey(PASSWORD_METHOD, email))?.id !== key.id
+            ) return false
             throw error
           }
         }
@@ -247,6 +302,8 @@ export function createPasswordResetOperations(own: SignInParts): PasswordResetOp
           await tx.invitationRevocation.allOf(user.id)
         }
         await tx.authStore.updateKeySecret(key.id, secret)
+        // The other ways in stay: the person is asked to review the ones added up to now.
+        await tx.signInReview.start(user.id)
         // The mailbox owner is back in control: an address change someone else asked for goes.
         await tx.emailChange.remove(user.id)
         await sessionsOver(tx.sessionStore).signOutUser(user.id)
@@ -258,6 +315,7 @@ export function createPasswordResetOperations(own: SignInParts): PasswordResetOp
         // Every browser that switched the account's notifications on stops getting them,
         // whoever it belongs to: the owner switches them on again where they want them.
         await tx.pushTokens.removeAllOf(user.id)
+        if (requestId) await tx.passwordReset.finish(requestId, email, code, now)
         return true
       })
     },

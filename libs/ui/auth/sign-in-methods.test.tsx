@@ -13,11 +13,7 @@ import { render, type VNode } from "preact"
 import { act } from "preact/test-utils"
 import { Button } from "@spy4x/preact-ui/button"
 import { type PendingSignUp, type SignInMethod, UserMFAStatus } from "@domain/identity"
-import {
-  ProfileScreen,
-  type ProfileScreenProps,
-  providerOnlyNames,
-} from "../profile/profile-screen.tsx"
+import { ProfileScreen, type ProfileScreenProps, providerOnlyNames } from "../profile/+lib.ts"
 import { AuthScreen, type AuthScreenProps } from "./auth-screen.tsx"
 import { ConfirmSignUpScreen, type ConfirmSignUpScreenProps } from "./confirm-sign-up-screen.tsx"
 import {
@@ -489,6 +485,7 @@ const password: SignInMethod = {
   email: "ada@example.com",
   current: true,
   canUnlink: false,
+  createdAt: "2026-10-01T09:00:00.000Z",
 }
 const google: SignInMethod = {
   id: 8,
@@ -496,6 +493,7 @@ const google: SignInMethod = {
   email: "ada@example.com",
   current: false,
   canUnlink: true,
+  createdAt: "2026-10-12T09:00:00.000Z",
 }
 
 /** The card with a password and Google, recording what the app was asked to do. */
@@ -557,6 +555,14 @@ describe("SignInMethods", () => {
     expect(find("[data-e2e=sign-in-method-unlink-google]").textContent).toBe("Unlink Google")
   })
 
+  it("says when a linked account was added", async () => {
+    await mount(<SignInMethods {...methodsProps([])} />)
+
+    expect(find("[data-e2e=sign-in-method-google] time").getAttribute("datetime"))
+      .toBe("2026-10-12T09:00:00.000Z")
+    expect(document.querySelectorAll("[data-e2e=sign-in-method-password] time").length).toBe(0)
+  })
+
   it("says why the only method has no Unlink", async () => {
     const only = { ...google, current: true, canUnlink: false }
     await mount(<SignInMethods {...methodsProps([], { methods: [only] })} />)
@@ -608,7 +614,42 @@ describe("SignInMethods", () => {
     expect(asked).toEqual([[8, "Passw0rd!"]])
   })
 
-  it("shows a refused password in the unlink dialog and puts focus back on its field", async () => {
+  it(`announces a wrong unlink password only in the active dialog (#3749)`, async () => {
+    const mounted = await mount(<SignInMethods {...methodsProps([])} />)
+    await click(`[data-e2e=sign-in-method-unlink-google]`)
+    const error = { error: { reason: `PASSWORD_INVALID`, message: `Invalid password` } }
+    await act(() => render(<SignInMethods {...methodsProps([], { error })} />, mounted))
+    const field = find(`[data-e2e=sign-in-method-unlink-password]`)
+    expect(field.getAttribute(`aria-invalid`)).toBe(`true`)
+    const live = find(`dialog [aria-live=polite][id]`)
+    expect(field.getAttribute(`aria-describedby`)).toBe(live.id)
+    expect(live.textContent).toBe(`Reason.PASSWORD_INVALID`)
+    expect(focused()).toBe(`sign-in-method-unlink-password`)
+    expect(mounted.querySelector(`[role=alert]`)).toBeNull()
+    await clickInDialog(`sign-in-method-unlink-confirm`, `Cancel`)
+    expect(mounted.textContent).not.toContain(`Reason.PASSWORD_INVALID`)
+    await click(`[data-e2e=sign-in-method-unlink-google]`)
+    expect(find(`[data-e2e=sign-in-method-unlink-password]`).getAttribute(`aria-invalid`))
+      .toBeNull()
+    await clickInDialog(`sign-in-method-unlink-confirm`, `Cancel`)
+    await click(`[data-e2e=sign-in-method-link-github]`)
+    expect(mounted.textContent).not.toContain(`Reason.PASSWORD_INVALID`)
+  })
+
+  it(`does not describe an unlink password with a previous link refusal`, async () => {
+    const mounted = await mount(<SignInMethods {...methodsProps([])} />)
+    await click(`[data-e2e=sign-in-method-link-github]`)
+    const error = { error: { reason: `PASSWORD_INVALID`, message: `Invalid password` } }
+    await act(() => render(<SignInMethods {...methodsProps([], { error })} />, mounted))
+    await clickInDialog(`sign-in-method-link-dialog`, `Cancel`)
+    await click(`[data-e2e=sign-in-method-unlink-google]`)
+    expect(find(`[data-e2e=sign-in-method-unlink-password]`).getAttribute(`aria-invalid`))
+      .toBeNull()
+    expect(find(`[data-e2e=sign-in-method-unlink-confirm]`).textContent)
+      .not.toContain(`Reason.PASSWORD_INVALID`)
+  })
+
+  it(`keeps an unlink refusal without a password reason at form level`, async () => {
     const mounted = await mount(<SignInMethods {...methodsProps([])} />)
     await click("[data-e2e=sign-in-method-unlink-google]")
 
@@ -617,7 +658,9 @@ describe("SignInMethods", () => {
     )
 
     expect(isOpen("sign-in-method-unlink-confirm")).toBe(true)
-    expect(find("[data-e2e=sign-in-method-unlink-confirm]").textContent)
+    expect(find(`[data-e2e=sign-in-method-unlink-password]`).getAttribute(`aria-invalid`))
+      .toBeNull()
+    expect(find("[data-e2e=sign-in-method-unlink-confirm] [role=alert]").textContent)
       .toContain("Invalid password")
     expect(focused()).toBe("sign-in-method-unlink-password")
   })
@@ -651,6 +694,35 @@ describe("SignInMethods", () => {
     expect(asked).toEqual([])
     await submit("[data-e2e=sign-in-method-unlink-submit]")
     expect(asked).toEqual([[9, undefined]])
+  })
+
+  it(`shows a failed passkey sign-in once inside the unlink dialog`, async () => {
+    let pressed = false
+    const props = methodsProps([], {
+      methods: [google],
+      providerProof: {
+        providers: ["google"],
+        fresh: false,
+        passkeys: true,
+        onPasskey: () => {
+          pressed = true
+        },
+      },
+    })
+    const mounted = await mount(<SignInMethods {...props} />)
+    await click("[data-e2e=sign-in-method-unlink-google]")
+    await click("[data-e2e=sign-in-method-unlink-confirm] [data-e2e=provider-proof-passkey]")
+    expect(pressed).toBe(true)
+
+    await act(() => render(<SignInMethods {...props} error="Passkey failed" />, mounted))
+
+    expect(document.querySelectorAll("[role=alert]").length).toBe(1)
+    expect(find("[data-e2e=sign-in-method-unlink-confirm] [role=alert]").textContent)
+      .toContain("Passkey failed")
+    await clickInDialog(`sign-in-method-unlink-confirm`, `Close`)
+    expect(mounted.querySelector("[role=alert]")).toBeNull()
+    await click("[data-e2e=sign-in-method-unlink-google]")
+    expect(mounted.querySelector("[role=alert]")).toBeNull()
   })
 
   it("sends the person to Google before an unlink when the sign-in is not recent", async () => {
@@ -892,6 +964,7 @@ describe("ProfileScreen for an account without a password", () => {
       email: null,
       current: true,
       canUnlink: false,
+      createdAt: "2026-10-21T09:00:00.000Z",
       passkey: { name: "Chrome on macOS", createdAt: "2026-10-21T09:00:00.000Z", lastUsedAt: null },
     }
     let pressed = 0

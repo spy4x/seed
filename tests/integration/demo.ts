@@ -5,7 +5,7 @@ import postgres from "postgres"
 import { createOutboxProcessor } from "@server/jobs/wiring.ts"
 import { createPostgresAuthStore } from "@spy4x/server/auth/postgres"
 import { DEV_SUBSCRIBERS_SECRET } from "@server/subscribers/subscribers.ts"
-import { AppDbBase } from "../../apps/api/services/db-base.ts"
+import { AppDbBase } from "@server/db/db-base.ts"
 import { createSignIn } from "../../apps/api/services/sign-in.ts"
 import { type DemoSeedOptions, seedWorkspace } from "../../apps/worker/demo/seed.ts"
 import { buildPostgresOptions } from "@spy4x/server/db/postgres"
@@ -138,6 +138,8 @@ export interface Counts extends postgres.Row {
   subscribers: number
   activeSessions: number
   passkeys: number
+  /** Rows of `api_calls_daily`: one per group and day with token API calls. */
+  apiCallDays: number
 }
 
 export async function count(sql: postgres.Sql): Promise<Counts> {
@@ -152,7 +154,8 @@ export async function count(sql: postgres.Sql): Promise<Counts> {
       (SELECT COUNT(*)::int FROM subscribers) AS subscribers,
       (SELECT COUNT(*)::int FROM auth_sessions WHERE status = ${SessionStatus.Active})
         AS active_sessions,
-      (SELECT COUNT(*)::int FROM auth_passkeys) AS passkeys
+      (SELECT COUNT(*)::int FROM auth_passkeys) AS passkeys,
+      (SELECT COUNT(*)::int FROM api_calls_daily) AS api_call_days
   `
   return row
 }
@@ -209,6 +212,10 @@ export function fakeFiles() {
   const stored = new Map<string, string>()
   return {
     stored,
+    delete(key: string) {
+      stored.delete(key)
+      return Promise.resolve()
+    },
     put: (key: string, bytes: Uint8Array) => {
       stored.set(key, String(bytes.length))
       return Promise.resolve()
@@ -222,22 +229,17 @@ export async function drainJobs(
   dataSeed = OPTIONS.dataSeed,
   files = fakeFiles(),
 ): Promise<void> {
-  const db = new AppDbBase({ sql })
   const mail = {
     store: createPostgresAuthStore(sql),
     sender: null,
     brand: { webAppUrl: "http://app.localhost" },
     log: () => {},
   }
-  const processor = createOutboxProcessor(
+  const processor = createOutboxProcessor({
     sql,
     mail,
-    null,
-    null,
-    0,
-    true,
-    (userId) => seedWorkspace(db, sql, userId, dataSeed, new Date(), files),
-  )
+    sampleData: (userId) => seedWorkspace(sql, userId, dataSeed, new Date(), files),
+  })
   // One batch at a time, until every queued job ran: the population queues theirs too.
   for (;;) {
     const result = await processor.drainOnce()

@@ -61,9 +61,9 @@ const plain = (text: string) => text.replace(/\s+/g, ` `)
 function words(language: Language) {
   const t = siteTranslator(language)
   return {
-    fact: t.t(`FeatureBilling.referral`),
+    fact: t.t(`FeatureBilling.referralCredit`),
     question: t.t(`PricingFaq.referralQuestion`),
-    answer: t.t(`PricingFaq.referralAnswer`),
+    answer: t.t(`PricingFaq.referralCreditAnswer`),
   }
 }
 

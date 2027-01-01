@@ -18,6 +18,7 @@ import {
   BillingStatus,
   listPriceOf,
   monthlyRevenue,
+  monthlyRevenueOf,
   noChargeUntil,
   parseAdminBillingFilter,
   type Plan,
@@ -44,7 +45,9 @@ function customer(overrides: Partial<AdminBillingCustomer> = {}): AdminBillingCu
     trialEnd: null,
     pastDueSince: null,
     everActive: true,
+    hasPaid: true,
     handedOver: false,
+    founding: false,
     previousOwner: null,
     period: BillingPeriod.Monthly,
     updatedAt: `2026-10-12T00:00:00.000Z`,
@@ -83,29 +86,48 @@ describe(`monthly revenue`, () => {
         planId: PRO_PLAN_ID,
         quantity: 3,
         status: BillingStatus.Active,
+        hasPaid: true,
         period: BillingPeriod.Monthly,
       },
       {
         planId: PRO_PLAN_ID,
         quantity: null,
         status: BillingStatus.PastDue,
+        hasPaid: true,
         period: BillingPeriod.Monthly,
       },
       {
         planId: PRO_PLAN_ID,
         quantity: 5,
         status: BillingStatus.Trialing,
+        hasPaid: true,
         period: BillingPeriod.Monthly,
       },
       {
         planId: PRO_PLAN_ID,
         quantity: 2,
         status: BillingStatus.Canceled,
+        hasPaid: true,
         period: BillingPeriod.Monthly,
       },
-      { planId: null, quantity: 9, status: BillingStatus.Active, period: null },
+      {
+        planId: null,
+        quantity: 9,
+        status: BillingStatus.Active,
+        hasPaid: true,
+        period: null,
+      },
     ], TEST_PLANS)
     expect(revenue).toEqual([{ amount: TEST_PRO_PLAN.amount * 4, currency: `EUR` }])
+  })
+
+  it(`counts nothing for an active or past-due subscription that has not paid`, () => {
+    for (const status of [BillingStatus.Active, BillingStatus.PastDue]) {
+      expect(monthlyRevenueOf(customer({ status, hasPaid: false }), TEST_PLANS))
+        .toEqual({ amount: 0, currency: `EUR` })
+      expect(monthlyRevenueOf(customer({ status, hasPaid: true }), TEST_PLANS))
+        .toEqual({ amount: TEST_PRO_PLAN.amount, currency: `EUR` })
+    }
   })
 
   const yearly: Plan[] = [{ ...TEST_PRO_PLAN, perSeat: false, yearlyAmount: 9006 }]
@@ -114,13 +136,14 @@ describe(`monthly revenue`, () => {
   it(`counts a yearly subscription as its yearly price divided by twelve, rounded`, () => {
     expect(billedPriceOf(year, yearly)).toEqual({ amount: 9006, currency: `EUR` })
     expect(listPriceOf(year, yearly)).toEqual({ amount: 751, currency: `EUR` })
-    expect(monthlyRevenue([{ ...year, status: BillingStatus.Active }], yearly))
+    expect(monthlyRevenue([{ ...year, status: BillingStatus.Active, hasPaid: true }], yearly))
       .toEqual([{ amount: 751, currency: `EUR` }])
   })
 
   it(`prices nothing for a yearly subscription of a plan sold monthly only`, () => {
     expect(billedPriceOf(year, TEST_PLANS)).toBeNull()
-    expect(monthlyRevenue([{ ...year, status: BillingStatus.Active }], TEST_PLANS)).toEqual([])
+    expect(monthlyRevenue([{ ...year, status: BillingStatus.Active, hasPaid: true }], TEST_PLANS))
+      .toEqual([])
   })
 })
 

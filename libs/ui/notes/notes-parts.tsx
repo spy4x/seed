@@ -186,9 +186,12 @@ export function NotesFilterBar(
     })
   }
   // The person's own notes are "Created by me" alone (`withOneAuthor`): the menu lists the others.
-  const others = authors
-    .filter((author) => !author.isYou)
-    .sort((a, b) => a.name.localeCompare(b.name))
+  const others = authors.filter((author) => !author.isYou)
+  // Keep a bookmarked author removable while members load or after they leave.
+  if (filters.author !== null && !others.some((author) => author.id === filters.author)) {
+    others.push({ id: filters.author, name: t.t(`NotePeople.unnamed`) })
+  }
+  others.sort((a, b) => a.name.localeCompare(b.name))
   if (others.length > 0) {
     menus.push({
       id: "author",
@@ -347,7 +350,7 @@ export function NoteItem(
   const summary = (
     <div class="flex min-w-0 flex-1 gap-4">
       <div class="flex min-w-0 flex-1 flex-col gap-1">
-        <h2 class={ROW_TITLE} data-e2e="note-item-title" translate={false}>
+        <h2 class={ROW_TITLE} data-e2e="note-item-title" dir="auto" translate={false}>
           {selecting ? note.title : (
             <Link
               href={NOTE_PATHS.note(note.id)}

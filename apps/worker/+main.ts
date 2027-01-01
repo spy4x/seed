@@ -9,8 +9,9 @@ import type { OutboxKindFilter } from "@spy4x/server/outbox"
 import { TelegramClient } from "@spy4x/integrations/telegram"
 import { readTelegramSetup } from "@server/telegram/setup.ts"
 import { readWebPushService } from "@server/push/web-push-service.ts"
+import { readOperatorNotifier } from "@server/signals/notify.ts"
 import { createPushTokenStore } from "@server/push/push-token-store.ts"
-import { vapidKeysPath } from "../api/services/config-env.ts"
+import { vapidKeysPath } from "@server/push/web-push-service.ts"
 import { queueDueBlogJobs } from "@server/blog/blog-publish-job.ts"
 import { readIndexNowSetup } from "@server/jobs/indexnow.ts"
 import type { JobDeps } from "@server/jobs/registry.ts"
@@ -22,11 +23,12 @@ import { readNotesSetup } from "@server/notes/setup.ts"
 import type { AutoPostSetup } from "@server/blog/auto-post.ts"
 import { telegramPoster } from "@server/blog/blog-post-telegram-job.ts"
 import { telegramVideoSender } from "@server/blog/blog-video-telegram.ts"
+import { readYoutubeVideoSender } from "@server/blog/blog-video-youtube.ts"
 import { readMastodonPoster } from "@server/blog/blog-post-mastodon-job.ts"
 import { readBlueskyPoster } from "@server/blog/blog-post-bluesky-job.ts"
 import { readHashnodePoster } from "@server/blog/blog-post-hashnode-job.ts"
 import { readLinkedinPoster } from "@server/blog/blog-post-linkedin-job.ts"
-import { loadDemoBlogPosts } from "@server/blog/seed-posts.ts"
+import { loadBlogPostFiles, loadsBlogPostFiles } from "@server/blog/seed-posts.ts"
 import { PostgresIdempotencyStore } from "@spy4x/server/idempotency"
 import { startIdempotencySweep } from "./idempotency-sweep.ts"
 import { shutdownSignal, ShutdownSignalError } from "@spy4x/platform/server/shutdown-signal"
@@ -41,7 +43,6 @@ import {
 import { readBillingSetup } from "@server/billing/setup.ts"
 import { postgresFakeFirstPayments } from "@server/billing/fake-payments.ts"
 import { isDemoMode } from "@server/auth/demo-accounts.ts"
-import { AppDbBase } from "../api/services/db-base.ts"
 import { demoDataSeed, startDemoReset } from "./demo/reset.ts"
 import { isDemoSeeded, resetDemo } from "./demo/run.ts"
 import { DEMO_ADMIN_ENV_NAMES, type DemoAdmins, readDemoAdmins } from "./demo/options.ts"
@@ -58,7 +59,7 @@ const sql = createSqlFromEnv(postgresEnv(), {
   applicationName: "app-backend",
   // In Compose these are connections to PgBouncer, which holds the connections to Postgres
   // (docs/stack.md, "Database connections"). 10 is the driver's own default
-  // (postgres@4.2.0 src/index.js:516), kept explicitly over the package's 15.
+  // (postgres@4.3.0 src/index.js:528), kept explicitly over the package's 15.
   max: 10,
 })
 if (!sql) {
@@ -145,6 +146,13 @@ const telegram = telegramSetup
   ? new TelegramClient({ token: telegramSetup.token, apiBaseUrl: telegramSetup.apiBaseUrl })
   : null
 
+// Chargeback alerts (docs/billing-operator.md) go to the operators' channel, `SIGNALS_NOTIFY`.
+const operatorNotifier = readOperatorNotifier(
+  processEnv,
+  globalThis.fetch,
+  (line) => log.warn(line),
+)
+
 // IndexNow (docs/blog.md): with `INDEXNOW_KEY` and `MPA_DOMAIN`, a blog post that goes live,
 // changes, moves or leaves is announced to the search engines. A malformed key stops the worker.
 const indexNow = readIndexNowSetup(processEnv, processEnv.get("ENV") === "dev" ? "dev" : "prod")
@@ -168,8 +176,10 @@ if (!crosspost && processEnv.get("DEVTO_API_KEY")?.trim()) {
 }
 
 // Sharing results (docs/blog.md): every hour, the numbers of each copy posted to Dev.to, Reddit,
-// Hacker News, Mastodon, Bluesky or Hashnode in the last 90 days are read when due. Dev.to reads
-// with `DEVTO_API_KEY`; Dev.to and Reddit need `MPA_DOMAIN`; the others read public numbers.
+// Hacker News, Mastodon, Bluesky, Hashnode or YouTube in the last 90 days are read when due.
+// Dev.to reads with `DEVTO_API_KEY`; Dev.to and Reddit need `MPA_DOMAIN`; YouTube reads with
+// `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET` and `YOUTUBE_REFRESH_TOKEN`; the others read public
+// numbers.
 const shareResults = readShareResultsSetup(
   processEnv,
   processEnv.get("ENV") === "dev" ? "dev" : "prod",
@@ -189,16 +199,28 @@ const autoPost: AutoPostSetup = {
   },
 }
 
-// Approved Shorts (docs/blog.md, "Approval") go to a Telegram channel as an uploaded video by the
-// same bot, while file storage and the website's address are set.
-const videoSenders: JobDeps["videoSenders"] = telegram && telegramSetup && files && autoPost.siteUrl
+// Approved Shorts go to Telegram and approved long videos go to YouTube (docs/blog.md, "Approval")
+// while file storage, the website's address and each kind's own keys are set.
+const youtubeVideo = files && autoPost.siteUrl
+  ? readYoutubeVideoSender(processEnv, {
+    files,
+    siteUrl: autoPost.siteUrl,
+    log: (line) => log.warn(line),
+  })
+  : null
+const videoSenders: JobDeps["videoSenders"] = files && autoPost.siteUrl
   ? {
-    telegram: telegramVideoSender({
-      client: telegram,
-      files,
-      siteUrl: autoPost.siteUrl,
-      token: telegramSetup.token,
-    }),
+    ...(telegram && telegramSetup
+      ? {
+        telegram: telegramVideoSender({
+          client: telegram,
+          files,
+          siteUrl: autoPost.siteUrl,
+          token: telegramSetup.token,
+        }),
+      }
+      : {}),
+    ...(youtubeVideo ? { youtube: youtubeVideo } : {}),
   }
   : undefined
 
@@ -235,23 +257,22 @@ const push = await readWebPushService(
 // sockets, turns it into a hint for the group's members. The same table holds jobs: a row that
 // belongs to no group and runs when its time has come.
 const outboxLane = (kinds: OutboxKindFilter) =>
-  createOutboxProcessor(
+  createOutboxProcessor({
     sql,
-    {
+    mail: {
       store: createPostgresAuthStore(sql),
       sender: createMailSender(mailSetup, sql),
       // The API's own rule (apps/api/services/config.ts): plain HTTP only in development.
       brand: { webAppUrl: `http${processEnv.get("ENV") === "dev" ? "" : "s"}://${domain}` },
       log: (line) => log.error(line),
     },
-    billingSetup.provider,
-    subscribersSetup,
-    billingSetup.graceDays,
-    billingSetup.trialRequiresCard,
-    demo
+    provider: billingSetup.provider,
+    subscribers: subscribersSetup,
+    graceDays: billingSetup.graceDays,
+    trialRequiresCard: billingSetup.trialRequiresCard,
+    sampleData: demo
       ? (userId) =>
         seedWorkspace(
-          new AppDbBase({ sql }),
           sql,
           userId,
           demoDataSeed(new Date()),
@@ -260,41 +281,44 @@ const outboxLane = (kinds: OutboxKindFilter) =>
           notes,
         )
       : null,
-    undefined,
     files,
     telegram,
+    operatorNotifier,
     imageScratch,
     indexNow,
     crosspost,
-    undefined,
     shareResults,
     autoPost,
     catalogPages,
     // The API reads the same switch: with the notes off, no import job creates a note, and a data
     // export holds no notes.
-    readNotesSetup(processEnv),
+    notes: readNotesSetup(processEnv),
     push,
-    kinds,
+    lane: kinds,
     log,
     videoSenders,
-    billingSetup.referrals,
-  )
+    referrals: billingSetup.referrals,
+  })
 
-// Each lane runs one row at a time, so image processing (about ten seconds a photo) and bulk work
-// (a newsletter send, a data export) get a lane each, beside every other job and group change: a
-// batch of photos or a long send never holds a sign-in code back.
+// Each lane runs one row at a time, so image processing (about ten seconds a photo), bulk work (a
+// newsletter send, a data export) and web pushes get a lane each, beside every other job and group
+// change: a batch of photos, a long send or a slow push service never holds a sign-in code back.
 const lanes = OUTBOX_LANES.map(outboxLane)
 
 // Starts the nightly chain the first time; a restart finds the waiting row and adds nothing. A run
 // that is given up is closed by the processor, which writes the next night's run itself.
 await startRepeatingJobs(sql)
-// The public demo shows Seed's own blog posts, kept as files (libs/server/blog/seed-posts/), so a
-// deploy brings their latest version. A broken file is logged and leaves the blog as it was:
-// `deno task check` refuses one before it ships.
+// The public demo, and a product with `BLOG_POST_FILES=true`, show the blog posts kept as files
+// (libs/server/blog/seed-posts/), so a deploy brings their latest version. A broken file is logged
+// and leaves the blog as it was: `deno task check` refuses one before it ships.
 try {
-  await loadDemoBlogPosts(sql, { demo, fs: runtimeFileSystem, log })
+  await loadBlogPostFiles(sql, {
+    enabled: loadsBlogPostFiles(readEnvRecord([`DEMO_MODE`, `BLOG_POST_FILES`])),
+    fs: runtimeFileSystem,
+    log,
+  })
 } catch (error) {
-  log.error("Seed's blog posts were not loaded", { error })
+  log.error("The blog's post files were not loaded", { error })
 }
 // A scheduled post whose job was lost (a restored backup, the demo's wipe) gets it back.
 await queueDueBlogJobs(sql)
@@ -346,8 +370,9 @@ try {
     onError: reportSweepFailure,
     intervalMs: SWEEP_INTERVAL_MS,
   })
-  // A lane that fails stops the other one, and the connection closes only once both have finished
-  // their row, so no row is cut off mid-run.
+  // On shutdown or a lane failure, wait for each lane to finish its current job and release
+  // unstarted claims before closing the connection. Compose can still kill a job that outlasts the
+  // worker's `stop_grace_period`, which covers a whole video send.
   const stopLanes = new AbortController()
   const lanesSignal = AbortSignal.any([signal, stopLanes.signal])
   const ends = await Promise.allSettled(

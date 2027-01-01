@@ -31,10 +31,11 @@ deno test --no-prompt --allow-read=. libs/domain/projects tests/dockerfile-base.
 
 ## 2. The table
 
-1. Copy the notes migration, `libs/server/db/migrations/2026_10_02_0001_notes.sql`. Name the copy
-   one step past the newest file in that folder
-   ([Naming a migration](aggregates.md#2-database-libsserverdb)).
-2. Append the same table to `libs/server/db/schema.sql`.
+1. Copy `CREATE TABLE notes` and its indexes from `libs/server/db/schema.sql` into a
+   [new migration](aggregates.md#2-database-libsserverdb) in `libs/server/db/migrations/`.
+   Rename them for projects. Keep both author columns nullable with `ON DELETE SET NULL` so a
+   project stays in a surviving group when its creator or last editor deletes their account.
+2. Append the same table and indexes to `libs/server/db/schema.sql`.
 3. Restart the stack, which applies the migration:
 
    ```sh
@@ -53,7 +54,7 @@ deno task test tests/migration-names.test.ts
 1. Copy `libs/server/notes/postgres-note-repository.ts` and `note-list-cursor.ts` to
    `libs/server/projects/`. Copy the package's `deno.json` too.
 2. Register it like the domain package: `workspace`, an `@server/projects/` alias and a `COPY` line.
-3. Add a `project` getter to `AppDbBase` in `apps/api/services/db-base.ts`. Build it per access,
+3. Add a `project` getter to `AppDbBase` in `libs/server/db/db-base.ts`. Build it per access,
    like the `note` getter.
 
 ## 4. The handlers
@@ -96,11 +97,11 @@ deno task test apps/api/features/projects
 
 ## 7. The SPA
 
-1. Copy the store, `apps/spa/src/state/notes.ts`, with its test.
+1. Copy the store, `apps/spa/src/state/notes.ts` and `note-edit.ts`, with its test.
 2. Copy `views/NotesView.tsx` and `views/NoteEditorView.tsx`.
 3. Add the routes to `views/spa-paths.ts`, and say what each draws in `PAGES` in `app.tsx`.
 4. Add the list to the icon rail, next to the notes entry in `libs/ui/shell/frame.tsx`. Its label is
-   a key in every `i18n/app/*.ts`.
+   a key in `i18n/app/<feature>/en.ts` ([Translating](../i18n/TRANSLATING.md)).
 
 Check it:
 
@@ -119,7 +120,11 @@ without a reload.
    ([Show it in the public demo](aggregate-extras.md#show-it-in-the-public-demo)).
 4. If it stores something new about a person, update the privacy page,
    `apps/mpa/routes/[[lang]]/privacy.tsx`.
-5. Run every check:
+5. [Handle account deletion and guest accounts](aggregates.md#2-database-libsserverdb). Check
+   that devices pick up author changes and a guest with projects counts as having data.
+6. Follow [Delete, move and export](aggregate-lifecycle.md) to include projects in the nightly
+   purge, personal data export, "move all data" and group file export and import.
+7. Run every check:
 
    ```sh
    deno task check

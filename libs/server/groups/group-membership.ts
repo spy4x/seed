@@ -225,7 +225,7 @@ export async function transferGroupOwnership(
     if (!await lockActiveGroup(transaction, groupId)) return false
     const roles = await lockMemberRoles(transaction, groupId, [actorId, userId])
     assertCanTransfer(roles.get(actorId) ?? null, roles.get(userId) ?? null)
-    // A renewing subscription gets its cancel queued; the old owner's customer is handed over.
+    // A live subscription gets its cancel queued; the old owner's customer is handed over.
     await handOverBilling(transaction, groupId)
     await transaction`
       UPDATE group_members
@@ -238,7 +238,8 @@ export async function transferGroupOwnership(
       WHERE group_id = ${groupId} AND user_id = ${userId}
     `
     await transaction`
-      UPDATE groups SET owner_user_id = ${userId} WHERE id = ${groupId}
+      UPDATE groups SET owner_user_id = ${userId}, updated_at = CURRENT_TIMESTAMP
+      WHERE id = ${groupId}
     `
     await auditGroupEvent(transaction, groupId, actorId, OWNERSHIP_TRANSFERRED_EVENT, requestId, {
       targetUserId: userId,

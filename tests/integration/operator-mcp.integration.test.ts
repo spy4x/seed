@@ -14,9 +14,15 @@ import { operatorMcpStores } from "../../apps/api/routes/admin/operator-mcp-tool
 import { OPERATOR_TOKEN_PREFIX } from "@domain/operator-tokens"
 import { mintApiToken } from "@server/api-tokens/api-tokens.ts"
 import { JOB_AGGREGATE } from "@server/jobs/jobs.ts"
-import { AppDbBase } from "../../apps/api/services/db-base.ts"
+import { AppDbBase } from "@server/db/db-base.ts"
 import { createOperatorTokens } from "../../apps/api/services/operator-tokens.ts"
 import { createTokenRateLimits } from "../../apps/api/middlewares/token-rate-limits.ts"
+import {
+  createAuthRateLimits,
+  RESET_MAILS_PER_ADDRESS,
+} from "../../apps/api/middlewares/auth-rate-limits.ts"
+import { generousLimits } from "../../apps/api/_testing/auth-routes.ts"
+import { insertAccount } from "./accounts.ts"
 import { createOperatorMcpRoute } from "../../apps/api/routes/admin/operator-mcp.ts"
 import type { APIContext } from "../../apps/api/_types.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
@@ -56,7 +62,10 @@ async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<v
 }
 
 /** The route as `index.ts` mounts it, over the real stores and token service. */
-function buildApp(sql: postgres.Sql) {
+function buildApp(
+  sql: postgres.Sql,
+  resetByAddress?: ReturnType<typeof createAuthRateLimits>[`resetByAddress`],
+) {
   const db = new AppDbBase({ sql })
   const entries = new Map<string, unknown>()
   const limits = createTokenRateLimits({
@@ -92,7 +101,7 @@ function buildApp(sql: postgres.Sql) {
     ...operatorMcpStores({
       db,
       billing: { provider: null, dashboardUrl: null, graceDays: DEFAULT_GRACE_DAYS },
-      resetByAddress: unused,
+      resetByAddress: resetByAddress ?? unused,
       cacheConnected: () => Promise.reject(new Error(`private probe detail`)),
       fileStoreReachable: null,
       now: () => new Date(),
@@ -173,6 +182,45 @@ async function toolResult(response: Response) {
 
 const MCP_CALL = AuthAuditEventType.OPERATOR_TOKEN_MCP_CALL
 const REFUSED = AuthAuditEventType.OPERATOR_TOKEN_REFUSED
+
+Deno.test(`concurrent operator resets share the last address slot and link both audits`, async () => {
+  await withSchema(async (sql) => {
+    const { resetByAddress } = createAuthRateLimits(generousLimits)
+    const app = buildApp(sql, resetByAddress)
+    const maker = await person(sql, UserRole.SUPERVISOR)
+    const token = await mint(sql, maker, UserRole.OPERATOR, ApiTokenAccess.WRITE)
+    const email = `ada@example.com`
+    const target = await insertAccount(sql, email)
+    const reset = async (userId: number) =>
+      await toolResult(await post(app, token.secret, call(`send_password_reset`, { userId })))
+
+    for (
+      const id of [maker, await person(sql, UserRole.OPERATOR), await person(sql, UserRole.ADMIN)]
+    ) {
+      expect((await reset(id)).isError).toBe(true)
+    }
+    expect(await auditsOf(sql, maker, REFUSED)).toHaveLength(3)
+    for (let i = 1; i < RESET_MAILS_PER_ADDRESS; i++) {
+      expect((await resetByAddress(email)).allowed).toBe(true)
+    }
+    const results = await Promise.all([reset(target.id), reset(target.id)])
+    expect(results.filter((result) => !result.isError)).toEqual([
+      { isError: false, value: { queued: true } },
+    ])
+    expect(results.find((result) => result.isError)?.value.retryAfterMs).toBeGreaterThan(0)
+    expect(await sql`SELECT email FROM password_reset_requests`).toEqual([{ email }])
+    const sent = await auditsOf(sql, target.id, AuthAuditEventType.PASSWORD_RESET_SENT)
+    const prefix = `operator:${maker} token=${token.id} request=`
+    expect(sent).toEqual([expect.stringMatching(new RegExp(`^${prefix}.+`))])
+    const request = sent[0].slice(prefix.length)
+    const calls = await auditsOf(sql, maker, MCP_CALL)
+    expect(
+      calls.filter((row) =>
+        row.startsWith(`${token.id} tool=send_password_reset request=${request} `)
+      ),
+    ).toHaveLength(1)
+  })
+})
 
 Deno.test(`operator MCP reads with a read-only token`, async (t) => {
   await withSchema(async (sql) => {

@@ -23,7 +23,7 @@ import { noteMovable } from "@server/notes/note-movable.ts"
 import { PostgresNoteRepository } from "@server/notes/postgres-note-repository.ts"
 import { PostgresTagRepository } from "@server/tags/postgres-tag-repository.ts"
 import { tagMovable } from "@server/tags/tag-movable.ts"
-import { AppDbBase, CHANGES_AGGREGATES } from "../../apps/api/services/db-base.ts"
+import { AppDbBase, CHANGES_AGGREGATES } from "@server/db/db-base.ts"
 import { NOTES_OFF } from "@server/notes/setup.ts"
 import { createSessionGate } from "../../apps/api/cqrs/session-gate.ts"
 import { createGroupChangesHandler } from "../../apps/api/features/groups/handlers.ts"
@@ -34,7 +34,7 @@ import {
 import { createGroupsRoute, type GroupsRouteDependencies } from "../../apps/api/routes/groups.ts"
 import type { APIContext } from "../../apps/api/_types.ts"
 import { buildAuthData } from "../../apps/api/_testing/fake-auth.ts"
-import { insertUser, team, withSchema } from "./group-team.ts"
+import { insertUser, runBlockedOnLock, team, withSchema } from "./group-team.ts"
 
 /**
  * The changes pull of a group (`GET /api/groups/:groupId/changes`, socket `group.changes`) against
@@ -56,9 +56,7 @@ function changesOf(sql: postgres.Sql, groups: GroupRepository) {
   queries.use(createSessionGate([]))
   queries.register(
     GroupChangesQuery,
-    createGroupChangesHandler(groups, {
-      read: (groupId, after) => readGroupChanges(sql, CHANGES_AGGREGATES, groupId, after),
-    }),
+    createGroupChangesHandler(groups, new AppDbBase({ sql }).groupChanges),
   )
   const changes = (query: GroupChangesQuery) => queries.execute(query)
   const operations = createGroupOperations({ changes } as unknown as GroupOperationDependencies)
@@ -382,6 +380,50 @@ Deno.test("group changes against Postgres", async (t) => {
   })
 })
 
+Deno.test("a full read finishes after a deletion expired before page one", async () => {
+  await withSchema(async (sql) => {
+    const { repository: groups, groupId, owner } = await team(sql)
+    const { call, rest } = changesOf(sql, groups)
+    const notes = Array.from({ length: 600 }, (_, i) => ({
+      id: uuidV7(),
+      group_id: groupId,
+      title: String(i),
+      body: "",
+      change_sequence: i + 1,
+    }))
+    await sql`INSERT INTO notes ${sql(notes)}`
+    await sql`UPDATE groups SET next_change_sequence = 701 WHERE id = ${groupId}`
+    await sql`INSERT INTO group_change_tombstones (group_id, kind, entity_id, change_sequence)
+      VALUES (${groupId}, 'notes', ${uuidV7()}, 700)`
+    expect(await purgeChangeTombstones(sql, new Date(Date.now() + 91 * 86400000))).toBe(1)
+
+    const first = page(await call(owner, { groupId, after: 0 }))
+    expect(first).toMatchObject({ through: 500, current: 700, more: true })
+    const after = first.through
+    const fullReadSince = first.current
+    expect(await call(owner, { groupId, after })).toEqual({ status: "too-old", current: 700 })
+    const response = await rest(
+      owner,
+      `/${groupId}/changes?after=${after}&fullReadSince=${fullReadSince}`,
+    )
+    const last = page(await response.json())
+    expect(last).toMatchObject({ through: 700, more: false })
+    expect([...ids(first.upserts.notes), ...ids(last.upserts.notes)].sort()).toEqual(ids(notes))
+    const socket = page(await call(owner, { groupId, after, fullReadSince }))
+    expect(ids(socket.upserts.notes)).toEqual(ids(last.upserts.notes))
+    expect(await call(owner, { groupId, after, fullReadSince: 701 })).toEqual({
+      status: "too-old",
+      current: 700,
+    })
+
+    await sql`UPDATE groups SET next_change_sequence = 702, changes_oldest_sequence = 701 WHERE id = ${groupId}`
+    expect(await call(owner, { groupId, after, fullReadSince })).toEqual({
+      status: "too-old",
+      current: 701,
+    })
+  })
+})
+
 Deno.test("group changes window against Postgres", async (t) => {
   await withSchema(async (sql) => {
     const { repository: groups, groupId, owner } = await team(sql)
@@ -675,7 +717,38 @@ Deno.test("a guest's deletion sends the emptied authors to devices", async (t) =
         .toEqual([before[0] + 1, before[1]])
     })
 
-    await t.step("after a move, only the group left behind is stamped again", async () => {
+    for (const present of [false, true]) {
+      await t.step(
+        `a move updates joined authors when the account is ${present ? "in" : "outside"} the group`,
+        async () => {
+          const guest = await insertGuest()
+          const account = await insertUser(sql)
+          const shared = await groupOf(sql, groups, owner, present ? [guest, account] : [guest])
+          const note = await write.note(shared, guest)
+          const tag = await write.tag(shared, guest)
+          const edited = await write.tag(shared, owner, guest)
+          const before = await current(sql, shared)
+
+          await sql.begin(async (tx) => {
+            await moveGuestGroups(tx, guest, account)
+            expect(await deleteGuest(tx, guest)).toBe(true)
+          })
+
+          const { upserts } = await pull(shared, before)
+          expect(authors(upserts.notes).map((row) => row.slice(0, 3))).toEqual([[
+            note,
+            account,
+            account,
+          ]])
+          expect(authors(upserts.tags).map((row) => row.slice(0, 3))).toEqual([
+            [tag, account, account],
+            [edited, owner, account],
+          ])
+        },
+      )
+    }
+
+    await t.step("a move leaves a removed guest's work anonymous and access revoked", async () => {
       const guest = await insertGuest()
       const account = await insertUser(sql)
       const shared = await groupOf(sql, groups, owner, [guest])
@@ -684,17 +757,24 @@ Deno.test("a guest's deletion sends the emptied authors to devices", async (t) =
       const movedNote = await write.note(moved, guest)
       const before = [await current(sql, shared), await current(sql, moved)]
 
-      await sql.begin(async (tx) => {
-        await moveGuestGroups(tx, guest, account)
-        expect(await deleteGuest(tx, guest)).toBe(true)
-      })
+      // The move sees the membership when it starts waiting. Removal wins the group lock.
+      const results = await runBlockedOnLock(sql, shared, [
+        () => groups.removeMember(shared, guest, owner),
+        () =>
+          sql.begin(async (tx) => {
+            await moveGuestGroups(tx, guest, account)
+            return await deleteGuest(tx, guest)
+          }),
+      ])
+      expect(results).toEqual(Array(2).fill({ status: "fulfilled", value: true }))
 
       const pulled = async (groupId: string, after: number) =>
         authors((await pull(groupId, after)).upserts.notes).map((row) => row.slice(0, 3))
       expect(await pulled(shared, before[0])).toEqual([[note, null, null]])
+      expect(await groups.getForMember(shared, account)).toBeNull()
       expect(await pulled(moved, before[1])).toEqual([[movedNote, account, account]])
       expect([await current(sql, shared), await current(sql, moved)])
-        .toEqual([before[0] + 1, before[1] + 1])
+        .toEqual([before[0] + 2, before[1] + 1])
     })
 
     await t.step("a guest whose group has another member stamps nothing", async () => {

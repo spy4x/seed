@@ -8,8 +8,10 @@ import {
   portsToProbe,
   PRODUCT_SERVICES,
   servicesNotUp,
+  servicesOutsidePlan,
   servicesStarting,
   startsWholeProject,
+  storesStay,
 } from "./compose-checks.ts"
 import { type ComposePlan, planCompose } from "./compose-plan.ts"
 import { settingsHashes } from "./compose-settings.ts"
@@ -20,6 +22,14 @@ import {
   readPostgresDataFacts,
 } from "./postgres-data.ts"
 import { ensureProxyNetwork, runContainerCli } from "./proxy-network.ts"
+import { stagingRefusal, startCandidate } from "./staged-release.ts"
+import {
+  coverContainer,
+  finishSwitch,
+  maintenance,
+  routesContainer,
+  switchReads,
+} from "./staged-switch.ts"
 
 const envFilePath = `./infra/envs/.env`
 /**
@@ -48,6 +58,7 @@ const vapidPath = `./infra/configs/vapid.json`
 /** What `deno task compose` touches outside itself, replaceable so the order is tested. */
 export interface ComposeHost {
   readEnv(path: string): Promise<Record<string, string>>
+  readPublicEnvAllow(): Promise<string>
   facts(): Promise<PostgresDataFacts>
   /** Whether a file exists at that path. */
   exists(path: string): Promise<boolean>
@@ -56,13 +67,14 @@ export interface ComposeHost {
   /** Runs the engine with its output on the terminal and resolves with its exit code. */
   run(engine: string, args: string[]): Promise<number>
   /**
-   * Runs the engine and returns what it printed; a command that changes nothing. The engine is
+   * Runs the engine with optional stdin and returns what it printed. The engine is
    * stopped once `timeoutMs` has passed, and the call throws.
    */
   ask(
     engine: string,
     args: string[],
     timeoutMs: number,
+    input?: string,
   ): Promise<{ code: number; stdout: string; stderr: string }>
   /**
    * Whether something listens on that TCP port of this machine. `undefined` when it cannot be
@@ -105,13 +117,129 @@ export interface ComposeHost {
 export async function runCompose(args: string[], host: ComposeHost): Promise<number> {
   // What to run, and on which engine, is decided in compose-plan.ts, where it is tested.
   const env = await host.readEnv(envFilePath)
-  const plan = planCompose(env, args, envFilePath)
-  const compose = (...rest: string[]) => planCompose(env, rest, envFilePath).command
+  const allowMissing = args[0] === "--allow-missing-migrations"
+  if (allowMissing) args = args.slice(1)
+  const deployStart = args.length === 3 && args[0] === `up` && args[1] === `-d` &&
+    args[2] === `--deploy`
+  if (deployStart) args = args.slice(0, 2)
+  const plan = planCompose(env, args, envFilePath, allowMissing)
+  const compose = (...rest: string[]) => planCompose(env, rest, envFilePath, allowMissing).command
+
+  // Deploy runs this in staging, where the images are new but .volumes is not the live one.
+  // Only a first install has neither a data directory nor a database container.
+  if (args[0] === "check-migrations") {
+    if (!args.includes("--existing-data")) {
+      // Ask the engine directly. The Compose providers differ on filtering ps by service.
+      const db = await host.ask(plan.engine, ["ps", "-a", "--format", "{{.Names}}"], ASK_TIMEOUT_MS)
+      if (db.code !== 0) {
+        host.error("Could not check for the existing database. Deployment stopped.")
+        return db.code
+      }
+      if (!db.stdout.split("\n").includes(`${env.PROJECT}-db`)) return 0
+    }
+    let check
+    try {
+      check = await host.ask(plan.engine, plan.command, ASK_TIMEOUT_MS)
+    } catch (error) {
+      host.error(`Could not check migrations. Deployment stopped. ${error}`)
+      return 1
+    }
+    const { markers = [], logs = [] } = Object.groupBy(
+      check.stdout.split(/\r?\n/),
+      (line) => line.includes("MIGRATION_PENDING_COUNT") ? "markers" : "logs",
+    )
+    const diagnostics = logs.join("\n").trimEnd()
+    if (diagnostics) host.log(diagnostics)
+    if (check.stderr) host.error(check.stderr.trimEnd())
+    // The runner can still fail while releasing the migration lock after printing its count.
+    if (check.code !== 0) return check.code
+    const count = Number(/^MIGRATION_PENDING_COUNT=(0|[1-9]\d*)$/.exec(markers[0])?.[1])
+    if (markers.length !== 1 || !Number.isSafeInteger(count)) {
+      host.error(
+        "Expected one valid MIGRATION_PENDING_COUNT from the migration check. Deployment stopped.",
+      )
+      return 1
+    }
+    const profiles = (env.COMPOSE_PROFILES ?? "").split(",").map((profile) => profile.trim())
+    if (count > 0 && (profiles.includes("backup") || profiles.includes("*"))) {
+      if (!env.DB_NAME) {
+        host.error("Set DB_NAME before backing up the database. Deployment stopped.")
+        return 1
+      }
+      // Exec keeps the live network, file store and VAPID mount. The staged database name can
+      // differ from the running container's default. A backup can outlast the read-only deadline.
+      const code = await host.run(plan.engine, [
+        "exec",
+        "-e",
+        `PGDATABASE=${env.DB_NAME}`,
+        `${env.PROJECT}-backup`,
+        "backup",
+        "once",
+      ])
+      if (code !== 0) return code
+    } else if (count > 0) {
+      const approved = args.includes("--allow-no-backup")
+      host.error(
+        "Backups are off. There will be no new backup before applying pending migrations. " +
+          (approved
+            ? "Continuing with --allow-no-backup."
+            : "Deployment stopped. Enable backups, or check that a copy made another way is recent " +
+              "and add --allow-no-backup to the command you ran: `deno task deploy` or " +
+              "`deno task compose check-migrations`."),
+      )
+      if (!approved) return 1
+    }
+    host.log(`MIGRATION_PENDING_COUNT=${count}`)
+    const live = args.find((arg) => arg.startsWith(`--deploy=`))?.slice(`--deploy=`.length)
+    if (
+      !live || stagingRefusal(env) ||
+      (env.SPA === `false` && !profiles.includes(`mpa`) && !profiles.includes(`*`))
+    ) return 0
+    if (count > 0 || await coverContainer(env, host)) {
+      const result = await maintenance({ env }, host, `cover`)
+      if (!result.success) {
+        host.error(
+          `${result.error} Fix the cause and retry the deploy before interrupting the release.`,
+        )
+        return 1
+      }
+      host.log(
+        `Public reads return 503. If deployment fails, fix the cause and retry deno task deploy.`,
+      )
+      // Compose can leave unchanged writers running while it applies a new migration.
+      return count > 0 ? await host.run(plan.engine, compose(`stop`, `api`, `worker`)) : 0
+    }
+    if (env.CATALOG === `true`) return 0
+    // A previous start failed. Its candidate keeps serving until a successful live start.
+    if (await routesContainer(env, host)) return 0
+    // Stage the new definitions and settings hashes, but resolve bind mounts against the
+    // live tree. Otherwise even unchanged Postgres and Garage volumes look different.
+    const preview = await ask([`--project-directory`, live, `--dry-run`, `up`, `-d`])
+    const garage = profiles.includes(`files`) || profiles.includes(`*`)
+    if (
+      !preview ||
+      !storesStay(`${preview.stdout}\n${preview.stderr}`, env.PROJECT, garage)
+    ) {
+      host.log(`Compose could not confirm the stores and network will stay up. Starting directly.`)
+      return 0
+    }
+    const candidate = await startCandidate(
+      { env, publicEnvAllow: await host.readPublicEnvAllow() },
+      host,
+    )
+    const result = candidate.success ? await switchReads({ env }, host) : candidate
+    if (!result.success) {
+      host.error(result.error)
+      return 1
+    }
+    host.log(result.output)
+    return 0
+  }
   /**
    * What a read-only command printed, or `undefined` when it failed, timed out or could not run;
    * that is logged once, and the start goes on without it.
    */
-  const ask = async (rest: string[]) => {
+  async function ask(rest: string[]) {
     let reason: string
     try {
       const result = await host.ask(plan.engine, compose(...rest), ASK_TIMEOUT_MS)
@@ -197,11 +325,29 @@ export async function runCompose(args: string[], host: ComposeHost): Promise<num
   }
   if (args.includes("up")) await ownVolumes()
 
+  /** Only a deploy hands traffic back, including after a previous deploy failed. */
+  async function finish(): Promise<number> {
+    if (deployStart && plan.engine === `docker`) {
+      const covered = await coverContainer(env, host)
+      if (!covered && !await routesContainer(env, host)) return 0
+      const result = covered
+        ? await maintenance({ env }, host, `uncover`)
+        : await finishSwitch({ env }, host)
+      if (!result.success) {
+        host.error(result.error)
+        return 1
+      }
+      host.log(result.output)
+    }
+    return 0
+  }
+
   if (!project) {
     const code = await run(plan.command)
     if (code === 0) {
       host.log("Compose command executed successfully")
       if (args.includes("down")) await ownVolumes()
+      return await finish()
     } else {
       host.error("Error executing compose command")
     }
@@ -368,6 +514,25 @@ export async function runCompose(args: string[], host: ComposeHost): Promise<num
       return 1
     }
     host.log("Compose command executed successfully")
+    const finishCode = await finish()
+    if (finishCode !== 0) return finishCode
+    const after = parseContainers(
+      (await ask(["--profile", "*", "ps", "-a", "--format", "json"]))?.stdout,
+    )
+    const stale = after ? servicesOutsidePlan(project.services, after) : []
+    if (stale.length > 0) {
+      const rmCode = await run(compose("--profile", "*", "rm", "--stop", "--force", ...stale))
+      if (rmCode !== 0) {
+        host.error(
+          `Could not stop services no longer in the plan (${stale.join(", ")}). ` +
+            `Stop them by hand: deno task compose --profile '*' rm --stop --force ${
+              stale.join(" ")
+            }`,
+        )
+        return rmCode
+      }
+      host.log(`Stopped and removed services no longer in the plan: ${stale.join(", ")}.`)
+    }
     return 0
   }
   if (!single) await reportFailure()
@@ -383,9 +548,23 @@ export async function askEngine(
   args: string[],
   timeoutMs: number,
   env?: Record<string, string>,
+  input?: string,
 ): Promise<{ code: number; stdout: string; stderr: string }> {
   const signal = AbortSignal.timeout(timeoutMs)
-  const { code, stdout, stderr } = await new Deno.Command(engine, { args, env, signal }).output()
+  const child = new Deno.Command(engine, {
+    args,
+    env,
+    signal,
+    stdin: input === undefined ? `null` : `piped`,
+    stdout: `piped`,
+    stderr: `piped`,
+  }).spawn()
+  // An engine that stops before it has read everything says why in its exit code and output.
+  const fed = input === undefined
+    ? undefined
+    : new Blob([input]).stream().pipeTo(child.stdin).catch(() => {})
+  const { code, stdout, stderr } = await child.output()
+  await fed
   if (signal.aborted) {
     throw new Error(`${engine} did not answer within ${timeoutMs / 1000} seconds`)
   }
@@ -394,10 +573,27 @@ export async function askEngine(
 }
 
 /**
- * The real host's `run` and `ask`. Both add `env` to the engine's environment, so the dry run and
- * `config` see the same definitions as the start.
+ * Compose gives shell variables precedence over --env-file. Keep the migration check and the
+ * live start on the project, database and profiles the backup decision used.
  */
-export function engineCalls(env: Record<string, string>): Pick<ComposeHost, "run" | "ask"> {
+export function engineCalls(
+  hashes: Record<string, string>,
+  file: Record<string, string>,
+): Pick<ComposeHost, "run"> & {
+  ask(
+    engine: string,
+    args: string[],
+    timeoutMs: number,
+    input?: string,
+  ): ReturnType<ComposeHost["ask"]>
+} {
+  const env = {
+    ...hashes,
+    PROJECT: file.PROJECT ?? ``,
+    COMPOSE_PROJECT_NAME: file.PROJECT ?? ``,
+    DB_NAME: file.DB_NAME ?? ``,
+    COMPOSE_PROFILES: file.COMPOSE_PROFILES ?? ``,
+  }
   return {
     // stdin too, so `exec -T worker … < file` and an interactive prompt reach the container.
     run: async (engine, args) =>
@@ -408,13 +604,15 @@ export function engineCalls(env: Record<string, string>): Pick<ComposeHost, "run
         stdout: "inherit",
         stderr: "inherit",
       }).output()).code,
-    ask: (engine, args, timeoutMs) => askEngine(engine, args, timeoutMs, env),
+    ask: (engine, args, timeoutMs, input) => askEngine(engine, args, timeoutMs, env, input),
   }
 }
 
 if (import.meta.main) {
+  const env = await readEnvFile(envFilePath)
   const code = await runCompose(Deno.args, {
-    readEnv: readEnvFile,
+    readEnv: () => Promise.resolve(env),
+    readPublicEnvAllow: () => Deno.readTextFile(`./apps/spa/public-env.allow`),
     facts: () => readPostgresDataFacts(),
     exists: async (path) => {
       try {
@@ -425,7 +623,7 @@ if (import.meta.main) {
       }
     },
     ensureProxyNetwork: (plan) => ensureProxyNetwork(plan.engine, runContainerCli),
-    ...engineCalls(await settingsHashes("./infra/configs")),
+    ...engineCalls(await settingsHashes("./infra/configs"), env),
     portInUse: async (hostname, port) => {
       try {
         // Asked first, so a host address the task was not allowed never opens a prompt.

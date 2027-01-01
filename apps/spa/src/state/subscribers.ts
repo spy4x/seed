@@ -1,4 +1,8 @@
-import type { SubscriptionConfirmState, UnsubscribeState } from "@domain/subscribers"
+import {
+  SUBSCRIBE_TICKET_MIN_AGE_MS,
+  type SubscriptionConfirmState,
+  type UnsubscribeState,
+} from "@domain/subscribers"
 import { type ApiErrorAnswer, readApiError } from "@domain/errors"
 import { HONEYPOT_FIELD_NAME } from "@spy4x/platform/universal/honeypot"
 import { apiErrorText, languages } from "../i18n.ts"
@@ -48,8 +52,8 @@ const UNSUBSCRIBE_STATES = ["confirm", "done", "not-recognised"] as const
 export function createSubscribersApi(fetcher: SubscribersFetch = publicFetch) {
   return {
     /**
-     * A fresh form ticket for the subscribe form, or `null` when the API gives none. The API mails
-     * only for a ticket at least a moment old, so the page asks for it when the form opens.
+     * A fresh form ticket for the subscribe form, or `null` when the API gives none. The API takes
+     * only a ticket at least a moment old, so the form asks for it when it opens.
      */
     async ticket(): Promise<string | null> {
       try {
@@ -137,3 +141,36 @@ export function createSubscribersApi(fetcher: SubscribersFetch = publicFetch) {
 }
 
 export const subscribersApi = createSubscribersApi()
+
+/** What a send says when it could get no ticket: the API's own words for an unusable one. */
+const NO_TICKET: ApiErrorAnswer = {
+  code: "bad_request",
+  reason: "SUBSCRIBE_TICKET_REFUSED",
+  message: "",
+}
+
+/**
+ * The subscribe form's send, made when the form opens, which is when it asks for the ticket. The
+ * API refuses a ticket younger than {@link SUBSCRIBE_TICKET_MIN_AGE_MS}, so a send waits until the
+ * ticket's answer is that old: the API stamped it before the answer arrived. A ticket that could
+ * not be fetched, or that the API refused, is fetched again by the next send.
+ */
+export function createSubscribeSender(api: ReturnType<typeof createSubscribersApi>) {
+  const load = async () => {
+    const ticket = await api.ticket()
+    if (ticket !== null) return { ticket, arrived: performance.now() }
+    held = null
+    return null
+  }
+  let held: ReturnType<typeof load> | null = load()
+
+  return async (email: string, list: string, honeypot: string) => {
+    const fresh = await (held ??= load())
+    if (!fresh) return { ok: false as const, error: apiErrorText(NO_TICKET), refusal: NO_TICKET }
+    const young = fresh.arrived + SUBSCRIBE_TICKET_MIN_AGE_MS - performance.now()
+    if (young > 0) await new Promise((resolve) => setTimeout(resolve, young))
+    const result = await api.subscribe(email, list, honeypot, fresh.ticket)
+    if (!result.ok && result.refusal?.reason === NO_TICKET.reason) held = null
+    return result
+  }
+}

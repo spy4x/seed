@@ -103,7 +103,7 @@ export function GroupActivityPanel(props: GroupActivityPanelProps): JSX.Element 
           <Button
             variant="outline"
             class="min-h-11 sm:min-h-9"
-            disabled={props.loadingMore}
+            busy={props.loadingMore}
             onClick={props.onLoadMore}
             data-e2e="activity-more"
           >

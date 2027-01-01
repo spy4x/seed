@@ -20,7 +20,7 @@ import { OnThisPage, type OnThisPageLink } from "@spy4x/preact-ui/on-this-page"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { breadcrumbListJsonLd } from "@spy4x/platform/universal/seo"
 import { createFormatters, type Formatters } from "@spy4x/time/format"
-import { FORM_ACTIONS, SCREEN_PATHS } from "@ui/shell/progressive.tsx"
+import { FORM_ACTIONS, LANGUAGE_PARAM, SCREEN_PATHS } from "@ui/shell/progressive.tsx"
 import { siteEnglishText } from "@ui/newsletter/site-text.ts"
 import { BLOG_PATH, RSS_PATH } from "./blog.ts"
 import { AUTHOR_URL, REPOSITORY_URL, SITE_ICON, SITE_NAME, TRY_ENTRY } from "./brand.ts"
@@ -28,8 +28,9 @@ import { CHANGELOG_FORMAT, CHANGELOG_PATH } from "./changelog.ts"
 import { CHECKLIST_PATH } from "./launch-checklist.ts"
 import { DOCS_PATH } from "./docs-site.ts"
 import { contactFooterLinks } from "./contact-links.ts"
+import MenuEscape from "./islands/menu-escape.tsx"
 import SiteSearchIsland, { SITE_SEARCH_KEY_PREFIXES } from "./islands/site-search.tsx"
-import { SEARCH_INDEX_PATH, searchGroups } from "./search-paths.ts"
+import { SEARCH_INDEX_PATH, SEARCH_PAGE_PATH, searchGroups } from "./search-paths.ts"
 import {
   componentCatalogSubset,
   DEFAULT_LANGUAGE,
@@ -97,23 +98,46 @@ export function ogImageAlt(key: OgImageKey): string {
 /** The size of every Open Graph image, in pixels. */
 export const OG_IMAGE_SIZE = { width: 1200, height: 630 } as const
 
+type SpaKey = "spaOrigin" | "demoOrigin" | "canTry" | "inviteOnly" | "language"
+
 /**
- * The SPA's sign-in and sign-up pages, and `/try`, which starts a guest account: the
- * website has no session, the product signs people in. `/try` is the demo's when `DEMO_ORIGIN`
- * puts the demo on a host of its own. A link to `try` carries `rel="nofollow"`
- * ({@link TRY_REL}), and the app's `robots.txt` keeps crawlers off it.
+ * The SPA's sign-in and sign-up pages (no sign-up while `inviteOnly`), and `/try`, which starts a
+ * guest account: the website has no session, the product signs people in. `/try` is the demo's when
+ * `DEMO_ORIGIN` puts the demo on a host of its own. A link to `try` carries `rel="nofollow"`
+ * ({@link TRY_REL}), and the app's `robots.txt` keeps crawlers off it. On a translated page
+ * `signUp` and `try` carry its language; `signIn` never does, since the account keeps its own.
  */
 export function spaLinks(
-  { spaOrigin, demoOrigin = spaOrigin }: Pick<State, "spaOrigin" | "demoOrigin">,
-): { signIn: string; signUp: string; try: string } {
+  { spaOrigin, demoOrigin, canTry, inviteOnly, language }: Pick<State, SpaKey>,
+  next?: string,
+) {
+  const address = (url: string, next?: string) => {
+    const query = new URLSearchParams(next ? { next } : {})
+    if (language !== DEFAULT_LANGUAGE) query.set(LANGUAGE_PARAM, language)
+    return query.size > 0 ? `${url}?${query}` : url
+  }
+  const demo = canTry ? address(`${demoOrigin ?? spaOrigin}/try`, next) : undefined
+  const signIn = `${spaOrigin}${SCREEN_PATHS.signIn}`
+  const signUp = inviteOnly ? undefined : address(`${spaOrigin}${SCREEN_PATHS.signUp}`)
   return {
-    signIn: `${spaOrigin}${SCREEN_PATHS.signIn}`,
-    signUp: `${spaOrigin}${SCREEN_PATHS.signUp}`,
-    try: `${demoOrigin}/try`,
+    signIn,
+    signUp,
+    try: demo,
+    primary: {
+      href: demo ?? signUp ?? signIn,
+      rel: demo ? TRY_REL : undefined,
+      "data-umami-event": demo ? "try-demo" : signUp ? "sign-up" : "sign-in",
+    },
+    label: demo ? TRY_ENTRY.label : signUp ? "CtaBand.signUp" : "SiteFooter.signIn",
+    cta: demo
+      ? { demoHref: demo }
+      : { ask: "account" as const, signUpHref: signUp, signInHref: signIn },
   }
 }
 
-/** The `rel` of every link to the app's `/try`: opening it makes an account, so no crawler should. */
+export type SpaLinks = ReturnType<typeof spaLinks>
+
+/** Keep crawlers off `/try`, which can create a guest account on arrival outside the demo. */
 export const TRY_REL = `nofollow`
 
 // Seed's own site: see docs/start-a-product.md
@@ -278,8 +302,7 @@ export interface SiteFrameProps {
   state: Pick<
     State,
     | "webAppOrigin"
-    | "spaOrigin"
-    | "demoOrigin"
+    | SpaKey
     | "newsletter"
     | "formTicket"
     | "blog"
@@ -316,9 +339,8 @@ export const NAV_LINKS = [
  * The frame of every page of the public website: its head tags, a link that skips to the content,
  * the header with the language menu and the way into the demo, the content as full-width bands,
  * and the footer with the legal pages, the language links and, while the API takes subscriptions,
- * the newsletter form.
- * Every link and form works with JavaScript turned off, and every link to another page of the site
- * keeps the page's language.
+ * the newsletter form. Every link and form works with JavaScript turned off, and every link to
+ * another page of the site keeps the page's language.
  */
 export function SiteFrame(
   { state, path, head, footerNewsletter = true, children }: SiteFrameProps,
@@ -338,6 +360,7 @@ export function SiteFrame(
     const empty = to === BLOG_PATH && target !== language && !state.blogLanguages?.has(target)
     return localePath(target, empty ? `/` : to)
   }
+  const picker = { languages: SITE_LANGUAGES, current: language, href: languageHref }
   return (
     <>
       <Head>
@@ -355,7 +378,11 @@ export function SiteFrame(
           noindex={head.noindex}
           jsonLd={head.jsonLd}
           alternates={languageAlternates(origin, path, head)
-            .map(({ hreflang, href }) => ({ lang: hreflang, url: href }))}
+            .map(({ hreflang, href }) => ({
+              lang: hreflang,
+              url: href,
+              ogLocale: isSiteLanguage(hreflang) ? ogLocale(hreflang) : undefined,
+            }))}
         />
         {head.markdown && (
           <link rel="alternate" type="text/markdown" href={`${origin}${head.markdown}`} />
@@ -365,7 +392,7 @@ export function SiteFrame(
             rel="alternate"
             type="application/rss+xml"
             title={t.t(`Blog.name`, { site: SITE_NAME })}
-            href={`${origin}${RSS_PATH}`}
+            href={`${origin}${href(RSS_PATH)}`}
           />
         )}
       </Head>
@@ -391,25 +418,26 @@ export function SiteFrame(
         }))}
         actions={
           <>
-            <div data-e2e="site-header-languages">
-              <LanguagePicker
-                mode="menu"
-                languages={SITE_LANGUAGES}
-                current={language}
-                href={languageHref}
-              />
+            {/* A phone narrower than 374 px has no room for it; the phone menu lists them there. */}
+            <div class="max-[374px]:hidden" data-e2e="site-header-languages">
+              <LanguagePicker mode="menu" {...picker} />
             </div>
             <div class="flex items-center gap-2">
               <SiteSearchIsland
                 language={language}
                 messages={componentCatalogSubset(language, SITE_SEARCH_KEY_PREFIXES)}
                 src={href(SEARCH_INDEX_PATH)}
+                searchPage={`${href(SEARCH_PAGE_PATH)}?q=`}
                 groupOrder={Object.values(searchGroups(t))}
                 links={[
-                  { id: `try`, label: t.t(`SiteFrame.tryDemo`), href: spa.try },
+                  ...(spa.try
+                    ? [{ id: `try`, label: t.t(`SiteFrame.tryDemo`), href: spa.try }]
+                    : []),
                   { id: `docs`, label: t.t(`SiteSearchCommand.docs`), href: href(DOCS_PATH) },
                   { id: `sign-in`, label: t.t(`SiteFooter.signIn`), href: spa.signIn },
-                  { id: `sign-up`, label: t.t(`SiteSearchCommand.signUp`), href: spa.signUp },
+                  ...(spa.signUp
+                    ? [{ id: `sign-up`, label: t.t(`SiteSearchCommand.signUp`), href: spa.signUp }]
+                    : []),
                   { id: `star`, label: t.t(`SiteSearchCommand.star`), href: REPOSITORY_URL },
                 ]}
                 theme={{
@@ -419,21 +447,38 @@ export function SiteFrame(
                 }}
               />
               <Button
-                href={spa.try}
-                rel={TRY_REL}
+                {...spa.primary}
                 size="sm"
                 // The home page's hero has the one primary demo button.
                 variant={path === `/` ? `outline` : `primary`}
-                data-e2e="site-try-demo"
-                data-umami-event="try-demo"
+                data-e2e={spa.try ? "site-try-demo" : undefined}
                 data-umami-event-from="header"
               >
-                {t.t(`SiteFrame.tryDemo`)}
+                {spa.try
+                  ? (
+                    <>
+                      <span class="whitespace-nowrap sm:max-lg:hidden">
+                        {t.t(`SiteFrame.tryDemoShort`)}
+                      </span>
+                      <span class="max-sm:hidden lg:hidden">{t.t(`SiteFrame.tryDemo`)}</span>
+                    </>
+                  )
+                  : t.t(spa.signUp ? `SiteSearchCommand.signUp` : `SiteFooter.signIn`)}
               </Button>
             </div>
           </>
         }
+        phoneMenuFooter={
+          <div class="min-[374px]:hidden" data-e2e="site-phone-languages">
+            <LanguagePicker
+              mode="links"
+              {...picker}
+              class="mt-4 border-t border-subtle pt-4 [&_a]:min-h-11 [&_a]:min-w-11 [&>span]:h-11"
+            />
+          </div>
+        }
       />
+      <MenuEscape />
       <main id="main" tabIndex={-1} class="outline-none">
         <FormatContext.Provider value={siteFormat(language)}>{children}</FormatContext.Provider>
       </main>
@@ -445,7 +490,7 @@ export function SiteFrame(
           </div>
         }
         groups={footerGroups(t, href, path, spa, blog, state.contactLinks ?? [])}
-        aside={state.newsletter && footerNewsletter
+        aside={state.formTicket && footerNewsletter
           ? <FooterNewsletter ticket={state.formTicket} />
           : undefined}
         bottom={
@@ -462,12 +507,7 @@ export function SiteFrame(
               />
             </p>
             <div data-e2e="site-languages">
-              <LanguagePicker
-                mode="links"
-                languages={SITE_LANGUAGES}
-                current={language}
-                href={languageHref}
-              />
+              <LanguagePicker mode="links" {...picker} />
             </div>
           </div>
         }
@@ -611,7 +651,7 @@ export function LegalPage(
               <OnThisPage links={sectionLinks(sections)} label={en.t(`OnThisPage.title`)} />
             </div>
             {/* Links in the text only: a heading's anchor (Prose's `anchors`) and a link inside a heading keep their own style. */}
-            <article class="flex min-w-0 max-w-3xl flex-col gap-4 lg:order-1 lg:col-span-3 [&_a:not([data-prose-anchor],:is(h2,h3,h4)_a)]:text-primary [&_a:not([data-prose-anchor],:is(h2,h3,h4)_a)]:underline [&_h2]:mt-6 [&_h2]:scroll-mt-16 [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:tracking-tight [&_li]:text-pretty [&_p]:text-pretty [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:ps-6">
+            <article class="flex min-w-0 max-w-3xl flex-col gap-4 lg:order-1 lg:col-span-3 [&_a:not([data-prose-anchor],:is(h2,h3,h4)_a)]:text-primary [&_a:not([data-prose-anchor],:is(h2,h3,h4)_a)]:underline [&_h2]:mt-6 [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:tracking-tight [&_li]:text-pretty [&_p]:text-pretty [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:ps-6">
               {children}
             </article>
           </div>
@@ -644,7 +684,7 @@ function footerGroups(
   t: Translator<string>,
   href: (path: string) => string,
   path: string,
-  spa: { signIn: string; try: string },
+  spa: SpaLinks,
   blog: boolean,
   contactLinks: readonly PublicContactLink[],
 ): SiteFooterGroup[] {
@@ -668,7 +708,7 @@ function footerGroups(
         { label: t.t(`SiteNav.pricing`), href: href(`/pricing`) },
         { label: t.t(`GetApp.navLink`), href: href(`/app`) },
         // The library's footer links take no `rel`; the app's robots.txt keeps crawlers off `/try`.
-        { label: t.t(`SiteFrame.tryDemo`), href: spa.try },
+        ...(spa.try ? [{ label: t.t(`SiteFrame.tryDemo`), href: spa.try }] : []),
         { label: t.t(`SiteFooter.signIn`), href: spa.signIn },
       ],
     },
@@ -704,7 +744,7 @@ function footerGroups(
 }
 
 /** The footer's newsletter: a heading, one line on what it sends, and {@link NewsletterForm}. */
-function FooterNewsletter({ ticket }: { ticket?: string }): JSX.Element {
+function FooterNewsletter({ ticket }: { ticket: string }): JSX.Element {
   const { t } = useSite()
   return (
     <section aria-labelledby="footer-news" class="flex flex-col gap-3">
@@ -720,10 +760,10 @@ function FooterNewsletter({ ticket }: { ticket?: string }): JSX.Element {
  * page's language, so it works without JavaScript and answers in that language. `id` names its
  * field (`<id>-email`) and its `data-e2e` hooks, so two forms never share an id; a page shows at
  * most one besides the footer's, and hides the footer's then (`SiteFrameProps.footerNewsletter`).
- * `ticket` is the page view's `State.formTicket`, posted as a hidden field when there is one.
+ * `ticket` is the page view's `State.formTicket`, posted as a hidden field.
  */
 export function NewsletterForm(
-  { id, ticket }: { id: string; ticket?: string },
+  { id, ticket }: { id: string; ticket: string },
 ): JSX.Element {
   const { t, href, language } = useSite()
   return (
@@ -736,7 +776,7 @@ export function NewsletterForm(
       {honeypotField(HONEYPOT_FIELD_NAME, t.t(`NewsletterForm.honeypot`))}
       <input type="hidden" name="list" value={DEFAULT_SUBSCRIBER_LIST} />
       <input type="hidden" name="language" value={language} />
-      {ticket && <input type="hidden" name="ticket" value={ticket} />}
+      <input type="hidden" name="ticket" value={ticket} />
       <label for={`${id}-email`} class="sr-only">{t.t(`NewsletterForm.email`)}</label>
       <Input
         id={`${id}-email`}

@@ -18,6 +18,7 @@ import {
   type AdminBillingGift,
   BillingStatus,
   cancellationEndsAt,
+  isEnding,
   type Plan,
   PLANS,
 } from "@domain/billing"
@@ -32,6 +33,7 @@ import {
 } from "@domain/groups"
 import { UserRole } from "@domain/identity"
 import { ADMIN_BILLING_PATHS } from "./billing-list.tsx"
+import { TabLabel } from "./detail-parts.tsx"
 import {
   type AdminGroupGiftAction,
   type AdminGroupGiftDialog,
@@ -46,13 +48,14 @@ import {
   AdminReferralsSection,
 } from "./referrals.tsx"
 import { ADMIN_PATHS } from "./frame.tsx"
+import { AdminPurchasesSection } from "./purchases.tsx"
 import {
   ADMIN_GROUP_PATHS,
   adminGroupPersonName,
   groupRoleLabel,
   planLabel,
 } from "./groups-list.tsx"
-import { GroupMark } from "../groups/group-appearance.tsx"
+import { GroupMark } from "../groups/+lib.ts"
 import { type Navigate, ScreenForm } from "../shell/progressive.tsx"
 import { useFormat, When } from "@spy4x/preact-ui/format"
 import { Rich } from "@spy4x/preact-ui/i18n"
@@ -171,6 +174,8 @@ export interface AdminGroupScreenProps {
   files: AdminGroupFiles | null
   /** Why the files could not be read, or `null`. */
   filesError: string | null
+  /** Whether the public demo refuses the files: the tab shows `AdminGroup.filesDemo` without loading or search. */
+  filesRefused: boolean
   /** The Files tab's search and page, as the address holds them. */
   fileFilter: AdminGroupFileFilter
   /** A new search (on page 1) or another page of the files. */
@@ -241,9 +246,12 @@ export function AdminGroupScreen(props: AdminGroupScreenProps): JSX.Element {
     )
   }
 
-  const { group, counts } = detail
-  const endsAt = detail.billing && cancellationEndsAt(detail.billing)
-  const nextDate = endsAt ?? detail.billing?.currentPeriodEnd
+  const { group, counts, billing } = detail
+  const ending = billing !== null && isEnding(billing)
+  const endsAt = billing && cancellationEndsAt(billing)
+  const nextDate = endsAt ?? billing?.currentPeriodEnd
+  const hidePeriod = billing?.status === BillingStatus.Canceled ||
+    (ending && !nextDate)
   const deleted = group.deletedAt !== null
   const owner = detail.members.find((member) => member.role === GroupRole.OWNER)
   const candidates = transferCandidates(operator, detail.members)
@@ -283,8 +291,10 @@ export function AdminGroupScreen(props: AdminGroupScreenProps): JSX.Element {
       )}
     </>
   )
-  // A retired plan can still have a gift record but no longer grants access.
-  const planId = paidPlans(plans).find((plan) => plan.id === props.gift?.planId)?.id ?? group.planId
+  // A bought plan wins over a gift. A retired plan can still have a gift record but no longer
+  // grants access.
+  const gifted = paidPlans(plans).find((plan) => plan.id === props.gift?.planId)?.id
+  const planId = (group.planOwned ? undefined : gifted) ?? group.planId
   const pending = detail.invitations.filter((invitation) => invitation.state === `pending`)
 
   const tabs = [
@@ -341,10 +351,15 @@ export function AdminGroupScreen(props: AdminGroupScreenProps): JSX.Element {
               : <Badge text={t.t(`AdminGroup.active`)} tone="success" />}
           </span>
           <Badge
-            text={t.t(`AdminGroup.planBadge`, { plan: planLabel(t, planId) })}
+            text={t.t(`AdminGroup.planBadge`, { plan: planLabel(t, planId, plans) })}
             tone={planId === `free` ? `neutral` : `primary`}
             variant="outline"
           />
+          {group.planOwned && (
+            <span data-e2e="admin-group-owned">
+              <Badge text={t.t(`AdminGroup.owned`)} tone="neutral" variant="outline" />
+            </span>
+          )}
           {detail.billing && (
             <Badge
               text={t.t(`AdminGroup.subscription`, {
@@ -455,10 +470,13 @@ export function AdminGroupScreen(props: AdminGroupScreenProps): JSX.Element {
                   ? <When at={group.lastActivityAt} />
                   : t.t(`AdminGroup.none`),
               },
-              {
-                label: endsAt ? t.t(`AdminGroup.ends`) : t.t(`AdminGroup.renews`),
+              ...(hidePeriod ? [] : [{
+                label: ending
+                  // Beside a bought plan the group's plan goes on; only the subscription ends.
+                  ? t.t(group.planOwned ? `AdminGroup.subscriptionEnds` : `AdminGroup.ends`)
+                  : t.t(`AdminGroup.renews`),
                 value: nextDate ? format.date(nextDate) : t.t(`AdminGroup.noSubscription`),
-              },
+              }]),
               ...(detail.billing
                 ? [{
                   // The same subscription the owner sees on the group's Billing tab.
@@ -491,6 +509,7 @@ export function AdminGroupScreen(props: AdminGroupScreenProps): JSX.Element {
 
       {props.overview}
 
+      {detail.purchases && <AdminPurchasesSection purchases={detail.purchases} />}
       {detail.referrals && (
         <AdminReferralsSection
           referrals={detail.referrals}
@@ -542,16 +561,6 @@ export function AdminGroupScreen(props: AdminGroupScreenProps): JSX.Element {
         />
       )}
     </Stack>
-  )
-}
-
-/** A tab's name with how many rows it holds. */
-function TabLabel({ text, count }: { text: string; count: number }): JSX.Element {
-  return (
-    <span class="inline-flex items-center gap-2">
-      {text}
-      <span class="rounded-full bg-canvas px-2 text-xs text-muted">{count}</span>
-    </span>
   )
 }
 

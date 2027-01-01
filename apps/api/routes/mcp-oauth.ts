@@ -30,7 +30,6 @@ import { readMailReader, requestReader } from "@server/mail/reader.ts"
 import {
   APPROVAL_FIELDS,
   type ApprovalDeadEndKind,
-  type ApprovalError,
   type ApprovalScreenProps,
 } from "@ui/auth/approval-screen.tsx"
 import { AUTHORIZE_PATH } from "@platform/oauth-paths.ts"
@@ -41,7 +40,7 @@ import { clientSource } from "../services/app-credentials.ts"
 import { approvalDeadEndPage, approvalPage } from "../services/approval-page.tsx"
 import { mcpResourceUrl } from "../services/mcp-grants.ts"
 import { ApprovalOAuthStore } from "../services/mcp-oauth-store.ts"
-import { PasswordLockedError } from "../services/password-locked.ts"
+import { PasswordLockedError } from "@server/auth/password-locked.ts"
 import type { SignIn } from "../services/sign-in.ts"
 import { signUpLanguage } from "../services/sign-up-language.ts"
 import { checkCounted } from "../services/totp-failures.ts"
@@ -57,6 +56,8 @@ export interface McpOAuthOptions {
    * `client_id` that is a UUID never reaches it: that names credentials a person created here.
    */
   clients: ClientMetadataSource
+  /** The hosts `clients` loads from. An app on any other is told that a retry won't help. */
+  trustedHosts: readonly string[]
   signIn: Pick<SignIn, "emailStatus" | "hasPassword" | "checkPassword" | "verifyTotpCode">
   tokens: Pick<ApiTokens, "approve" | "list">
   /** The count of wrong one-time codes the sign-in uses too. */
@@ -242,14 +243,19 @@ export function createMcpOAuth(
     const password = form.get(APPROVAL_FIELDS.password)
     const code = form.get(APPROVAL_FIELDS.code)?.replaceAll(/\s/g, ``)
     const needsCode = hasSecondFactor(user)
-    const refuse = async (error: ApprovalError, status = 400, headers?: HeadersInit) =>
+    const refuse = async (
+      error: NonNullable<ApprovalScreenProps["error"]>,
+      status = 400,
+      headers?: HeadersInit,
+    ) =>
       page(
         await formPage(c, details, approver, { chosen: { groupId, access }, error }),
         status,
         headers,
       )
-    const locked = (retryAfter: string) => refuse(`locked`, 429, { "retry-after": retryAfter })
-    const lockedFor = (ms: number) => locked(String(Math.ceil(ms / 1000)))
+    const locked = (retryAfterSeconds: number) =>
+      refuse({ retryAfterSeconds }, 429, { "retry-after": String(retryAfterSeconds) })
+    const lockedFor = (ms: number) => locked(Math.ceil(ms / 1000))
 
     if (!isUuid(groupId) || !approver.groups.some(({ id }) => id === groupId)) {
       return await refuse(`groupMissing`)
@@ -258,7 +264,7 @@ export function createMcpOAuth(
     if (needsCode && !code) return await refuse(`codeMissing`)
     // The budget of every other password check, spent before the password is looked at.
     const spent = await rateLimits.strictByUser(c, () => Promise.resolve())
-    if (spent) return await locked(spent.headers.get(`retry-after`) ?? `60`)
+    if (spent) return await locked(Number(spent.headers.get(`retry-after`) ?? 60))
     try {
       if (needsCode) {
         // The password first, so a stranger learns nothing about the code and spends none.
@@ -318,7 +324,7 @@ export function createMcpOAuth(
     },
     renderError: async (error, inner) => {
       const query = new URL(inner.req.url).searchParams
-      return await deadEnd(outerOf(inner), deadEndOf(error, query))
+      return await deadEnd(outerOf(inner), deadEndOf(error, query, options.trustedHosts))
     },
   })
   // The API's own handler answers and reports an error.
@@ -348,13 +354,22 @@ export function createMcpOAuth(
 }
 
 /** The dead end for an address `/authorize` cannot go on with, and the app it names. */
-function deadEndOf({ code }: AuthorizeError, query: URLSearchParams): DeadEnd {
+function deadEndOf(
+  { code }: AuthorizeError,
+  query: URLSearchParams,
+  trustedHosts: readonly string[],
+): DeadEnd {
   const clientId = query.get(`client_id`) ?? ``
   const isUrl = isClientIdUrl(clientId)
   const app = isUrl ? new URL(clientId).host : ``
   if (code === `expired_request`) return { kind: `expired`, app }
   if (!clientId || !query.get(`redirect_uri`)) return { kind: `broken`, app }
-  if (code === `unknown_client`) return { kind: isUrl ? `unreachable` : `unknown`, app }
+  if (code === `unknown_client`) {
+    if (!isUrl) return { kind: `unknown`, app }
+    // The port is ignored, as the library ignores it.
+    const trusted = trustedHosts.includes(new URL(clientId).hostname)
+    return { kind: trusted ? `unreachable` : `untrusted`, app }
+  }
   if (code === `redirect_not_allowed`) {
     return { kind: isUuid(clientId) ? `redirectOwn` : `redirect`, app }
   }

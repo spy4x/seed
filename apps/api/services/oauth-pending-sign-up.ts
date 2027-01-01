@@ -44,7 +44,7 @@ import {
 import { createSignedPayloadCodec } from "@spy4x/platform/signed-payload"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { firstGroupName } from "@server/groups/group-store.ts"
-import type { AppDbBase } from "./db-base.ts"
+import type { AppDbBase } from "@server/db/db-base.ts"
 import { signUpLanguage } from "./sign-up-language.ts"
 import type { AppAuthState, SignedIn } from "./sign-in.ts"
 import type { StartInGroup } from "./sign-up-gate.ts"
@@ -243,7 +243,7 @@ export function createPendingSignUp(deps: PendingSignUpDeps) {
             { id: firstGroupId, name: firstGroupName(language) },
             { invitation, referral },
           )
-          await tx.starterData.queue(user.id)
+          await tx.starterData.queue(user.id, language)
           await tx.authAudit.insert(
             deps.auditRow(
               c,

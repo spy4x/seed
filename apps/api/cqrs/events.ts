@@ -19,10 +19,9 @@ export class PreferencesUpdatedEvent implements Event<{ userId: number }> {
   constructor(public data: { userId: number }) {}
 }
 
-/** A group has a new owner, who is told by web push. */
-export class GroupOwnershipTransferredEvent
-  implements Event<{ groupId: string; groupName: string; newOwnerId: number }> {
-  constructor(public data: { groupId: string; groupName: string; newOwnerId: number }) {}
+/** A person's weekly digest setting changed. Their other open tabs read it again. */
+export class WeeklyDigestUpdatedEvent implements Event<{ userId: number }> {
+  constructor(public data: { userId: number }) {}
 }
 
 /** A person closed the checklist or ended the tour. Their other open tabs read it again. */

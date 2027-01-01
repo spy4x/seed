@@ -105,6 +105,10 @@ export default {
     "{when} от вашего аккаунта на {host} отвязали {provider}. Войти через него больше нельзя.",
   "SignInMethodMail.unlinkedNotYou":
     "Если это были не вы, войдите, смените пароль и снова привяжите {provider}.",
+  "EmailChangedMail.subject": "Ваш e-mail для входа изменён",
+  "EmailChangedMail.changed": "{when} e-mail для входа в ваш аккаунт на {host} был изменён.",
+  "EmailChangedMail.notYou":
+    "Если это были не вы, войдите другим способом, верните прежний e-mail и смените пароль или свяжитесь с командой {host}.",
   "ApiTokenMail.subject": "Создан новый API-токен",
   "ApiTokenMail.created": "Для вашего аккаунта на {host} создан API-токен «{name}».",
   "ApiTokenMail.readUntil": "Он может читать группу «{group}» и действует до {date}.",
@@ -127,6 +131,21 @@ export default {
   "AppCredentialsMail.sendsBackTo": "Приложение вернёт вас на {host}.",
   "AppCredentialsMail.notYou":
     "Если это были не вы, смените пароль и удалите эти учётные данные в профиле.",
+  "PersonalBillingMail.trialWhat":
+    "Пробный период тарифа {plan} закончится <strong>{date}</strong>.",
+  "PersonalBillingMail.trialWithCard":
+    "После этого начнётся подписка и с карты спишется оплата. Чтобы этого не случилось, отмените подписку в профиле до этой даты.",
+  "PersonalBillingMail.trialWithoutCard":
+    "Чтобы остаться на тарифе, добавьте карту в профиле до этой даты. Когда пробный период закончится, начнётся подписка и с карты спишется оплата. Без карты вы перейдёте на бесплатный тариф.",
+  "PersonalBillingMail.paymentWhat": "Не прошла оплата тарифа {plan}.",
+  "PersonalBillingMail.paymentKept":
+    "Тариф сохранится до <strong>{date}</strong>, пока мы пробуем списать оплату снова. Чтобы он остался и дальше, обновите карту в профиле.",
+  "PersonalBillingMail.paymentFree":
+    "Вы перешли на бесплатный тариф. Чтобы вернуть прежний, обновите карту в профиле.",
+  "PersonalBillingMail.planWhat":
+    "Ваш тариф {plan} отменён и закончится <strong>{date}</strong>. После этого вы перейдёте на бесплатный тариф.",
+  "PersonalBillingMail.planNext": "Передумали? Продлите его в профиле до этой даты.",
+
   "BillingNoticeMail.paidPlan": "платный",
   "BillingNoticeMail.trialSubject": "Пробный период тарифа {plan} закончится {date}",
   "BillingNoticeMail.trialWhat":

@@ -73,6 +73,14 @@ five `DB_SHARED_BUFFERS`-style variables listed under it in `infra/envs/.env.exa
    deno task db:upgrade
    ```
 
+   Use the actual app directory as `PATH_ON_SERVER`. A symlink to it gives the deploy and upgrade
+   different locks. The task takes both server locks before reading the app configuration.
+   If either is busy, the upgrade exits without touching the database. Wait for the deployment
+   or upgrade to finish, check that the intended version is still in place, then repeat step 2.
+   If locking still fails, check `flock` and write access to the app's parent directory.
+   Leave the lock files in place. A deployment waits up to 30 minutes for the upgrade, including
+   any automatic recovery. If it times out, check the upgrade result before retrying the deploy.
+
 3. Check it: the database answers as 19, every container is up, and you can sign in.
 
    ```bash
@@ -168,11 +176,25 @@ Rolling back is starting the old Postgres on its own directory again, which is w
 version's Compose file does. Everything written to Postgres 19 since the upgrade is lost: the old
 directory holds the data as it was when the API and the worker stopped.
 
-On your machine, deploy the last commit before the upgrade. A deploy from an older commit replaces
-every newer file on the server, the Compose file included.
+Use the old Compose file for this database rollback. Pause other deploys first, including CI.
+Older scripts may lack the server lock and migration checks. For an application rollback, use
+[the guarded rollback](deploy-updates.md#roll-back) instead.
+
+Start from a clean checkout with the current production settings. Keep today's plain
+`infra/envs/.env.prod` and restore its encrypted counterpart from the starting commit before
+running any task on the rollback branch. Never decrypt the old settings.
 
 ```bash
-git switch --detach <last commit that ran the old Postgres>
+current=$(git rev-parse HEAD)
+git switch -c rollback-postgres <last commit that ran the old Postgres>
+git restore --source="$current" --staged --worktree -- infra/envs/.env.prod.age
+git diff --cached --quiet || git commit -m "fix: keep current production settings"
+```
+
+Verify the plain settings still match today's encrypted file and the old Compose file can use
+them. Resolve any mismatch before deploying. Keep this branch local.
+
+```bash
 deno task deploy
 git switch -
 ```

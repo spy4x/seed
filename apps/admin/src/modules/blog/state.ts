@@ -1,4 +1,5 @@
 import { signal } from "@preact/signals"
+import { createListState, type ListState } from "@spy4x/preact-signals/guarded-read"
 import type { ToastStore } from "@spy4x/preact-signals/toast"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import {
@@ -34,6 +35,7 @@ import {
   emptyBlogDraft,
   followTitle,
   sameBlogDraft,
+  translationPatch,
 } from "@ui/admin/blog-editor.tsx"
 import {
   type BlogImageDialogState,
@@ -43,6 +45,7 @@ import {
   NO_BLOG_IMAGE_DIALOG,
 } from "@ui/admin/blog-image.tsx"
 import type { Formatters } from "@spy4x/time/format"
+import type { Language } from "@domain/identity"
 import {
   type AdminApiResult,
   type AdminFetch,
@@ -52,22 +55,19 @@ import {
 } from "../../state.ts"
 import { adminText } from "../../i18n.ts"
 import type { FigurePreview } from "./figure-preview.tsx"
+import { createOriginalsState } from "./originals-state.ts"
 
 const API = `/api/admin/blog`
 
-export interface BlogListState {
-  /** The filter the list shows, or is loading. */
-  filter: AdminBlogFilter | null
-  list: AdminBlogListResponse | null
-  pending: boolean
-  error: string | null
-}
+export type BlogListState = ListState<AdminBlogFilter, AdminBlogListResponse>
 
 export interface BlogEditorState {
   /** The post's id; on the create page, the id the post gets when it is first saved. */
   id: string
   /** The post as saved, or `null` until the create page saves it. */
   post: BlogPost | null
+  /** First create that may have committed without a reply, until this editor saves or closes. */
+  unconfirmedCreate?: BlogDraft
   /** What the fields show. */
   value: BlogDraft
   loading: boolean
@@ -197,7 +197,19 @@ export function createBlogState(
   format: () => Pick<Formatters, `dateTime`>,
   ports: BlogStatePorts = browserPorts,
 ) {
-  const list = signal<BlogListState>({ filter: null, list: null, pending: false, error: null })
+  const listStore = createListState(async (filter: AdminBlogFilter) => {
+    const params = new URLSearchParams()
+    if (filter.status) params.set(`status`, filter.status)
+    if (filter.query) params.set(`q`, filter.query)
+    if (filter.sharing) params.set(`sharing`, `todo`)
+    const search = params.toString()
+    const result = await request<AdminBlogListResponse>(
+      `${API}/posts${search ? `?${search}` : ``}`,
+    )
+    if (!result.ok) throw new Error(result.error.message)
+    return result.data
+  })
+  const list = listStore.state
   /** The search typed on the list. Kept here for the session, never in the page's address. */
   const query = signal(``)
   const editor = signal<BlogEditorState>(freshEditor(ports.newId()))
@@ -214,8 +226,8 @@ export function createBlogState(
   /** Whether the operator is the public demo's admin, whom the API refuses uploads; `null` until known. */
   const demo = signal<boolean | null>(null)
   const topics = signal<readonly string[]>([])
-  /** Every post of its own, which a post may translate; the editor leaves out the open one. */
-  const originals = signal<readonly BlogOriginal[]>([])
+  /** Original posts matching the picker's query; the editor leaves out the open one. */
+  const originalsState = createOriginalsState(request)
   const newsletter = signal<BlogNewsletterResponse | null>(null)
   let loadingFigures: Promise<FigurePreview> | undefined
   const loadFigures = () => {
@@ -269,9 +281,22 @@ export function createBlogState(
     } else history.value = { ...history.value, selectedError: result.error.message }
   }
 
-  /** Puts a saved or changed post in the editor, keeping nothing typed since: there was none. */
-  const show = (saved: BlogPost) => {
-    editor.value = savedEditor(saved)
+  /** Resolves `selectedOriginal` for `translationOf`, fetching by id when absent from the list. */
+  const resolveSelectedOriginal = (id: string, translationOf: string | null) =>
+    originalsState.resolve(
+      translationOf,
+      () => current(id) && editor.value.value.translationOf === translationOf,
+    )
+
+  /** Writes omit delivery results. Keep the detail read only for the same mailing. */
+  const showWrite = (saved: BlogPost) => {
+    const prior = editor.value.post
+    const keep = !saved.newsletterOutcome && prior?.newsletterOutcome &&
+      prior.id === saved.id && prior.newsletterList === saved.newsletterList &&
+      prior.newsletterSentAt === saved.newsletterSentAt
+    editor.value = savedEditor(
+      keep ? { ...saved, newsletterOutcome: prior.newsletterOutcome } : saved,
+    )
   }
 
   /**
@@ -298,7 +323,7 @@ export function createBlogState(
       return null
     }
     dialog.value = NO_DIALOG
-    show(result.data.post)
+    showWrite(result.data.post)
     return result.data.post
   }
 
@@ -310,33 +335,25 @@ export function createBlogState(
     preview,
     history,
     topics,
-    originals,
+    originals: originalsState.list,
+    selectedOriginal: originalsState.selected,
+    originalsQuery: originalsState.query,
+    originalsPending: originalsState.pending,
+    originalsError: originalsState.error,
     newsletter,
     figureExample: ports.figureExample,
     image,
     demo,
 
     /** Reads the posts of `filter`, with each status's count. */
-    async loadList(filter: AdminBlogFilter): Promise<void> {
-      list.value = { ...list.value, filter, pending: true, error: null }
-      const params = new URLSearchParams()
-      if (filter.status) params.set(`status`, filter.status)
-      if (filter.query) params.set(`q`, filter.query)
-      if (filter.sharing) params.set(`sharing`, `todo`)
-      const search = params.toString()
-      const result = await request<AdminBlogListResponse>(
-        `${API}/posts${search ? `?${search}` : ``}`,
-      )
-      // An answer for a filter the page has left is dropped.
-      if (list.value.filter !== filter) return
-      list.value = result.ok
-        ? { filter, list: result.data, pending: false, error: null }
-        : { ...list.value, pending: false, error: result.error.message }
+    loadList(filter: AdminBlogFilter): Promise<void> {
+      return listStore.load(filter)
     },
 
     /** Opens the create page: an empty draft with a new id. */
     openNew(): void {
       editor.value = freshEditor(ports.newId())
+      originalsState.reset()
       dialog.value = NO_DIALOG
       preview.value = NO_PREVIEW
       history.value = NO_BLOG_HISTORY
@@ -346,6 +363,7 @@ export function createBlogState(
     /** Opens the post `id` and reads it. */
     async openPost(id: string): Promise<void> {
       editor.value = { ...freshEditor(id), loading: true, saveStatus: `saved` }
+      originalsState.reset()
       dialog.value = NO_DIALOG
       preview.value = NO_PREVIEW
       history.value = NO_BLOG_HISTORY
@@ -359,34 +377,55 @@ export function createBlogState(
       editor.value = { ...editor.value, loading: true, loadError: null }
       const result = await request<{ post: BlogPost }>(`${API}/posts/${id}`)
       if (!current(id)) return
-      if (result.ok) show(result.data.post)
-      else if (result.status === 404) editor.value = { ...freshEditor(id), notFound: true }
-      else editor.value = { ...editor.value, loading: false, loadError: result.error.message }
+      if (result.ok) {
+        editor.value = savedEditor(result.data.post)
+        void resolveSelectedOriginal(id, result.data.post.translationOf)
+      } else if (result.status === 404) {
+        editor.value = { ...freshEditor(id), notFound: true }
+        originalsState.clearSelected()
+      } else editor.value = { ...editor.value, loading: false, loadError: result.error.message }
     },
 
-    /**
-     * Reads the topics in use, the posts a post may translate and whether a post can be emailed,
-     * for the fields and dialog.
-     */
+    /** Reads topics, initial originals and newsletter settings for the fields and dialog. */
     async loadExtras(): Promise<void> {
-      const [topicsResult, postsResult, newsletterResult] = await Promise.all([
+      const [topicsResult, , newsletterResult] = await Promise.all([
         request<{ topics: BlogTopic[] }>(`${API}/topics`),
-        request<AdminBlogListResponse>(`${API}/posts`),
+        originalsState.loadInitial({
+          excludeId: editor.value.id,
+          excludeLanguage: editor.value.value.language,
+        }),
         request<BlogNewsletterResponse>(`${API}/newsletter`),
       ])
       if (topicsResult.ok) topics.value = topicsResult.data.topics.map((entry) => entry.topic)
-      if (postsResult.ok) {
-        originals.value = postsResult.data.posts
-          .filter((post) => post.translationOf === null)
-          .map(({ id, title, language, coverUrl, coverAlt }) => ({
-            id,
-            title,
-            language,
-            coverUrl,
-            coverAlt,
-          }))
-      }
       if (newsletterResult.ok) newsletter.value = newsletterResult.data
+    },
+
+    /** Searches original posts by title or slug, dropping stale out-of-order responses. */
+    searchOriginals(
+      nextQuery: string,
+      opts?: { excludeId?: string | null; excludeLanguage?: Language | null },
+    ): Promise<void> {
+      return originalsState.search(nextQuery, {
+        excludeId: opts?.excludeId !== undefined ? opts.excludeId : editor.value.id,
+        excludeLanguage: opts?.excludeLanguage !== undefined
+          ? opts.excludeLanguage
+          : editor.value.value.language,
+      })
+    },
+
+    /** Retries the current originals search immediately. */
+    retryOriginals(): Promise<void> {
+      return state.searchOriginals(originalsState.query.value)
+    },
+
+    /** Links or clears the post's original while keeping its object reference stable. */
+    selectOriginal(original: BlogOriginal | null): void {
+      originalsState.selected.value = original
+      if (original !== null) originalsState.query.value = ``
+      state.edit({
+        ...editor.value.value,
+        ...translationPatch(original?.id ?? ``, original ? [original] : []),
+      })
     },
 
     /** Takes what the fields show now; the slug follows the title while it may. */
@@ -427,30 +466,44 @@ export function createBlogState(
         return null
       }
       editor.value = { ...open, errors: {}, saveStatus: `saving` }
-      const result = open.post
-        ? await request<{ post: BlogPost }>(
+      const update = (post: BlogPost) =>
+        request<{ post: BlogPost }>(
           `${API}/posts/${open.id}`,
           postBody({
             ...fieldsOf(open.value),
-            version: open.post.version,
-            ...(open.post.status === `published` && { significantUpdate: open.significantUpdate }),
+            version: post.version,
+            ...(post.status === `published` && { significantUpdate: open.significantUpdate }),
           }),
         )
-        : await request<{ post: BlogPost }>(
+      const create = (draft: BlogDraft) =>
+        request<{ post: BlogPost }>(
           `${API}/posts`,
-          postBody({ id: open.id, ...fieldsOf(open.value) }),
+          postBody({ id: open.id, ...fieldsOf(draft) }),
         )
+      let result = open.post ? await update(open.post) : await create(open.value)
+      const original = open.unconfirmedCreate
+      if (
+        !result.ok && result.error.reason === `ID_ALREADY_EXISTS` && original &&
+        !sameBlogDraft(original, open.value)
+      ) {
+        // Only an exact replay confirms the author's unchanged first version.
+        if (!current(open.id)) return null
+        result = await create(original)
+        if (!current(open.id)) return null
+        if (result.ok) result = await update(result.data.post)
+      }
       if (!current(open.id)) return null
       if (!result.ok) {
         editor.value = {
           ...editor.value,
+          ...(!open.post && result.status === 0 && { unconfirmedCreate: original ?? open.value }),
           saveStatus: result.status === 0 ? `failed` : `unsaved`,
           ...refusal(result),
         }
         return null
       }
       beforeShow?.(result.data.post)
-      show(result.data.post)
+      showWrite(result.data.post)
       return result.data.post
     },
 
@@ -487,7 +540,7 @@ export function createBlogState(
 
     /**
      * Learns once whether the operator is the public demo's admin, as the upload tokens do. Outside
-     * the demo, or when either read fails, "Insert image" shows and the API's refusal says the rest.
+     * the demo, or when either read fails, "Insert image" shows if Files is on.
      */
     async readDemo(): Promise<void> {
       if (demo.value !== null) return
@@ -596,6 +649,7 @@ export function createBlogState(
         errors: {},
         saveStatus: sameBlogDraft(value, saved) ? `saved` : `unsaved`,
       }
+      void resolveSelectedOriginal(open.id, revision.translationOf)
       dialog.value = NO_DIALOG
       history.value = NO_BLOG_HISTORY
       toasts.info({

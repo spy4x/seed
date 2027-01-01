@@ -9,15 +9,15 @@ import { validate } from "@spy4x/validation"
 import { UserSignedOutEvent } from "@api/cqrs/events.ts"
 import { APIContext } from "../_types.ts"
 import { readApiJson } from "@api/services/json-body.ts"
-import { visitorRequestInfo } from "../services/client-ip.ts"
+import { visitorRequestInfo } from "@server/http/client-ip.ts"
 import { errorResponse, validationResponse } from "../services/error-response.ts"
 import type { AuthRouteDependencies } from "./auth.ts"
 import { accountDeleteSchema, UserMFAStatus } from "@domain/identity"
 import { checkUnderFailureCount, PROVIDER_PROOF_REQUIRED } from "./auth-answers.ts"
 
-/** The answer when groups stop the account from being deleted. */
+/** The answer when groups or plans stop the account from being deleted. */
 export const ACCOUNT_DELETE_BLOCKED =
-  "You own groups other people still use or pay for. Deal with them first."
+  "A shared group or a subscription plan prevents account deletion."
 
 /** The answer when the account has two-factor on and the request carries no code. */
 export const ACCOUNT_DELETE_CODE_REQUIRED = "Enter the code from your authenticator app"
@@ -58,7 +58,10 @@ export function createAccountDeletionRoutes(
         if (
           password === undefined || !(await signIn.checkPassword(authData.user.id, password))
         ) {
-          return errorResponse(c, `bad_request`, { message: "Invalid password" })
+          return errorResponse(c, `bad_request`, {
+            message: "Invalid password",
+            reason: `PASSWORD_INVALID`,
+          })
         }
       } else if (!(await signIn.confirmedByProvider(authData))) {
         return errorResponse(c, `bad_request`, { message: PROVIDER_PROOF_REQUIRED })
@@ -72,7 +75,11 @@ export function createAccountDeletionRoutes(
           totpFailures,
           authData.user.id,
           () => signIn.verifyTotpCode(authData, otp),
-          () => errorResponse(c, `bad_request`, { message: "Code is incorrect" }),
+          () =>
+            errorResponse(c, `bad_request`, {
+              message: "Code is incorrect",
+              reason: `CODE_INCORRECT`,
+            }),
         )
         if (outcome !== true) return outcome
       }

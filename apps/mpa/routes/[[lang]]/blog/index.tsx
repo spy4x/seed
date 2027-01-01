@@ -51,7 +51,6 @@ export const handler = define.handlers({
     const origin = ctx.state.webAppOrigin
     const topics = topicsOf(all)
     const empty = all.length === 0
-    const offerNewsletter = empty && ctx.state.newsletter
     const t = siteTranslator(language)
     const head = blogHead(t)
     const href = (path: string) => localePath(language, path)
@@ -82,7 +81,7 @@ export const handler = define.handlers({
             ]),
           ],
         }}
-        footerNewsletter={!offerNewsletter}
+        footerNewsletter={!empty}
       >
         <div
           class="mx-auto flex w-full max-w-2xl flex-col gap-8 px-4 py-12 sm:px-6 lg:py-16"
@@ -95,7 +94,7 @@ export const handler = define.handlers({
               </h1>
               {!empty && (
                 <a
-                  href={RSS_PATH}
+                  href={href(RSS_PATH)}
                   aria-label={t.t(`Blog.rssLabel`)}
                   class="inline-flex min-h-11 items-center gap-2 rounded-control font-medium text-primary hover:underline"
                   data-e2e="blog-rss"
@@ -107,7 +106,7 @@ export const handler = define.handlers({
             </div>
             <p class="text-lg text-muted text-pretty lg:text-xl">{head.description}</p>
           </header>
-          {empty ? <NoPosts newsletter={offerNewsletter} ticket={ctx.state.formTicket} /> : (
+          {empty ? <NoPosts ticket={ctx.state.formTicket} /> : (
             <>
               {topics.length > 0 && (
                 <>
@@ -154,9 +153,9 @@ export const handler = define.handlers({
   },
 })
 
-/** The blog before its first post: what is coming, and the newsletter while it is on. */
+/** The blog before its first post: what is coming, and signup when a ticket is available. */
 function NoPosts(
-  { newsletter, ticket }: { newsletter: boolean; ticket?: string },
+  { ticket }: { ticket?: string },
 ): JSX.Element {
   const { t } = useSite()
   return (
@@ -166,7 +165,7 @@ function NoPosts(
       data-e2e="blog-empty"
     >
       <h2 id="blog-empty" class="text-xl font-semibold">{t.t(`Blog.empty`)}</h2>
-      {newsletter
+      {ticket
         ? (
           <>
             <p class="text-muted text-pretty">{t.t(`Blog.emptyNewsletter`)}</p>

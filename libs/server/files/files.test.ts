@@ -137,16 +137,39 @@ Deno.test("an upload is signed to a new staging key with the exact type and size
   expect(internal.calls).toEqual([])
 })
 
-Deno.test("an upload of another type is refused before anything is signed", async () => {
-  const browser = fakeStore()
-  const files = createFileStore(fakeStore().store, browser.store, `app-files`)
+for (
+  const [type, contentType, bytes] of [
+    [`text/plain`, `text/plain;charset=utf-8`, new TextEncoder().encode(`hello`)],
+    [`text/plain`, `text/plain;x=${`a`.repeat(87)}`, new TextEncoder().encode(`hello`)],
+    [`image/png`, `IMAGE/PNG`, PNG],
+    [`image/png`, `image/png`, PNG],
+  ] as const
+) {
+  Deno.test(`the ${type} rule signs ${contentType} unchanged and confirms its bytes`, async () => {
+    const internal = fakeStore()
+    const browser = fakeStore()
+    const files = createFileStore(internal.store, browser.store, `app-files`)
+    const file = { contentType, size: bytes.length }
+    const signed = await files.signUpload(fileRule([type], 1000), file)
 
-  for (const contentType of [`text/html`, `application/pdf`, `IMAGE/PNG`]) {
+    if (!signed.success) throw new Error(`refused ${contentType}`)
+    expect(signed.output.headers).toEqual({ "content-type": contentType })
+    expect(browser.calls[0].args[2]).toMatchObject({ contentType })
+    internal.objects.set(signed.output.stagingKey, { contentType, bytes })
+    expect(await files.confirmUpload(signed.output.stagingKey, `k`, file))
+      .toEqual({ success: true, output: file })
+  })
+}
+
+for (const contentType of [`text/html`, `application/pdf`, `text/plain;charset=utf-8`]) {
+  Deno.test(`the image rule refuses ${contentType} before signing`, async () => {
+    const browser = fakeStore()
+    const files = createFileStore(fakeStore().store, browser.store, `app-files`)
     expect(await files.signUpload(images, { contentType, size: 10 }))
       .toEqual({ success: false, error: FileRefusal.Type })
-  }
-  expect(browser.calls).toEqual([])
-})
+    expect(browser.calls).toEqual([])
+  })
+}
 
 Deno.test("a hand-built rule that names a type the bytes cannot confirm signs nothing", async () => {
   const browser = fakeStore()
@@ -234,24 +257,19 @@ Deno.test("confirming a key nothing was uploaded to reports it missing and delet
 Deno.test("a store failure after the copy deletes the copied object instead of leaving it behind (#1602)", async () => {
   const signed = { contentType: `image/png`, size: PNG.length }
 
-  for (const failingStep of [`delete-staging`, `head-copy`, `getRange-copy`] as const) {
+  for (const failingStep of [`head-copy`, `getRange-copy`] as const) {
+    let fail = true
     const internal = fakeStore(new Map([[STAGED, { bytes: PNG, contentType: `image/png` }]]))
     const store: ObjectStore = {
       ...internal.store,
-      delete(bucket, key) {
-        if (failingStep === `delete-staging` && key === STAGED) {
-          return Promise.reject(new StorageError(`request_failed`, `delete staging failed`))
-        }
-        return internal.store.delete(bucket, key)
-      },
       head(bucket, key) {
-        if (failingStep === `head-copy` && key === `k`) {
+        if (fail && failingStep === `head-copy` && key === `k`) {
           return Promise.reject(new StorageError(`request_failed`, `head copy failed`))
         }
         return internal.store.head(bucket, key)
       },
       getRange(bucket, key, start, end) {
-        if (failingStep === `getRange-copy` && key === `k`) {
+        if (fail && failingStep === `getRange-copy` && key === `k`) {
           return Promise.reject(new StorageError(`request_failed`, `getRange copy failed`))
         }
         return internal.store.getRange(bucket, key, start, end)
@@ -261,6 +279,13 @@ Deno.test("a store failure after the copy deletes the copied object instead of l
 
     await expect(files.confirmUpload(STAGED, `k`, signed)).rejects.toThrow(/failed/)
     expect(internal.objects.has(`k`), failingStep).toBe(false)
+    expect(internal.objects.has(STAGED), failingStep).toBe(true)
+    fail = false
+    expect(await files.confirmUpload(STAGED, `k`, signed)).toEqual({
+      success: true,
+      output: signed,
+    })
+    expect(internal.objects.has(STAGED), failingStep).toBe(false)
   }
 
   const down = fakeStore(new Map([[STAGED, { bytes: PNG, contentType: `image/png` }]]))
@@ -275,6 +300,50 @@ Deno.test("a store failure after the copy deletes the copied object instead of l
   const filesDown = createFileStore(storeDown, fakeStore().store, `app-files`)
   await expect(filesDown.confirmUpload(STAGED, `k`, signed)).rejects.toThrow(`getRange boom`)
   expect(down.objects.has(`k`)).toBe(true)
+})
+
+Deno.test("a failed delete of the staged upload after copy still confirms a valid copy", async () => {
+  const signed = { contentType: `image/png`, size: PNG.length }
+  const internal = fakeStore(new Map([[STAGED, { bytes: PNG, contentType: `image/png` }]]))
+  const store: ObjectStore = {
+    ...internal.store,
+    delete(bucket, key) {
+      if (key === STAGED) {
+        return Promise.reject(new StorageError(`request_failed`, `delete staging failed`))
+      }
+      return internal.store.delete(bucket, key)
+    },
+  }
+  const files = createFileStore(store, fakeStore().store, `app-files`)
+
+  expect(await files.confirmUpload(STAGED, `k`, signed)).toEqual({
+    success: true,
+    output: signed,
+  })
+  expect(internal.objects.has(`k`)).toBe(true)
+  expect(internal.objects.has(STAGED)).toBe(true)
+})
+
+Deno.test("a failed delete of the staged upload still refuses a bad copy and deletes the copy", async () => {
+  const signed = { contentType: `image/png`, size: PNG.length + 1 }
+  const internal = fakeStore(new Map([[STAGED, { bytes: PNG, contentType: `image/png` }]]))
+  const store: ObjectStore = {
+    ...internal.store,
+    delete(bucket, key) {
+      if (key === STAGED) {
+        return Promise.reject(new StorageError(`request_failed`, `delete staging failed`))
+      }
+      return internal.store.delete(bucket, key)
+    },
+  }
+  const files = createFileStore(store, fakeStore().store, `app-files`)
+
+  expect(await files.confirmUpload(STAGED, `k`, signed)).toEqual({
+    success: false,
+    error: FileRefusal.Size,
+  })
+  expect(internal.objects.has(`k`)).toBe(false)
+  expect(internal.objects.has(STAGED)).toBe(true)
 })
 
 Deno.test("a download is signed on the browser's client with the checked type and its disposition", async () => {
@@ -651,6 +720,34 @@ Deno.test("without a transfer client every call goes to the one store", async ()
   await files.read(`a`)
 
   expect(log).toEqual([`main:upload`, `main:head`, `main:getRange`])
+})
+
+Deno.test("read passes the caller's signal to both store calls, and none without one", async () => {
+  const seen: (AbortSignal | undefined)[] = []
+  const store = {
+    head: (_bucket: string, _key: string, options?: { signal?: AbortSignal }) => {
+      seen.push(options?.signal)
+      return Promise.resolve({ size: 3 })
+    },
+    getRange: (
+      _bucket: string,
+      _key: string,
+      _start: number,
+      _end: number,
+      options?: { signal?: AbortSignal },
+    ) => {
+      seen.push(options?.signal)
+      return Promise.resolve(new Uint8Array([1, 2, 3]))
+    },
+  } as never
+  const files = createServerFiles(store, `app-files`)
+  const { signal } = new AbortController()
+
+  await files.read(`a`, { signal })
+  await files.read(`a`)
+
+  expect(seen.map((one) => one === signal)).toEqual([true, true, false, false])
+  expect(seen.slice(2)).toEqual([undefined, undefined])
 })
 
 Deno.test("s3ServerFiles gives a small call 30 seconds and a whole-file transfer ten minutes", async () => {

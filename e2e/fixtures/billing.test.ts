@@ -5,6 +5,7 @@ import {
   DEV_PRO_PRICE_ID,
   DEV_WEBHOOK_SECRET,
   proWebhook,
+  purchaseEvent,
   stripeSignature,
   subscriptionEvent,
   subscriptionWebhook,
@@ -34,6 +35,33 @@ Deno.test("subscriptionEvent is signed so that the Stripe adapter accepts it as 
       id: "evt_9",
       type: BillingEventType.SubscriptionUpdated,
       subscription: { reference: "group-1", planId: "pro", status: 3 },
+    },
+  })
+})
+
+Deno.test("purchaseEvent is signed so that the Stripe adapter reads the paid purchase it names", async () => {
+  const stripe = createStripeBilling({
+    secretKey: "sk_test_unused",
+    webhookSecret: DEV_WEBHOOK_SECRET,
+    plans: [{ planId: "pro", priceId: DEV_PRO_PRICE_ID }],
+    fetch: () => Promise.reject(new Error("no network")),
+  })
+  const body = purchaseEvent({ reference: "group-1", checkoutId: "cs_test_9", quantity: 3 })
+
+  const parsed = await stripe.parseEvent(new TextEncoder().encode(body), {
+    "Stripe-Signature": await stripeSignature(body),
+  })
+
+  expect(parsed).toMatchObject({
+    ok: true,
+    event: {
+      type: BillingEventType.PurchaseCompleted,
+      purchase: {
+        reference: "group-1",
+        checkoutId: "cs_test_9",
+        productId: "credits",
+        quantity: 3,
+      },
     },
   })
 })
@@ -76,7 +104,7 @@ Deno.test("subscriptionWebhook dates each event later than the last and keys it 
   const id = groupId.replaceAll(`-`, ``)
 
   const bodies = []
-  for (const status of [`active`, `canceled`, `active`] as const) {
+  for (const status of [`active`, `canceled`, `past_due`] as const) {
     bodies.push(JSON.parse((await subscriptionWebhook(groupId, status)).data))
   }
 
@@ -87,6 +115,7 @@ Deno.test("subscriptionWebhook dates each event later than the last and keys it 
     `customer.subscription.deleted`,
     `customer.subscription.created`,
   ])
+  expect(bodies.map((body) => body.data.object.status)).toEqual([`active`, `canceled`, `past_due`])
   for (const body of bodies) {
     expect(body.data.object.id).toBe(`sub_${id}`)
     expect(body.data.object.customer).toBe(`cus_${id}`)

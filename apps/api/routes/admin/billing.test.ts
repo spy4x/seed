@@ -34,6 +34,7 @@ import {
 import {
   ADMIN_BILLING_ACCESS_CHANGED,
   ADMIN_BILLING_GIFT_EXISTS,
+  ADMIN_BILLING_GIFT_OWNED,
   ADMIN_BILLING_GIFT_SUBSCRIBED,
   ADMIN_BILLING_GIFT_SUPERVISOR,
   ADMIN_BILLING_IN_FLIGHT,
@@ -496,6 +497,25 @@ describe(`operator billing routes`, () => {
     expect((await response.json()).referrals).toEqual(referrals)
   })
 
+  it(`sends the group's one-time purchases with its page`, async () => {
+    const purchases = [{
+      id: uuidV7(),
+      productId: `credits`,
+      quantity: 3,
+      amount: 1500,
+      currency: `eur`,
+      purchasedAt: `2026-12-01T10:00:00.000Z`,
+      refundedAt: null,
+    }]
+    const { app } = buildApp({ purchases })
+    const response = await app.request(`${API_URL}/admin/billing/${GROUP}`, {
+      headers: { ...sameOriginHeaders },
+    })
+
+    expect(response.status).toBe(200)
+    expect((await response.json()).purchases).toEqual(purchases)
+  })
+
   it(`sends the website's pricing page with the list, for the action of an empty list`, async () => {
     const { app } = buildApp()
     const response = await app.request(`${API_URL}/admin/billing/customers`, {
@@ -635,6 +655,7 @@ describe(`operator billing gift routes`, () => {
     const [outcome, path, status, message] of [
       [BillingGiftOutcome.Subscribed, `gift`, 409, ADMIN_BILLING_GIFT_SUBSCRIBED],
       [BillingGiftOutcome.AlreadyGifted, `gift`, 409, ADMIN_BILLING_GIFT_EXISTS],
+      [BillingGiftOutcome.Owned, `gift`, 409, ADMIN_BILLING_GIFT_OWNED],
       [BillingGiftOutcome.GroupGone, `gift`, 404, ADMIN_BILLING_NO_GROUP],
       [BillingGiftOutcome.NoGift, `end-gift`, 404, ADMIN_BILLING_NO_GIFT],
       [BillingGiftOutcome.NotAllowed, `gift`, 403, ADMIN_BILLING_ACCESS_CHANGED],

@@ -4,7 +4,7 @@ language: fr
 translationOf: welcome-to-the-seed-blog
 title: "Seed est sorti : visite guidée du starter SaaS gratuit, écran par écran"
 seoTitle: "Seed est sorti : le starter SaaS gratuit, écran par écran"
-description: Seed, un starter SaaS gratuit sous licence MIT, est utilisable dès aujourd’hui. Ce qui marche dès le premier jour, ce qui manque encore et comment l’essayer en une minute.
+description: Seed, un starter SaaS gratuit sous licence MIT, est utilisable aujourd’hui. Ce qui marche dès le premier jour, ce qui manque encore et comment l’essayer.
 tldr:
   - Seed est un starter SaaS gratuit sous licence MIT, utilisable dès aujourd’hui. Vous copiez un dépôt et chaque ligne vous appartient.
   - "Déjà prêt : passkeys et 2FA, groupes avec rôles, facturation par membre via Stripe, temps réel, hors ligne, un panneau d’administration et neuf langues."
@@ -145,5 +145,5 @@ pièges habituels (tous deux en anglais).
 
 Moi, je commencerais par la démo. [Ouvrez-la](https://app.seedsaas.com) et cliquez sur « Essayer
 sans compte » : vous arrivez dans un compte invité rempli de données d’exemple, avec un groupe à vous
-et deux équipes de personnes inventées. Elle est effacée chaque nuit, alors fouillez dans une équipe
+et deux équipes de personnes inventées. Elle est effacée chaque jour, alors fouillez dans une équipe
 qui n’est pas la vôtre et cassez ce que vous voulez.

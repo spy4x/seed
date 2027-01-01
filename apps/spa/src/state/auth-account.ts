@@ -9,7 +9,7 @@ import {
 } from "@domain/identity"
 import { languages } from "../i18n.ts"
 import { apiFetch } from "./api.ts"
-import { sessionState, signOutChosen } from "./session.ts"
+import { clearSession, currentSignIn, sessionState, signOutChosen } from "./session.ts"
 
 /** `apiFetch`, with `null` for a request that never got an answer (the connection dropped). */
 async function reach<T>(path: string, init?: RequestInit) {
@@ -123,8 +123,12 @@ export async function totpConnectStart(password: string | undefined): Promise<
   return { ok: true, qrcode: result.data.qrcode, secret: result.data.secret }
 }
 
-export async function totpConnectFinish(otp: string): Promise<{ ok: boolean; error?: string }> {
-  const result = await reach<ApiSuccessResponse>(`/api/auth/totp/connect/finish`, {
+/** Only the screen that finished enrolment receives the one-time list. */
+export async function totpConnectFinish(otp: string): Promise<
+  { ok: true; recoveryCodes: string[] } | { ok: false; error?: string }
+> {
+  const signIn = currentSignIn()
+  const result = await reach<{ recoveryCodes: string[] }>(`/api/auth/totp/connect/finish`, {
     method: `POST`,
     body: JSON.stringify({ otp }),
   })
@@ -132,16 +136,18 @@ export async function totpConnectFinish(otp: string): Promise<{ ok: boolean; err
   if (!result.ok) {
     return { ok: false, error: result.error.message }
   }
+  if (currentSignIn() !== signIn) return { ok: false }
   setUserMfa(UserMFAStatus.CONFIGURED)
-  return { ok: true }
+  return { ok: true, recoveryCodes: result.data.recoveryCodes }
 }
 
 /**
- * Turns two-factor off. The API asks for proof that it is the account's owner: the password, or a
- * current authenticator code for an account that has no password.
+ * Turns two-factor off with a password or a current authenticator code. For a passwordless
+ * account, send `{}` to let the API verify a passkey sign-in on this session less than five
+ * minutes ago.
  */
 export async function totpDisconnect(
-  proof: { password: string } | { otp: string },
+  proof: { password: string } | { otp: string } | Record<string, never>,
 ): Promise<{ ok: boolean; error?: string }> {
   const result = await reach<ApiSuccessResponse>(`/api/auth/totp/disconnect`, {
     method: `POST`,
@@ -192,7 +198,7 @@ export async function deleteAccount(
   }
   leave?.()
   signOutChosen.value = true
-  sessionState.value = { ...sessionState.value, user: null, isMfaRequired: false }
+  clearSession()
   return { ok: true, deleteAfter: new Date(result.data.deleteAfter) }
 }
 

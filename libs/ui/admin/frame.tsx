@@ -9,7 +9,7 @@ import { CopyButton } from "@spy4x/preact-ui/copy-button"
 import { Link } from "@spy4x/preact-ui/link"
 import { Notice } from "@spy4x/preact-ui/notice"
 import { Stack } from "@spy4x/preact-ui/layout"
-import { AuthCard } from "../auth/auth-screen.tsx"
+import { AuthCard } from "../shell/auth-card.tsx"
 import {
   type FrameShortcuts,
   type FrameTheme,
@@ -17,26 +17,15 @@ import {
   useSearchEntries,
 } from "../shell/frame.tsx"
 import { entryKeys, ShortcutsList } from "../shell/shortcuts.tsx"
-import { type Navigate, ScreenForm } from "../shell/progressive.tsx"
+import { ADMIN_PATHS, type Navigate, ScreenForm } from "../shell/progressive.tsx"
 import { useAdminText, useAppText } from "../shell/i18n.ts"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import { pageTitle, PRODUCT_NAME } from "../shell/brand.ts"
 
+export { ADMIN_PATHS }
+
 /** Milliseconds a list the server searches waits after the last keystroke before it asks. */
 export const ADMIN_SEARCH_DELAY = 300
-
-/**
- * The pages of the admin app (`apps/admin`) that its screens link to. It runs on a host of
- * its own. Its routes and its links name these, never a string of their own; a module's own page
- * names its path in its module (`apps/admin/src/modules/`).
- */
-export const ADMIN_PATHS = {
-  dashboard: "/",
-  users: "/users",
-  user: (userId: number) => `/users/${userId}`,
-  signIn: "/sign-in",
-  oneTimeCode: "/one-time-code",
-} as const
 
 /**
  * The word that marks the operator area, in English: the titles' middle part where no translator
@@ -286,6 +275,7 @@ export function AdminSignInScreen(
       title={t.t(credentials ? "AdminFrame.signInTitle" : "AdminFrame.codeTitle")}
       description={t.t(credentials ? "AdminFrame.signInText" : "AdminFrame.codeText")}
       e2e="admin-sign-in"
+      after={!credentials && t.t(`AdminFrame.recovery`)}
     >
       <AuthForm
         mode="sign-in"

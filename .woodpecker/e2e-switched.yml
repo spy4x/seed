@@ -1,12 +1,15 @@
-# The nightly browser specs that need a stack started with a switch (`SWITCHED_SPECS` in
-# infra/scripts/e2e-local-plan.ts), which `e2e-full` in ci-browser.yml skips. A workflow of its own:
-# the two stacks would not fit into ci-browser's 90 minutes, and one of them builds the website into
-# apps/mpa/dist, which `browser` builds too. A pull request that changes one of these specs runs it
-# in `e2e-smoke` instead (docs/browser-tests.md, "What CI runs").
+# The scheduled browser specs that need a stack started with a switch (`SWITCHED_SPECS` in
+# infra/scripts/e2e-local-plan.ts), which `e2e-full` (e2e-full.yml) skips. A workflow of its own:
+# the two would not fit into one workflow's 90 minutes, and one of these stacks builds the website
+# into apps/mpa/dist, which `browser` builds too. A pull request that changes one of these specs
+# runs it in `e2e-smoke` instead (docs/browser-tests.md, "What CI runs").
 
 when:
   - event: cron
     cron: nightly
+  - event: cron
+    cron: hourly
+    branch: main
 
 # No secret reaches this step, so any agent may take it (the labels in ci-browser.yml say more).
 labels:
@@ -15,7 +18,7 @@ labels:
 
 steps:
   e2e-switched:
-    image: antonshubin/template-ci:1@sha256:6d174ea92c9434daf036f0d9b25cffa7b60c0b56c8563e9f6e8bae200215000d
+    image: antonshubin/template-ci:3@sha256:c4d20a24d925f57ef3c28a407722321310e63ce98c64a116014375ab66016250
     environment:
       DB_HOST: postgres
       DB_PORT: "5432"
@@ -29,6 +32,13 @@ steps:
       E2E_BUILT: nginx
     commands:
       - deno --version
+      # A cold deno task can download packages before e2e-local.sh gets to its install retries.
+      - |
+          if [ -f linked.txt ]; then
+            sh infra/scripts/linked.sh install
+          else
+            timeout 300 deno install --frozen || { sleep 10; timeout 300 deno install --frozen; } || { sleep 30; timeout 300 deno install --frozen; }
+          fi
       - echo "127.0.0.1 app.localhost" >> /etc/hosts
       - deno task e2e:switched
 

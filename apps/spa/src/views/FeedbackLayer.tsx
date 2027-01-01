@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "preact/hooks"
+import { useEffect, useLayoutEffect, useRef } from "preact/hooks"
 import { useLocation } from "wouter-preact"
 import { pictureUrl, shownPictureId } from "@domain/identity"
 import { FeedbackDialog } from "@ui/shell/feedback-dialog.tsx"
@@ -29,6 +29,10 @@ export function FeedbackLayer() {
     pictureId: shownPictureId(user),
   }
 
+  useLayoutEffect(() => {
+    store.pictureChanged(profile.pictureId)
+  }, [profile.pictureId])
+
   useEffect(() => {
     const closed = wasOpen.current && !open
     wasOpen.current = open
@@ -58,8 +62,9 @@ export function FeedbackLayer() {
       quoteName={store.quoteName.value ?? profile.name}
       onQuoteNameChange={(name) => store.quoteName.value = name}
       pictureUrl={pictureUrl(profile.pictureId) ?? null}
-      quotePicture={store.quotePicture.value}
-      onQuotePictureChange={(shown) => store.quotePicture.value = shown}
+      quotePicture={store.pictureSelected(profile.pictureId)}
+      onQuotePictureChange={(shown) =>
+        store.quotePictureId.value = shown ? profile.pictureId : null}
       pending={store.pending.value}
       errors={store.errors.value}
       onSend={async () => {

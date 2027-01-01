@@ -6,7 +6,7 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { App } from "@spy4x/preact-server"
-import { BOT_CHECK_FIELD, BOT_CHECK_FIELD_CODE } from "@domain/identity"
+import { BOT_CHECK_FIELD, BOT_CHECK_FIELD_CODE, isSiteLanguage } from "@domain/identity"
 import { handler as subscribe } from "./routes/[[lang]]/subscribe/index.ts"
 import { pageMiddleware } from "./middleware.ts"
 import type { MpaConfig } from "./config.ts"
@@ -29,7 +29,11 @@ const REFUSED = "Confirm you are a person and try again."
 function subscribePage(answer = () => Response.json({}, { status: 202 })) {
   const bodies: unknown[] = []
   const fetch = async (input: string | URL | Request, init?: RequestInit) => {
-    bodies.push(await new Request(input, init).json())
+    const request = new Request(input, init)
+    if (new URL(request.url).pathname === "/api/subscribers/ticket") {
+      return Response.json({ ticket: "page-ticket" })
+    }
+    bodies.push(await request.json())
     return answer()
   }
   const app = new App<State>()
@@ -37,7 +41,13 @@ function subscribePage(answer = () => Response.json({}, { status: 202 })) {
     .get("{/:lang}?/subscribe", subscribe.GET!)
     .post("{/:lang}?/subscribe", subscribe.POST!)
     .handler()
-  return { bodies, app: (request: Request) => app(request, info) }
+  return {
+    bodies,
+    app: (request: Request) => {
+      request.headers.set("accept", "text/html")
+      return app(request, info)
+    },
+  }
 }
 
 function formPost(fields: Record<string, string>, path = "/subscribe"): Request {
@@ -158,18 +168,29 @@ describe("the subscribe page with the bot check on", () => {
       }, { status: 400 })
     )
 
-    const response = await app(
-      formPost({ ...subscription, [BOT_CHECK_FIELD]: "token-1" }, "/de/subscribe"),
-    )
+    const cases = [
+      [`en`, "/subscribe", "Confirm you are a person, then try again\\."],
+      [
+        `de`,
+        "/de/subscribe",
+        "Bestätige, dass du ein Mensch bist, und versuche es noch einmal\\.",
+      ],
+    ] as const
 
-    expect(response.status).toBe(400)
-    const page = await response.text()
-    expect(page).toMatch(
-      /<p role="alert" [^>]*autofocus[^>]*>Bestätige, dass du ein Mensch bist, und versuche es noch einmal\.<\/p>/,
-    )
-    // The API's own message is English whatever the page's language.
-    expect(page).not.toContain(REFUSED)
-    expect(page).not.toContain(`id="subscribe-email-error"`)
+    for (const [, path, message] of cases.filter(([language]) => isSiteLanguage(language))) {
+      const response = await app(
+        formPost({ ...subscription, [BOT_CHECK_FIELD]: "token-1" }, path),
+      )
+
+      expect(response.status, path).toBe(400)
+      const page = await response.text()
+      expect(page, path).toMatch(
+        new RegExp(`<p role="alert" [^>]*autofocus[^>]*>${message}</p>`),
+      )
+      // The API's own message is English whatever the page's language.
+      expect(page, path).not.toContain(REFUSED)
+      expect(page, path).not.toContain(`id="subscribe-email-error"`)
+    }
   })
 
   it("says the bot check did not load when this page's form comes without a token, instead of asking again", async () => {
@@ -192,10 +213,19 @@ describe("the subscribe page with the bot check on", () => {
   it("words the widget's own load error in the page's language", async () => {
     const { app } = subscribePage()
 
-    const page = await (await app(new Request(`${config.webAppOrigin}/de/subscribe`))).text()
+    const cases = [
+      [`en`, "/subscribe", true],
+      [`de`, "/de/subscribe", false],
+    ] as const
 
-    expect(page).toMatch(/<p role="alert" [^>]*>[^<]+<\/p><script src="https:\/\/challenges/)
-    expect(page).not.toContain(`The bot check did not load`)
+    for (const [, path, english] of cases.filter(([language]) => isSiteLanguage(language))) {
+      const page = await (await app(new Request(`${config.webAppOrigin}${path}`))).text()
+
+      expect(page, path).toMatch(
+        /<p role="alert" [^>]*>[^<]+<\/p><script src="https:\/\/challenges/,
+      )
+      expect(page.includes(`The bot check did not load`), path).toBe(english)
+    }
   })
 
   it("says only that the bot check needs JavaScript, focused, when the form comes from a browser without it", async () => {

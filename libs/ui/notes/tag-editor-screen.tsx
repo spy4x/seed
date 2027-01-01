@@ -4,6 +4,7 @@ import { Button } from "@spy4x/preact-ui/button"
 import { ConfirmDialog } from "@spy4x/preact-ui/confirm-dialog"
 import { DropdownItem } from "@spy4x/preact-ui/dropdown"
 import { ErrorState } from "@spy4x/preact-ui/error-state"
+import { FactList } from "@spy4x/preact-ui/fact-list"
 import { Field } from "@spy4x/preact-ui/field"
 import { Input } from "@spy4x/preact-ui/input"
 import { LoadingSkeleton } from "@spy4x/preact-ui/loading-skeleton"
@@ -14,7 +15,7 @@ import { ColorField } from "@spy4x/preact-ui/color-field"
 import { TAG_NAME_MAX_LENGTH, type TagColor } from "@domain/tags"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import { ListEmpty, NoGroup, type NotesGroup, userValue, useWaited } from "./notes-screen.tsx"
-import { TagBadge, tagDeleteMessage, type TagRow } from "./tag-parts.tsx"
+import { colorStyle, TagBadge, tagDeleteMessage, type TagRow } from "./tag-parts.tsx"
 import { type Navigate, ScreenForm, TAG_PATHS } from "../shell/progressive.tsx"
 import { useAppText } from "../shell/i18n.ts"
 import { type Message, messageText } from "../shell/message.ts"
@@ -108,7 +109,7 @@ function useBack(): { href: string; label: string } {
  * One tag on a page of its own, at `/tags/new` and `/tags/:tagId`: the same form creates and
  * edits it. On the create page Create and Cancel always show; on an existing tag Save and Cancel
  * show once a field changed, and its "More actions" menu holds Delete, behind a confirmation. A
- * viewer sees the fields read-only, with a line saying who may change them.
+ * viewer gets no form: a line saying who may change the tags, and the saved tag's name and colour.
  */
 export function TagEditorScreen(props: TagEditorScreenProps): JSX.Element {
   const { group, navigate } = props
@@ -198,10 +199,14 @@ function Editor(props: WithGroup): JSX.Element {
     deleting: props.deleting ?? false,
   })
   const name = useRef<HTMLInputElement>(null)
+  // The app keeps "Enter a name." while the person types, so the screen drops it once they have.
+  const nameError = errors.name === `TagMessages.nameRequired` && value.name.trim()
+    ? null
+    : errors.name
   // A refused name lands the person on the field to fix.
   useEffect(() => {
-    if (errors.name) name.current?.focus()
-  }, [errors.name])
+    if (nameError) name.current?.focus()
+  }, [nameError])
   const showFooter = canWrite && (tag === null || props.dirty)
   const fields = useRef<HTMLFieldSetElement>(null)
   // When an existing tag's footer goes away (Cancel, or a save that went through), the button that
@@ -266,103 +271,141 @@ function Editor(props: WithGroup): JSX.Element {
           {t.t(`TagEditor.readOnly`)}
         </p>
       )}
-      <ScreenForm
-        pending={saving}
-        // Enter in the name field submits even with the footer hidden: an existing tag with
-        // nothing changed has nothing to save, so that submit does nothing.
-        onSubmit={() => {
-          if (tag === null || props.dirty) props.onSave?.()
-        }}
-      >
-        <Stack class={FORM_WIDTH}>
-          <fieldset ref={fields} disabled={!canWrite} class="contents">
-            <Stack>
-              <Field
-                id="tag-name"
-                label={t.t(`TagEditor.name`)}
-                hint={
-                  <Rich
-                    parts={t.parts(`TagEditor.nameHint`, { group: group.name })}
-                    tags={{ group: userValue }}
-                  />
-                }
-                error={messageText(t, errors.name)}
-                required
-              >
-                <Input
-                  ref={name}
-                  data-e2e="tag-name"
-                  name="name"
-                  autocomplete="off"
-                  maxLength={TAG_NAME_MAX_LENGTH}
-                  value={value.name}
-                  onInput={(e) => onChange?.({ ...value, name: e.currentTarget.value })}
-                  required
-                />
-              </Field>
-              <div data-e2e="tag-color">
-                <ColorField
-                  name="color"
-                  value={value.color}
-                  onChange={(color) => {
-                    if (color) onChange?.({ ...value, color })
-                  }}
-                  // The chip as the lists will draw it, with the name typed so far.
-                  preview={() => (
-                    <TagBadge
-                      tag={{
-                        name: value.name.trim() || t.t(`TagEditor.namePlaceholder`),
-                        color: value.color,
+      {canWrite
+        ? (
+          <ScreenForm
+            pending={saving}
+            // Enter in the name field submits even with the footer hidden: an existing tag with
+            // nothing changed has nothing to save, so that submit does nothing.
+            onSubmit={() => {
+              if (tag === null || props.dirty) props.onSave?.()
+              // The same refusal twice changes nothing above, so focus moves from here.
+              if (!value.name.trim()) name.current?.focus()
+            }}
+          >
+            <Stack class={FORM_WIDTH}>
+              <fieldset ref={fields} class="contents">
+                <Stack>
+                  <Field
+                    id="tag-name"
+                    label={t.t(`TagEditor.name`)}
+                    hint={
+                      <Rich
+                        parts={t.parts(`TagEditor.nameHint`, { group: group.name })}
+                        tags={{ group: userValue }}
+                      />
+                    }
+                    error={messageText(t, nameError)}
+                    required
+                  >
+                    {/* Native required would stop submission before the editor can show its error. */}
+                    {(wiring) => (
+                      <Input
+                        ref={name}
+                        data-e2e="tag-name"
+                        id={wiring.id}
+                        aria-describedby={wiring["aria-describedby"]}
+                        aria-invalid={Boolean(nameError)}
+                        aria-required="true"
+                        name="name"
+                        autocomplete="off"
+                        maxLength={TAG_NAME_MAX_LENGTH}
+                        value={value.name}
+                        onInput={(e) => onChange?.({ ...value, name: e.currentTarget.value })}
+                      />
+                    )}
+                  </Field>
+                  <div data-e2e="tag-color">
+                    <ColorField
+                      name="color"
+                      value={value.color}
+                      onChange={(color) => {
+                        if (color) onChange?.({ ...value, color })
                       }}
+                      // The chip as the lists will draw it, with the name typed so far.
+                      preview={() => (
+                        <TagBadge
+                          tag={{
+                            name: value.name.trim() || t.t(`TagEditor.namePlaceholder`),
+                            color: value.color,
+                          }}
+                        />
+                      )}
                     />
-                  )}
-                />
-              </div>
+                  </div>
+                </Stack>
+              </fieldset>
+              <ErrorState message={messageText(t, errors.form)} />
+              {showFooter && (
+                <div class="flex flex-col gap-2 sm:flex-row sm:justify-end">
+                  {tag
+                    ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        class="min-h-11 w-full sm:min-h-9 sm:w-auto"
+                        data-e2e="tag-cancel"
+                        onClick={props.onRevert}
+                      >
+                        {t.t(`Tags.cancel`)}
+                      </Button>
+                    )
+                    : (
+                      <Button
+                        href={TAG_PATHS.list}
+                        navigate={navigate}
+                        variant="ghost"
+                        class="min-h-11 w-full sm:min-h-9 sm:w-auto"
+                        data-e2e="tag-cancel"
+                      >
+                        {t.t(`Tags.cancel`)}
+                      </Button>
+                    )}
+                  <Button
+                    type="submit"
+                    class="min-h-11 w-full sm:min-h-9 sm:w-auto"
+                    data-e2e="tag-save"
+                    busy={saving}
+                    busyLabel={tag ? t.t(`TagEditor.saving`) : t.t(`TagEditor.creating`)}
+                  >
+                    {tag ? t.t(`TagEditor.save`) : t.t(`TagEditor.create`)}
+                  </Button>
+                </div>
+              )}
             </Stack>
-          </fieldset>
-          <ErrorState message={messageText(t, errors.form)} />
-          {
-            // The form's footer. On a phone the primary button is on top at full width, Cancel
-            // under it; from `sm` up they are a row at the right, the primary button last.
-          }
-          {showFooter && (
-            <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-              {tag
-                ? (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    class="min-h-11 w-full sm:min-h-9 sm:w-auto"
-                    data-e2e="tag-cancel"
-                    onClick={props.onRevert}
-                  >
-                    {t.t(`Tags.cancel`)}
-                  </Button>
-                )
-                : (
-                  <Button
-                    href={TAG_PATHS.list}
-                    navigate={navigate}
-                    variant="ghost"
-                    class="min-h-11 w-full sm:min-h-9 sm:w-auto"
-                    data-e2e="tag-cancel"
-                  >
-                    {t.t(`Tags.cancel`)}
-                  </Button>
-                )}
-              <Button
-                type="submit"
-                class="min-h-11 w-full sm:min-h-9 sm:w-auto"
-                data-e2e="tag-save"
-                busy={saving}
-                busyLabel={tag ? t.t(`TagEditor.saving`) : t.t(`TagEditor.creating`)}
-              >
-                {tag ? t.t(`TagEditor.save`) : t.t(`TagEditor.create`)}
-              </Button>
-            </div>
-          )}
-        </Stack>
-      </ScreenForm>
+          </ScreenForm>
+        )
+        : (
+          <>
+            <ErrorState message={messageText(t, errors.form)} />
+            {tag && (
+              <FactList
+                class={FORM_WIDTH}
+                facts={[
+                  {
+                    id: `tag-read-name`,
+                    label: t.t(`TagEditor.name`),
+                    value: <bdi translate={false}>{tag.name}</bdi>,
+                  },
+                  {
+                    id: `tag-read-color`,
+                    label: t.t(`GroupEditor.colour`),
+                    value: (
+                      <span class="flex flex-wrap items-center gap-2">
+                        <span aria-hidden="true" class="min-w-0 max-w-full">
+                          <TagBadge tag={tag} />
+                        </span>
+                        <bdi dir="ltr" class="text-xs font-normal text-muted">
+                          {colorStyle(tag.color).backgroundColor}
+                        </bdi>
+                      </span>
+                    ),
+                  },
+                ]}
+              />
+            )}
+          </>
+        )}
       {asking && tag && (
         <ConfirmDialog
           title={
