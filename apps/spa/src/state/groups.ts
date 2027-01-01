@@ -455,27 +455,33 @@ export function createGroupsStore(dependencies: GroupsDependencies) {
       pendingCreate = { id: dependencies.newId(), name, ...details }
     }
     const request = pendingCreate
+    const session = generation
     creating.value = true
     editorErrors.value = {}
     try {
       const { group } = await dependencies.create(request)
-      // A reply from before a discard or reset must not retire a newer request.
-      if (pendingCreate === request) pendingCreate = null
+      if (session !== generation) return null
+      // A reply from before a discard must not retire a newer request.
+      const stillCurrent = pendingCreate === request
+      if (stillCurrent) pendingCreate = null
       groups.value = [group, ...groups.value.filter((existing) => existing.id !== group.id)]
       dependencies.advance(group.id, Number(group.changeSequence))
-      if (editor.value?.groupId === null) editor.value = null
+      if (stillCurrent && editor.value?.groupId === null) editor.value = null
       return group
     } catch (cause) {
-      editorErrors.value = refusedZone(cause)
-        ? { timeZone: { key: GROUP_MESSAGES.timeZoneInvalid } }
-        : {
-          form: cause instanceof RealtimeRequestError
-            ? describeMessage(cause, { key: GROUP_MESSAGES.create })
-            : { key: GROUP_MESSAGES.createOffline },
-        }
+      if (session !== generation) return null
+      if (pendingCreate === request) {
+        editorErrors.value = refusedZone(cause)
+          ? { timeZone: { key: GROUP_MESSAGES.timeZoneInvalid } }
+          : {
+            form: cause instanceof RealtimeRequestError
+              ? describeMessage(cause, { key: GROUP_MESSAGES.create })
+              : { key: GROUP_MESSAGES.createOffline },
+          }
+      }
       return null
     } finally {
-      creating.value = false
+      if (session === generation) creating.value = false
     }
   }
 
