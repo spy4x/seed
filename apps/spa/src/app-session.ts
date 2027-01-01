@@ -21,7 +21,7 @@ import { weeklyDigestStore } from "./state/weekly-digest.ts"
 import { newNoteStore } from "./state/new-note.ts"
 import { feedbackStore } from "./state/feedback.ts"
 import { billingStore, refusalsBillingStore } from "./state/billing.ts"
-import { toasts } from "./state/toasts.ts"
+import { clearSessionToasts } from "./state/toasts.ts"
 import * as modules from "./modules.ts"
 
 /** Reset synchronously, before a late read or a mounted page can act on the next session. */
@@ -74,7 +74,7 @@ export function watchAppSession(api = modules) {
       feedbackStore.reset()
       importsStore.reset()
       overviewStore.reset()
-      toasts.clear()
+      clearSessionToasts()
     }
     if (!user || isMfaRequired) return
     active = new AbortController()

@@ -225,4 +225,20 @@ describe(`app session changes (#3429)`, () => {
     toasts.success({ title: ``, body: `Account deleted.` })
     expect(toasts.list.value.map((toast) => toast.body)).toEqual([`Account deleted.`])
   })
+
+  for (
+    const { change, next, left } of [
+      { change: `an account switch`, next: { ...ordinary, user: { ...user, id: 2 } }, left: 0 },
+      { change: `the start of a support view`, next: support, left: 0 },
+      { change: `the two-factor step`, next: { ...ordinary, isMfaRequired: true }, left: 0 },
+      { change: `a refresh of the same user`, next: { ...ordinary, user: { ...user } }, left: 1 },
+    ]
+  ) {
+    it(`${left ? `keeps` : `clears`} a lasting error toast on ${change}`, () => {
+      sessionState.value = ordinary
+      toasts.error({ body: `Could not revoke “Gemini”. Not now.`, duration: 0 })
+      sessionState.value = next
+      expect(toasts.list.value).toHaveLength(left)
+    })
+  }
 })
