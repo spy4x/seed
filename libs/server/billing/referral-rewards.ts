@@ -74,6 +74,8 @@ interface DueSide {
   payerId: string
   planId: string | null
   quantity: number | null
+  /** Whether the group pays its plan's founding rate. */
+  founding: boolean
   /** The customer whose first payment is compared: the referrer's, or the friend's that paid. */
   otherCustomerId: string | null
 }
@@ -193,13 +195,14 @@ export function referralRewardsJob(
     const due = await sql<DueSide[]>`
       WITH payable AS (
         SELECT subscriptions.group_id, subscriptions.provider_customer_id, subscriptions.plan_id,
-          subscriptions.quantity
+          subscriptions.quantity, subscriptions.founding
         FROM subscriptions JOIN groups ON groups.id = subscriptions.group_id
         WHERE subscriptions.ever_active AND subscriptions.provider_customer_id IS NOT NULL
           AND groups.deleted_at IS NULL AND ${notHandedOver(sql)}
       )
       SELECT r.id AS referral_id, sides.side, payable.group_id, r.first_paid_at,
         payable.provider_customer_id AS customer_id, payable.plan_id, payable.quantity,
+        payable.founding,
         CASE sides.side WHEN ${ReferralSide.Friend}
           THEN COALESCE(r.paid_customer_id, payable.provider_customer_id)
           ELSE payable.provider_customer_id END AS payer_id,
@@ -223,7 +226,8 @@ export function referralRewardsJob(
       if (outOfTime()) return
       const isFriend = row.side === ReferralSide.Friend
       const plan = row.planId ? findPlan(row.planId, plans) : null
-      const amount = plan && periodCharge(plan, BillingPeriod.Monthly, row.quantity ?? 1)
+      const amount = plan &&
+        periodCharge(plan, BillingPeriod.Monthly, row.quantity ?? 1, row.founding)
       if (!amount && row.firstPaidAt) continue
 
       const own = await firstPayment(row, row.payerId)
@@ -257,11 +261,11 @@ export function referralRewardsJob(
         continue
       }
       if (!plan || !amount) continue
-      // The group may have been deleted, or changed owner or plan, since it was selected. A transfer of
-      // ownership and a deletion lock its row first, as this does, so one still committing is waited
-      // for, and the second statement sees what it wrote. Everything here locks the group, then the
-      // referral, then its credit, as the purge of deleted groups does, so none can deadlock. All
-      // locks are gone before the provider is called.
+      // The group may have been deleted, or changed owner, plan, size or founding rate, since it
+      // was selected. A transfer of ownership and a deletion lock its row first, as this does, so
+      // one still committing is waited for, and the second statement sees what it wrote. Everything
+      // here locks the group, then the referral, then its credit, as the purge of deleted groups
+      // does, so none can deadlock. All locks are gone before the provider is called.
       const [credit] = await sql.begin(async (tx) => {
         if (!await lockActiveGroup(tx, row.groupId)) return []
         return await tx<StartedCredit[]>`
@@ -274,6 +278,7 @@ export function referralRewardsJob(
             AND subscriptions.provider_customer_id = ${row.customerId}
             AND subscriptions.plan_id = ${row.planId}
             AND subscriptions.quantity IS NOT DISTINCT FROM ${row.quantity}::int
+            AND subscriptions.founding = ${row.founding}
             AND subscriptions.ever_active AND ${notHandedOver(sql)}
           FOR UPDATE OF r
           ON CONFLICT (referral_id, side) DO NOTHING

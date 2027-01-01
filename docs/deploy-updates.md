@@ -182,7 +182,7 @@ minutes, then stops without changing anything. After a longer backup, run that d
 The commands below assume production. For another target, pass the original env file to every
 `deno task deploy` command. Omitting it selects `infra/envs/.env.prod`.
 
-Rolling back code never reverses migrations or Valkey changes. Read traps 10, 11 and 14 in
+Rolling back code never reverses migrations or Valkey changes. Read traps 10, 11, 14 and 15 in
 [the handoff](handoff.md#traps-in-this-codebase) first. Check that the older code can use today's
 schema and data, including revoked tokens and queued jobs.
 

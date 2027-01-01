@@ -213,7 +213,10 @@ export default {
   "OwnedPlan.ending": "Dein Abo endet am {date} und wird nicht erneut abgebucht.",
   "OwnedPlan.pastDue":
     "Dein Abo endet am {date} und verlängert sich nicht. Bis dahin kann Stripe noch versuchen, die fehlgeschlagene Zahlung einzuziehen.",
-  "OwnedPlan.cancel": "Du hast {plan} bereits gekauft, durch eine Kündigung verlierst du nichts.",
+  "OwnedPlan.cancelTitle": "Dein Abo kündigen",
+  "OwnedPlan.cancelButton": "Abo kündigen",
+  "OwnedPlan.cancelKeepsPlan":
+    "Diese Gruppe hat {plan} bereits, durch eine Kündigung geht nichts verloren.",
   "PurchaseList.quantity": "Anzahl: {count}",
   "PurchaseList.limit": {
     "one": "Nur der neueste Kauf wird angezeigt.",

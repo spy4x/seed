@@ -195,6 +195,8 @@ function accountBranch(
       WHERE identifier = 'operator:' || p.id OR starts_with(identifier, 'operator:' || p.id || ' ')
     ))`
   }
+  // Both branches qualify the id they sort by: a bare `id` in ORDER BY is the text output column,
+  // which puts "9" before "12".
   return sql`(
     SELECT 'account' AS source, id::text AS id, created_at, ${atKey(sql, "created_at")} AS at_key,
       event_type, NULL::text AS kind, identifier, ip, user_agent,
@@ -205,7 +207,7 @@ function accountBranch(
       NULL::text AS source_name, NULL::jsonb AS source_names
     FROM auth_audits
     WHERE ${where}
-    ORDER BY created_at DESC, id DESC
+    ORDER BY created_at DESC, auth_audits.id DESC
     LIMIT ${limit}
   )`
 }
@@ -254,7 +256,7 @@ function activityBranch(
       END AS source_names
     FROM audit_events
     WHERE ${where}
-    ORDER BY created_at DESC, id DESC
+    ORDER BY created_at DESC, audit_events.id DESC
     LIMIT ${limit}
   )`
 }

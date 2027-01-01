@@ -560,3 +560,140 @@ describe("the change check of a page with no socket", () => {
     expect(pulled).toEqual(["home", "home"])
   })
 })
+
+const STORES = ["notes", "tags", "members", "imports"] as const
+type StoreName = typeof STORES[number]
+
+/**
+ * A pull and a change check whose four stores hold the groups in `open`, and whose stores named in
+ * `failing` reject their read. The groups are "team", "home" and "other".
+ */
+function failingReads(
+  open: Partial<Record<StoreName, string>>,
+  copy?: (groupId: string) => Promise<void>,
+) {
+  const failing = new Set<StoreName>()
+  const reads: StoreName[] = []
+  const advanced: [string, number][] = []
+  const sequences: Record<string, string> = { team: "5", home: "1", other: "9" }
+  const groups = signal<readonly { id: string; changeSequence: string }[]>([])
+  const store = (name: StoreName) => ({
+    groupId: signal<string | null>(open[name] ?? null),
+    refresh: () => {
+      reads.push(name)
+      return failing.has(name) ? Promise.reject(new Error(`${name} down`)) : Promise.resolve()
+    },
+  })
+  const stores = {
+    notes: store("notes"),
+    tags: store("tags"),
+    members: store("members"),
+    imports: store("imports"),
+  }
+  const dependencies = {
+    ...stores,
+    userId: USER,
+    advance: (id: string, sequence: number) => void advanced.push([id, sequence]),
+    flushOutbox: () => Promise.resolve(),
+    profile: { refresh: () => Promise.resolve() },
+    selection: { groupId: signal<string | null>(null), refresh: () => Promise.resolve() },
+    groups: {
+      groups,
+      refresh: () => {
+        groups.value = Object.entries(sequences).map(([id, changeSequence]) => ({
+          id,
+          changeSequence,
+        }))
+        return Promise.resolve()
+      },
+    },
+    notifications: { refresh: () => Promise.resolve(), check: () => Promise.resolve() },
+    ...(copy ? { copies: { pull: copy } } : {}),
+  }
+  return {
+    pull: createPull(dependencies),
+    check: createChangeCheck(dependencies),
+    stores,
+    failing,
+    reads,
+    advanced,
+    sequences,
+  }
+}
+
+describe("an open list whose read fails", () => {
+  for (const name of STORES) {
+    it(`${name}: rejects the pull and keeps its group's position, while others go on`, async () => {
+      const copies: string[] = []
+      const other = name === "members" ? "imports" : "members"
+      const { pull, failing, advanced } = failingReads(
+        { [name]: "team", [other]: "home" },
+        (groupId) => Promise.resolve(void copies.push(groupId)),
+      )
+      failing.add(name)
+
+      await expect(pull()).rejects.toThrow(`${name} down`)
+      await settle()
+
+      expect(advanced.filter(([id]) => id !== "other")).toEqual([["home", 1]])
+      // A group the notes or tags hold pulls its copy in their own refresh.
+      expect(copies.includes("team")).toBe(name === "members" || name === "imports")
+      expect(copies).toContain("other")
+
+      failing.clear()
+      await pull()
+      expect(advanced).toContainEqual(["team", 5])
+    })
+
+    it(`${name}: the next check reads it again, though the sequence did not move again`, async () => {
+      const { check, failing, reads, sequences } = failingReads({ [name]: "team" })
+      await check(true)
+      sequences.team = "6"
+      failing.add(name)
+      await expect(check(false)).rejects.toThrow(`${name} down`)
+      failing.clear()
+      reads.length = 0
+
+      await check(false)
+      await check(false)
+
+      expect(reads).toEqual([name])
+    })
+
+    it(`${name}: a check after a failed full check reads it again`, async () => {
+      const { check, failing, reads } = failingReads({ [name]: "team" })
+      await check(true)
+      failing.add(name)
+      await expect(check(true)).rejects.toThrow(`${name} down`)
+      failing.clear()
+      reads.length = 0
+
+      await check(false)
+
+      expect(reads).toEqual([name])
+    })
+
+    it(`${name}: a background copy does not advance a group it opened meanwhile`, async () => {
+      const { copy, finish } = copyRecorder()
+      const { pull, stores, advanced, sequences } = failingReads({}, copy)
+      delete sequences.home
+      delete sequences.other
+      await pull()
+      await settle()
+      stores[name].groupId.value = "team"
+
+      await finish()
+
+      expect(advanced).toEqual([])
+    })
+  }
+
+  it("keeps a group's position when one of its two views was not read", async () => {
+    const { pull, failing, advanced } = failingReads({ notes: "team", members: "team" })
+    failing.add("members")
+
+    await expect(pull({ groupId: "team" })).rejects.toThrow("members down")
+
+    expect(advanced).toEqual([])
+  })
+})

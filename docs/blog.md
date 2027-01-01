@@ -677,6 +677,9 @@ them. `:kind` is `video` or `short`.
   have sent the video", and never calls the sender again. So a sender is called at most once per
   send. While such a row is queued, a withdraw or a replaced caption or thumbnail answers 409
   `VIDEO_ALREADY_SENT`, and a new cut leaves the row alone.
+- **A deploy during a send.** The worker finishes the upload before it stops, so a deploy may wait
+  up to seven and a half minutes while a video uploads. A file not read within a minute fails the
+  send, and nothing is sent.
 - **Which channels take a video.** `BLOG_VIDEO_CHANNEL_KINDS` lists Telegram for a Short and no
   kind for the video, until the YouTube upload
   ([#1778](https://github.com/spy4x/seed/issues/1778)) and the other social networks

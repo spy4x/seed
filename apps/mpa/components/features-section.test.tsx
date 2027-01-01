@@ -27,3 +27,22 @@ describe("FeatureSection without facts and code", () => {
     expect(html).toContain(`<img src="/budgets.webp"`)
   })
 })
+
+describe("FeatureSection's facts", () => {
+  const draw = (facts: string[]) =>
+    renderToString(<FeatureSection id="budgets" title={TITLE} lead={LEAD} facts={facts} />)
+
+  it("draws no label and no list for an empty list of facts", () => {
+    const html = draw([])
+
+    expect(html).not.toContain(`For developers`)
+    expect(html).not.toMatch(/<ul\b/)
+  })
+
+  it("draws the label and the list for one fact", () => {
+    const html = draw([`One table per budget.`])
+
+    expect(html).toContain(`For developers`)
+    expect(html).toMatch(/<ul\b.*One table per budget\./)
+  })
+})

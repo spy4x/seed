@@ -259,7 +259,7 @@ services:
   worker:
     <<: *app
     image: docker.io/${IMAGE_PREFIX:?Set IMAGE_PREFIX}-api:${TAG:?Set TAG}
-    stop_grace_period: 60s
+    stop_grace_period: 450s
     cpus: 0.5
     mem_limit: 256m
     environment: *server

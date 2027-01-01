@@ -51,8 +51,9 @@ during the outage hears it too. It names no real group. The first subscription s
 
 The hint's sequence is the API's clock, so it increases with each recovery and is independent of
 every group's sequence. The SPA reads the group list again, refreshes open views and queues
-background copies only for groups still listed. Each group advances to its listed sequence after its
-read succeeds.
+background copies only for groups still listed. Each group advances to its listed sequence only
+after every open list of it was read from the server. When one read fails, the group keeps its
+position, so its next hint or change check reads it again.
 
 ## How the inbox and profile picture catch up
 

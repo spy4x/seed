@@ -885,7 +885,11 @@ Deno.test("a new password ends an unfinished authenticator set-up and keeps a fi
         const before = await secondFactorOf(sql, account.id)
         expect(before).toEqual({
           mfa: UserMFAStatus.CONFIGURED,
-          rows: [{ secret: account.secret, confirmed: true, step: expect.any(Number) }],
+          rows: [{
+            secret: expect.stringMatching(/^sealed:/),
+            confirmed: true,
+            step: expect.any(Number),
+          }],
         })
 
         await give(sql, signIn, account)

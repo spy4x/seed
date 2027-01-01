@@ -457,10 +457,32 @@ Then make the changes again:
 3. Put new values for `AUTH_COOKIE_SECRET` and `AUTH_PEPPER` in the env file, and replace every
    other key the intruder could have read. With a new `AUTH_PEPPER` no old password works, so
    everyone sets a new one with **Forgot your password?**. Check first that the server can send
-   mail.
+   mail. No authenticator code works either: see
+   [After a new AUTH_PEPPER](#after-a-new-auth_pepper).
 4. Restart Valkey as in step 6, then [deploy](deploy.md) instead of `deno task compose up -d`, so
    the new values reach the server.
 5. Ask people to check their passkeys and other ways to sign in, and to remove any they do not know.
+
+### After a new AUTH_PEPPER
+
+The stored authenticator secrets are encrypted with a key made from `AUTH_PEPPER`. After it is
+replaced or lost, the API starts and logs an error that names `AUTH_PEPPER`, and refuses every code
+from an authenticator app set up before. Each person with two-factor on:
+
+1. Sets a new password with **Forgot your password?**, which leaves two-factor on.
+2. Signs in with a recovery code in place of the authenticator code.
+3. Turns two-factor off with the new password, then sets it up again.
+
+Someone without a recovery code needs an operator with a higher role to turn their two-factor off in
+the admin app. Operators need a recovery code of their own: the admin app's sign-in takes only
+authenticator codes, so they do these steps in the main app first.
+
+The error can come back at later starts while secrets encrypted with the old value remain. A start
+that logs it encrypts nothing more: a secret stored by a version that did not encrypt them stays
+readable in the database and keeps working.
+
+Backups made before the version that encrypts these secrets still hold them readable. Keep them as
+safe as the env file, and delete them when you no longer need them.
 
 ## Rehearse a restore
 

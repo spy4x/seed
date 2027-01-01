@@ -236,7 +236,10 @@ export default {
   "OwnedPlan.ending": "Подписка закончится {date}, и деньги больше не спишутся.",
   "OwnedPlan.pastDue":
     "Подписка закончится {date} и не продлится. До этого Stripe может ещё пытаться списать платёж, который не прошёл.",
-  "OwnedPlan.cancel": "Тариф {plan} куплен, поэтому отмена подписки ничего у вас не отнимет.",
+  "OwnedPlan.cancelTitle": "Отменить подписку",
+  "OwnedPlan.cancelButton": "Отменить подписку",
+  "OwnedPlan.cancelKeepsPlan":
+    "У этой группы уже есть тариф {plan}, поэтому при отмене подписки ничего не пропадёт.",
   "PurchaseList.quantity": "Количество: {count}",
   "PurchaseList.limit": {
     "one": "Показана {count} последняя покупка.",
