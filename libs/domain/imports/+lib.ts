@@ -524,6 +524,8 @@ export interface ImportMayCreatePayload {
   actor: Actor
   groupId: string
   kind: string
+  fileName?: string
+  options?: Record<string, string>
 }
 
 /** Throws unless the actor may upload a file of `kind` to the group; asked before it is read. */
