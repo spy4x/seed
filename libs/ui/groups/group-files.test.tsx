@@ -167,6 +167,17 @@ describe("GroupImportScreen", () => {
     maxBytes: GROUP_IMPORT_MAX_BYTES,
   }
 
+  it("explains what stays unchanged and what cannot be restored before file selection", async () => {
+    await mount(<GroupImportScreen {...defaults} />)
+    const intro = find("p")
+    expect(intro.textContent).toContain(
+      "Attachments won’t be restored. Your existing groups stay as they are.",
+    )
+    expect(intro.compareDocumentPosition(find("input[type=file]"))).toBe(
+      window.Node.DOCUMENT_POSITION_FOLLOWING,
+    )
+  })
+
   it("asks for a file with its size limit, and hands the chosen one to the app", async () => {
     const chosen = spy<[File | null]>()
     await mount(<GroupImportScreen {...defaults} onFile={chosen.fn} />)

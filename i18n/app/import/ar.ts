@@ -30,7 +30,8 @@ export default {
   "GroupImport.unchecked": "تعذّر علينا فحص الملف.",
   "GroupImport.title": "استيراد مجموعة",
   "GroupImport.back": "العودة إلى المجموعات",
-  "GroupImport.intro": "أنشئ مجموعة جديدة من ملف تصدير. مجموعاتك الحالية تبقى كما هي.",
+  "GroupImport.intro":
+    "أنشئ مجموعة جديدة من ملف تصدير. لن تُستعاد المرفقات. ستبقى مجموعاتك الحالية كما هي.",
   "GroupImport.offlineTitle": "أنت دون اتصال",
   "GroupImport.offline": "فحص الملف واستيراده يحتاجان إلى اتصال. سيبقى ملفك محددًا.",
   "GroupImport.file": "ملف التصدير",

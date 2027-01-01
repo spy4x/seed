@@ -7,6 +7,7 @@ import { isRecord } from "@spy4x/platform/universal/is-record"
 import { type FieldErrors, fieldErrors } from "@spy4x/validation"
 import type { ApiErrorBody, ErrorCode, ErrorReason } from "@domain/errors"
 import { AccessError, guestRefusal, GuestRefusalError } from "@domain/identity"
+import { GroupBusyError } from "@domain/groups"
 import { FilesOffError } from "@server/files/files.ts"
 
 /** The demo cannot keep a new account until its reset has finished. */
@@ -118,6 +119,13 @@ export function guestRefusalResponse(c: Context, error: unknown): Response | nul
   if (!(error instanceof GuestRefusalError)) return null
   const { error: refusal } = guestRefusal(error.action)
   return errorResponse(c, refusal.code, refusal)
+}
+
+/** Only a timeout taking the group row is safe to report as a busy group. */
+export function groupBusyResponse(c: Context, error: unknown): Response | null {
+  return error instanceof GroupBusyError
+    ? errorResponse(c, `timeout`, { message: error.message })
+    : null
 }
 
 /** The text of a write refused to a read-only "view as" session. */

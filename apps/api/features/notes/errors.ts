@@ -9,6 +9,7 @@ import {
   codeForStatus,
   errorResponse,
   fieldsOf,
+  groupBusyResponse,
   VIEW_ONLY_MESSAGE,
 } from "../../services/error-response.ts"
 
@@ -82,6 +83,8 @@ const IDEMPOTENCY_CODES: Record<IdempotencyError["code"], NoteFeatureErrorCode> 
  * the note is at now, so the client can reread it instead of overwriting a change it never saw.
  */
 export function noteErrorResponse(c: Context<APIContext>, error: unknown): Response {
+  const busy = groupBusyResponse(c, error)
+  if (busy) return busy
   const code: NoteFeatureErrorCode =
     error instanceof NoteFeatureError || error instanceof NoteError ||
       error instanceof AccessError || error instanceof PlanError

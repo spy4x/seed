@@ -8,6 +8,7 @@ import {
   codeForStatus,
   errorResponse,
   fieldsOf,
+  groupBusyResponse,
   VIEW_ONLY_MESSAGE,
 } from "../../services/error-response.ts"
 
@@ -73,6 +74,8 @@ const IDEMPOTENCY_CODES: Record<IdempotencyError["code"], TagFeatureErrorCode> =
  * whose writes take an `Idempotency-Key`. A version conflict also carries `currentVersion`.
  */
 export function tagErrorResponse(c: Context<APIContext>, error: unknown): Response {
+  const busy = groupBusyResponse(c, error)
+  if (busy) return busy
   const code: TagFeatureErrorCode =
     error instanceof TagFeatureError || error instanceof TagError || error instanceof AccessError
       ? error.code
