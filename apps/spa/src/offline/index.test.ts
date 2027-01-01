@@ -1,5 +1,6 @@
 import { expect } from "@std/expect"
 import { afterEach, beforeEach, describe, it } from "@std/testing/bdd"
+import { DEFAULT_OFFLINE_WINDOW } from "@domain/groups"
 import {
   configureModules,
   forgetModules,
@@ -1255,5 +1256,26 @@ describe("two people on one device", () => {
     expect(tried).toBe(2)
     expect(warned.length).toBe(1)
     expect(kept.getItem(OWED)).toBe("[7]")
+  })
+
+  it("defaults the offline layer window to DEFAULT_OFFLINE_WINDOW and honours 0 and explicit counts", async () => {
+    visiblePage()
+    for (
+      const [config, expected] of [
+        [{ realtime: false, offline: true }, DEFAULT_OFFLINE_WINDOW],
+        [{ realtime: false, offline: true, offlineWindow: 0 }, 0],
+        [{ realtime: false, offline: true, offlineWindow: 500 }, 500],
+      ] as const
+    ) {
+      configureModules(config)
+      startModules(
+        7,
+        { pull: () => {}, check: () => Promise.resolve() },
+        { storage: createMemoryStorage() },
+      )
+      expect(currentLayer()?.window).toBe(expected)
+      stopChanges()
+      await stopOffline()
+    }
   })
 })

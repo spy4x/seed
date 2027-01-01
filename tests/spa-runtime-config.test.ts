@@ -94,6 +94,13 @@ Deno.test("SPA_OFFLINE_WINDOW reaches config.json as offlineWindow", async () =>
   expect(config).toEqual({ env: "prod", offlineWindow: "500" })
 })
 
+Deno.test("SPA_OFFLINE_WINDOW=0 stays in config.json while empty is omitted", async () => {
+  expect(await runScript({ SPA_ENV: "prod", SPA_OFFLINE_WINDOW: "0" }))
+    .toEqual({ env: "prod", offlineWindow: "0" })
+  expect(await runScript({ SPA_ENV: "prod", SPA_OFFLINE_WINDOW: "" }))
+    .toEqual({ env: "prod" })
+})
+
 Deno.test("SPA_SEARCH_INSIGHTS reaches config.json as searchInsights", async () => {
   const config = await runScript({ SPA_ENV: "prod", SPA_SEARCH_INSIGHTS: "false" })
 

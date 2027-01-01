@@ -1,4 +1,5 @@
 import { effect, untracked } from "@preact/signals"
+import { DEFAULT_OFFLINE_WINDOW } from "@domain/groups"
 import { isGuest } from "@domain/identity"
 import { ConnectionLostError, type GapReport } from "@spy4x/realtime"
 import { type CallPort, type RetryOptions, sendCommand, sendQuery } from "@spy4x/realtime/calls"
@@ -91,7 +92,7 @@ let files = true
 let searchInsights = true
 
 /** How many of a group's newest notes the device keeps (`SPA_OFFLINE_WINDOW`); `0` is all. */
-let offlineWindow = 0
+let offlineWindow = DEFAULT_OFFLINE_WINDOW
 
 /**
  * Reads the switches from the runtime configuration. Called once, before the first render. A
@@ -109,7 +110,7 @@ export function configureModules(
   referralsOn = config.referrals === true
   files = config.files !== false
   searchInsights = config.searchInsights !== false
-  offlineWindow = config.offlineWindow ?? 0
+  offlineWindow = config.offlineWindow ?? DEFAULT_OFFLINE_WINDOW
 }
 
 /** Whether the notes example is on: the one read of `SPA_NOTES` for the views. */

@@ -122,8 +122,8 @@ joining it reads the whole group in about 2 seconds of server time (#595 fixed t
 a search for a common word passes 100 ms. On a device, a 10,000-note list broke first, long before
 the server did, while it drew every note. It now draws only the rows in view and
 [meets its budgets on a desktop](large-group.md#browser-at-cpu-priority-2026-12-30).
-A device may keep only the newest notes (`SPA_OFFLINE_WINDOW`, off by default: every device keeps
-a full copy until it is set). Online, the list loads older notes as you scroll and `/tags` shows
+By default a device keeps the newest 10,000 notes (`SPA_OFFLINE_WINDOW`; `0` keeps every note,
+`1` to `100000` sets the window). Online, the list loads older notes as you scroll and `/tags` shows
 whole-group counts; offline, `/tags` shows counts for the notes saved on the device with a hint.
 [One large group](large-group.md) holds the measurements and what to fix.
 
