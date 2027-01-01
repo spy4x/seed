@@ -561,22 +561,44 @@ run the same commands in the same images, and `tests/github-browser-workflow.tes
 they drift. `check` and `integration` also install the npm packages (Woodpecker's `install` step)
 and check out the whole history, so that they pick the pull request's test files as on Woodpecker.
 `check` runs on every pull request, without Woodpecker's lookup of an earlier push check.
-`infra/scripts/browser-plan.ts` skips another job when its step's `path` condition in
-`ci-browser.yml` or `ci.yml` does not hold for the changed files; a change to the workflow or the
-planner runs them all. The planner also names the changed specs, which `e2e-smoke` gets as
-`CI_PIPELINE_FILES`.
 
-Two jobs have no Woodpecker step, and neither the nightly run nor a tag runs them. `shell-tests`
-runs `bash infra/scripts/shell-tests.sh`, every `infra/scripts/*.test.sh`, on every pull request.
-These test Seed's own merge and sync scripts, which need `jq`, the linked libraries and the
-deploy's copies, which need `rsync`. GitHub's machine has both tools and the CI image has neither.
-`file-store` runs `deno task test:files`,
-the [file store suite](files.md#check-it-works), which needs Docker. The planner runs it for a pull
-request that changes a path in its `FILE_STORE_PATHS`, the workflow or the planner.
+**Slow jobs run before the merge only for a high-risk change.** They are `lighthouse`,
+`browser-pages`, `e2e-smoke`, `integration`, `runtimes` and `file-store`.
+`infra/scripts/browser-plan.ts` runs all of them when one changed file, or the old path of a moved
+one, belongs to:
 
-The job `browser` stands for every job and fails unless each one passed or was not needed: require
-it in branch protection beside the two Woodpecker statuses. The workflow runs on a `[WIP]` pull
-request too.
+- migrations and the database,
+- payments,
+- sign-in, accounts and permissions,
+- the shared API, worker and app code these run on,
+- dependencies, images, the server's setup or CI itself.
+
+`HIGH_RISK_NAMES` finds such files by the words in their path, and `HIGH_RISK_PATHS` lists the rest.
+Add a word or a path there for new high-risk code whose name does not say so. Code that only reads
+the session or a plan's limits, such as the notes screens, is not high-risk. An empty list of
+changed files runs every slow job, and a list git cannot make fails the check. Any other pull
+request merges on `check`, `shell-tests` and Woodpecker's quick steps, and the
+[hourly check](#the-hourly-check-on-seed-main) runs the slow suites on `main` after the merge. Keep
+its timer on: without it these suites run only at night, and `file-store` never. The `path`
+lists in `ci-browser.yml` and `ci.yml` decide for products only, except those of `backup-restore`,
+`alert-rules`, the images, `android` and `video`, which still run on Woodpecker when a file they
+read changes. The planner also names the changed specs, which `e2e-smoke` gets as
+`CI_PIPELINE_FILES`; an ordinary change to a spec first runs it in the hourly check.
+
+To roll back, revert the pull request that added this rule
+([#3476](https://github.com/spy4x/seed/issues/3476)). To run every slow job at once meanwhile, make
+`needsFull` in the planner return `true`. Branch protection needs no change either way.
+
+Two jobs have no Woodpecker step, and neither the nightly run nor a tag runs them; the hourly check
+does. `shell-tests` runs `bash infra/scripts/shell-tests.sh`, every `infra/scripts/*.test.sh`, on
+every pull request. These test Seed's own merge and sync scripts, which need `jq`, the linked
+libraries and the deploy's copies, which need `rsync`. GitHub's machine has both tools and the CI
+image has neither. `file-store` runs `deno task test:files`, the
+[file store suite](files.md#check-it-works), which needs Docker.
+
+The job `browser` stands for every job. It fails unless `changes`, `check` and `shell-tests` passed
+and each slow job passed or was not needed. Require it in branch protection beside the two
+Woodpecker statuses. The workflow runs on a `[WIP]` pull request too.
 
 A product keeps these steps on Woodpecker. What it does with the workflow:
 [Products built on Seed](products.md#the-github-browser-workflow).
