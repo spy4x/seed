@@ -243,6 +243,10 @@
       "command": "deno run --allow-env=NODE_ENV --allow-write=apps/api/services/approval-page-css.ts infra/scripts/approval-css.tsx",
       "description": "Writes the styles of the page at /authorize, after its screen or the theme changed"
     },
+    "i18n:pending": {
+      "command": "deno run -R=i18n i18n/pending.ts",
+      "description": "Lists pending translations by language; --strict exits 1 when any remain (i18n/TRANSLATING.md)"
+    },
     "i18n:stamp": {
       "command": "deno run -R=i18n -W=i18n i18n/stamp.ts",
       "description": "Records which English each translation was made from (i18n/TRANSLATING.md)"
