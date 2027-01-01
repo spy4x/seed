@@ -107,6 +107,92 @@ Deno.test("notifications: an invitation tells the existing account that proved t
   })
 })
 
+Deno.test(`notifications: concurrent invitations share three alerts per recipient in a rolling hour`, async () => {
+  await withSchema(async (sql) => {
+    const first = await team(sql)
+    const second = await team(sql)
+    const recipient = first.stranger
+    for (const userId of [recipient, second.stranger]) {
+      await sql`INSERT INTO auth_email_owners (email, user_id) VALUES (${`${userId}@example.com`}, ${userId})`
+      await sql`INSERT INTO auth_keys (user_id, method, subject) VALUES (${userId}, 'telegram', ${
+        String(userId)
+      })`
+      await sql`INSERT INTO user_push_tokens (user_id, device_id, endpoint, auth, p256dh)
+        VALUES (${userId}, ${String(userId)}, ${`https://push.example/${userId}`}, 'auth', 'key')`
+    }
+    const invitations = new PostgresInvitationRepository(sql)
+    const send = async ({ groupId, admin }: typeof first, userId = recipient) =>
+      await invitations.create(
+        {
+          groupId,
+          role: GroupRole.EDITOR,
+          expiresInDays: 7,
+          maxUses: 1,
+          email: `${userId}@example.com`,
+          tokenHash: await sha256Hex(newInvitationToken()),
+        },
+        admin,
+        NO_LIMITS,
+      )
+
+    const jobs = async (userId: number) => {
+      const [counts] = await sql`
+        SELECT count(t.id)::int AS telegram, count(p.id)::int AS push
+        FROM outbox_events o
+        LEFT JOIN telegram_messages t ON o.aggregate_id = t.id AND t.user_id = ${userId}
+        LEFT JOIN push_messages p ON o.aggregate_id = p.id AND p.user_id = ${userId}
+      `
+      return { ...counts }
+    }
+    const notice = {
+      userId: recipient,
+      kind: NotificationKind.InvitationReceived,
+      link: `/groups`,
+      payload: {},
+    }
+    await expect(sql.begin(async (tx) => {
+      await createNotification(tx, notice, { push: true })
+      throw new Error(`rollback`)
+    })).rejects.toThrow(`rollback`)
+    await send(first)
+    await send(first)
+    expect(await jobs(recipient)).toEqual({ telegram: 2, push: 2 })
+    // Leave room under the independent cap on pending pushes.
+    await sql`UPDATE outbox_events SET processed_at = now() WHERE event_kind = 'push.notification'`
+    await Promise.all([send(first), send(second)])
+    expect(await inboxOf(sql, recipient)).toHaveLength(4)
+    expect(await jobs(recipient)).toEqual({ telegram: 3, push: 3 })
+
+    const heard: number[] = []
+    const stop = await listenForInboxNews(sql, {
+      notifyUserChange: (id) => heard.push(id),
+      refreshInboxes: () => {},
+    })
+    try {
+      await send(second)
+      const deadline = Date.now() + 5_000
+      while (!heard.length && Date.now() < deadline) await sleep(20)
+      expect(heard).toEqual([recipient])
+      expect(await inboxOf(sql, recipient)).toHaveLength(5)
+      expect(await jobs(recipient)).toEqual({ telegram: 3, push: 3 })
+    } finally {
+      await stop()
+    }
+    await send(first, second.stranger)
+    expect(await jobs(second.stranger)).toEqual({ telegram: 1, push: 1 })
+    await sql.begin((tx) =>
+      createNotification(tx, { ...notice, kind: NotificationKind.RemovedFromGroup })
+    )
+    expect(await jobs(recipient)).toEqual({ telegram: 4, push: 3 })
+
+    // Only the two newest invitations remain inside the hour.
+    await sql`UPDATE notifications SET created_at = now() - interval '61 minutes'
+      WHERE id IN (SELECT id FROM notifications WHERE user_id = ${recipient} ORDER BY id LIMIT 3)`
+    await send(first)
+    expect(await jobs(recipient)).toEqual({ telegram: 5, push: 4 })
+  })
+})
+
 Deno.test("notifications: each writer's notification is written in its change's transaction", async () => {
   await withSchema(async (sql) => {
     const { repository, groupId, owner, admin, editor, onlyHere, stranger } = await team(sql)
