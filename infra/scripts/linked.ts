@@ -222,6 +222,7 @@ function release(configs: Map<string, string>, library: string, version: string)
 }
 
 /** Only local unlink uses Git. A fresh checkout and a branch that merged main need the same base.
+ * If that commit is already linked, start from the parent of the commit that added linked.txt.
  * Replay the link against that lock before restoring it, so an independent update is never undone.
  */
 async function releasedLock(dir: string, current: string) {
@@ -233,13 +234,36 @@ async function releasedLock(dir: string, current: string) {
     return new TextDecoder().decode(result.stdout)
   }
   const base = (await git(`merge-base`, `HEAD`, `origin/main`)).trim()
-  const released = await git(`show`, `${base}:deno.lock`)
+  let released: string
+  if ((await git(`ls-tree`, `--name-only`, base, `--`, `linked.txt`)).trim()) {
+    const parent = (await git(
+      `log`,
+      `--first-parent`,
+      `-m`,
+      `--diff-filter=A`,
+      `--format=%P`,
+      `-n`,
+      `1`,
+      base,
+      `--`,
+      `linked.txt`,
+    )).trim().split(/\s+/)[0]
+    if (!parent) return current
+    try {
+      released = await git(`show`, `${parent}:deno.lock`)
+    } catch {
+      return current
+    }
+  } else {
+    released = await git(`show`, `${base}:deno.lock`)
+  }
   if (released === current) return current
   const temp = Deno.makeTempFileSync({ dir: `${dir}/vendor` })
   try {
     Deno.writeTextFileSync(temp, released)
     const lock = Deno.realPathSync(temp)
     try {
+      await install(dir, false, [`--lock=${lock}`, `--lockfile-only`])
       await install(dir, false, [`--lock=${lock}`, `--lockfile-only`])
     } catch {
       // A merged pin can already be newer than the link. Only the released install must succeed.
@@ -343,6 +367,7 @@ export async function linked(dir: string, [action, ...args]: string[], get = dow
     }
     if (!adding && released !== undefined) Deno.writeTextFileSync(`${dir}/deno.lock`, released)
     await install(dir, false)
+    if (adding) await install(dir, false)
     if (adding) {
       Deno.writeTextFileSync(
         path,
