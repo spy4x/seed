@@ -633,6 +633,17 @@ steps:
       - deno task video:test
     depends_on: [install]
 
+  translations:
+    # A release tag requires every translation to be current (i18n/TRANSLATING.md). Pull requests
+    # and main allow English-only edits so parallel agents do not collide on translated catalogs.
+    image: denoland/deno:2.9.7@sha256:fa335acdf6b72106eda2cb6a8cb5f4187e7630e357467489db4b2e7352d5e432
+    when:
+      - event: tag
+    depends_on: [install]
+    commands:
+      - timeout 300 deno cache --frozen i18n/pending.ts || { sleep 10; timeout 300 deno cache --frozen i18n/pending.ts; } || { sleep 30; timeout 300 deno cache --frozen i18n/pending.ts; }
+      - deno task i18n:pending --strict
+
 services:
   # The registry that `image-base` pushes the base image to and the app image steps after it pull it
   # from (see image-base). It starts only when those steps run (Woodpecker honours `when` on a
