@@ -48,6 +48,8 @@ interface Run {
   loads: number[]
   /** `numberOfRuns` of the measured config, read from the first run; 1 is the quick config. */
   samples?: number
+  /** Do not overwrite `results`, simulating a crash before writing `assertion-results.json`. */
+  keepResults?: boolean
 }
 
 /** Measures with faked runs on a {@link CPUS}-thread host that is quiet once the wait sleeps. */
@@ -77,14 +79,20 @@ async function measured(...runs: Run[]) {
         time.tick(5000)
       }
       load = run.loads.at(-1)!
-      results = run.results === undefined
-        ? null
-        : typeof run.results === `string`
-        ? run.results
-        : JSON.stringify(run.results)
+      if (!run.keepResults) {
+        results = run.results === undefined
+          ? null
+          : typeof run.results === `string`
+          ? run.results
+          : JSON.stringify(run.results)
+      }
       return Promise.resolve(run.code)
     },
     readResults: () => Promise.resolve(results),
+    clearResults: () => {
+      results = null
+      return Promise.resolve()
+    },
     listReports: () =>
       files instanceof Error ? Promise.reject(files) : Promise.resolve(Object.keys(files)),
     readReport: (name: string) => {
@@ -325,14 +333,86 @@ describe(`a Lighthouse run that fails on a busy host`, () => {
     }
   }
 
-  it(`never measures a third time, even when the second run fails on a busy host`, async () => {
+  it(`passes when the second run passes on a busy host`, async () => {
+    const { code, calls } = await measured(
+      { code: 1, results: slow, loads: BUSY, samples: 3 },
+      { code: 0, results: [], loads: BUSY },
+    )
+    expect([code, calls]).toEqual([0, [FIRST, `sleep`, SECOND]])
+  })
+
+  for (
+    const [name, firstLoads, firstSamples, secondLoads, secondResults, expectedPeak] of [
+      [
+        `after a busy first run with high TBT in both measurements`,
+        BUSY,
+        3,
+        [CPUS + 2, CPUS + 2],
+        [entry(`/app`), entry(`/docs`), entry(`/app`)],
+        18,
+      ],
+      [
+        `when peak load equals the thread count`,
+        BUSY,
+        3,
+        [CPUS, CPUS],
+        [entry(`/app`)],
+        16,
+      ],
+      [
+        `after a quiet quick run`,
+        QUIET,
+        1,
+        [3, CPUS + 5, 3],
+        [entry(`/app`), entry(`/app`)],
+        21,
+      ],
+    ] as const
+  ) {
+    it(`does not fail when only performance fails on a busy second run ${name}`, async () => {
+      const urls = [...new Set(secondResults.map((item) => item.url))]
+      const { code, calls, lines } = await measured(
+        { code: 1, results: slow, loads: [...firstLoads], samples: firstSamples },
+        { code: 2, results: secondResults, loads: [...secondLoads] },
+      )
+      expect([code, calls]).toEqual([0, [FIRST, `sleep`, SECOND]])
+      expect(lines.at(-1)).toBe(
+        `performance check inconclusive: only performance failed and the host stayed busy during ` +
+          `the second measurement (peak load ${expectedPeak} on 16 threads): ${urls.join(`, `)}`,
+      )
+    })
+  }
+
+  it(`fails when only performance fails on a quiet second run`, async () => {
     const { code, calls, lines } = await measured(
-      { code: 1, results: slow, loads: BUSY },
-      { code: 2, results: slow, loads: BUSY },
+      { code: 1, results: slow, loads: BUSY, samples: 3 },
+      { code: 2, results: slow, loads: [3, 15.99, 15.99] },
     )
     expect([code, calls]).toEqual([2, [FIRST, `sleep`, SECOND]])
-    expect(lines.at(-1)).toBe(`failure is final: it is the second measurement`)
+    expect(lines.at(-1)).toBe(
+      `failure is final: the host stayed quiet, peak load 15.99 is below 16 threads`,
+    )
   })
+
+  it(`fails on a busy second run that crashed before writing results`, async () => {
+    const { code, calls, lines } = await measured(
+      { code: 1, results: slow, loads: BUSY, samples: 3 },
+      { code: 2, loads: BUSY, keepResults: true },
+    )
+    expect([code, calls]).toEqual([2, [FIRST, `sleep`, SECOND]])
+    expect(lines.at(-1)).toBe(`failure is final: no results to read`)
+  })
+
+  for (const [name, results, why] of final) {
+    it(`fails on a busy second run when ${name}`, async () => {
+      const { code, calls, lines } = await measured(
+        { code: 1, results: slow, loads: BUSY, samples: 3 },
+        { code: 2, results, loads: BUSY },
+      )
+      expect([code, calls]).toEqual([2, [FIRST, `sleep`, SECOND]])
+      expect(lines.at(-1)).toContain(`failure is final: ${why}`)
+    })
+  }
 
   for (
     const [loads, why] of [
