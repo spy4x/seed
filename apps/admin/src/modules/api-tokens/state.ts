@@ -1,4 +1,5 @@
 import { type Signal, signal } from "@preact/signals"
+import { createListState, type ListState } from "@spy4x/preact-signals/guarded-read"
 import type { ToastStore } from "@spy4x/preact-signals/toast"
 import {
   type AdminApiToken,
@@ -17,13 +18,7 @@ import type { AdminTokensConfirm, AdminTokensConfirmState } from "@ui/admin/api-
 import { type AdminFetch, post } from "../../state.ts"
 import { adminText } from "../../i18n.ts"
 
-export interface TokensListState {
-  /** The filter of the page the list shows, or is loading. */
-  filter: AdminApiTokenFilter | null
-  list: AdminApiTokenListResponse | null
-  pending: boolean
-  error: string | null
-}
+export type TokensListState = ListState<AdminApiTokenFilter, AdminApiTokenListResponse>
 
 /** One of the person's tabs: whose it is, what the API answered and why it failed. */
 export interface PersonPanelState<T> {
@@ -44,7 +39,15 @@ function emptyPanel<T>(): PersonPanelState<T> {
  * this state never handles one.
  */
 export function createApiTokensState(request: AdminFetch, toasts: ToastStore) {
-  const list = signal<TokensListState>({ filter: null, list: null, pending: false, error: null })
+  const listStore = createListState(async (filter: AdminApiTokenFilter) => {
+    const query = adminApiTokenFilterQuery(filter)
+    const result = await request<AdminApiTokenListResponse>(
+      `/api/admin/api-tokens${query ? `?${query}` : ""}`,
+    )
+    if (!result.ok) throw new Error(result.error.message)
+    return result.data
+  })
+  const list = listStore.state
   const tokens = signal<PersonPanelState<AdminApiToken[]>>(emptyPanel())
   const devices = signal<PersonPanelState<AdminPushDevice[]>>(emptyPanel())
   const notifications = signal<PersonPanelState<AdminNotificationsResponse>>(emptyPanel())
@@ -79,17 +82,8 @@ export function createApiTokensState(request: AdminFetch, toasts: ToastStore) {
     digestAction,
     confirm,
 
-    async loadList(filter: AdminApiTokenFilter): Promise<void> {
-      list.value = { ...list.value, filter, pending: true, error: null }
-      const query = adminApiTokenFilterQuery(filter)
-      const result = await request<AdminApiTokenListResponse>(
-        `/api/admin/api-tokens${query ? `?${query}` : ""}`,
-      )
-      // An answer for a filter the page has left is dropped.
-      if (list.value.filter !== filter) return
-      list.value = result.ok
-        ? { filter, list: result.data, pending: false, error: null }
-        : { ...list.value, pending: false, error: result.error.message }
+    loadList(filter: AdminApiTokenFilter): Promise<void> {
+      return listStore.load(filter)
     },
 
     loadTokens(userId: number): Promise<void> {

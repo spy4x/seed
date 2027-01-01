@@ -74,6 +74,31 @@ it("drops a page that arrives after the operator changed the filter", async () =
   expect(state.log.value.entries).toEqual([entry("new")])
 })
 
+it("drops an in-flight older page when load starts again with the same filter", async () => {
+  let releaseMore: (value: AdminApiResult<unknown>) => void = () => {}
+  let loadCount = 0
+  const { request } = fakeRequest((path) => {
+    if (path.includes(`cursor=`)) return new Promise((resolve) => (releaseMore = resolve))
+    loadCount += 1
+    return page(loadCount === 1 ? ["a"] : ["fresh"], loadCount === 1 ? "n1" : null)
+  })
+  const state = createAuditState(request)
+  const filter = { ...ADMIN_AUDIT_NO_FILTER, person: "ada" }
+  await state.load(filter)
+  const pendingMore = state.more()
+  await state.load(filter)
+  releaseMore(ok({ entries: [entry("stale-more")], next: "n2" }))
+  await pendingMore
+
+  expect(state.log.value).toMatchObject({
+    entries: [entry("fresh")],
+    next: null,
+    loadingMore: false,
+    pending: false,
+    error: null,
+  })
+})
+
 it("keeps the entries it has and shows why an older page failed", async () => {
   const { request } = fakeRequest((path) =>
     path.includes(`cursor=`) ? Promise.resolve(fail(400, `Start again.`)) : page(["a"], "n")

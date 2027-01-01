@@ -1,4 +1,9 @@
 import { batch, signal } from "@preact/signals"
+import {
+  createListState,
+  createReadGuard,
+  type ListState,
+} from "@spy4x/preact-signals/guarded-read"
 import type { ToastStore } from "@spy4x/preact-signals/toast"
 import { downloadResponseAsFile } from "@spy4x/platform/browser/download"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
@@ -26,13 +31,7 @@ import { adminText } from "../../i18n.ts"
 import { referralActionDone, sendReferralAction } from "../referral-action.ts"
 import { isolate } from "@spy4x/preact-ui/bdi"
 
-export interface GroupsListState {
-  /** The filter of the page the list shows, or is loading. */
-  filter: AdminGroupFilter | null
-  list: AdminGroupListResponse | null
-  pending: boolean
-  error: string | null
-}
+export type GroupsListState = ListState<AdminGroupFilter, AdminGroupListResponse>
 
 export interface GroupsGroupState {
   groupId: string | null
@@ -171,7 +170,16 @@ export function createGroupsState(
   signedOut: () => void,
   ports: GroupsFilePorts = browserFiles,
 ) {
-  const list = signal<GroupsListState>({ filter: null, list: null, pending: false, error: null })
+  const listStore = createListState(async (filter: AdminGroupFilter) => {
+    const query = adminGroupFilterQuery(filter)
+    const result = await request<AdminGroupListResponse>(
+      `/api/admin/groups${query ? `?${query}` : ``}`,
+    )
+    if (!result.ok) throw new Error(result.error.message)
+    return result.data
+  })
+  const list = listStore.state
+  const filesGuard = createReadGuard()
   const group = signal<GroupsGroupState>({ groupId: null, detail: null, error: null })
   const files = signal<GroupsFilesState>(NO_FILES)
   const dialog = signal<GroupsDialogState>(NO_DIALOG)
@@ -253,9 +261,10 @@ export function createGroupsState(
    * answer for a group or a search the page has left is dropped.
    */
   async function loadFiles(groupId: string, filter: AdminGroupFileFilter): Promise<void> {
+    const isCurrent = filesGuard.start()
     files.value = { ...NO_FILES, groupId, filter }
     const result = await request<AdminGroupFiles>(filesPath(groupId, filter))
-    if (files.value.groupId !== groupId || files.value.filter !== filter) return
+    if (!isCurrent()) return
     files.value = result.ok ? { ...files.value, files: result.data, error: null } : {
       ...files.value,
       files: null,
@@ -295,17 +304,8 @@ export function createGroupsState(
       gift.value = { groupId, gift: result.ok ? result.data.gift : undefined }
     },
 
-    async loadList(filter: AdminGroupFilter): Promise<void> {
-      list.value = { ...list.value, filter, pending: true, error: null }
-      const query = adminGroupFilterQuery(filter)
-      const result = await request<AdminGroupListResponse>(
-        `/api/admin/groups${query ? `?${query}` : ``}`,
-      )
-      // An answer for a filter the page has left is dropped.
-      if (list.value.filter !== filter) return
-      list.value = result.ok
-        ? { filter, list: result.data, pending: false, error: null }
-        : { ...list.value, pending: false, error: result.error.message }
+    loadList(filter: AdminGroupFilter): Promise<void> {
+      return listStore.load(filter)
     },
 
     loadGroup,
