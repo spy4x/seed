@@ -225,7 +225,7 @@ wait for a connection and the run, including any wait for a lock. Inside a trans
 starts when each query is sent, and `BEGIN`, `COMMIT` and savepoints are limited too. A query
 queued behind another on the same connection gets a fresh 30 seconds when its turn comes. Nothing
 limits a whole request, or a transaction sitting idle between statements. Cursors, streams and the
-`LISTEN` connection have no limit, and neither do the worker, migrations and backups.
+`LISTEN` connection have no query timeout, and neither do the worker, migrations and backups.
 
 When the time is up, the driver asks Postgres to cancel the query, and the request answers 500.
 The app says "Something went wrong on our side. Try again." and the log holds `QUERY_TIMEOUT`.
@@ -234,6 +234,12 @@ the request is safe to repeat. If the server does not answer the cancel within 5
 (`cancel_timeout`), the driver closes the connection and the cause is `CANCEL_UNANSWERED`. The
 outcome of a write is then unknown, so check it before repeating. Check it too if the request had
 already committed an earlier write.
+
+Migration SQL can run as long as it needs, but each lock acquisition has a 2-second limit
+(`lock_timeout`). On a lock timeout the runner retries a transactional migration twice, waiting
+1 second between attempts. It never retries a `.no_transaction` migration because some changes
+may already have taken effect. If the deploy fails, check whether the backup (`pg_dump`) holds
+the lock. Wait for it to finish and check for partial changes before deploying again.
 
 PgBouncer accepts up to `PGBOUNCER_MAX_CLIENT_CONN` (200) connections from the apps. 20 to
 PgBouncer plus the direct ones leave a few of Postgres' 30 free for a `psql` session; raise
