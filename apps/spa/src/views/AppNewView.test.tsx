@@ -99,6 +99,16 @@ async function page(
     copy = (): boolean => true,
     lost = false,
     answered = Promise.resolve(),
+    reply,
+  }: {
+    kinds?: SignInMethod[] | null
+    copy?: () => boolean
+    lost?: boolean
+    answered?: Promise<void>
+    reply?: (call: number) => Promise<
+      | { ok: true; data: { credentials: typeof credentials; secret: string } }
+      | { ok: false; code?: string; status?: number; error: string }
+    >
   } = {},
 ) {
   const sent: AppCredentialsCreateRequest[] = []
@@ -106,6 +116,7 @@ async function page(
     list: () => Promise.resolve({ ok: true, data: { credentials: [] } }),
     create: async (request) => {
       sent.push(request)
+      if (reply) return await reply(sent.length)
       if (lost) throw new TypeError(`Failed to fetch`)
       await answered
       return { ok: true, data: { credentials, secret: SECRET } }
@@ -271,12 +282,50 @@ describe(`AppNewView`, () => {
     const { location } = await page({ answered: answer.promise })
     await create()
     await act(() => guardNavigate(leaveGuard, location.navigate)(`/tags`))
-    expect(find(`dialog`).textContent).toContain(`You haven't created these credentials yet.`)
+    expect(find(`dialog`).textContent).toContain(`Leave while creating?`)
+    expect(find(`dialog`).textContent).toContain(`These credentials are still being created.`)
     // Outside `act`, which would draw the emptied form and the new secret as one update.
     answer.resolve()
     await new Promise((resolve) => setTimeout(resolve, 50))
     expect(location.history).toEqual([`/apps/new`])
     expect(find(`dialog`).textContent).toContain(`Leave without copying?`)
+  })
+
+  it(`releases submitting after a failed create so clearing leaves freely and retrying works`, async () => {
+    const { location } = await page({
+      reply: (call) =>
+        call === 1
+          ? Promise.resolve({ ok: false, code: `NO`, status: 500, error: `Refused.` })
+          : Promise.resolve({ ok: true, data: { credentials, secret: SECRET } }),
+    })
+    await create()
+    await type(`name`, ``)
+    await type(`redirectUri`, ``)
+    await type(`password`, ``)
+    await act(() => guardNavigate(leaveGuard, location.navigate)(`/tags`))
+    expect(location.history).toEqual([`/apps/new`, `/tags`])
+
+    // Submitting again still works and creates the credentials.
+    await create()
+    expect(find(`[data-e2e=app-client-secret]`).textContent).toContain(SECRET)
+  })
+
+  it(`opens the tokens list from TOO_MANY_CREDENTIALS without a discard prompt`, async () => {
+    const { location } = await page({
+      reply: () =>
+        Promise.resolve({
+          ok: false,
+          code: `TOO_MANY_CREDENTIALS`,
+          status: 409,
+          error: `Too many credentials.`,
+        }),
+    })
+    await create()
+    // Name and redirect URI stay filled after failure (only password is cleared), so the form is still dirty.
+    const link = find(`[data-e2e=app-error-list]`)
+    expect(link.hasAttribute(`data-unsaved-ok`)).toBe(true)
+    await click(link)
+    expect(location.history).toEqual([`/apps/new`, `/profile/api-tokens`])
   })
 
   it(`says a lost answer may have created credentials, and shows where to look`, async () => {

@@ -2,6 +2,7 @@ import { expect } from "@std/expect"
 import { afterEach, beforeEach, describe, it } from "@std/testing/bdd"
 import { installLocalStorage } from "@spy4x/platform/browser/testing"
 import { stub } from "@std/testing/mock"
+import { watchAppSession } from "../app-session.ts"
 import {
   checkGuestQueue,
   configureModules,
@@ -10,7 +11,7 @@ import {
   stopChanges,
   watchUnsentChanges,
 } from "../modules.ts"
-import { sessionState, type SessionUser } from "../state/session.ts"
+import { clearSession, sessionState, type SessionUser } from "../state/session.ts"
 import { toasts } from "../state/toasts.ts"
 import { createSignOutCheck } from "../views/sign-out-check.ts"
 import { createDeviceMemory } from "./device-memory.ts"
@@ -382,6 +383,28 @@ describe(`a product queue`, () => {
         )
       })
     }
+
+    it(`keeps only the lost-edits warning, without its title, when the session ends`, async () => {
+      const [entry] = await tasks.readOutbox()
+      await tasks.putEntry({ ...entry, status: `conflict` })
+      await start(false)
+      sessionState.value = { ...sessionState.value, isReady: true }
+      const app = watchAppSession()
+      try {
+        dispatchEvent(new Event(`online`))
+        await until(() => toasts.list.value.length > 0)
+        const [warning] = toasts.list.value
+        expect(warning.body).toContain(`"Plan"`)
+        toasts.error({ body: `Could not revoke “Gemini”. Not now.`, duration: 0 })
+        clearSession()
+        expect(toasts.list.value).toEqual([
+          { ...warning, body: `1 change you made offline couldn't be saved.` },
+        ])
+      } finally {
+        app.stop()
+        await app.cleanup
+      }
+    })
 
     it(`shows only the count when a reconnect refusal arrives after sign-out`, async () => {
       const [entry] = await tasks.readOutbox()
