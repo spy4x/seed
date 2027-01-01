@@ -110,8 +110,7 @@ export function AppNewView(
           setSubmitting(true)
           void store.create().then((answer) => {
             setCreated(answer)
-            setSubmitting(false)
-          })
+          }).finally(() => setSubmitting(false))
         }}
         onSecretCopied={() => setSecretCopied(true)}
         onDone={() => leaveGuard.navigate(() => navigate(profilePath(`api-tokens`)))}
@@ -128,6 +127,13 @@ export function AppNewView(
           ? {
             title: t.t(`ApiTokenNewView.leaveTitle`),
             message: t.t(`AppNewView.leaveMessage`),
+            leave: t.t(`ApiTokenNewView.leave`),
+            stay: t.t(`ApiTokenNewView.stay`),
+          }
+          : submitting
+          ? {
+            title: t.t(`AppNewView.creatingTitle`),
+            message: t.t(`AppNewView.creatingMessage`),
             leave: t.t(`ApiTokenNewView.leave`),
             stay: t.t(`ApiTokenNewView.stay`),
           }

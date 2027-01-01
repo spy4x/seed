@@ -27,4 +27,11 @@ for (const app of [`admin`, `spa`]) {
     )
     expect(assets, `Restore the security headers on /assets/ in ${path}`).toContain(headers)
   })
+
+  Deno.test(`${app} hides the nginx version on the whole server`, () => {
+    const server = config.slice(config.indexOf(`server {`))
+      .replace(/location [^{]*\{[^}]*\}/g, ``)
+    expect(server, `Add "server_tokens off;" to server {}, outside location blocks, in ${path}`)
+      .toContain(`server_tokens off;`)
+  })
 }
