@@ -1,6 +1,6 @@
 /// <reference lib="deno.ns" />
 import { expect } from "@std/expect"
-import { integrationArgs, READS, splitArgs } from "./test-integration.ts"
+import { integrationArgs, integrationRelatedFlags, READS, splitArgs } from "./test-integration.ts"
 import { runsAll } from "./test.ts"
 
 const BASE = [
@@ -76,7 +76,19 @@ Deno.test("consumes --changed only as a task flag and respects explicit integrat
   ])
 })
 
-Deno.test("runs every integration test when a file they read from disk changes", () => {
+Deno.test("runs every integration test when a file they read from disk changes", async () => {
   for (const path of READS) expect(runsAll(path, READS)).toBe(true)
-  expect(runsAll(`libs/server/db/migrations/2027_01_01_180000_probe.sql`)).toBe(false)
+  const migration = `libs/server/db/migrations/2027_01_01_180000_probe.sql`
+  expect(runsAll(migration)).toBe(false)
+  const env: Record<string, string> = {
+    CI_PIPELINE_EVENT: `pull_request`,
+    CI_COMMIT_TARGET_BRANCH: `main`,
+  }
+  const result = await integrationRelatedFlags(
+    false,
+    (name) => env[name],
+    () => Promise.resolve(`M\0apps/spa/src/views/notes.tsx\0A\0${migration}\0`),
+  )
+  expect(result.flags).toEqual([])
+  expect(result.note).toContain(migration)
 })
