@@ -83,7 +83,12 @@ method (the subscriptions of the sessions that method signed in, found before it
 #572), signing out on this browser (#1700), and a sign-in by password, link, provider or passkey
 that replaces this browser's earlier session of another person. Account deletion removes none. A
 step that gives this device a new session of the same person (a password change, an address move,
-signing in again over its own session) moves its subscription to it.
+signing in again over its own session) moves its subscription to it. Natural session expiry also
+stops pushes right away: listing devices, queueing a push notification, and the admin device list
+and removal endpoints ignore subscriptions whose session is missing, non-active, past
+`expires_at`, or belongs to another user (rows with `session_id IS NULL` stay live). The hourly
+`expireSessions` sweep marks those subscriptions deleted, which scrubs their endpoint and keys via
+`erase_deleted_push_credentials`.
 
 A person has at most 20 devices with notifications: one more replaces the device that registered
 longest ago. Twenty new ones may be added in an hour; past that `POST /api/push` and
