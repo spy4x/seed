@@ -112,7 +112,7 @@ const noteFields = {
   "tagIds?": type(UUID_PATTERN).array(),
 } as const
 
-const versionField = { version: "number.integer >= 1" } as const
+const versionField = { version: `1 <= number.integer <= 2147483647` } as const
 
 /** A create over the token API or MCP: a client-made id, so a retry cannot create a second note. */
 export const noteCreateRequestSchema = type({ id: UUID_PATTERN, ...noteFields, "+": "reject" })
