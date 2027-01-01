@@ -12,6 +12,7 @@
  */
 
 import type postgres from "postgres"
+import { SessionStatus } from "@spy4x/server/sign-in"
 import type { AdminPushDevice, UserPushTokenPublic } from "@domain/identity"
 import type { AdminNotification, AdminNotificationsResponse } from "@domain/notifications"
 
@@ -27,10 +28,17 @@ interface DeviceRaw {
 /** The live devices of `userId`, newest first, without anything that can push to them. */
 async function liveDevices(sql: postgres.Sql, userId: number): Promise<DeviceRaw[]> {
   return await sql<DeviceRaw[]>`
-    SELECT id, user_id, device_id, device_name, created_at, updated_at
-    FROM user_push_tokens
-    WHERE user_id = ${userId} AND deleted_at IS NULL
-    ORDER BY created_at DESC, id DESC
+    SELECT p.id, p.user_id, p.device_id, p.device_name, p.created_at, p.updated_at
+    FROM user_push_tokens p
+    WHERE p.user_id = ${userId} AND p.deleted_at IS NULL
+      AND (
+        p.session_id IS NULL OR EXISTS (
+          SELECT 1 FROM auth_sessions s
+          WHERE s.id = p.session_id AND s.user_id = p.user_id
+            AND s.status = ${SessionStatus.Active} AND s.expires_at > NOW()
+        )
+      )
+    ORDER BY p.created_at DESC, p.id DESC
   `
 }
 
@@ -61,6 +69,13 @@ export async function removeAdminPushDevice(
     UPDATE user_push_tokens
     SET deleted_at = now(), updated_at = now()
     WHERE id = ${deviceRowId} AND user_id = ${userId} AND deleted_at IS NULL
+      AND (
+        session_id IS NULL OR EXISTS (
+          SELECT 1 FROM auth_sessions s
+          WHERE s.id = user_push_tokens.session_id AND s.user_id = user_push_tokens.user_id
+            AND s.status = ${SessionStatus.Active} AND s.expires_at > NOW()
+        )
+      )
     RETURNING id
   `
   if (removed.length === 0) return null
