@@ -690,11 +690,14 @@ describe(`operator area: sharing body limit`, () => {
     const response = await request(app, `POST`, `/channels`, {
       id: REDDIT_ID,
       ...FIELDS,
-      name: `a`.repeat(SHARING_BODY_MAX_BYTES + 1),
+      padding: `a`.repeat(SHARING_BODY_MAX_BYTES + 1),
     })
 
     expect(response.status).toBe(400)
-    expect((await apiError(response)).reason).toBe(`INVALID_REQUEST`)
+    expect(await apiError(response)).toMatchObject({
+      reason: `INVALID_REQUEST`,
+      message: `Request body must be JSON`,
+    })
     expect(calls).toEqual([])
   })
 })

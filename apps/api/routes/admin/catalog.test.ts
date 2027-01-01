@@ -608,12 +608,16 @@ describe(`operator area: catalog body limit`, () => {
   it(`answers 400 INVALID_REQUEST to a JSON body over CATALOG_BODY_MAX_BYTES without calling the service`, async () => {
     const { app, calls } = buildApp()
     const response = await request(app, `POST`, `/items`, {
+      ...itemBody,
       id: ID,
-      name: `a`.repeat(CATALOG_BODY_MAX_BYTES + 1),
+      padding: `a`.repeat(CATALOG_BODY_MAX_BYTES + 1),
     })
 
     expect(response.status).toBe(400)
-    expect((await apiError(response)).reason).toBe(`INVALID_REQUEST`)
+    expect(await apiError(response)).toMatchObject({
+      reason: `INVALID_REQUEST`,
+      message: `Request body must be JSON`,
+    })
     expect(calls).toEqual([])
   })
 })

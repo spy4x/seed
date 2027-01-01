@@ -217,11 +217,15 @@ describe(`operator area: contact-link body limit`, () => {
     const response = await request(app, `POST`, ``, {
       id: ID,
       kind: `telegram`,
-      value: `a`.repeat(CONTACT_LINKS_BODY_MAX_BYTES + 1),
+      value: `my_shop`,
+      padding: `a`.repeat(CONTACT_LINKS_BODY_MAX_BYTES + 1),
     })
 
     expect(response.status).toBe(400)
-    expect((await apiError(response)).reason).toBe(`INVALID_REQUEST`)
+    expect(await apiError(response)).toMatchObject({
+      reason: `INVALID_REQUEST`,
+      message: `Request body must be JSON`,
+    })
     expect(calls).toEqual([])
   })
 })
