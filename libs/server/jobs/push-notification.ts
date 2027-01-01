@@ -1,6 +1,7 @@
 import type postgres from "postgres"
 import type { PushNotificationMessage } from "@spy4x/platform/model"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
+import { SessionStatus } from "@spy4x/server/sign-in"
 import { notificationSentence, type SentenceRow } from "../notifications/sentence.ts"
 import type { WebPushService } from "../push/web-push-service.ts"
 import { enqueueJob, JOB_AGGREGATE, type JobHandler, OUTBOX_RETENTION_DAYS } from "./jobs.ts"
@@ -46,7 +47,15 @@ export async function enqueuePushNotification(
     INSERT INTO push_messages (id, user_id, notification_id)
     SELECT ${id}, ${userId}, ${notificationId}
     WHERE EXISTS (
-      SELECT 1 FROM user_push_tokens WHERE user_id = ${userId} AND deleted_at IS NULL
+      SELECT 1 FROM user_push_tokens p
+      WHERE p.user_id = ${userId} AND p.deleted_at IS NULL
+        AND (
+          p.session_id IS NULL OR EXISTS (
+            SELECT 1 FROM auth_sessions s
+            WHERE s.id = p.session_id AND s.user_id = p.user_id
+              AND s.status = ${SessionStatus.Active} AND s.expires_at > NOW()
+          )
+        )
     ) AND (
       SELECT count(*) FROM push_messages m
       JOIN outbox_events o ON o.aggregate_type = ${JOB_AGGREGATE} AND o.aggregate_id = m.id

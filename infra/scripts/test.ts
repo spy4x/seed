@@ -142,6 +142,7 @@ export const GROUPS: TestGroup[] = [
       `tests/dockerignore.test.ts`,
       `tests/docs-map.test.ts`,
       `tests/e2e-run-scripts.test.ts`,
+      `tests/e2e-screen-map.test.ts`,
       `tests/e2e-spec-location.test.ts`,
       `tests/foreign-key-indexes.test.ts`,
       `tests/gitignore.test.ts`,

@@ -344,4 +344,58 @@ describe("SearchPalette onSearched", () => {
 
     expect(picked).toEqual([{ kind: "note", noteId: "note-plan", groupId: "group-home" }])
   })
+
+  it("reports accurate count excluding quick-create rows when picked or dismissed on early answer", async () => {
+    let showEarly: ((answer: SearchNotesAnswer) => void) | undefined
+    const { events } = await mount((query, _signal, show) => {
+      if (query === "") return Promise.resolve(NO_NOTES)
+      showEarly = show
+      return new Promise(() => {})
+    })
+    await open()
+    await fill("zebra")
+    await settle()
+    expect(showEarly).toBeDefined()
+
+    await act(() => showEarly!(NOTES))
+    await settle()
+    await pick("Shopping list")
+    await settle()
+
+    expect(events).toStrictEqual([
+      { query: "zebra", results: 2, chosenPosition: 2, chosenKind: "note" },
+    ])
+
+    showEarly = undefined
+    await open()
+    await fill("zebra")
+    await settle()
+    await act(() => showEarly!(NOTES))
+    await settle()
+    await close()
+
+    expect(events).toStrictEqual([
+      { query: "zebra", results: 2, chosenPosition: 2, chosenKind: "note" },
+      { query: "zebra", results: 2 },
+    ])
+  })
+
+  it("reports nothing on dismissal when early answer had no notes", async () => {
+    let showEarly: ((answer: SearchNotesAnswer) => void) | undefined
+    const { events } = await mount((query, _signal, show) => {
+      if (query === "") return Promise.resolve(NO_NOTES)
+      showEarly = show
+      return new Promise(() => {})
+    })
+    await open()
+    await fill("zebra")
+    await settle()
+    expect(showEarly).toBeDefined()
+
+    await act(() => showEarly!(NO_NOTES))
+    await settle()
+    await close()
+
+    expect(events).toStrictEqual([])
+  })
 })

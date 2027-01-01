@@ -20,7 +20,13 @@ import { enqueueJob, JOB_AGGREGATE, type JobHandler } from "../jobs/jobs.ts"
 import type { BlogPostRow } from "./postgres-blog-repository.ts"
 import { queueBlogIndexNow } from "./blog-indexnow-job.ts"
 import type { BlogCrosspostSetup } from "./blog-crosspost-job.ts"
-import { autoPostTargets, blogCoverUrl, queueAutoPosts } from "./auto-post.ts"
+import {
+  autoPostTargets,
+  blogCoverUrl,
+  copyDueAt,
+  enqueueCopyJob,
+  queueAutoPosts,
+} from "./auto-post.ts"
 
 /** What the `blog.publish` job needs. */
 export interface BlogPublishJobDeps {
@@ -319,7 +325,11 @@ async function settleCrosspost(
     WHERE aggregate_type = ${JOB_AGGREGATE} AND aggregate_id = ${post.id}
       AND event_kind = ${BLOG_CROSSPOST_JOB} AND processed_at IS NULL
   `
-  if (!waiting) await enqueueJob(tx, BLOG_CROSSPOST_JOB, post.id, { inMs: 0 })
+  if (!waiting) {
+    const [channel] = await autoPostTargets(tx, post, [`devto`])
+    const dueAt = channel ? copyDueAt(post.publishedAt, channel.copyDelayDays) : null
+    await enqueueCopyJob(tx, BLOG_CROSSPOST_JOB, post.id, dueAt)
+  }
 }
 
 /**

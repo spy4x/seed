@@ -18,8 +18,9 @@ deno task e2e:mpa mvp.mpa.ts          # one MPA spec (e2e/mpa), which e2e:local 
 deno task test libs/ui/notes/notes.test.tsx # one test file, with its group's grants
 ```
 
-[docs/development.md](docs/development.md) lists every task. Run `deno task guards` after the last
-merge of `main`, before review.
+[docs/development.md](docs/development.md) lists every task, and
+[Screens and specs](docs/browser-tests.md#screens-and-specs) maps each screen to its browser
+spec. Run `deno task guards` after the last merge of `main`, before review.
 
 To try a `ts-libs` or `preact-components` commit locally or in CI, follow
 [Trying a library change before its release](docs/development.md#trying-a-library-change-before-its-release).
