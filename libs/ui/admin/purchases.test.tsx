@@ -94,8 +94,8 @@ describe(`AdminPurchasesSection`, () => {
     expect(page.querySelector(`[data-e2e=admin-purchases-empty]`)?.textContent).toBe(
       `No purchases yet.`,
     )
-    expect(page.querySelector(`[data-e2e=admin-purchase-already-owned]`)).toBeNull()
-    expect(page.querySelector(`[data-e2e=admin-purchase-refund-note]`)).toBeNull()
+    expect(page.querySelectorAll(`[data-e2e=admin-purchase-already-owned]`).length).toBe(0)
+    expect(page.querySelectorAll(`[data-e2e=admin-purchase-refund-note]`).length).toBe(0)
     expect(page.textContent).not.toContain(`Refund`)
   })
 
@@ -111,9 +111,9 @@ describe(`AdminPurchasesSection`, () => {
       .toBe(`Already owned`)
     expect(later.querySelector(`[data-e2e=admin-purchase-refund-note]`)?.textContent)
       .toBe(`Covered by an earlier purchase. Refund this purchase in Stripe.`)
-    expect(earlier.querySelector(`[data-e2e=admin-purchase-already-owned]`)).toBeNull()
-    expect(earlier.querySelector(`[data-e2e=admin-purchase-refund-note]`)).toBeNull()
-    expect(page.querySelector(`button, a`)).toBeNull()
+    expect(earlier.querySelectorAll(`[data-e2e=admin-purchase-already-owned]`).length).toBe(0)
+    expect(earlier.querySelectorAll(`[data-e2e=admin-purchase-refund-note]`).length).toBe(0)
+    expect(page.querySelectorAll(`button, a`).length).toBe(0)
   })
 
   it(`marks no purchase after a refund of either payment`, async () => {
@@ -123,8 +123,10 @@ describe(`AdminPurchasesSection`, () => {
       ADMIN_ENGLISH,
       { products: PLAN_PRODUCTS, plans: TEST_PLANS },
     )
-    expect(earlierRefunded.querySelector(`[data-e2e=admin-purchase-already-owned]`)).toBeNull()
-    expect(earlierRefunded.querySelector(`[data-e2e=admin-purchase-refund-note]`)).toBeNull()
+    expect(earlierRefunded.querySelectorAll(`[data-e2e=admin-purchase-already-owned]`).length)
+      .toBe(0)
+    expect(earlierRefunded.querySelectorAll(`[data-e2e=admin-purchase-refund-note]`).length)
+      .toBe(0)
 
     await act(() => render(null, root!))
     document.body.innerHTML = ``
@@ -133,8 +135,10 @@ describe(`AdminPurchasesSection`, () => {
       ADMIN_ENGLISH,
       { products: PLAN_PRODUCTS, plans: TEST_PLANS },
     )
-    expect(laterRefunded.querySelector(`[data-e2e=admin-purchase-already-owned]`)).toBeNull()
-    expect(laterRefunded.querySelector(`[data-e2e=admin-purchase-refund-note]`)).toBeNull()
+    expect(laterRefunded.querySelectorAll(`[data-e2e=admin-purchase-already-owned]`).length)
+      .toBe(0)
+    expect(laterRefunded.querySelectorAll(`[data-e2e=admin-purchase-refund-note]`).length)
+      .toBe(0)
   })
 
   it(`never marks a product that grants no plan`, async () => {
@@ -144,8 +148,8 @@ describe(`AdminPurchasesSection`, () => {
       { products: PLAN_PRODUCTS, plans: TEST_PLANS },
     )
 
-    expect(page.querySelector(`[data-e2e=admin-purchase-already-owned]`)).toBeNull()
-    expect(page.querySelector(`[data-e2e=admin-purchase-refund-note]`)).toBeNull()
+    expect(page.querySelectorAll(`[data-e2e=admin-purchase-already-owned]`).length).toBe(0)
+    expect(page.querySelectorAll(`[data-e2e=admin-purchase-refund-note]`).length).toBe(0)
   })
 
   it(`honors boughtTwice from the server unless the purchase is refunded`, async () => {
@@ -159,9 +163,9 @@ describe(`AdminPurchasesSection`, () => {
     )
 
     const [unrefunded, refunded] = page.querySelectorAll(`[data-e2e=purchase]`)
-    expect(unrefunded.querySelector(`[data-e2e=admin-purchase-already-owned]`)).not.toBeNull()
-    expect(refunded.querySelector(`[data-e2e=admin-purchase-already-owned]`)).toBeNull()
-    expect(refunded.querySelector(`[data-e2e=admin-purchase-refund-note]`)).toBeNull()
+    expect(unrefunded.querySelectorAll(`[data-e2e=admin-purchase-already-owned]`).length).toBe(1)
+    expect(refunded.querySelectorAll(`[data-e2e=admin-purchase-already-owned]`).length).toBe(0)
+    expect(refunded.querySelectorAll(`[data-e2e=admin-purchase-refund-note]`).length).toBe(0)
   })
 
   it(`sends the operator to Stripe for purchases older than the newest 20`, async () => {
@@ -176,7 +180,7 @@ describe(`AdminPurchasesSection`, () => {
     const rows = [purchase(PURCHASE_LIST_LIMIT + 1, `pro-once`), ...bought(PURCHASE_LIST_LIMIT - 1)]
     rows.push(purchase(0, `pro-once`))
     const page = await mount(rows, ADMIN_PSEUDO, { products: PLAN_PRODUCTS, plans: TEST_PLANS })
-    expect(page.querySelector(`[data-e2e=admin-purchase-already-owned]`)).not.toBeNull()
+    expect(page.querySelectorAll(`[data-e2e=admin-purchase-already-owned]`).length).toBe(1)
     expect(englishLeft(page, [`Pro`])).toEqual([])
   })
 })

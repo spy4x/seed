@@ -248,8 +248,8 @@ describe("GroupPurchases", () => {
       },
     })
 
-    expect(root!.querySelector("[data-e2e=admin-purchase-already-owned]")).toBeNull()
-    expect(root!.querySelector("[data-e2e=admin-purchase-refund-note]")).toBeNull()
+    expect(root!.querySelectorAll("[data-e2e=admin-purchase-already-owned]").length).toBe(0)
+    expect(root!.querySelectorAll("[data-e2e=admin-purchase-refund-note]").length).toBe(0)
     expect(section()?.textContent).not.toContain("Already owned")
     expect(section()?.textContent).not.toContain("Refund this purchase in Stripe")
   })
