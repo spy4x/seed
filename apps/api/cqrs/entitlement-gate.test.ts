@@ -10,7 +10,11 @@ import {
 } from "@domain/groups"
 import { NoteCreateCommand } from "@domain/notes"
 import { UserMFAStatus } from "@domain/identity"
-import { createEntitlementGate, type EntitlementGateDependencies } from "./entitlement-gate.ts"
+import {
+  createEntitlementGate,
+  type EntitlementGateDependencies,
+  type MeteredCommand,
+} from "./entitlement-gate.ts"
 import { ENTITLEMENT_NEEDS } from "./entitlement-needs.ts"
 import { TEST_FREE_PLAN, TEST_PLANS, testUsage } from "../../../libs/domain/billing/test-plans.ts"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
@@ -30,8 +34,13 @@ const ROLES: Record<number, GroupRole> = {
 }
 
 /** A bus with the gate and handlers that only record that they ran, and the allowance they got. */
-function bus(overrides: Partial<EntitlementGateDependencies> = {}, notes = 0, members = 1) {
+function bus(
+  overrides: Partial<EntitlementGateDependencies> = {},
+  notes = 0,
+  members = 1,
+) {
   const ran: { command: string; allowance?: number | null }[] = []
+  const allowances: (Readonly<Record<string, number | null>> | undefined)[] = []
   const commands = new CommandBus()
   commands.use(createEntitlementGate({
     billingEnabled: true,
@@ -46,6 +55,7 @@ function bus(overrides: Partial<EntitlementGateDependencies> = {}, notes = 0, me
   }, ENTITLEMENT_NEEDS))
   commands.register(NoteCreateCommand, (command) => {
     ran.push({ command: "note.create", allowance: command.allowance })
+    allowances.push((command as MeteredCommand).allowances)
     return Promise.resolve({ note: {} as never, created: true })
   })
   commands.register(GroupMemberRoleCommand, () => {
@@ -60,14 +70,14 @@ function bus(overrides: Partial<EntitlementGateDependencies> = {}, notes = 0, me
     ran.push({ command: "group.rename" })
     return Promise.resolve({ group: {} as never })
   })
-  return { commands, ran }
+  return { commands, ran, allowances }
 }
 
-const createNote = (userId: number) =>
+const createNote = (userId: number, id = uuidV7()) =>
   new NoteCreateCommand({
     actor: actor(userId) as never,
     groupId,
-    id: uuidV7(),
+    id,
     title: "A",
     body: "",
   })
@@ -115,6 +125,33 @@ describe("the entitlement gate", () => {
     const room = bus({}, NOTE_CAP - 1)
     await room.commands.execute(createNote(3))
     expect(room.ran).toEqual([{ command: "note.create", allowance: NOTE_CAP }])
+  })
+
+  it("lets an existing note id reach the handler at the cap with its allowances, and skips the check under it", async () => {
+    const existingId = uuidV7()
+    const checked: [string, string][] = []
+    const exists = {
+      maxNotes: (group: string, id: string) => {
+        checked.push([group, id])
+        return Promise.resolve(id === existingId)
+      },
+    }
+
+    const room = bus({ exists }, NOTE_CAP - 1)
+    await room.commands.execute(createNote(3, uuidV7()))
+    expect(checked).toEqual([])
+    expect(room.ran).toHaveLength(1)
+
+    const full = bus({ exists }, NOTE_CAP)
+    await full.commands.execute(createNote(3, existingId))
+    expect(checked).toEqual([[groupId, existingId]])
+    expect(full.ran).toEqual([{ command: "note.create", allowance: NOTE_CAP }])
+    expect(full.allowances[0]).toMatchObject({ maxNotes: NOTE_CAP })
+
+    const freshId = uuidV7()
+    await expect(full.commands.execute(createNote(3, freshId))).rejects.toThrow(PlanError)
+    expect(checked).toEqual([[groupId, existingId], [groupId, freshId]])
+    expect(full.ran).toHaveLength(1)
   })
 
   it("hands the handler no cap on a plan without one", async () => {
