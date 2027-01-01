@@ -7,7 +7,7 @@ import { createSignIn } from "../../apps/api/services/sign-in.ts"
 import { SignUpOutcome } from "../../apps/api/services/sign-up.ts"
 import type { APIContext } from "../../apps/api/_types.ts"
 import { withSchema } from "./group-team.ts"
-import { notified, subscribeNewest } from "./push-rows.ts"
+import { notified, sessionsOfRows, subscribeNewest } from "./push-rows.ts"
 
 /**
  * A password sign-up finished in a browser where someone else is still signed in, against a real
@@ -75,6 +75,8 @@ Deno.test("a finished sign-up on a shared browser ends the first person's sessio
     const bob = await post(shared, "/verify", code)
 
     expect(await notified(sql, ada)).toEqual([onPhone.deviceId])
+    // `notified` skips the rows of an ended session, so this checks that the row itself is removed.
+    expect(await sessionsOfRows(sql, ada)).toEqual({ [onPhone.deviceId]: onPhone.sessionId })
     const sessions = await sql<{ id: number }[]>`SELECT id FROM auth_sessions ORDER BY id`
     expect(sessions.map((row) => row.id)).toEqual([onPhone.sessionId, bob.id])
   })
