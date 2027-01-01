@@ -238,6 +238,12 @@ export function createSeedBot(deps: SeedBotDeps): TelegramBot {
   }
 
   for (const command of product.commands) bot.command(command.name, asAccount(command.handler))
+  for (const kind of [`voice`, `photo`] as const) {
+    const handler = product[kind]
+    if (!handler) continue
+    const run = asAccount(handler)
+    bot[kind]((ctx) => isPrivate(ctx) ? run(ctx) : undefined)
+  }
   for (const [prefix, handler] of Object.entries(product.callbacks ?? {})) {
     bot.callback(prefix, asAccount(handler))
   }
