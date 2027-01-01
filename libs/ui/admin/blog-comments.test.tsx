@@ -270,7 +270,7 @@ describe("the comments queue", () => {
   it("offers more comments only when some are left", async () => {
     const calls: unknown[][] = []
     await mount(<AdminBlogCommentsScreen {...props(calls)} />)
-    expect(document.querySelector(MORE)).toBeNull()
+    expect(document.querySelectorAll(MORE).length).toBe(0)
     await mount(<AdminBlogCommentsScreen {...props(calls, { hasMore: true })} />)
     expect(find(MORE).textContent).toContain("Show more comments")
     await clickOn(find(MORE))
@@ -286,7 +286,7 @@ describe("the comments queue", () => {
 
     await page.press()
     await act(() => page.arrive([commentOf(C)], false))
-    expect(document.querySelector(MORE)).toBeNull()
+    expect(document.querySelectorAll(MORE).length).toBe(0)
     expect(document.activeElement === rows()[2].querySelector("button")).toBe(true)
   })
 
