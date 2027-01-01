@@ -35,6 +35,7 @@ import {
   SNIFFABLE_CONTENT_TYPES,
 } from "@spy4x/server/storage"
 import type { ByteRange } from "@spy4x/server/http/range"
+import type { Logger } from "@spy4x/platform/universal/logger"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 
 /** The S3 calls the file store makes. `S3Storage` has them all; a test passes a fake. */
@@ -234,6 +235,11 @@ async function readWhole(
   return await transfer.getRange(bucket, key, 0, info.size - 1, options)
 }
 
+/** Optional overrides for {@link createFileStore} and {@link s3FileStore}. */
+export interface FileStoreOptions {
+  log?: Pick<Logger, `warn`>
+}
+
 /**
  * The file store over two clients for one bucket: `internal` for the API's own calls, and
  * `browser` for the URLs it signs for browsers.
@@ -242,6 +248,7 @@ export function createFileStore(
   internal: ObjectStore,
   browser: ObjectStore,
   bucket: string,
+  options: FileStoreOptions = {},
 ): FileStore {
   const checkStored = async (key: string, expected: FileFacts): Promise<FileResult<FileFacts>> => {
     const info = await internal.head(bucket, key)
@@ -297,13 +304,25 @@ export function createFileStore(
       }
       await internal.copy(bucket, stagingKey, key)
       // A failed staging delete leaves only a temp object for the nightly clean-up; keep the copy.
-      await internal.delete(bucket, stagingKey).catch(() => {})
+      await internal.delete(bucket, stagingKey).catch((error) => {
+        options.log?.warn(`could not delete staged upload after copy`, {
+          bucket,
+          stagingKey,
+          error,
+        })
+      })
       try {
         // The checks read the copy: nothing a browser PUTs from here on can change it.
         return await checkStored(key, signed)
       } catch (error) {
         // The copy already exists: drop it best-effort so a failure after copy does not strand it.
-        await internal.delete(bucket, key).catch(() => {})
+        await internal.delete(bucket, key).catch((deleteError) => {
+          options.log?.warn(`could not delete copied upload after confirm error`, {
+            bucket,
+            key,
+            error: deleteError,
+          })
+        })
         throw error
       }
     },
@@ -337,11 +356,14 @@ export async function deleteOrQueue(
   files: Pick<FileStore, `delete`>,
   key: string,
   queue: (objectKey: string) => Promise<void>,
+  log?: Pick<Logger, `warn`>,
 ): Promise<void> {
   try {
     await files.delete(key)
-  } catch {
-    await queue(key).catch(() => {})
+  } catch (deleteError) {
+    await queue(key).catch((error) => {
+      log?.warn(`could not queue failed file deletion`, { key, error, deleteError })
+    })
   }
 }
 
@@ -349,7 +371,7 @@ export async function deleteOrQueue(
  * The file store for `settings`. Path-style addressing (`<endpoint>/<bucket>/<key>`) on both
  * clients: Garage serves no bucket host names, and the browser's URLs stay on the app's host.
  */
-export function s3FileStore(settings: FileStoreSettings): FileStore {
+export function s3FileStore(settings: FileStoreSettings, options?: FileStoreOptions): FileStore {
   const client = (endpoint: string) =>
     new S3Storage({
       endpoint,
@@ -362,6 +384,7 @@ export function s3FileStore(settings: FileStoreSettings): FileStore {
     client(settings.endpoint),
     client(settings.publicEndpoint),
     settings.bucket,
+    options,
   )
 }
 
