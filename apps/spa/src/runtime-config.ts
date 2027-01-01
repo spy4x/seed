@@ -11,7 +11,9 @@ import { CHANGES_WINDOW_MAX } from "@domain/groups"
  * `false` (`apps/spa/src/modules.ts`, ADR 003); both run by default. `notes` turns the notes
  * example off in the same way, with the API's `NOTES=false` (docs/start-a-product.md). `files` is
  * `false` with the API's `FILES=false`, read exactly as the API reads it (docs/files.md, "Without files"): the app draws no control
- * that uploads a file or asks for a data export. `demo` is `true` only while
+ * that uploads a file or asks for a data export. `searchInsights` is `false` with the API's
+ * `SEARCH_INSIGHTS=false`, read as `isSearchInsightsOn` reads it (docs/search-insights.md): the
+ * palette sends no search events. `demo` is `true` only while
  * the public demo is on (docs/demo.md); any other value leaves it off. `demoSignUpUrl` is the
  * real product's sign-up page (`DEMO_SIGN_UP_URL`, which the API validates). `guest` is `false` only
  * when guest accounts are off (docs/guests.md); "Try it now" shows otherwise. `signUp` is the
@@ -32,6 +34,8 @@ const RuntimeConfigSchema = type({
   "notes?": moduleSwitch("notes"),
   // Read as the API's `isFilesOn` reads `FILES`, which compose copies here: off only for `false`.
   "files?": type("unknown").pipe((value): boolean => String(value).trim() !== "false"),
+  // Read as the API's `isSearchInsightsOn` reads `SEARCH_INSIGHTS`: off only for `false`.
+  "searchInsights?": type("unknown").pipe((value): boolean => String(value).trim() !== "false"),
   "demo?": type("unknown").pipe((value): boolean => String(value) === "true"),
   "demoSignUpUrl?": "string",
   "guest?": type("unknown").pipe((value): boolean => String(value).toLowerCase() !== "false"),
