@@ -82,6 +82,7 @@ describe("billing configuration", () => {
     const groupId = "7b6d8d6c-1af5-4f04-8ae4-b1ee5d111002"
     /** A Pro subscription whose first payment failed `days` days before the system clock's now. */
     const pastDue = (days: number, gift: StoredGift | null = null) => ({
+      ownerSubscriptionOf: () => Promise.resolve(null),
       giftOf: () => Promise.resolve(gift),
       purchasedProductsOf: () => Promise.resolve([]),
       get: () =>
