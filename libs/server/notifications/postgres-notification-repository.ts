@@ -74,11 +74,12 @@ export class PostgresNotificationRepository implements NotificationRepository {
     })
   }
 
-  async markAllRead(userId: number): Promise<void> {
+  async markAllRead(userId: number, upToId?: string): Promise<void> {
     await this.sql.begin(async (transaction: postgres.TransactionSql) => {
       const marked = await transaction`
         UPDATE notifications SET read_at = CURRENT_TIMESTAMP
         WHERE user_id = ${userId} AND read_at IS NULL
+          ${upToId ? transaction`AND id <= ${upToId}::bigint` : transaction``}
       `
       if (marked.count > 0) await announceNotificationChange(transaction, userId)
     })

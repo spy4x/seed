@@ -311,9 +311,48 @@ Deno.test("invitations: the pending list drops revoked, expired and used-up invi
 
     const list = await invitations.listPending(groupId, admin)
 
-    expect(list?.map((invitation) => invitation.id)).toEqual([pending.invitation.id])
+    expect(list?.invitations.map((invitation) => invitation.id)).toEqual([pending.invitation.id])
+    expect(list?.nextPageKey).toBe(null)
     expect(await refusal(invitations.listPending(groupId, viewer))).toBe("ROLE_INSUFFICIENT")
     expect(await invitations.listPending(groupId, await insertUser(sql))).toBe(null)
+  })
+})
+
+Deno.test("invitations: 101 pending invitations page to the oldest with same-created_at tie-break", async () => {
+  await withSchema(async (sql) => {
+    const { groupId, owner } = await team(sql)
+    const invitations = new PostgresInvitationRepository(sql)
+    const created: string[] = []
+    for (let i = 0; i < 101; i++) {
+      created.push((await invite(invitations, groupId, owner)).invitation.id)
+    }
+    // Give the last two invitations the exact same timestamp to test the `id > after.id` tie-break
+    // across a page boundary.
+    const sameTime = new Date("2026-01-01T12:00:00.123Z")
+    const tiedIds = created.slice(0, 2).toSorted()
+    for (const id of tiedIds) {
+      await sql`UPDATE group_invitations SET created_at = ${sameTime} WHERE id = ${id}`
+    }
+    const baseTime = new Date("2026-01-01T12:00:01.000Z").getTime()
+    for (let i = 2; i < created.length; i++) {
+      await sql`
+        UPDATE group_invitations
+        SET created_at = ${new Date(baseTime + i * 1000)}
+        WHERE id = ${created[i]}
+      `
+    }
+
+    const first = await invitations.listPending(groupId, owner, { limit: 100 })
+    expect(first?.invitations).toHaveLength(100)
+    expect(first?.nextPageKey).not.toBe(null)
+    expect(first?.invitations.at(-1)?.id).toBe(tiedIds[0])
+
+    const second = await invitations.listPending(groupId, owner, {
+      limit: 100,
+      after: first!.nextPageKey!,
+    })
+    expect(second?.invitations.map((row) => row.id)).toEqual([tiedIds[1]])
+    expect(second?.nextPageKey).toBe(null)
   })
 })
 
@@ -408,7 +447,7 @@ Deno.test("invitations: a removed admin cannot rejoin through a link they made",
       .toBe("INVITATION_REVOKED")
     expect(await memberRole(sql, groupId, admin)).toBe(null)
     // Only the removed member's links stop: the owner's still works.
-    expect((await invitations.listPending(groupId, owner))!.map((row) => row.id))
+    expect((await invitations.listPending(groupId, owner))!.invitations.map((row) => row.id))
       .toEqual([owners.invitation.id])
     expect(await auditKinds(sql, groupId)).toEqual([
       "group.invitation_created",

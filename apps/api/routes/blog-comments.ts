@@ -1,6 +1,7 @@
 import { Hono } from "hono"
 import type { MiddlewareHandler } from "hono"
 import { type } from "arktype"
+import { hasUnstorableTextCharacters } from "@spy4x/platform/universal/text"
 import { readJsonBody } from "@spy4x/server/http/bounded-body"
 import {
   BLOG_COMMENT_BODY_MAX_BYTES,
@@ -57,6 +58,13 @@ export function createBlogCommentsRoute(
         }),
       )
       if (input instanceof type.errors) return validationResponse(c, input)
+      if (hasUnstorableTextCharacters(input.body)) {
+        return errorResponse(c, `bad_request`, {
+          message: `Remove the broken or invisible character.`,
+          reason: `validation`,
+          fields: { body: { code: `unstorableCharacters` } },
+        })
+      }
       const comment = await dependencies.create(slug, c.get(`auth`)!.user.id, input.body)
       if (!comment) return errorResponse(c, `not_found`, { message: BLOG_POST_NOT_FOUND })
       return c.json({ comment }, 201)
