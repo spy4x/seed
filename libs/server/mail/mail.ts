@@ -597,6 +597,31 @@ export function signInMethodChangedMail(
   ])
 }
 
+/** What the mail about a changed sign-in address names. */
+export interface EmailChangedMailInput {
+  to: string
+  at: Date
+  reader: MailReader
+}
+
+/**
+ * The mail sent to the previous proven address when the sign-in email changes, so a change made
+ * by someone else in an open session does not go unnoticed.
+ */
+export function emailChangedMail(
+  brand: MailBrand,
+  { to, at, reader }: EmailChangedMailInput,
+): EmailMessage {
+  const w = writerFor(reader)
+  const values = { host: hostOf(brand), when: w.moment(at) }
+  return compose(brand, w.t, to, w.t.t(`EmailChangedMail.subject`, values), [
+    { key: `EmailChangedMail.changed`, values },
+    { key: `EmailChangedMail.notYou`, values },
+    // The profile is the web app's first page.
+    { link: new URL(`/`, brand.webAppUrl).href, label: w.t.t(`Mail.openProfile`) },
+  ])
+}
+
 /** What the mail about a new API token names. Never the token itself. */
 export interface ApiTokenCreatedMailInput {
   to: string

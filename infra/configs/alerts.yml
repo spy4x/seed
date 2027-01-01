@@ -131,6 +131,14 @@ groups:
 
   - name: backup
     rules:
+      - alert: BackupCheckFailed
+        expr: max by (project) (last_over_time(backup_check_failed[14d])) == 1
+        labels:
+          severity: critical
+        annotations:
+          summary: '{{ $labels.project }}: the weekly backup check failed'
+          description: 'Read the restic error in deno task compose logs backup and follow docs/backups.md.'
+
       # backup_last_success_timestamp_seconds is the time of the backup service's last complete
       # run, which Vector reads from its "Backup done." line (infra/configs/vector.yml). Its newest
       # value over 14 days, so a gap in the series (Vector restarted, a day with no line) does not

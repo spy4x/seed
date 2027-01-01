@@ -158,8 +158,15 @@ export function createGroupImportStore(ports: GroupFilePorts = browserPorts) {
   const maxBytes = signal<number | null | undefined>(undefined)
   let file: ChosenFile | null = null
   let ticket = 0
+  let controller: AbortController | null = null
   /** One key per checked file, so a retried import that already landed creates no second group. */
   let idempotencyKey = ""
+
+  /** Stops the check or upload the page no longer waits for. */
+  function cancelInFlight(): void {
+    controller?.abort()
+    controller = null
+  }
 
   /** Read only the current user's last unconfirmed attempt. A damaged record is unusable. */
   function reminder() {
@@ -209,14 +216,14 @@ export function createGroupImportStore(ports: GroupFilePorts = browserPorts) {
    * reads another file, and a few times when the connection or a proxy gave up. `null` when no
    * answer came or the page moved on.
    */
-  async function send(url: string, init: RequestInit, mine: number) {
+  async function send(url: string, init: RequestInit, mine: number, signal: AbortSignal) {
     let pause = 0
     let lostReply = false
     for (let busy = 0, lost = 0; busy < BUSY_TRIES && lost < LOST_TRIES;) {
       if (pause > 0) await wait(pause)
-      if (mine !== ticket) return null
+      if (mine !== ticket || signal.aborted) return null
       try {
-        const response = await fetchAsUser(url, init, ports.fetch)
+        const response = await fetchAsUser(url, { ...init, signal }, ports.fetch)
         const body = await bodyOf(response)
         const limited = response.status === 429 ? Number(response.headers.get("retry-after")) : 0
         if (response.status >= 502 && response.status <= 504) {
@@ -231,6 +238,7 @@ export function createGroupImportStore(ports: GroupFilePorts = browserPorts) {
         } else return { response, body, lostReply }
         pause = Math.max(limited * 1000, Math.min(RETRY_MS * (busy + lost), RETRY_MAX_MS))
       } catch {
+        if (mine !== ticket || signal.aborted) return null
         lost++
         lostReply = true
         pause = RETRY_MS
@@ -246,10 +254,19 @@ export function createGroupImportStore(ports: GroupFilePorts = browserPorts) {
   })
 
   /** Sends the parts the server lacks, one at a time; resolves to the server's address of them. */
-  async function upload(big: { blob: File; upload: Upload | null }, mine: number) {
+  async function upload(
+    big: { blob: File; upload: Upload | null },
+    mine: number,
+    signal: AbortSignal,
+  ) {
     const total = big.blob.size
     if (big.upload === null) {
-      const started = await send("/api/groups/import/uploads", post({ byteSize: total }), mine)
+      const started = await send(
+        "/api/groups/import/uploads",
+        post({ byteSize: total }),
+        mine,
+        signal,
+      )
       if (started === null || !started.response.ok) return started
       const { id, partBytes } = started.body as unknown as Upload
       big.upload = { id, partBytes, sent: 0 }
@@ -257,13 +274,18 @@ export function createGroupImportStore(ports: GroupFilePorts = browserPorts) {
     const { id, partBytes } = big.upload
     const url = `/api/groups/import/uploads/${encodeURIComponent(id)}`
     for (let part = big.upload.sent; part * partBytes < total; part++) {
-      if (mine !== ticket) return null
+      if (mine !== ticket || signal.aborted) return null
       state.value = { step: "uploading", sent: part * partBytes, total }
-      const stored = await send(`${url}/parts/${part}`, {
-        method: "PUT",
-        headers: { "content-type": "application/octet-stream" },
-        body: big.blob.slice(part * partBytes, (part + 1) * partBytes),
-      }, mine)
+      const stored = await send(
+        `${url}/parts/${part}`,
+        {
+          method: "PUT",
+          headers: { "content-type": "application/octet-stream" },
+          body: big.blob.slice(part * partBytes, (part + 1) * partBytes),
+        },
+        mine,
+        signal,
+      )
       if (stored === null || !stored.response.ok) {
         // An upload the server no longer has starts again from its first part.
         if (stored?.response.status === 404) big.upload = null
@@ -275,28 +297,32 @@ export function createGroupImportStore(ports: GroupFilePorts = browserPorts) {
   }
 
   /** The server's answer to the check of the chosen file; `null` when none came. */
-  async function askCheck(chosen: ChosenFile, mine: number) {
+  async function askCheck(chosen: ChosenFile, mine: number, signal: AbortSignal) {
     if ("text" in chosen) {
       const response = await fetchAsUser("/api/groups/import/check", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: chosen.text,
+        signal,
       }, ports.fetch)
       return { response, body: await bodyOf(response) }
     }
-    const uploaded = await upload(chosen, mine)
+    const uploaded = await upload(chosen, mine, signal)
     if (typeof uploaded !== "string") return uploaded
-    if (mine !== ticket) return null
+    if (mine !== ticket || signal.aborted) return null
     state.value = { step: "checking" }
-    const answer = await send(`${uploaded}/check`, { method: "POST" }, mine)
+    const answer = await send(`${uploaded}/check`, { method: "POST" }, mine, signal)
     if (answer?.response.status === 404) chosen.upload = null
     return answer
   }
 
   async function check(): Promise<void> {
+    cancelInFlight()
     const mine = ++ticket
     if (file === null) return
     const chosen = file
+    const active = new AbortController()
+    controller = active
     state.value = { step: "checking" }
     try {
       if ("blob" in chosen) {
@@ -311,7 +337,7 @@ export function createGroupImportStore(ports: GroupFilePorts = browserPorts) {
           return
         }
       }
-      const answer = await askCheck(chosen, mine)
+      const answer = await askCheck(chosen, mine, active.signal)
       if (mine !== ticket) return
       if (answer?.response.ok) {
         const summary = answer.body as unknown as GroupImportSummary
@@ -332,6 +358,8 @@ export function createGroupImportStore(ports: GroupFilePorts = browserPorts) {
         { step: "unchecked", ...(error?.reason === "VIEW_ONLY" && { viewOnly: true }) }
     } catch {
       if (mine === ticket) state.value = { step: "unchecked" }
+    } finally {
+      if (controller === active) controller = null
     }
   }
 
@@ -348,6 +376,7 @@ export function createGroupImportStore(ports: GroupFilePorts = browserPorts) {
   /** The person chose a file, or removed it (`null`). */
   async function choose(chosen: File | null): Promise<void> {
     if (uncertain.value) return
+    cancelInFlight()
     ticket++
     importing.value = false
     forgetFile()
@@ -371,17 +400,18 @@ export function createGroupImportStore(ports: GroupFilePorts = browserPorts) {
    * Asks for the group; `null` when no answer came. Asking again never makes a second one: a small
    * file's key and a big one's upload each give the group they made.
    */
-  async function askImport(chosen: ChosenFile, mine: number) {
+  async function askImport(chosen: ChosenFile, mine: number, signal: AbortSignal) {
     if ("blob" in chosen) {
       const id = encodeURIComponent(chosen.upload?.id ?? "")
       const url = `/api/groups/import/uploads/${id}/import`
-      return await send(url, post({ name: name.value }), mine)
+      return await send(url, post({ name: name.value }), mine, signal)
     }
     const response = await fetchAsUser("/api/groups/import", {
       method: "POST",
       headers: { "content-type": "application/json", "idempotency-key": idempotencyKey },
       // The file went through the check as it is, so it is JSON and goes in unchanged.
       body: `{"name":${JSON.stringify(name.value)},"file":${chosen.text}}`,
+      signal,
     }, ports.fetch)
     return { response, body: await bodyOf(response), lostReply: false }
   }
@@ -389,6 +419,9 @@ export function createGroupImportStore(ports: GroupFilePorts = browserPorts) {
   /** Creates the group; resolves to it, or `null` when the import was refused or failed. */
   async function importNow(): Promise<GroupImportResult | null> {
     if (file === null || importing.value || state.value.step !== "checked") return null
+    cancelInFlight()
+    const active = new AbortController()
+    controller = active
     importing.value = true
     importFailed.value = false
     nameError.value = null
@@ -402,7 +435,7 @@ export function createGroupImportStore(ports: GroupFilePorts = browserPorts) {
       )
     }
     try {
-      const answer = await askImport(file, mine)
+      const answer = await askImport(file, mine, active.signal)
       if (mine !== ticket) return null
       if (!answer || answer.response.status >= 500) {
         uncertain.value = true
@@ -447,12 +480,14 @@ export function createGroupImportStore(ports: GroupFilePorts = browserPorts) {
       if (mine === ticket) uncertain.value = true
       return null
     } finally {
+      if (controller === active) controller = null
       if (mine === ticket) importing.value = false
     }
   }
 
   /** Starts over with no file, as "Choose another file" and leaving the page do. */
   function reset(): void {
+    cancelInFlight()
     ticket++
     forgetFile()
     state.value = { step: "choose" }

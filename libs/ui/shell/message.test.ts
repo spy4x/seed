@@ -175,6 +175,7 @@ const REASONS: Record<ErrorReason, true> = {
   UNKNOWN_PRODUCT: true,
   UPLOAD_BUDGET: true,
   UPLOAD_NOT_FOUND: true,
+  UPLOAD_TIMEOUT: true,
   UPLOADS_PENDING: true,
   USER_NOT_ACTIVE: true,
   UTM_SOURCE_TAKEN: true,

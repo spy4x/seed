@@ -14,6 +14,7 @@ import { install } from "./install.ts"
 import { configureModules } from "./modules.ts"
 import { themeStore } from "./state/theme.ts"
 import { startBotCheck } from "./state/bot-check.ts"
+import { readSentCode } from "./state/sign-in-code.ts"
 import {
   billingMode,
   configUnavailable,
@@ -30,6 +31,9 @@ import {
 import { kept, languages } from "./i18n.ts"
 import { firstLanguage, pickLanguage } from "@platform/i18n.ts"
 import { LANGUAGES } from "@domain/identity"
+
+// Resume expiry even when the tab reloads on another page.
+readSentCode()
 
 // Follows the system light/dark setting until the person picks one in the account menu.
 // `index.html` paints the stored choice before this runs.

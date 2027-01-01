@@ -9,7 +9,7 @@ tldr:
   - 把数据库、用户上传的文件和只存在于服务器上的密钥，备份到另一家服务商的存储桶里。
   - 只有恢复才能证明备份有效。往一个备用数据库里恢复一次；在 Seed 里只要四条命令。
   - Seed 每天用 restic 保存 pg_dump、文件和 Web 推送密钥，最近一次备份超过两天就会提醒你。
-  - 它没有时间点恢复，最多可能丢失一天的写入，也不会自动回读已存储的数据。
+  - 它没有时间点恢复，最多可能丢失一天的写入。
 topic: 指南
 intro: "把 SaaS 跑在自己的服务器上很便宜，直到硬盘坏掉的那一天。这篇讲该备份什么、放在哪里、怎样证明恢复能用，并以 Seed 自带的备份为例。"
 relatedFeature: deploy
@@ -112,7 +112,7 @@ Seed 也测试脚本本身。`deno task test:backup` 和 CI 里的 `backup-resto
 ## Seed 的备份不做什么？
 
 - 它不能回到任意时间点。每天只做一次转储，所以一次故障最多可能丢掉一天的写入，对单台服务器上的大多数产品来说，这是合适的取舍。Seed 不归档 WAL。如果丢一小时的订单对你的产品来说都太多，那你需要另外加上这一层。
-- 它不会自动回读已存储的数据。`restic check` 检查仓库结构，`--read-data` 会读取每一个已存储的数据包（[restic 文档](https://restic.readthedocs.io/en/stable/045_working_with_repos.html)），但脚本两者都不运行。你可以手动执行：`deno task compose run --rm backup restic check --read-data-subset=10%`。
+- 它不会每周回读所有数据包。Seed 每周用 [`restic check --read-data-subset`](https://restic.readthedocs.io/en/stable/045_working_with_repos.html) 检查仓库结构，并轮流回读 20 份数据中的一份。要一次读完所有数据包，请运行 `deno task compose run --rm backup restic check --read-data`。
 - 它不会替你演练恢复。CI 证明的是脚本，你的存储桶还得你自己来证明。
 - 它不保存 env 文件，这是有意的。
 - 它不能通过 SSH 写入：仓库必须是 S3 存储桶。

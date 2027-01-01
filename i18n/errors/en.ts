@@ -260,6 +260,7 @@ export default {
   "Reason.UPLOADS_PENDING": "Wait for the current uploads to finish first.",
   "Reason.UPLOAD_BUDGET": "You've reached the hourly upload limit. Try again later.",
   "Reason.UPLOAD_NOT_FOUND": "This upload no longer exists.",
+  "Reason.UPLOAD_TIMEOUT": "The upload took too long. Try again.",
   "Reason.UTM_SOURCE_TAKEN": "Another channel already uses this source tag.",
   "Reason.USER_NOT_ACTIVE": "This account isn't active.",
   "Reason.VERSION_CONFLICT": "Someone else changed this. Reload to see their changes.",

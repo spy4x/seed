@@ -268,6 +268,30 @@ changes.
 On a conflict, keep the product's version of a file it changed on purpose: its aggregates, screens,
 brand and website copy. Keep Seed's version of anything else.
 
+If the nightly sync reports conflicts when Seed moves app messages into feature folders, apply
+the patch above on a clean branch. An unedited catalog needs no extra step. If the product changed
+the old flat files, keep Seed's task and scripts. Before editing the conflict markers, restore the
+product's committed catalogs, including locks, and split them together:
+
+```sh
+git restore --source=HEAD --staged --worktree -- i18n/app
+deno task i18n:split app
+git diff "$(cat .seed/commit)" refs/seed/tip -- i18n/app
+```
+
+The script runs local catalog modules. Use it only on trusted files. It puts unfamiliar prefixes in
+`i18n/app/product/`. Compare the result with `refs/seed/tip:i18n/app` and carry over any Seed edits
+since the last sync, including new features in every language's joining file. Keep product messages
+and their lock lines. Run `deno task test i18n/i18n.test.ts` and `deno task i18n:pending`, then
+stage the result with `git add -A -- i18n/app`.
+
+For conflicts in flat website catalogs, follow the same steps with `i18n/site` in place of
+`i18n/app` and run `deno task i18n:split site`. Replace copy by page, such as `i18n/site/home/`
+or `i18n/site/pricing/`. See the [website folder list](start-a-product.md) for shared copy.
+Add a folder to `.seed/skip` only if the product owns all its text and has replaced or removed
+every page using it. Otherwise a later Seed page could ask for a key missing even in English.
+If you delete a folder, remove its import and spread from every `i18n/site/<language>.ts`.
+
 Leave `refs/seed/tip` unchanged until you finish. Only after resolving and staging every
 conflict, or verifying that every change was skipped, record the commit yourself:
 

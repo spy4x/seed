@@ -17,6 +17,7 @@ import {
 const ENV_FILE = "infra/envs/.env.home"
 const COMMIT = "0123456789abcdef0123456789abcdef01234567"
 const DENO = `PATH="$HOME/.deno/bin:$PATH" deno`
+const REFRESH = /SEED_PACKAGE_REFRESH=[a-f0-9-]+ /
 
 Deno.test("deploy warns once only for bundled monitoring with no alert destination", async () => {
   for (
@@ -115,7 +116,8 @@ Deno.test("planDeploy stages beside the path, with its trailing slashes and lead
       { SSH_TO_SERVER: "h", PATH_ON_SERVER: given },
       ENV_FILE,
     )
-    expect({ given, files: files.args.at(-1), env: envFile.args.at(-1), start: start.args[1] })
+    const command = start.args[1].replace(REFRESH, ``)
+    expect({ given, files: files.args.at(-1), env: envFile.args.at(-1), start: command })
       .toEqual({
         given,
         files: `h:${live}.next`,
@@ -125,9 +127,24 @@ Deno.test("planDeploy stages beside the path, with its trailing slashes and lead
   }
 })
 
+Deno.test(`each deploy refreshes Alpine packages once across build and start (#3003)`, () => {
+  const values = { SSH_TO_SERVER: `h`, PATH_ON_SERVER: `/srv/app` }
+  const seen = new Set<string>()
+  for (const commit of [COMMIT, COMMIT, undefined, undefined]) {
+    const steps = planDeploy(values, ENV_FILE, commit)
+    const build = step(steps, `Building the app`).args[1]
+    const refresh = build.match(REFRESH)?.[0]
+    if (!refresh) throw new Error(`Missing package refresh in ${build}`)
+    expect(step(steps, `Starting the app`).args[1]).toContain(refresh)
+    expect(seen.has(refresh)).toBe(false)
+    seen.add(refresh)
+  }
+})
+
 Deno.test("planDeploy builds in the quoted staging path with the configured Deno and the commit", () => {
   const values = { SSH_TO_SERVER: "h", PATH_ON_SERVER: "/srv/my app", DENO_ON_SERVER: "/opt/deno" }
-  expect(step(planDeploy(values, ENV_FILE, COMMIT), "Building the app")).toEqual({
+  const build = step(planDeploy(values, ENV_FILE, COMMIT), "Building the app")
+  expect({ ...build, args: build.args.map((arg) => arg.replace(REFRESH, ``)) }).toEqual({
     label: "Building the app",
     command: "ssh",
     args: [
@@ -135,7 +152,8 @@ Deno.test("planDeploy builds in the quoted staging path with the configured Deno
       `cd '/srv/my app.next' && APP_COMMIT=${COMMIT} PATH="$HOME/.deno/bin:$PATH" /opt/deno task compose build`,
     ],
   })
-  expect(step(planDeploy(values, ENV_FILE), "Building the app").args[1]).toBe(
+  const unversioned = step(planDeploy(values, ENV_FILE), "Building the app")
+  expect(unversioned.args[1].replace(REFRESH, ``)).toBe(
     `cd '/srv/my app.next' && PATH="$HOME/.deno/bin:$PATH" /opt/deno task compose build`,
   )
 })

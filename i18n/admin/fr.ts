@@ -212,6 +212,7 @@ export default {
   "AdminAuditEvent.methodsKept":
     "Toutes les méthodes de connexion conservées après la réinitialisation du mot de passe",
   "AdminAuditEvent.addressTaken": "Adresse e-mail non confirmée reprise",
+  "AdminAuditEvent.emailChanged": "Adresse e-mail de connexion modifiée",
   "AdminAuditEvent.userBlocked": "Bloqué par un opérateur",
   "AdminAuditEvent.userUnblocked": "Débloqué par un opérateur",
   "AdminAuditEvent.pushDeviceRemoved": "Appareil push retiré par un opérateur",
