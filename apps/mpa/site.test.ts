@@ -2377,6 +2377,14 @@ describe("the public website", () => {
     expect(html).toContain(`A guest account that stays empty is deleted after 7 days`)
   })
 
+  it("says on the privacy page that ended sessions are deleted 90 days after last use", async () => {
+    const { html } = await page("/privacy")
+
+    expect(html).toContain(
+      `Ended sessions (signed out or expired) are deleted 90 days after their last use.`,
+    )
+  })
+
   it("shows on each legal page the same day its sitemap entry carries", async () => {
     const day = new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "UTC" })
     for (

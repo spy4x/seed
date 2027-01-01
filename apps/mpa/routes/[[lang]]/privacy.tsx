@@ -123,7 +123,8 @@ export default define.page(function Privacy({ state }) {
         <li>
           Each device you are signed in on: a device name taken from your browser's user agent, your
           IP address with its last part hidden, and when it was last used. Your profile lists them
-          and lets you sign the others out.
+          and lets you sign the others out. Ended sessions (signed out or expired) are deleted 90
+          days after their last use.
         </li>
         <li>
           Your display preferences: the theme, the region format, the time zone, the clock and the
