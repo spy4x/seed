@@ -210,6 +210,7 @@ Deno.test(`ignores non-.e2e.ts files and subdirectories when listing e2e/`, () =
       { isFile: false, name: `mpa` },
       { isFile: false, name: `spa` },
       { isFile: false, name: `fixtures` },
+      { isFile: false, name: `dir.e2e.ts` },
     ]),
   ).toEqual([`e2e/notes.e2e.ts`])
 })
