@@ -7,6 +7,7 @@ import { signIn } from "./state/auth.ts"
 import { groupsStore } from "./state/groups.ts"
 import { apiAsUser } from "./state/realtime-call.ts"
 import { selectionStore } from "./state/selection.ts"
+import { weeklyDigestCalls, weeklyDigestStore } from "./state/weekly-digest.ts"
 import { clearSession, sessionState, type SessionUser, signOutChosen } from "./state/session.ts"
 
 const initial = sessionState.value
@@ -69,6 +70,7 @@ describe(`app session changes (#3429)`, () => {
     signOutChosen.value = false
     groupsStore.reset()
     selectionStore.reset()
+    weeklyDigestStore.reset()
     if (originalStorage) Object.defineProperty(globalThis, `localStorage`, originalStorage)
     else Reflect.deleteProperty(globalThis, `localStorage`)
     globalThis.fetch = originalFetch
@@ -162,6 +164,31 @@ describe(`app session changes (#3429)`, () => {
     sessionState.value = { ...ordinary, isMfaRequired: true }
     expect(events).toContain(`forget`)
     expect(starts.length).toBe(1)
+  })
+
+  it(`resets the weekly digest store on session change and wires it into pull hints`, async () => {
+    const real = { ...weeklyDigestCalls }
+    let reads = 0
+    Object.assign(weeklyDigestCalls, {
+      get: () => {
+        reads++
+        return Promise.resolve({ on: false })
+      },
+    })
+    try {
+      sessionState.value = ordinary
+      await weeklyDigestStore.open()
+      expect(weeklyDigestStore.state.value).toEqual({ on: false })
+      expect(reads).toBe(1)
+
+      await Promise.allSettled([starts[0].pull({ groupId: `user:1`, since: 0, received: 1 })])
+      expect(reads).toBe(2)
+
+      sessionState.value = { ...initial, isReady: true }
+      expect(weeklyDigestStore.state.value).toBeNull()
+    } finally {
+      Object.assign(weeklyDigestCalls, real)
+    }
   })
 
   it(`keeps the device data when a refusal from before the sign-in arrives late (#2928)`, async () => {

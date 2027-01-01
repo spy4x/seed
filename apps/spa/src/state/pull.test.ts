@@ -26,6 +26,7 @@ function harness(
   const calls: string[] = []
   const inbox: string[] = []
   const onboarding: string[] = []
+  const weeklyDigest: string[] = []
   const groups = signal<readonly { id: string; changeSequence?: string }[]>([{ id: "home" }, {
     id: "team",
   }])
@@ -67,6 +68,7 @@ function harness(
     },
     notifications: { refresh: () => Promise.resolve(void inbox.push("notifications")) },
     onboarding: { hint: () => Promise.resolve(void onboarding.push("onboarding")) },
+    weeklyDigest: { hint: () => Promise.resolve(void weeklyDigest.push("weeklyDigest")) },
     ...(options.tags === undefined ? {} : {
       tags: {
         groupId: signal(options.tags),
@@ -75,7 +77,7 @@ function harness(
     }),
     ...(options.copy ? { copies: { pull: options.copy } } : {}),
   })
-  return { pull, calls, inbox, onboarding, advanced, open }
+  return { pull, calls, inbox, onboarding, weeklyDigest, advanced, open }
 }
 
 /** Lets every queued microtask and the copy queue's chain run, with no fixed sleep. */
@@ -313,6 +315,20 @@ describe("the pull after a hint", () => {
     const group = harness({ open: "home", groupsAfterRead: ["home"] })
     await group.pull({ groupId: "home" })
     expect(group.onboarding).toEqual([])
+  })
+
+  it("reads the weekly digest again for the person's own hint and on a full pull, not for a group's", async () => {
+    const own = harness({ open: null, groupsAfterRead: ["home"] })
+    await own.pull({ groupId: userChangeGroupId(USER) })
+    expect(own.weeklyDigest).toEqual(["weeklyDigest"])
+
+    const full = harness({ open: "home", groupsAfterRead: ["home"] })
+    await full.pull()
+    expect(full.weeklyDigest).toEqual(["weeklyDigest"])
+
+    const group = harness({ open: "home", groupsAfterRead: ["home"] })
+    await group.pull({ groupId: "home" })
+    expect(group.weeklyDigest).toEqual([])
   })
 
   it("reads the members of the open settings page for its group's hint, and never once the person was removed", async () => {

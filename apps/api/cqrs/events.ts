@@ -19,6 +19,11 @@ export class PreferencesUpdatedEvent implements Event<{ userId: number }> {
   constructor(public data: { userId: number }) {}
 }
 
+/** A person's weekly digest setting changed. Their other open tabs read it again. */
+export class WeeklyDigestUpdatedEvent implements Event<{ userId: number }> {
+  constructor(public data: { userId: number }) {}
+}
+
 /** A person closed the checklist or ended the tour. Their other open tabs read it again. */
 export class OnboardingMarkedEvent implements Event<{ userId: number }> {
   constructor(public data: { userId: number }) {}
