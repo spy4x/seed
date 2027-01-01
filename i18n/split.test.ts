@@ -24,13 +24,39 @@ Deno.test(`split keeps comments, multiline messages, product keys and their stam
     "en.ts": catalog(`${auth}\n${product}`),
     "de.ts": catalog(product),
     "de.lock": lock,
-  })
+  }, `app`)
   expect(files[`auth/en.ts`]).toBe(catalog(auth))
   expect(files[`product/en.ts`]).toBe(catalog(product))
   expect(files[`product/de.ts`]).toBe(catalog(product))
   expect(files[`product/de.lock`]).toBe(lock)
   expect(files[`auth/de.ts`]).toContain(`export default {}`)
   expect(files[`auth/de.lock`]).toBe(``)
+})
+
+Deno.test(`app and admin keep separate purchases and route only their own prefixes`, async () => {
+  const purchases = `  "PurchaseList.title": "Sales",`
+  const video = `  "AdminBlogVideo.title": "Video",`
+  const files = { "en.ts": catalog(`${purchases}\n${auth}\n${video}`) }
+  const app = await splitCatalogs(files, `app`)
+  const admin = await splitCatalogs(files, `admin`)
+  expect(app[`billing/en.ts`]).toBe(catalog(purchases))
+  expect(admin[`billing/en.ts`]).toBe(catalog(purchases))
+  expect(app[`product/en.ts`]).toBe(catalog(video))
+  expect(admin[`product/en.ts`]).toBe(catalog(auth))
+})
+
+Deno.test(`admin joins blog-sharing with a valid binding and keeps its stamps`, async () => {
+  const video = `  "AdminBlogVideo.title": "Video",`
+  const stamp = `AdminBlogVideo.title\t0123456789abcdef\n`
+  const files = await splitCatalogs({
+    "en.ts": catalog(`${video}\n${product}`),
+    "de.ts": catalog(video),
+    "de.lock": stamp,
+  }, `admin`)
+  expect(files[`blog-sharing/de.ts`]).toBe(catalog(video))
+  expect(files[`blog-sharing/de.lock`]).toBe(stamp)
+  expect(files[`de.ts`]).toContain(`import blogSharingTexts from "./blog-sharing/de.ts"`)
+  expect(files[`de.ts`]).toContain(`...blogSharingTexts,`)
 })
 
 Deno.test(`split refuses broken modules, repeated keys, bad stamps and existing features`, async () => {
@@ -42,6 +68,6 @@ Deno.test(`split refuses broken modules, repeated keys, bad stamps and existing 
     { "auth/en.ts": catalog(auth) },
   ]
   for (const input of invalid) {
-    await expect(splitCatalogs({ "en.ts": catalog(auth), ...input })).rejects.toThrow()
+    await expect(splitCatalogs({ "en.ts": catalog(auth), ...input }, `app`)).rejects.toThrow()
   }
 })

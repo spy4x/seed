@@ -13,8 +13,9 @@ their own catalogs; this folder holds only Seed's words.
 | `mail`    | E-mails (#277)                                                  | the worker     |
 | `errors`  | The API's error codes, keyed by code, shown by both apps (#275) | the SPA, admin |
 
-For `app`, edit `i18n/app/<feature>/en.ts`, for example `i18n/app/billing/en.ts`. Translations
-and their locks live beside it. Each `i18n/app/<language>.ts` imports and spreads every feature
+For `app` and `admin`, edit the feature's English file, for example `i18n/app/billing/en.ts` or
+`i18n/admin/audit/en.ts`. Translations and their locks live beside it.
+Each `i18n/<namespace>/<language>.ts` in these namespaces imports and spreads every feature
 so the apps still load one module per language. For a new folder, add a catalog for every
 language (an empty object until translated) and add it to every joining file.
 
