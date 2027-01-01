@@ -57,14 +57,15 @@ export function createNoteSearch(
     if (query === "") return { notes: await recentNotes(sources), onDevice: !sources.canCall() }
     if (sources.canCall()) {
       let settled = false
-      const server = sources.server(query, signal)
-      const device = show ? notesOnDevice(indexOf, query) : undefined
-      if (show && device) {
-        void device.then((notes) => {
-          if (!settled && !signal.aborted && notes.length > 0) show({ notes, onDevice: false })
-        }, () => {})
-      }
+      let device: Promise<SearchNote[]> | undefined
       try {
+        const server = sources.server(query, signal)
+        if (show) {
+          device = notesOnDevice(indexOf, query)
+          void device.then((notes) => {
+            if (!settled && !signal.aborted && notes.length > 0) show({ notes, onDevice: false })
+          }, () => {})
+        }
         const answer = await server
         settled = true
         return { notes: answer.notes.map(fromWire), onDevice: false }

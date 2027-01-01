@@ -419,9 +419,8 @@ export function SearchPalette(props: SearchPaletteProps): JSX.Element {
       ).catch((error) => {
         failed = searchFailure(t, error)
         return { notes: [], onDevice: false }
-      }).finally(() => {
-        settled = true
       })
+      settled = true
       // Said only when the error row is listed: for the empty query it is not.
       if (!signal.aborted) setNotesError(text !== `` ? failed : ``)
       return answer
