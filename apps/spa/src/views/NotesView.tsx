@@ -61,6 +61,7 @@ export function NotesView({ planSources }: { planSources?: PlanRefusalSources } 
     const update = () => {
       offline.value = navigator.onLine === false
       if (store.windowState.value) void store.refresh().catch(() => {})
+      if (tagsStore.windowState.value) void tagsStore.refresh().catch(() => {})
     }
     addEventListener("offline", update)
     addEventListener("online", update)
