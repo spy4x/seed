@@ -25,6 +25,8 @@ import {
   BlogSharingError,
   blogSharingToDo,
   channelPostsAutomatically,
+  PostVideoKind,
+  PostVideoSendStatus,
   type SharingPost,
 } from "@domain/blog"
 import type { Language } from "@domain/identity"
@@ -61,6 +63,8 @@ export interface PostSharing {
   posting: Set<string>
   /** The channels whose copy of this post has a "Read numbers now" job waiting or running. */
   reading: Set<string>
+  /** The newest sent Short's URL on each channel for this post. */
+  shortUrls: Map<string, string>
 }
 
 /** How many channels list each live post as to do, and how many channels are active. */
@@ -205,11 +209,19 @@ export class PostgresSharingRepository {
     `
     if (!post) return null
     const postIds = post.translationOf === null ? [post.id] : [post.id, post.translationOf]
-    const [channels, shares] = await Promise.all([
+    const [channels, shares, shortRows] = await Promise.all([
       this.listChannels(this.sql),
       this.sql<ShareRow[]>`
         SELECT ${this.sql.unsafe(SHARE_COLUMNS)} FROM blog_post_shares
         WHERE post_id IN ${this.sql(postIds)}
+      `,
+      this.sql<{ channelId: string; url: string }[]>`
+        SELECT DISTINCT ON (s.channel_id) s.channel_id, s.url
+        FROM post_video_sends s
+        JOIN post_videos v ON v.id = s.video_id
+        WHERE v.post_id = ${post.id} AND v.kind = ${PostVideoKind.SHORT}
+          AND s.status = ${PostVideoSendStatus.SENT} AND s.url IS NOT NULL
+        ORDER BY s.channel_id, s.cut_version DESC, s.updated_at DESC
       `,
     ])
     const own = new Map<string, BlogShare>()
@@ -243,6 +255,7 @@ export class PostgresSharingRepository {
       results,
       posting: await this.posting(post.id, ownIds, targets.map((channel) => channel.id)),
       reading: await this.reading(ownIds),
+      shortUrls: new Map(shortRows.map((row) => [row.channelId, row.url])),
     }
   }
 
