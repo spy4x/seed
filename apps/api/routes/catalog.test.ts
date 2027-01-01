@@ -50,6 +50,13 @@ describe(`public catalog routes`, () => {
     expect(await response.json()).toEqual(catalog)
   })
 
+  it(`answers 404 for an item slug containing NUL without reading the item`, async () => {
+    const { route, asked } = app()
+    const response = await route.request(`/items/x%00y`)
+    expect(response.status).toBe(404)
+    expect(asked).toEqual([])
+  })
+
   it(`answers 404 for an item that is not published`, async () => {
     const { route, asked } = app()
     expect((await route.request(`/items/ao-thun`)).status).toBe(404)
