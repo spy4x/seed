@@ -106,6 +106,10 @@ export default {
     "أُلغي ربط {provider} بحسابك على {host} في {when}، ولم يعد بإمكانك تسجيل الدخول به.",
   "SignInMethodMail.unlinkedNotYou":
     "إذا لم تكن أنت، فسجّل الدخول وغيّر كلمة المرور، ثم اربط {provider} من جديد.",
+  "EmailChangedMail.subject": "تغيّر بريدك الإلكتروني لتسجيل الدخول",
+  "EmailChangedMail.changed": "تغيّر البريد الإلكتروني لتسجيل الدخول إلى حسابك على {host} في {when}.",
+  "EmailChangedMail.notYou":
+    "إذا لم تكن أنت، فسجّل الدخول بطريقة أخرى لإعادته وتغيير كلمة المرور، أو تواصل مع الفريق المسؤول عن {host}.",
   "ApiTokenMail.subject": "أُنشئ رمز API مميز جديد",
   "ApiTokenMail.created": "أُنشئ رمز API مميز باسم «{name}» لحسابك على {host}.",
   "ApiTokenMail.readUntil": "يمكنه قراءة المجموعة «{group}»، وتنتهي صلاحيته في {date}.",
