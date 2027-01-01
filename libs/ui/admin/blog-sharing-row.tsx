@@ -309,6 +309,8 @@ function RowFacts({ row }: { row: AdminBlogShareRow }): JSX.Element | null {
   if (!share) return null
   const date = share.sharedAt ? format.date(share.sharedAt) : null
   if (state === `posted`) {
+    const showCopy = Boolean(share.url && share.url !== row.shortUrl)
+    const showShort = row.shortUrl !== null
     return (
       <p class="flex flex-wrap gap-x-2 text-sm text-muted">
         {date && (
@@ -321,17 +323,31 @@ function RowFacts({ row }: { row: AdminBlogShareRow }): JSX.Element | null {
             )}
           </span>
         )}
-        {share.url && (
+        {showCopy && (
           <>
-            <span aria-hidden="true">·</span>
+            {date && <span aria-hidden="true">·</span>}
             <a
               class="pc-link"
-              href={share.url}
+              href={share.url!}
               target="_blank"
               rel="noopener noreferrer"
               data-e2e="blog-share-copy-link"
             >
               {t.t(`AdminBlogSharing.openCopy`)}
+            </a>
+          </>
+        )}
+        {showShort && (
+          <>
+            {(date || showCopy) && <span aria-hidden="true">·</span>}
+            <a
+              class="pc-link"
+              href={row.shortUrl!}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-e2e="blog-share-short-link"
+            >
+              {t.t(`AdminBlogSharing.openShort`)}
             </a>
           </>
         )}
