@@ -55,6 +55,7 @@ export FILES_DIR="$work/files"
 mkdir -p "$FILES_DIR/data/ab" "$FILES_DIR/meta/snapshots/2026-10-23T00:00:00Z"
 printf 'block' >"$FILES_DIR/data/ab/block"
 printf 'snapshot' >"$FILES_DIR/meta/snapshots/2026-10-23T00:00:00Z/db.sqlite"
+touch -d '10 minutes ago' "$FILES_DIR/meta/snapshots/2026-10-23T00:00:00Z/db.sqlite"
 printf 'live' >"$FILES_DIR/meta/db.sqlite"
 OTHER_PROJECT=backup-test-b
 
@@ -439,5 +440,51 @@ check "they keep the database, web push keys and files of the last complete back
 mv "$work/snapshots" "$FILES_DIR/meta/snapshots"
 if run_backup "$SOURCE"; then completed=completed; else completed=failed; fi
 check "once the store has a snapshot again, the next run completes" completed "$completed"
+
+# A newer snapshot still being written is left out; the settled one is saved.
+mkdir -p "$FILES_DIR/meta/snapshots/2026-10-23T01:00:00Z"
+printf 'half-written' >"$FILES_DIR/meta/snapshots/2026-10-23T01:00:00Z/db.sqlite"
+if run_backup "$SOURCE"; then completed=completed; else completed=failed; fi
+check "a fresh newer snapshot is skipped while the settled one is saved" \
+  "completed snapshot missing" \
+  "$completed $(files_dump meta/snapshots/2026-10-23T00:00:00Z/db.sqlite) $(files_dump meta/snapshots/2026-10-23T01:00:00Z/db.sqlite)"
+rm -rf "$FILES_DIR/meta/snapshots/2026-10-23T01:00:00Z"
+
+# Wrapper around the real restic binary for rotation-during-copy and modified-during-copy cases.
+REAL_RESTIC=$(command -v restic)
+export REAL_RESTIC
+mkdir -p "$work/bin"
+cat >"$work/bin/restic" <<'EOF'
+#!/usr/bin/env bash
+if [ "${RESTIC_WRAP_ACTIVE:-}" = 1 ]; then
+  exec "$REAL_RESTIC" "$@"
+fi
+export RESTIC_WRAP_ACTIVE=1
+if [[ "$*" == *"--tag files "* ]]; then
+  if [ "${RESTIC_WRAP_ACTION:-}" = rotate ]; then
+    mkdir -p "$FILES_DIR/meta/snapshots/2026-10-23T02:00:00Z"
+    printf 'rotated' >"$FILES_DIR/meta/snapshots/2026-10-23T02:00:00Z/db.sqlite"
+  elif [ "${RESTIC_WRAP_ACTION:-}" = modify ]; then
+    printf 'changed' >>"$FILES_DIR/meta/snapshots/2026-10-23T00:00:00Z/db.sqlite"
+  fi
+fi
+exec "$REAL_RESTIC" "$@"
+EOF
+chmod +x "$work/bin/restic"
+
+# Rotation during the copy succeeds and saves only the settled snapshot, not the new folder.
+if PATH="$work/bin:$PATH" RESTIC_WRAP_ACTION=rotate run_backup "$SOURCE"; then completed=completed; else completed=failed; fi
+check "rotation during copy succeeds and excludes the newly created snapshot" \
+  "completed snapshot missing" \
+  "$completed $(files_dump meta/snapshots/2026-10-23T00:00:00Z/db.sqlite) $(files_dump meta/snapshots/2026-10-23T02:00:00Z/db.sqlite)"
+rm -rf "$FILES_DIR/meta/snapshots/2026-10-23T02:00:00Z"
+
+# Modification of the chosen snapshot during the copy fails and deletes the rejected files snapshot.
+files_before=$(restic snapshots --json --host "$PROJECT" --tag files | grep -o '"short_id"' | wc -l)
+if PATH="$work/bin:$PATH" RESTIC_WRAP_ACTION=modify run_backup "$SOURCE"; then completed=completed; else completed=failed; fi
+files_after=$(restic snapshots --json --host "$PROJECT" --tag files | grep -o '"short_id"' | wc -l)
+check "a copy whose chosen snapshot changed fails and removes its files snapshot" \
+  "failed $files_before" \
+  "$completed $files_after"
 
 echo "Backup and restore: all checks passed."

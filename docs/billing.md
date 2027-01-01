@@ -353,9 +353,11 @@ the API and the worker from starting.
   after that leaves the cancellation in place; the owner can subscribe again.
 - A new subscription paid for a group that already owns its plan is cancelled and refunded as a
   [duplicate](billing-lifecycle.md#checkout-and-webhooks).
-- Two payments for one plan (two tabs, or an old and a new owner) are both recorded. The log
-  says `billing plan was bought twice; refund this payment in Stripe`: refund it by hand. While one
-  unrefunded purchase remains, the group keeps the plan.
+- Two payments for one plan (two tabs, or an old and a new owner) are both recorded. The admin
+  purchases list marks the later unrefunded purchase with a note to refund it in Stripe, and clears
+  the mark once either payment is refunded in full. The log also says
+  `billing plan was bought twice; refund this payment in Stripe`. While one unrefunded purchase
+  remains, the group keeps the plan.
 - A group that owns its plan gets no renewal, trial or failed-payment mail that no longer applies.
 
 ## Personal plans
