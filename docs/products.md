@@ -136,10 +136,12 @@ as the workflow does. Run `deno task seed:sync --preview` to see the paths needi
 without publishing.
 Both commands compare the two remote main branches, leaving local edits alone.
 
-- The sync takes Seed's newest commit without a
-  [linked library](development.md#trying-a-library-change-before-its-release). Seed's later
-  commits wait until that library is released and Seed uses the release. The output names the
-  commit taken and says when newer ones wait.
+- The sync takes Seed's newest commit that passed the full tests and has no
+  [linked library](development.md#trying-a-library-change-before-its-release). Passed means one
+  scheduled Woodpecker run of `ci`, `ci-browser`, `e2e-full` and `e2e-switched` and one
+  `hourly.yml` run on GitHub all succeeded for that commit. Later commits wait for their own
+  tests, or until the library is released and Seed uses the release. The output names the
+  commit taken and says when newer ones wait. With no such commit the product stays as it is.
 - It merges the changes outside `.seed/skip` in a temporary Git index. A product deletion
   against a Seed edit goes into the skip list unless Git detects a move, which needs review.
   Independent translation stamps merge by key.
@@ -155,31 +157,25 @@ Both commands compare the two remote main branches, leaving local edits alone.
   keeps the labels people set. Take those changes manually below. The next clean run closes the
   issue. A run with the same inputs makes no new commit.
 
+To undo a sync, disable the **Seed sync** workflow in Actions, then revert the sync's pull
+request. The revert also restores the earlier `.seed/commit`, so an enabled workflow would take
+the same commit again that night. Enable it once Seed has a tested fix.
+
 ### Manual sync
 
 Make one pull request on a branch of its own.
 
-1. Fetch Seed into its own ref so unrelated fetches cannot move it. Check that the recorded
-   commit belongs to Seed's history, then apply the patch and record the new commit. Run the
-   whole block in bash or zsh. If the fetch or the check fails, stop and correct it before retrying.
+1. Find the commit to take, apply the patch and record the new commit. Run the whole block in
+   bash or zsh, with the tools the nightly sync needs locally (above). `--tip` fetches Seed's main
+   into `refs/seed/main` and checks that the recorded commit belongs to its history. If it fails,
+   stop and correct the cause before retrying.
 
    ```sh
    (
      set -o pipefail
-     git fetch https://github.com/spy4x/seed +main:refs/seed/main || exit 1
-     base=$(cat .seed/commit) &&
-       [ "${#base}" = 40 ] && printf '%s\n' "$base" | grep -Eq '^[0-9a-f]{40}$' &&
-       [ "$(git cat-file -t "$base")" = commit ] &&
-       git merge-base --is-ancestor "$base" refs/seed/main || {
-         echo "Restore the full Seed commit last taken in .seed/commit before syncing." >&2
-         exit 1
-       }
-     tip=$base
-     for commit in $(git rev-list --first-parent "$base..refs/seed/main"); do
-       linked=$(git ls-tree --full-tree "$commit" -- linked.txt) || exit 1
-       [ -n "$linked" ] || { tip=$commit; break; }
-     done
-     [ "$tip" != "$base" ] || { echo "Seed has nothing newer to take yet." >&2; exit 1; }
+     tip=$(deno task seed:sync --tip) || exit 1
+     base=$(cat .seed/commit) || exit 1
+     [ "$tip" != "$base" ] || { echo "Seed has nothing newer that passed its tests yet." >&2; exit 1; }
      git update-ref refs/seed/tip "$tip" || exit 1
      paths=$(printf '.\n'; sed '/^$/d; s/^/:!/' .seed/skip) || exit 1
      printf '%s\n' "$paths" | tr '\n' '\0' |
@@ -188,8 +184,8 @@ Make one pull request on a branch of its own.
    )
    ```
 
-   `refs/seed/tip` is Seed's newest commit without a `linked.txt`. Commits after it use a library
-   that is not released yet, so they wait for a later sync.
+   `refs/seed/tip` is the commit the nightly sync would take: fully tested and without a
+   `linked.txt`. Commits after it wait for a later sync.
 
    The paths reach git through `xargs`, so the shell never expands a `*` or `[` in a `.seed/skip`
    entry or splits one at a space. If the patch fails, `.seed/commit` still names the old commit.
