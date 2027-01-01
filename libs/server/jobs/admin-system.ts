@@ -56,26 +56,25 @@ export interface QueueCounts {
  * operator cancelled is not one.
  */
 export async function readQueueCounts(sql: postgres.Sql): Promise<QueueCounts> {
+  // One statement, so one snapshot. Waiting and failed rows are each read through a partial index,
+  // never the whole history.
   const [row] = await sql<QueueCounts[]>`
     SELECT
-      count(*) FILTER (WHERE processed_at IS NULL AND available_at <= now())::int AS due,
-      min(available_at) FILTER (WHERE processed_at IS NULL AND available_at <= now())
-        AS oldest_due_at,
+      count(*) FILTER (WHERE available_at <= now())::int AS due,
+      min(available_at) FILTER (WHERE available_at <= now()) AS oldest_due_at,
+      count(*) FILTER (WHERE available_at > now() AND claimed_at IS NULL)::int AS scheduled,
       count(*) FILTER (
-        WHERE processed_at IS NULL AND available_at > now() AND claimed_at IS NULL
-      )::int AS scheduled,
-      count(*) FILTER (
-        WHERE processed_at IS NULL AND available_at > now() AND claimed_at IS NOT NULL
-          AND ${visibleErrorCode(sql)} IS NULL
+        WHERE available_at > now() AND claimed_at IS NOT NULL AND ${visibleErrorCode(sql)} IS NULL
       )::int AS running,
-      count(*) FILTER (WHERE processed_at IS NULL AND ${visibleErrorCode(sql)} IS NOT NULL)::int
-        AS retrying,
-      count(*) FILTER (
+      count(*) FILTER (WHERE ${visibleErrorCode(sql)} IS NOT NULL)::int AS retrying,
+      (
+        SELECT count(*)::int FROM outbox_events
         WHERE processed_at >= now() - make_interval(days => ${ADMIN_FAILED_JOBS_DAYS})
           AND last_error_code IS NOT NULL AND cancelled_at IS NULL
-      )::int AS failed,
+      ) AS failed,
       now() AS now
     FROM outbox_events
+    WHERE processed_at IS NULL
   `
   return row
 }

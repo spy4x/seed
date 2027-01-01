@@ -17,7 +17,8 @@ import type { AdminApiModule } from "./module.ts"
 
 /**
  * How long the page waits for the database, the cache or the file store to answer before it
- * counts it as down, and for each of its database reads before it shows that part as an error.
+ * counts it as down, and for each of its database reads before it gives up on that part: shown as
+ * an error, or for the queue as unknown.
  */
 export const CACHE_PROBE_TIMEOUT_MS = 2_000
 
@@ -79,7 +80,8 @@ async function timed(
 
 /**
  * Reads every part of the System page. A part that cannot be read shows as an error rather than
- * failing the page: the page exists to show what is broken.
+ * failing the page: the page exists to show what is broken. An unread queue shows unknown counts
+ * and a warning: nothing says it is broken.
  */
 export async function readSystemSnapshot(
   dependencies: AdminSystemRouteDependencies,
@@ -121,13 +123,13 @@ export async function readSystemSnapshot(
     latencyMs: files.ms,
   }
   const queueCard = {
-    health: queue ? queueHealth(queue.oldestDueAt, queue.failed, queue.now) : AdminHealth.ERROR,
-    due: queue?.due ?? 0,
+    health: queue ? queueHealth(queue.oldestDueAt, queue.failed, queue.now) : AdminHealth.WARNING,
+    due: queue?.due ?? null,
     oldestDueAt: queue?.oldestDueAt?.toISOString() ?? null,
-    scheduled: queue?.scheduled ?? 0,
-    running: queue?.running ?? 0,
-    retrying: queue?.retrying ?? 0,
-    failed: queue?.failed ?? 0,
+    scheduled: queue?.scheduled ?? null,
+    running: queue?.running ?? null,
+    retrying: queue?.retrying ?? null,
+    failed: queue?.failed ?? null,
   }
   // `undefined`: the database could not be asked; `null`: it was, and no backup was ever recorded.
   const backupCard = {

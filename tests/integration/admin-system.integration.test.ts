@@ -12,6 +12,7 @@ import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
+import { chosenScans, fillJobHistory, type Statement } from "./query-plan.ts"
 
 /**
  * The operator area's System page against a real Postgres with every migration applied: the
@@ -22,9 +23,10 @@ import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
  */
 
 async function withSchema(
-  body: (sql: postgres.Sql) => Promise<void>,
+  body: (sql: postgres.Sql, sent: Statement[]) => Promise<void>,
   connection: Record<string, string> = {},
 ): Promise<void> {
+  const sent: Statement[] = []
   const settings = buildPostgresOptions(requireDbConnection())
   const admin = postgres({ ...settings, max: 1, onnotice: () => {} })
   const schema = `admin_system_test_${uuidV7().replaceAll("-", "")}`
@@ -35,10 +37,11 @@ async function withSchema(
     database: schema,
     connection: { ...connection },
     onnotice: () => {},
+    debug: (_connection, query, parameters) => sent.push({ query, parameters }),
   })
   try {
     await createTestDatabase(admin, schema)
-    await body(sql)
+    await body(sql, sent)
   } finally {
     await sql.end({ timeout: 5 })
     await dropTestDatabase(admin, schema)
@@ -118,6 +121,32 @@ Deno.test("system: counts the queue's rows by state", async () => {
     expect(counts.now.valueOf() - counts.oldestDueAt!.valueOf()).toBeGreaterThanOrEqual(
       10 * 60_000 - 1_000,
     )
+  })
+})
+
+Deno.test("system: an empty queue counts zero and has no oldest due row", async () => {
+  await withSchema(async (sql) => {
+    expect(await readQueueCounts(sql)).toMatchObject({
+      due: 0,
+      oldestDueAt: null,
+      scheduled: 0,
+      running: 0,
+      retrying: 0,
+      failed: 0,
+    })
+  })
+})
+
+Deno.test("system: counts a long queue's waiting and failed rows through their indexes", async () => {
+  await withSchema(async (sql, sent) => {
+    await fillJobHistory(sql)
+    sent.length = 0
+    await readQueueCounts(sql)
+    const scans = await chosenScans(sql, sent.find((s) => s.query.includes("outbox_events"))!)
+
+    expect(scans.filter((scan) => scan.includes("Seq Scan"))).toEqual([])
+    expect(scans.join()).toContain("idx_outbox_events_available")
+    expect(scans.join()).toContain("idx_outbox_events_closed_unsuccessful")
   })
 })
 

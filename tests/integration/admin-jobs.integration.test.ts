@@ -12,7 +12,8 @@ import {
 } from "@domain/identity"
 import { JOB_AGGREGATE, JOB_AGGREGATE_ID, OUTBOX_CLEANUP_JOB } from "@server/jobs/jobs.ts"
 import { JOBS } from "@server/jobs/registry.ts"
-import { readJob, readJobPhotos } from "@server/jobs/admin-jobs.ts"
+import { listJobs, readJob, readJobPhotos, readRepeatingRuns } from "@server/jobs/admin-jobs.ts"
+import { chosenScans, fillJobHistory, type Statement } from "./query-plan.ts"
 import { PostgresCatalog } from "@server/catalog/postgres-catalog.ts"
 import { catalogPhotoObjectKey } from "@domain/catalog"
 import { createOutboxProcessor, startRepeatingJobs } from "@server/jobs/wiring.ts"
@@ -32,7 +33,10 @@ import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
  * they are missing rather than skipping.
  */
 
-async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<void> {
+async function withSchema(
+  body: (sql: postgres.Sql, sent: Statement[]) => Promise<void>,
+): Promise<void> {
+  const sent: Statement[] = []
   const settings = buildPostgresOptions(requireDbConnection())
   const admin = postgres({ ...settings, max: 1, onnotice: () => {} })
   const schema = `admin_jobs_test_${uuidV7().replaceAll("-", "")}`
@@ -42,10 +46,11 @@ async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<v
     transform: postgres.camel,
     database: schema,
     onnotice: () => {},
+    debug: (_connection, query, parameters) => sent.push({ query, parameters }),
   })
   try {
     await createTestDatabase(admin, schema)
-    await body(sql)
+    await body(sql, sent)
   } finally {
     await sql.end({ timeout: 5 })
     await dropTestDatabase(admin, schema)
@@ -214,6 +219,98 @@ Deno.test("jobs: lists job rows newest first with each chip's count, never a gro
     // A search's wildcards are text.
     const literal = await db.adminJobs.list(ADMIN_JOB_NO_FILTER, { kinds: [], text: "%" })
     expect(literal.total).toBe(0)
+  })
+})
+
+Deno.test("jobs: each filter lists its own rows newest first, and each chip counts them", async () => {
+  await withSchema(async (sql) => {
+    const db = new AppDbBase({ sql })
+    const empty = {
+      all: 0,
+      failed: 0,
+      retrying: 0,
+      scheduled: 0,
+      running: 0,
+      done: 0,
+      cancelled: 0,
+    }
+    expect((await db.adminJobs.list(ADMIN_JOB_NO_FILTER, null)).counts).toEqual(empty)
+
+    const closed = await outbox(sql, failed)
+    const exhausted = await outbox(sql, { error: "Boom", attempts: 20 })
+    const retrying = await outbox(sql, { error: "Boom", attempts: 2, available: "1 hour" })
+    const scheduled = await outbox(sql, { available: "1 day" })
+    const due = await outbox(sql, { available: "-1 minute" })
+    const held = await outbox(sql, running)
+    const done = await outbox(sql, { processed: "-1 minute" })
+    const cancelled = await outbox(sql, { processed: "-1 minute", cancelled: "-1 minute" })
+    const other = await outbox(sql, { kind: "outbox.cleanup", ...failed })
+    await outbox(sql, { kind: "note.created", type: "note", ...failed })
+
+    const wanted = {
+      all: [other, cancelled, done, held, due, scheduled, retrying, exhausted, closed],
+      failed: [other, exhausted, closed],
+      retrying: [retrying],
+      scheduled: [due, scheduled],
+      running: [held],
+      done: [done],
+      cancelled: [cancelled],
+    }
+    const counts = Object.fromEntries(Object.entries(wanted).map(([k, v]) => [k, v.length]))
+    for (const [state, ids] of Object.entries(wanted)) {
+      const page = await db.adminJobs.list(
+        { ...ADMIN_JOB_NO_FILTER, state: state as keyof typeof wanted },
+        null,
+      )
+      expect([state, page.jobs.map((job) => job.id)]).toEqual([state, ids])
+      expect(page.counts).toEqual(counts)
+      expect(page.total).toBe(ids.length)
+    }
+
+    const searched = await db.adminJobs.list(
+      { ...ADMIN_JOB_NO_FILTER, state: "failed" },
+      { kinds: [], text: "cleanup" },
+    )
+    expect(searched.jobs.map((job) => job.id)).toEqual([other])
+    expect(searched.counts).toEqual({ ...empty, all: 1, failed: 1 })
+    const none = await db.adminJobs.list(ADMIN_JOB_NO_FILTER, { kinds: [], text: "nothing" })
+    expect(none.counts).toEqual(empty)
+  })
+})
+
+Deno.test("jobs: reads a long history's counts, failed runs and repeating jobs through indexes", async () => {
+  await withSchema(async (sql, sent) => {
+    await fillJobHistory(sql)
+    /** The plans of every statement `read` sent, in order. */
+    const plans = async (read: () => Promise<unknown>) => {
+      sent.length = 0
+      await read()
+      const statements = sent.filter((statement) => statement.query.includes("outbox_events"))
+      const scans: string[] = []
+      for (const statement of statements) {
+        const chosen = await chosenScans(sql, statement)
+        expect(chosen.filter((scan) => scan.includes("Seq Scan"))).toEqual([])
+        scans.push(chosen.join())
+      }
+      return scans
+    }
+
+    const [counts, failedPage] = await plans(() =>
+      listJobs(sql, { ...ADMIN_JOB_NO_FILTER, state: "failed" }, null)
+    )
+    expect(counts).toContain("idx_outbox_events_closed_unsuccessful")
+    expect(counts).toContain("idx_outbox_events_available")
+    expect(counts).toMatch(/Index Only Scan idx_outbox_events_job_(kind|created)/)
+    expect(failedPage).toContain("idx_outbox_events_closed_unsuccessful")
+    expect(failedPage).not.toContain("idx_outbox_events_job_created")
+
+    const [, scheduledPage] = await plans(() =>
+      listJobs(sql, { ...ADMIN_JOB_NO_FILTER, state: "scheduled" }, null)
+    )
+    expect(scheduledPage).toContain("idx_outbox_events_available")
+
+    const [repeating] = await plans(() => readRepeatingRuns(sql, [OUTBOX_CLEANUP_JOB]))
+    expect(repeating).toContain("idx_outbox_events_job_kind")
   })
 })
 

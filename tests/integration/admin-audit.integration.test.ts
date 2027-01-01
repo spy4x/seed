@@ -21,6 +21,7 @@ import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { applyMigrations, migrationNames } from "./migrations.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
+import { chosenScans, type Statement } from "./query-plan.ts"
 
 /**
  * The operator area's audit log against a real Postgres with every migration applied: both
@@ -32,7 +33,10 @@ import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
  */
 
 /** Runs `body` against a copy of the migrated database, and drops the copy after. */
-async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<void> {
+async function withSchema(
+  body: (sql: postgres.Sql, sent: Statement[]) => Promise<void>,
+): Promise<void> {
+  const sent: Statement[] = []
   const settings = buildPostgresOptions(requireDbConnection())
   const admin = postgres({ ...settings, max: 1, onnotice: () => {} })
   const database = `admin_audit_test_${uuidV7().replaceAll("-", "")}`
@@ -42,10 +46,11 @@ async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<v
     transform: postgres.camel,
     database,
     onnotice: () => {},
+    debug: (_connection, query, parameters) => sent.push({ query, parameters }),
   })
   try {
     await createTestDatabase(admin, database)
-    await body(sql)
+    await body(sql, sent)
   } finally {
     await sql.end({ timeout: 5 })
     await dropTestDatabase(admin, database)
@@ -559,4 +564,30 @@ Deno.test("the file-read index builds over older repeated rows, twice, and refus
       "note.attachment.removed",
     ])
   }, migrationNames().filter((name) => name < FILE_ACCESS_ONCE))
+})
+
+Deno.test("audit log: the event filter reads an index that starts with the event kind", async () => {
+  await withSchema(async (sql, sent) => {
+    await sql`
+      INSERT INTO audit_events (event_kind, created_at)
+      SELECT CASE WHEN i % 500 = 0 THEN 'note.deleted' ELSE 'note.created' END,
+        now() - i * interval '1 second'
+      FROM generate_series(1, 100000) i
+    `
+    await sql`VACUUM ANALYZE audit_events`
+    const where = filter({ event: "activity:note.deleted" })
+    /** The page after `after`, and the scans its query used. */
+    const page = async (after: AdminAuditPageKey | null) => {
+      sent.length = 0
+      const { next } = await listAdminAudit(sql, where, 50, after)
+      const scans = await chosenScans(sql, sent.find((s) => s.query.includes("audit_events"))!)
+      return { next, scans: scans.join() }
+    }
+
+    const first = await page(null)
+    const second = await page(first.next)
+
+    expect(first.scans).toContain("idx_audit_events_kind_created")
+    expect(second.scans).toContain("idx_audit_events_kind_created")
+  })
 })
