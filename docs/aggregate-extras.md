@@ -85,8 +85,8 @@ group's activity panel and the admin audit log. Seed's own files stay untouched.
    }]
    ```
 
-3. **Add the words.** Put `label`'s key in every `i18n/admin/*.ts` and `message`'s key in every
-   `i18n/app/*.ts`, as [Translating](../i18n/TRANSLATING.md) says. The panel fills in `{who}`; wrap
+3. **Add the words.** Put `label`'s key in `i18n/admin/en.ts` and `message`'s key in
+   `i18n/app/en.ts`, as [Translating](../i18n/TRANSLATING.md) says. The panel fills in `{who}`; wrap
    what members typed in `<value>…</value>`, as Seed's messages do:
    `"<who>{who}</who> changed the main currency from <value>{from}</value> to <value>{to}</value>"`.
    A value that is money is an `ActivityMoney`, `{ money: { amount, currency } }`, the amount an
@@ -153,7 +153,7 @@ A change that a person should hear about, and did not make, writes a notificatio
 1. **Same transaction.** Call `createNotification(tx, …)` from `@server/notifications` after the
    change, inside its transaction. The row then exists exactly when the change does.
 2. **A kind.** Add it to `NotificationKind` in `libs/domain/notifications`. Its sentence goes in
-   `notificationMessage`, with its key in every `i18n/app/*.ts`.
+   `notificationMessage`, with its key in `i18n/app/en.ts` ([Translating](../i18n/TRANSLATING.md)).
 3. **A payload and a link.** The payload holds only the facts the sentence needs, never a note body
    or an address. The link is an in-app path; anything else is refused.
 4. **A test.** Add one per writer to `tests/integration/notifications.integration.test.ts`.

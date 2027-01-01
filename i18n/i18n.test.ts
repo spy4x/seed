@@ -9,6 +9,7 @@ import { walk } from "@std/fs/walk"
 import { checkCatalogs, findUnusedKeys } from "@spy4x/platform/universal/i18n"
 import { LANGUAGES } from "@domain/identity"
 import { importCatalog, NAMESPACES, readCatalogs } from "./stamp.ts"
+import { blockingProblems } from "./pending.ts"
 import { SKIPPED_PATHS } from "../infra/scripts/skipped-paths.ts"
 
 const root = new URL(`../`, import.meta.url)
@@ -39,7 +40,7 @@ for (const namespace of NAMESPACES) {
     for (const language of Object.keys(languages)) {
       locks[language] = await Deno.readTextFile(new URL(`${language}.lock`, dir)).catch(() => ``)
     }
-    const problems = await checkCatalogs({ source, languages, locks })
+    const problems = blockingProblems(await checkCatalogs({ source, languages, locks }))
     expect(problems.map((problem) => problem.message)).toEqual([])
   })
 
@@ -113,9 +114,16 @@ Deno.test(`i18n: the admin says a trial in the product's own word`, async () => 
   const differing: string[] = []
   for (const language of LANGUAGES) {
     const word = app[language]?.[`GroupBillingPanel.statusTrial`]
-    if (!word) throw new Error(`i18n/app/${language}.ts has no GroupBillingPanel.statusTrial.`)
+    if (word === undefined) {
+      if (language === `en`) {
+        throw new Error(`i18n/app/en.ts has no GroupBillingPanel.statusTrial.`)
+      }
+      continue
+    }
     for (const key of [`AdminGroup.statusTrialing`, `AdminBilling.trial`]) {
-      if (admin[language]?.[key] !== word) {
+      const label = admin[language]?.[key]
+      if (label === undefined && language !== `en`) continue
+      if (label !== word) {
         differing.push(`${language}: set ${key} to "${word}" in i18n/admin/${language}.ts`)
       }
     }
@@ -150,6 +158,7 @@ Deno.test(`i18n admin: every confirm-only dialog's title is a question`, async (
   for (const language of LANGUAGES) {
     const mark = marks[language] ?? `?`
     for (const key of CONFIRM_TITLES) {
+      if (!(key in (admin[language] ?? {})) && language !== `en`) continue
       const title = admin[language]?.[key]
       if (typeof title !== `string` || !title.endsWith(mark)) {
         statements.push(`${language}: end ${key} with "${mark}" in i18n/admin/${language}.ts`)
@@ -161,6 +170,10 @@ Deno.test(`i18n admin: every confirm-only dialog's title is a question`, async (
 
 Deno.test(`i18n: invitation Revoke and Cancel have distinct labels (#2719)`, async () => {
   for (const [language, catalog] of Object.entries(await allCatalogs(`app`))) {
+    if (
+      language !== `en` &&
+      (!(`GroupInvitations.revoke` in catalog) || !(`GroupInvitations.cancel` in catalog))
+    ) continue
     const revoke = String(catalog[`GroupInvitations.revoke`]).trim()
     const cancel = String(catalog[`GroupInvitations.cancel`]).trim()
     expect({ language, revoke }).not.toEqual({ language, revoke: cancel })
@@ -171,8 +184,11 @@ Deno.test(`i18n: a token row's visible Revoke never reads like Cancel, nor start
   const { source, languages } = await readCatalogs(new URL(`app/`, import.meta.url))
   const shown = (text: string) => text.replace(/<name>.*<\/name>/, ``).trim()
   for (const [language, catalog] of [[`en`, source], ...Object.entries(languages)] as const) {
+    if (language !== `en` && !(`ApiTokens.revokeNamed` in catalog)) continue
     const revoke = shown(String(catalog[`ApiTokens.revokeNamed`]))
-    expect({ language, revoke }).not.toEqual({ language, revoke: catalog[`ApiTokens.cancel`] })
+    if (language === `en` || `ApiTokens.cancel` in catalog) {
+      expect({ language, revoke }).not.toEqual({ language, revoke: catalog[`ApiTokens.cancel`] })
+    }
     // Japanese ties a name to its verb with a particle, which stays behind when the name is hidden.
     expect({ language, particle: revoke.startsWith(`を`) }).toEqual({ language, particle: false })
   }
@@ -181,9 +197,15 @@ Deno.test(`i18n: a token row's visible Revoke never reads like Cancel, nor start
 // A demo guest's folded row (`firstSteps`) sits right above the card's heading (`title`).
 Deno.test(`i18n: the first-steps row and the card's heading under it read differently`, async () => {
   const app = await allCatalogs(`app`)
-  const same = LANGUAGES.filter((language) =>
-    app[language]?.[`OnboardingCard.title`] === app[language]?.[`OnboardingCard.firstSteps`]
-  ).map((language) =>
+  const same = LANGUAGES.filter((language) => {
+    const catalog = app[language]
+    if (
+      language !== `en` &&
+      (!catalog || !(`OnboardingCard.title` in catalog) ||
+        !(`OnboardingCard.firstSteps` in catalog))
+    ) return false
+    return catalog?.[`OnboardingCard.title`] === catalog?.[`OnboardingCard.firstSteps`]
+  }).map((language) =>
     `${language}: give OnboardingCard.title other words than OnboardingCard.firstSteps in ` +
     `i18n/app/${language}.ts`
   )

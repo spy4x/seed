@@ -84,7 +84,8 @@ To run the stack for the first time, follow [Run the local stack](local-stack.md
 | `env:status`, `env:keygen`   | Lists the env files and whether a key is present, or makes a new key                                                                         |
 | **Other**                    |                                                                                                                                              |
 | `approval:css`               | Rebuilds the styles of the page that approves an app, after its markup or the theme changes                                                  |
-| `i18n:stamp`                 | Records which English each translation was made from ([i18n](../i18n/TRANSLATING.md))                                                        |
+| `i18n:pending`               | Lists pending translations by language; `--strict` exits 1 when any remain ([i18n](../i18n/TRANSLATING.md))                                  |
+| `i18n:stamp`                 | Records which English each translation was made from; accepts optional language names ([i18n](../i18n/TRANSLATING.md))                       |
 | `video:admin`                | Records the website's admin panel video from a local stack                                                                                   |
 | `demo-video`                 | Records the README's demo video into `media/demo`                                                                                            |
 | `video:cut`                  | Cuts a talking-head recording into a long cut, one Short and drafts ([guide](video.md))                                                      |
