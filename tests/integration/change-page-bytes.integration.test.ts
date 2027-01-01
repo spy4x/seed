@@ -306,7 +306,7 @@ Deno.test(`the migration splits the sequences that more than 25 live notes share
     })
     const before = await state()
 
-    const migration = [`2027_02_10_0055_split_shared_note_sequences.sql`]
+    const migration = [`2027_02_10_0057_split_shared_note_sequences.sql`]
     await applyMigrations(sql, migration)
 
     expect(await perSequence(sql, first)).toEqual([
