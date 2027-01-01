@@ -60,6 +60,7 @@ Deno.test(`a red test run ends by naming what failed, in full and by path`, asyn
     `test-capture.ts`,
     `test-stopped.ts`,
     `test-failures.ts`,
+    `test-readers.ts`,
     `test-locks.ts`,
   ]
   await inCopy({ init: `git init -q` }, scripts, async (cwd) => {
