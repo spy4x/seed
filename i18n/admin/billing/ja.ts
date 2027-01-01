@@ -129,7 +129,7 @@ export default {
   "AdminBillingCustomer.notRecorded": "記録なし",
   "AdminBillingCustomer.ownerEmail": "オーナーのメールアドレス",
   "AdminBillingCustomer.group": "グループ",
-  "AdminPurchases.title": "買い切りの商品",
+  "AdminPurchases.title": "1回限りの購入",
   "AdminPurchases.empty": "購入はまだありません。",
   "AdminPurchases.refund": "購入の返金はStripeで行ってください。全額返金はここに表示されます。",
   "AdminPurchases.alreadyOwnedBadge": "購入済み",
