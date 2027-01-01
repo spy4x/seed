@@ -23,7 +23,7 @@ import {
   type AdminGroupStoredFile,
 } from "@server/groups/admin-groups.ts"
 import { downloadDisposition } from "@server/files/files.ts"
-import type { AppDbBase } from "@api/services/db-base.ts"
+import type { AppDbBase } from "@server/db/db-base.ts"
 import { readFeatureJson } from "@api/services/json-body.ts"
 import type { APIContext } from "../../_types.ts"
 import { type AdminApiModule, type AdminModuleContext, servedAttachmentKinds } from "./module.ts"

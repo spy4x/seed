@@ -32,7 +32,7 @@ import {
   TELEGRAM_METHOD,
 } from "@domain/identity"
 import { PASSKEY_METHOD, passkeyIdentifier, type PasskeySummary } from "@server/auth/passkeys.ts"
-import type { AppDbBase } from "./db-base.ts"
+import type { AppDbBase } from "@server/db/db-base.ts"
 import type { AppAuthState } from "./sign-in.ts"
 import type { SignInParts } from "./sign-in-parts.ts"
 import { type AuditRowBuilder, recordMethodChange } from "./oauth-audit.ts"

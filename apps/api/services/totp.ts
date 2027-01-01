@@ -27,7 +27,7 @@ import { SIGN_IN_LINK_METHOD, UserMFAStatus } from "@domain/identity"
 import { readEmailStatus } from "@server/auth/email-verification.ts"
 import type { AppAuthState } from "./sign-in.ts"
 import type { SignInParts } from "./sign-in-parts.ts"
-import type { UserTotp } from "./db-base.ts"
+import type { UserTotp } from "@server/db/db-base.ts"
 import { createTotpSecrets } from "./totp-secret.ts"
 
 /** The answer of {@link TotpOperations.connectTotpStart}: an error, or the enrolment to show. */

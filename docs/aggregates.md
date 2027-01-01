@@ -130,7 +130,7 @@ before anything else merges.
 `recordGroupChange` (`libs/server/groups/group-change-log.ts`) moves the sequence and writes the
 outbox row. The version check is the `WHERE version = ${expected}` of the `UPDATE`. A create retried
 with the same id and content returns the first note. Expose the repository on `AppDbBase`
-(`apps/api/services/db-base.ts`) as a getter built per access: a cached one escapes the transaction.
+(`libs/server/db/db-base.ts`) as a getter built per access: a cached one escapes the transaction.
 
 ### 4. Handlers: `apps/api/features/notes/handlers.ts` and `apps/api/cqrs/`
 

@@ -3,7 +3,7 @@ import { freePlanAllowsNothing } from "@domain/billing"
 import type { Sql } from "@spy4x/server/db"
 import { createRedisRateLimitStore, type RedisKvStore } from "@spy4x/server/kv"
 import type { APIContext } from "../_types.ts"
-import type { AppDbBase } from "../services/db-base.ts"
+import type { AppDbBase } from "@server/db/db-base.ts"
 import {
   EMAIL_CODE_STORE,
   emailCodeBudgetKey,

@@ -15,7 +15,7 @@ import {
   testMutationGuards,
   testSessionGuards,
 } from "../../_testing/mutation-requests.ts"
-import { PasswordLockedError } from "../../services/password-locked.ts"
+import { PasswordLockedError } from "@server/auth/password-locked.ts"
 import type { OperatorTokens } from "../../services/operator-tokens.ts"
 import { createAdminRoute } from "./+routes.ts"
 import { createAdminOperatorTokensRoute } from "./operator-tokens.ts"

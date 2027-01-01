@@ -12,7 +12,7 @@ import { createSignedPayloadCodec } from "@spy4x/platform/signed-payload"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { deleteCookie, getCookie, setCookie } from "hono/cookie"
 import { AuthAuditEventType, SIGN_IN_LINK_METHOD } from "@domain/identity"
-import type { AppDbBase } from "./db-base.ts"
+import type { AppDbBase } from "@server/db/db-base.ts"
 import {
   SIGN_IN_CODE_TTL_MINUTES,
   SIGN_IN_CODES,

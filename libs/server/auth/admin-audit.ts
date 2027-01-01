@@ -52,6 +52,11 @@ const PASSWORD_METHOD = "password"
  */
 const OPERATOR_IDENTIFIER = /^operator:([1-9]\d{0,9})(?: (.*))?$/s
 
+/** The `identifier` of an operator action's audit row: who did it. */
+export function operatorIdentifier(operatorId: number): string {
+  return `operator:${operatorId}`
+}
+
 /**
  * The group a billing row is about, from the start of its identifier (`billingAuditIdentifier` in
  * `@domain/billing`), as a POSIX pattern for Postgres. Only the shape of a UUID is taken, so the cast

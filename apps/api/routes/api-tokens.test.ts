@@ -20,7 +20,7 @@ import {
   testSessionGuards,
 } from "../_testing/mutation-requests.ts"
 import { createApiTokensRoute } from "./api-tokens.ts"
-import { PasswordLockedError } from "../services/password-locked.ts"
+import { PasswordLockedError } from "@server/auth/password-locked.ts"
 import { apiError } from "../_testing/api-error.ts"
 
 const groupId = "7b6d8d6c-1af5-4f04-8ae4-b1ee5d111002"

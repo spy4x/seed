@@ -7,7 +7,7 @@ import {
   TurnstileResult as BotCheckResult,
 } from "@spy4x/server/http/turnstile"
 import { errorResponse } from "./error-response.ts"
-import { requestClientIp } from "./client-ip.ts"
+import { requestClientIp } from "@server/http/client-ip.ts"
 
 /** Read the API's bot check configuration once at startup. */
 export function readBotCheckSetup(

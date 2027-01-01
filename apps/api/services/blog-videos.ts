@@ -29,7 +29,7 @@ import {
 import { queueFileDeletion } from "@server/files/upload-ledger.ts"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import type postgres from "postgres"
-import type { AppDbBase } from "./db-base.ts"
+import type { AppDbBase } from "@server/db/db-base.ts"
 import type { PostVideoAssetFile } from "./blog-video-approval.ts"
 
 /** Options for {@link createBlogVideos}. */

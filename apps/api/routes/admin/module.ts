@@ -14,7 +14,7 @@ import type {
   UserSignedOutEvent,
   WeeklyDigestUpdatedEvent,
 } from "@api/cqrs/events.ts"
-import type { AppDbBase } from "@api/services/db-base.ts"
+import type { AppDbBase } from "@server/db/db-base.ts"
 import type { SubscribersSetup } from "@server/subscribers/subscribers.ts"
 import type { AdminIntegrationSettings, SignUpMode } from "@domain/identity"
 import type { BlogChannelKind } from "@domain/blog"

@@ -2,7 +2,7 @@ import { Hono } from "hono"
 import { PASSWORD_METHOD } from "@spy4x/server/auth/password"
 import type { PasswordHasher } from "@spy4x/server/sign-in"
 import { randomBase64Url } from "@spy4x/platform/tokens"
-import type { AppDbBase } from "../api/services/db-base.ts"
+import type { AppDbBase } from "@server/db/db-base.ts"
 import { createSignIn } from "../api/services/sign-in.ts"
 
 /**
