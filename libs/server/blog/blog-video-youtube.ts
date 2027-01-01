@@ -4,15 +4,21 @@ import {
   startYoutubeUpload,
   type YoutubeVideoDetails,
 } from "@spy4x/integrations/youtube"
-import { blogPostPath, channelUtmSource, type PostVideoChapter, withUtmSource } from "@domain/blog"
+import {
+  blogPostPath,
+  channelUtmSource,
+  type PostVideoChapter,
+  PostVideoKind,
+  withUtmSource,
+} from "@domain/blog"
 import type { ServerFiles } from "../files/files.ts"
 import { autoPostReason } from "./auto-post.ts"
 import type { VideoSender } from "./blog-video-send-job.ts"
 
 /**
- * The YouTube {@link VideoSender}: uploads an approved long video with YouTube's resumable
- * upload API (`startYoutubeUpload` / `resumeYoutubeUpload`), storing the session URL before any
- * byte is sent and the video id once complete so a retried run leaves one copy.
+ * The YouTube {@link VideoSender}: uploads an approved long video or Short with YouTube's
+ * resumable upload API (`startYoutubeUpload` / `resumeYoutubeUpload`), storing the session URL
+ * before any byte is sent and the video id once complete so a retried run leaves one copy.
  *
  * @module
  */
@@ -139,15 +145,18 @@ function formatDescription(
   rawBody: string,
   chapterLines: readonly string[],
   link: string,
+  longVideoUrl?: string | null,
 ): string {
   const body = stripAngles(rawBody).trim()
-  const safeLink = stripAngles(link)
+  const safeLink = stripAngles(link).trim()
+  const safeLong = longVideoUrl ? stripAngles(longVideoUrl).trim() : ``
+  const linksBlock = safeLong === `` ? safeLink : `${safeLong}\n${safeLink}`
   const chaptersBlock = chapterLines.join(`\n`)
-  const full = [body, chaptersBlock, safeLink].filter(Boolean).join(`\n\n`)
+  const full = [body, chaptersBlock, linksBlock].filter(Boolean).join(`\n\n`)
   if (codePointLength(full) <= YOUTUBE_DESCRIPTION_MAX) return full
 
-  // Trim description body first so chapters and the tagged link stay intact.
-  const tail = [chaptersBlock, safeLink].filter(Boolean).join(`\n\n`)
+  // Trim description body first so chapters and links stay intact.
+  const tail = [chaptersBlock, linksBlock].filter(Boolean).join(`\n\n`)
   const tailLen = codePointLength(tail)
   if (body !== `` && tailLen + 2 < YOUTUBE_DESCRIPTION_MAX) {
     const room = YOUTUBE_DESCRIPTION_MAX - tailLen - 2
@@ -157,17 +166,17 @@ function formatDescription(
     return trimmed === `` ? tail : `${trimmed}\n\n${tail}`
   }
 
-  // Drop trailing chapters next while preserving the tagged link.
-  if (codePointLength(safeLink) >= YOUTUBE_DESCRIPTION_MAX) {
-    return sliceCodePoints(safeLink, YOUTUBE_DESCRIPTION_MAX)
+  // Drop trailing chapters next while preserving the links.
+  if (codePointLength(linksBlock) >= YOUTUBE_DESCRIPTION_MAX) {
+    return sliceCodePoints(linksBlock, YOUTUBE_DESCRIPTION_MAX)
   }
   const kept = [...chapterLines]
   while (kept.length > 0) {
-    const candidate = `${kept.join(`\n`)}\n\n${safeLink}`
+    const candidate = `${kept.join(`\n`)}\n\n${linksBlock}`
     if (codePointLength(candidate) <= YOUTUBE_DESCRIPTION_MAX) return candidate
     kept.pop()
   }
-  return safeLink
+  return linksBlock
 }
 
 function secretValues(
@@ -201,7 +210,7 @@ function isPermanentYoutubeError(error: string): boolean {
     /^invalid (?:options|video):/.test(error)
 }
 
-/** The resumable sender of approved long videos to YouTube. */
+/** The resumable sender of approved long videos and Shorts to YouTube. */
 export function youtubeVideoSender({
   clientId,
   clientSecret,
@@ -212,7 +221,7 @@ export function youtubeVideoSender({
   fetch,
   sleep,
 }: YoutubeVideoSenderDeps): VideoSender {
-  const send: VideoSender = async ({ channel, post, video }, session) => {
+  const send: VideoSender = async ({ channel, post, video, longVideoUrl }, session) => {
     if (session.externalVideoId !== null) {
       return {
         url: `https://www.youtube.com/watch?v=${session.externalVideoId}`,
@@ -267,6 +276,7 @@ export function youtubeVideoSender({
           video.description ?? post.description,
           formatChapters(video.chapters),
           link,
+          video.kind === PostVideoKind.SHORT ? longVideoUrl : null,
         ),
         ...(tags.length > 0 ? { tags } : {}),
         ...(scheduled
