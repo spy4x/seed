@@ -1,6 +1,6 @@
 import { type } from "arktype"
 import { loadRuntimeConfig as loadConfigFile } from "@spy4x/platform/browser/runtime-config"
-import { CHANGES_WINDOW_MAX } from "@domain/groups"
+import { CHANGES_WINDOW_MAX, DEFAULT_OFFLINE_WINDOW } from "@domain/groups"
 
 /**
  * What the SPA reads from `/config.json` before it renders. The container writes the file at
@@ -21,8 +21,8 @@ import { CHANGES_WINDOW_MAX } from "@domain/groups"
  * only invited people sign up and no guests; any other value, or none, means `open`. `site` is the
  * public website's host (`MPA_DOMAIN`), which sign-up links to.
  * `offlineWindow` is how many of a group's newest notes a device keeps (`SPA_OFFLINE_WINDOW`,
- * docs/offline-data.md): a positive integer up to the server's cap, and `0`, which is every
- * note, for anything else (a warning for a value that is set).
+ * docs/offline-data.md): `0` keeps every note, a positive integer up to the server's cap sets the
+ * window, and empty or invalid values use `DEFAULT_OFFLINE_WINDOW` (with a warning if invalid).
  */
 const RuntimeConfigSchema = type({
   "env?": "string",
@@ -76,20 +76,20 @@ function moduleSwitch(key: string) {
 }
 
 /**
- * The device's window of notes, read as a number. The container writes text; a value that is not a
- * positive integer within the server's cap means `0`, every note. It never fails the schema.
+ * The device's window of notes, read as a number. The container writes text; `0` keeps every note,
+ * empty or invalid values use {@link DEFAULT_OFFLINE_WINDOW}. It never fails the schema.
  */
 function offlineWindow() {
   return type("unknown").pipe((value): number => {
     const text = String(value).trim()
-    const count = /^[1-9]\d*$/.test(text) ? Number(text) : 0
-    if (count > 0 && count <= CHANGES_WINDOW_MAX) return count
-    if (text !== "" && text !== "0") {
-      console.warn(
-        `Runtime config: "offlineWindow" must be a whole number from 1 to ${CHANGES_WINDOW_MAX}, so it is ignored and every note is kept.`,
-      )
-    }
-    return 0
+    if (text === "0") return 0
+    if (text === "") return DEFAULT_OFFLINE_WINDOW
+    const count = /^[1-9]\d*$/.test(text) ? Number(text) : NaN
+    if (count >= 1 && count <= CHANGES_WINDOW_MAX) return count
+    console.warn(
+      `Runtime config: "offlineWindow" must be 0 or 1 to ${CHANGES_WINDOW_MAX}, so it is ignored and the default (${DEFAULT_OFFLINE_WINDOW}) is used.`,
+    )
+    return DEFAULT_OFFLINE_WINDOW
   })
 }
 

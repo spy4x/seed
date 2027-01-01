@@ -21,6 +21,7 @@ import {
 import { fullRead, joinGroup } from "./group-lib.js"
 
 const GROUP_ID = __ENV.GROUP_ID
+const WINDOW = Number(__ENV.WINDOW ?? 0)
 const SEARCHES = JSON.parse(__ENV.SEARCHES ?? `{}`)
 if (!GROUP_ID || Object.keys(SEARCHES).length === 0) {
   throw new Error(`GROUP_ID and SEARCHES are required; run deno task load group <tier>`)
@@ -62,7 +63,7 @@ export function setup() {
 
 export default function ({ user }) {
   const headers = pageHeaders(user.cookie)
-  const read = fullRead(user, GROUP_ID)
+  const read = fullRead(user, GROUP_ID, WINDOW)
   fullReadMs.add(read.ms)
   fullReadBytes.add(read.bytes)
   fullReadPages.add(read.pages)
