@@ -243,6 +243,7 @@ export async function processesOf(dir: string): Promise<number[]> {
 /**
  * Stops every process that carries the marker of `dir`: SIGTERM, then SIGKILL after 100 scans.
  * After five empty scans, check whether a previously seen process could still be running.
+ * It gives up after 150 scans, even if a process is left.
  */
 export async function stopRun(dir: string, find = processesOf) {
   const send = (pids: number[], signal: Deno.Signal) => {

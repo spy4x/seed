@@ -69,7 +69,7 @@ the family with `maxMembers`, such as 6. It needs no `subject`.
 ## Replace the catalog in a product
 
 A product sells its own plans: edit `PLANS` and its price variables, as above, and Seed's tests keep
-passing. They do not read `PLANS`:
+passing. Most of them use a fixed catalog instead of `PLANS`:
 
 - Unit and integration tests run on a fixed catalog of their own, `TEST_PLANS` in
   `libs/domain/billing/test-plans.ts`, a copy of Seed's Free and Pro. A function that reads the
@@ -192,7 +192,8 @@ invitation is refused; with `SIGN_UP=invite` a refused invitation makes no accou
 An import from a file always makes a new group on Free, so there the caps would refuse every file,
 a paying owner's own export included. Instead the import skips the plan's caps on the file's rows
 (`importLimitsOf` in `libs/domain/billing/plans.ts`), and the group arrives like one that stopped
-paying: it can be read, edited and exported, and adding anything asks for the plan. The caps on
+paying: it can be read, edited and exported, and adding anything asks for the plan. Unlike a
+lapsed group, it never had a subscription, so `needsFirstPlan` holds for its owner. The caps on
 uploaded files (`maxAttachments`, `storageBytes`) still hold, as do the file's size limit
 and the limits on free groups and stored imports per person. A free plan with any cap above 0
 refuses a file over its caps, and the import page names the cap.
@@ -273,8 +274,8 @@ group. When the read fails, no notice shows and the server still refuses.
 3. List each command that needs it in `ENTITLEMENT_NEEDS` (`apps/api/cqrs/entitlement-needs.ts`),
    with `needsFeature` or `needsRoom`.
 4. For a limit, add a usage count to `LIMIT_USAGE` in `libs/server/billing/limit-usage.ts`. The
-   gate refuses to start without one, and so do the imports when a kind counts against the limit
-   (`planLimits`, [Imports](imports.md#plan-limits)).
+   gate refuses to start without one, and so does the API's import setup when a kind counts
+   against the limit (`planLimits`, [Imports](imports.md#plan-limits)).
 5. For a limit, count again inside the write's transaction, as the note repository does.
 6. For a limit on an aggregate that "move all of a group's data" moves, its `MovableAggregate`
    counts what it moves against `context.allowances.<key>`, every cap of the target's plan, which

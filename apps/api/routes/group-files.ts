@@ -70,8 +70,8 @@ export interface GroupFilesRouteDependencies {
  * `POST /import/uploads/:id/check`, `POST /import/uploads/:id/import` `{ name }` and
  * `DELETE /import/uploads/:id`.
  *
- * A file over `GROUP_IMPORT_MAX_BYTES`, or one that is not JSON, is refused as the import refuses
- * any bad file: 422 `IMPORT_REFUSED` with its `problems`.
+ * `/import/check` and `/import` refuse a file over `GROUP_IMPORT_MAX_BYTES`, or one that is not
+ * JSON, as the import refuses any bad file: 422 `IMPORT_REFUSED` with its `problems`.
  */
 export function createGroupFilesRoute(dependencies: GroupFilesRouteDependencies): Hono<APIContext> {
   const requireSameOrigin = createSameOriginMutationGuard<APIContext>({

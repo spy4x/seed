@@ -266,11 +266,12 @@ The third run emulated a phone at 390 × 844 with touch and a 6× CPU slowdown.
 | Host load (one-minute mean) | 44.3      | 58.5      | 58.5           |
 
 Both scroll rows show the percentage of frames dropped over two seconds. Steady scrolling moves
-at 3,000 px/s. The full sweep crosses the entire list in the same time, so it gets faster as the
-list grows. Only the steady run counts toward the scroll budget.
+at up to 3,000 px/s: a shorter list takes the same two seconds. The full sweep crosses the entire
+list in that time, so it gets faster as the list grows. Only the steady run counts toward the
+scroll budget.
 
 All three steady runs missed the budget on a busy host (16 logical CPUs). The runs below show that
-the host caused it, not the list.
+on a desktop the host caused it, not the list. The emulated phone has not been repeated.
 
 ### Browser at CPU priority, 2026-12-30
 
