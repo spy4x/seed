@@ -19,7 +19,7 @@ export function PanelRows(
   }
   return (
     <ul
-      class="divide-y divide-subtle overflow-hidden rounded-lg border border-subtle bg-surface"
+      class="divide-y divide-subtle overflow-x-clip rounded-lg border border-subtle bg-surface *:first:rounded-t-lg *:last:rounded-b-lg"
       data-e2e={dataE2E}
     >
       {children}
