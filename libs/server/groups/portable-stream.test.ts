@@ -132,7 +132,7 @@ describe("required references in group files", () => {
         : await Promise.resolve().then(() => parseGroupFile(value, [strict, unbatched])).catch(
           problemsOf,
         )
-      expect(found).toEqual(expect.arrayContaining([
+      expect(found).toEqual([
         expect.objectContaining({
           place: { part: "notes", index: 1 },
           problem: "missing target",
@@ -144,7 +144,7 @@ describe("required references in group files", () => {
             values: { count: GROUP_IMPORT_ENTRIES_MAX + 1, max: GROUP_IMPORT_ENTRIES_MAX },
           },
         }),
-      ]))
+      ])
     })
   }
 })

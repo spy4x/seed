@@ -48,7 +48,7 @@ export const tagPortable = portable<TagExportEntry>({
         const pg = error as { code?: unknown; constraint_name?: unknown; constraint?: unknown }
         if (
           typeof error === "object" && error !== null && pg.code === "23505" &&
-          String(pg.constraint_name ?? pg.constraint ?? "").includes("name")
+          (pg.constraint_name || pg.constraint) === "idx_tags_group_name"
         ) {
           throw new GroupImportError([{
             kind: "invalid",
