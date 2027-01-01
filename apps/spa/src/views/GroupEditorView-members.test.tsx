@@ -28,6 +28,7 @@ const own = {
   fetch: globalThis.fetch,
 }
 const removeMember = membersHttp.removeMember
+const leaveGroup = membersHttp.leave
 
 const groupId = "019a0000-0000-7000-8000-000000000001"
 const known = {
@@ -104,6 +105,7 @@ afterEach(async () => {
   document.body.innerHTML = ""
   root = null
   membersHttp.removeMember = removeMember
+  membersHttp.leave = leaveGroup
   groupsStore.reset()
   membersStore.reset()
   billingStore.reset()
@@ -113,7 +115,7 @@ afterEach(async () => {
 /** Lets the stubbed reads answer and the page draw them. */
 const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 20)))
 
-const location = memoryLocation({ path: `/groups/${groupId}/members` })
+const location = memoryLocation({ path: `/groups/${groupId}/members`, record: true })
 
 /** Draws the group's page on `tab`, over what is drawn already. */
 async function show(tab: GroupTab): Promise<void> {
@@ -244,5 +246,28 @@ describe("GroupEditorView member limit", () => {
     await show(GroupTab.MEMBERS)
 
     expect(countText()).toBe("50 members")
+  })
+
+  it("does not navigate away when leaving finishes after switching to another group", async () => {
+    groupsStore.groups.value = [
+      { ...known, role: GroupRole.EDITOR },
+      { ...known, id: "019a0000-0000-7000-8000-000000000002", name: "Other" },
+    ]
+    let finish = () => {}
+    membersHttp.leave = () => new Promise((resolve) => finish = () => resolve({ left: true }))
+    await show(GroupTab.GENERAL)
+    const before = location.history.length
+
+    await act(() => find("[data-e2e=group-menu]").click())
+    await act(() => find("[data-e2e=group-leave-open]").click())
+    const confirm = [...find("[data-e2e=group-leave-dialog]").querySelectorAll("button")]
+      .find((button) => button.textContent?.trim() === "Leave group")!
+    await act(() => confirm.click())
+
+    await act(() => membersStore.open("019a0000-0000-7000-8000-000000000002"))
+    finish()
+    await settle()
+
+    expect(location.history.slice(before)).toEqual([])
   })
 })

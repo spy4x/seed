@@ -5,6 +5,7 @@ import { LoadingSpinner } from "@spy4x/preact-ui/loading-spinner"
 import { type LayoutEntry, mergeLayout, setLayoutHidden } from "@spy4x/preact-ui/layout-customiser"
 import { rangeForPreset } from "@spy4x/preact-ui/date-range"
 import { rangeFromSearch, rangeToSearch } from "@spy4x/preact-ui/date-range-search"
+import { copyToClipboard } from "@spy4x/platform/browser/clipboard"
 import { canWrite, type CountWidgetResult, groupTimeZone } from "@domain/groups"
 import { needsFirstPlan } from "@domain/billing"
 import { NOTE_WIDGET_IDS } from "@domain/notes"
@@ -265,14 +266,19 @@ export function OverviewView(
       onResetLayout={() => void reset()}
       layoutError={layoutError}
       onCopyLink={() =>
-        void navigator.clipboard.writeText(globalThis.location.href).then(
-          () =>
+        void copyToClipboard(globalThis.location.href).then((copied) => {
+          if (copied) {
             toasts.success({
               body: t.t(`OverviewView.linkCopied`),
               dataE2E: "overview-link-copied",
-            }),
-          () => {},
-        )}
+            })
+          } else {
+            toasts.error({
+              title: t.t(`NotesView.copyFailed`),
+              body: t.t(`NotesView.copyFailedHint`),
+            })
+          }
+        })}
       emptyGroup={totalNow === 0 && membership
         ? { canCreate: isSelected && canWrite(membership.role) && !choosePlan }
         : null}

@@ -107,6 +107,8 @@ export function createTagsStore(dependencies: TagsDependencies) {
   const tags = signal<readonly TagItem[]>([])
   const loading = signal(false)
   const listError = signal<Message | null>(null)
+  /** The list error set by a failed `open()`, so a later `refresh()` clears it without hiding a delete refusal. */
+  let loadError: Message | null = null
   const form = signal<TagForm | null>(null)
   const formErrors = signal<TagFormErrors>(NO_ERRORS)
   const saving = signal(false)
@@ -132,7 +134,13 @@ export function createTagsStore(dependencies: TagsDependencies) {
     loading.value = true
     const read = dependencies.fetchList(forGroup, allowCached, refreshId).then((all) => {
       // The person may have opened another group while this read ran.
-      if (groupId.value === forGroup) tags.value = all
+      if (groupId.value === forGroup) {
+        tags.value = all
+        if (listError.value === loadError) {
+          listError.value = null
+          loadError = null
+        }
+      }
     }).finally(() => {
       // A read of a group closed meanwhile leaves the open group's read alone.
       if (inFlight !== read) return
@@ -183,7 +191,10 @@ export function createTagsStore(dependencies: TagsDependencies) {
       await start(true)
     } catch (cause) {
       // A failed read of a group closed meanwhile is not the open group's failure.
-      if (groupId.value === nextGroupId) listError.value = describeMessage(cause, TAG_MESSAGES.load)
+      if (groupId.value === nextGroupId) {
+        loadError = describeMessage(cause, TAG_MESSAGES.load)
+        listError.value = loadError
+      }
     }
   }
 
@@ -361,6 +372,7 @@ export function createTagsStore(dependencies: TagsDependencies) {
     tags.value = []
     loading.value = false
     listError.value = null
+    loadError = null
     if (nextGroupId === null || form.value?.id !== null) form.value = null
     formErrors.value = NO_ERRORS
     saving.value = false

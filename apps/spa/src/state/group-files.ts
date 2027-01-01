@@ -37,8 +37,9 @@ interface Upload {
   sent: number
 }
 
-/** The chosen file: a small one's text, or a big one sent in parts and never read whole. */
-type ChosenFile = { text: string } | { blob: File; upload: Upload | null }
+/** The chosen file: a small one's text (or raw file until read), or a big one sent in parts. */
+type ChosenFile = { text: string } | { raw: File } | { blob: File; upload: Upload | null }
+type ReadyFile = Exclude<ChosenFile, { raw: File }>
 
 /**
  * How long to wait before asking again, longer each time up to the second, and how often: a busy
@@ -297,7 +298,7 @@ export function createGroupImportStore(ports: GroupFilePorts = browserPorts) {
   }
 
   /** The server's answer to the check of the chosen file; `null` when none came. */
-  async function askCheck(chosen: ChosenFile, mine: number, signal: AbortSignal) {
+  async function askCheck(chosen: ReadyFile, mine: number, signal: AbortSignal) {
     if ("text" in chosen) {
       const response = await fetchAsUser("/api/groups/import/check", {
         method: "POST",
@@ -320,11 +321,17 @@ export function createGroupImportStore(ports: GroupFilePorts = browserPorts) {
     cancelInFlight()
     const mine = ++ticket
     if (file === null) return
-    const chosen = file
+    let chosen = file
     const active = new AbortController()
     controller = active
     state.value = { step: "checking" }
     try {
+      if ("raw" in chosen) {
+        const text = await chosen.raw.text()
+        if (mine !== ticket) return
+        file = { text }
+        chosen = file
+      }
       if ("blob" in chosen) {
         const known = await loadLimits()
         if (mine !== ticket) return
@@ -389,10 +396,7 @@ export function createGroupImportStore(ports: GroupFilePorts = browserPorts) {
       await check()
       return
     }
-    const mine = ticket
-    const text = await chosen.text()
-    if (mine !== ticket) return
-    file = { text }
+    file = { raw: chosen }
     await check()
   }
 
@@ -400,7 +404,7 @@ export function createGroupImportStore(ports: GroupFilePorts = browserPorts) {
    * Asks for the group; `null` when no answer came. Asking again never makes a second one: a small
    * file's key and a big one's upload each give the group they made.
    */
-  async function askImport(chosen: ChosenFile, mine: number, signal: AbortSignal) {
+  async function askImport(chosen: ReadyFile, mine: number, signal: AbortSignal) {
     if ("blob" in chosen) {
       const id = encodeURIComponent(chosen.upload?.id ?? "")
       const url = `/api/groups/import/uploads/${id}/import`
@@ -418,7 +422,9 @@ export function createGroupImportStore(ports: GroupFilePorts = browserPorts) {
 
   /** Creates the group; resolves to it, or `null` when the import was refused or failed. */
   async function importNow(): Promise<GroupImportResult | null> {
-    if (file === null || importing.value || state.value.step !== "checked") return null
+    if (file === null || "raw" in file || importing.value || state.value.step !== "checked") {
+      return null
+    }
     cancelInFlight()
     const active = new AbortController()
     controller = active

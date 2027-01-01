@@ -333,3 +333,90 @@ describe("the Undo message of an overview", () => {
     expect(cards()).toEqual(["total", "over-time"])
   })
 })
+
+describe("Copy link on the overview", () => {
+  const originalClipboard = Object.getOwnPropertyDescriptor(globalThis.navigator, "clipboard")
+
+  beforeEach(() => {
+    configureModules({})
+  })
+
+  function setClipboard(value: unknown) {
+    Object.defineProperty(globalThis.navigator, "clipboard", {
+      value,
+      configurable: true,
+    })
+  }
+
+  afterEach(() => {
+    toasts.clear()
+    if (originalClipboard) {
+      Object.defineProperty(globalThis.navigator, "clipboard", originalClipboard)
+    } else {
+      delete (globalThis.navigator as { clipboard?: unknown }).clipboard
+    }
+  })
+
+  const clickCopyLink = async () => {
+    const menu = root!.querySelector(`[data-e2e="overview-menu"]`) as HTMLElement | null
+    if (!menu) throw new Error("missing overview-menu")
+    await act(async () => {
+      menu.dispatchEvent(
+        new window.MouseEvent("click", { bubbles: true, cancelable: true }) as unknown as Event,
+      )
+      await Promise.resolve()
+    })
+    const item = window.document.querySelector(`[data-e2e="overview-copy-link"]`)
+    if (!item) throw new Error("missing overview-copy-link menuitem")
+    await act(async () => {
+      item.dispatchEvent(new window.MouseEvent("click", { bubbles: true, cancelable: true }))
+      await Promise.resolve()
+    })
+  }
+
+  it("shows the error toast without throwing when navigator.clipboard is undefined", async () => {
+    setClipboard(undefined)
+    await open(`/overview/${PERSONAL}`, PERSONAL)
+
+    await clickCopyLink()
+
+    const toast = toasts.list.value.at(-1)
+    expect(toast?.type).toBe("error")
+    expect(toast?.title).toBe("Could not copy the link")
+    expect(toast?.body).toBe(
+      "Your browser blocked it. Open the note and copy the link from the address bar.",
+    )
+  })
+
+  it("shows the error toast when clipboard.writeText rejects", async () => {
+    setClipboard({ writeText: () => Promise.reject(new Error("denied")) })
+    await open(`/overview/${PERSONAL}`, PERSONAL)
+
+    await clickCopyLink()
+
+    const toast = toasts.list.value.at(-1)
+    expect(toast?.type).toBe("error")
+    expect(toast?.title).toBe("Could not copy the link")
+    expect(toast?.body).toBe(
+      "Your browser blocked it. Open the note and copy the link from the address bar.",
+    )
+  })
+
+  it("shows the overview-link-copied success toast when clipboard.writeText succeeds", async () => {
+    const copied: string[] = []
+    setClipboard({
+      writeText: (text: string) => {
+        copied.push(text)
+        return Promise.resolve()
+      },
+    })
+    await open(`/overview/${PERSONAL}`, PERSONAL)
+
+    await clickCopyLink()
+
+    expect(copied.length).toBe(1)
+    const toast = toasts.list.value.at(-1)
+    expect(toast?.type).toBe("success")
+    expect(toast?.dataE2E).toBe("overview-link-copied")
+  })
+})
