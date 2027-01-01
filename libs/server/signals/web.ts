@@ -24,7 +24,10 @@ import { ONE_DAY_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constant
 /** The windows always read besides the period asked for, in days. */
 export const WEB_WINDOWS = [7, 28] as const
 
-/** The breakdowns read for windows of 7 days or more, under the names the bundle shows. */
+/**
+ * The breakdowns read from Umami metrics for windows of 7 days or more, under the names the bundle
+ * shows; `missingPages` is read separately.
+ */
 export const WEB_BREAKDOWNS = {
   pages: `path`,
   referrers: `referrer`,

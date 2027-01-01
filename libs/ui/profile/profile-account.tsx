@@ -75,8 +75,8 @@ export interface AccountSectionProps {
   /** What an account with no password confirms an address change with. */
   providerProof?: ProviderProof | null
   /**
-   * A guest's account type row, drawn first. With it the e-mail row is left out: a guest
-   * adds an address on `/keep`, which that row leads to.
+   * A guest's account type row, drawn first. With it the e-mail row is left out. Only an ordinary
+   * guest follows that row to `/keep`, to add an address.
    */
   guestRow?: ComponentChildren
   /** The "Your data" row. Without it the section has none. */

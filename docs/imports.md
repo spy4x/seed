@@ -190,7 +190,7 @@ planLimits: { maxOrders: "upload", maxCustomers: "save" } // a product's kind wi
 A kind without `planLimits` is never refused for the plan at the upload. The kind's `commit` still
 checks every limit itself, from `context.allowances`: `planLimits` is what the screens and the
 upload ask, never the guard of the save. Each limit named needs a count in `LIMIT_USAGE`
-(`libs/server/billing/limit-usage.ts`); without one the API and the worker refuse to start. With
+(`libs/server/billing/limit-usage.ts`); without one the API refuses to start. With
 billing off nothing is checked and no notice shows.
 
 **Before the upload.** `/imports/new` shows the plan's notice in place of the options and the

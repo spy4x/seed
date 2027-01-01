@@ -16,10 +16,11 @@
  *   admin to that admin ({@link handOverBinnedGroups}), so its members keep it. Then removes the
  *   person's other owned groups (their rows, members, billing and invitations go with them), their
  *   outbox rows, then the auth user. Rows they wrote in a remaining group, in any table of
- *   `authored-tables.ts`, lose the author and take a new change sequence, so devices pull them.
- *   Everything else that pointed at the person either goes with the auth user (keys, sessions,
- *   profile, settings, push devices, audit rows) or is emptied (authors, who added a member, who
- *   acted in a group's audit log), so content in shared groups stays, by "Deleted user".
+ *   `authored-tables.ts`, lose the author, and those with a `change_sequence` take a new one, so
+ *   devices pull them; rows of a `deletedWithUser` table go with the person. Everything else that
+ *   pointed at the person either goes with the auth user (keys, sessions, profile, settings, push
+ *   devices, audit rows) or is emptied (authors, who added a member, who acted in a group's audit
+ *   log), so content in shared groups stays, by "Deleted user".
  *   The dashboard's sign-up weeks keep counting the removed groups, as numbers without an id.
  *   Surviving groups keep the windows when one or two deleted people were active, without ids.
  * - **Lock order.** Every path that meets account deletion takes its row locks in one order:
