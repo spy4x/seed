@@ -273,6 +273,68 @@ it("an owed sign-out that names nobody, or cannot be read, is sent with no user"
   }
 })
 
+it(`retries an owed sign-out on online, keeps it on failure, and stops after cleanup`, async () => {
+  const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
+  let answer = () => Promise.resolve(fail<unknown>(503, `Service Unavailable`))
+  const flags = memoryStorage({ [OWED]: `{"userId":7}` })
+  const { api, calls } = fakeApi({ signOut: () => answer() })
+  const store = createAdminStore(api, forgetNothing, flags)
+  const stop = store.watchOwedSignOut()
+  try {
+    globalThis.dispatchEvent(new Event(`online`))
+    await flush()
+    expect(calls).toEqual([[`signOut`, 7]])
+    expect(flags.getItem(OWED)).toBe(`{"userId":7}`)
+
+    answer = () => Promise.reject(new TypeError(`Failed to fetch`))
+    globalThis.dispatchEvent(new Event(`online`))
+    await flush()
+    expect(calls).toEqual([[`signOut`, 7], [`signOut`, 7]])
+    expect(flags.getItem(OWED)).toBe(`{"userId":7}`)
+
+    answer = () => Promise.resolve(ok({}))
+    globalThis.dispatchEvent(new Event(`online`))
+    await flush()
+    expect(calls).toEqual([[`signOut`, 7], [`signOut`, 7], [`signOut`, 7]])
+    expect(flags.getItem(OWED)).toBe(null)
+  } finally {
+    stop()
+  }
+
+  flags.setItem(OWED, `{"userId":7}`)
+  globalThis.dispatchEvent(new Event(`online`))
+  await flush()
+  expect(calls).toHaveLength(3)
+})
+
+it(`clears a refused owed sign-out on online without disturbing the signed-in operator`, async () => {
+  const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
+  const flags = memoryStorage()
+  const other = { ...operator, id: 9 }
+  const { api, calls } = fakeApi({
+    me: () => Promise.resolve(ok(other)),
+    signIn: () => Promise.resolve(ok(other)),
+    signOut: () => Promise.resolve(fail(401, `Unauthorized`)),
+  })
+  const store = createAdminStore(api, forgetNothing, flags)
+  await store.signIn({ login: `other@example.com`, password: `right` })
+  flags.setItem(OWED, `{"userId":7}`)
+  const stop = store.watchOwedSignOut()
+  try {
+    globalThis.dispatchEvent(new Event(`online`))
+    await flush()
+    expect(calls).toEqual([[`signIn`, { login: `other@example.com`, password: `right` }], [
+      `signOut`,
+      7,
+    ]])
+    expect(flags.getItem(OWED)).toBe(null)
+    expect(store.session.value.step).toBe(`signed-in`)
+    expect(store.session.value.user?.id).toBe(9)
+  } finally {
+    stop()
+  }
+})
+
 it("signing in or sending the code clears an owed sign-out", async () => {
   const flags = memoryStorage({ [OWED]: `{"userId":3}` })
   const store = createAdminStore(fakeApi().api, forgetNothing, flags)
