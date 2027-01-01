@@ -321,7 +321,7 @@ export default {
   "GroupImport.title": "グループをインポート",
   "GroupImport.back": "グループ一覧に戻る",
   "GroupImport.intro":
-    "エクスポートファイルから新しいグループを作成します。既存のグループはそのまま残ります。",
+    "エクスポートファイルから新しいグループを作成します。添付ファイルは復元されません。既存のグループはそのまま残ります。",
   "GroupImport.offlineTitle": "オフラインです",
   "GroupImport.offline":
     "ファイルの確認とインポートにはインターネット接続が必要です。選んだファイルはそのまま残ります。",
@@ -1048,7 +1048,7 @@ export default {
   "GuestProfile.deleteSummary": "このゲストアカウントと、その中のすべてをすぐに削除します。",
   "GuestProfile.deleteTitle": "このゲストアカウントを削除しますか？",
   "GuestProfile.deleteText":
-    "メモとグループがすぐに削除され、誰にも元に戻せません。ゲストアカウントには、復元に使えるログイン方法がないためです。コピーを残したい場合は、先にグループをエクスポートしてください。",
+    "メモとグループはすぐに完全に削除されます。ゲストアカウントにはログイン方法がないため、復元できません。コピーを残すには、先に各グループをエクスポートしてください。添付ファイルはエクスポートに含まれません。別途保存してください。",
   "GuestProfile.typeWord": "確認のため「{word}」と入力してください",
   "GuestProfile.deleteForGood": "完全に削除",
   "GuestProfile.inviteTitle": "招待するにはログイン方法が必要です",

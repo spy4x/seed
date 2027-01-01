@@ -337,7 +337,7 @@ export default {
   "GroupImport.title": "Import a group",
   "GroupImport.back": "Back to groups",
   "GroupImport.intro":
-    "Create a new group from an export file. Your existing groups stay as they are.",
+    "Create a new group from an export file. Attachments won’t be restored. Your existing groups stay as they are.",
   "GroupImport.offlineTitle": "You're offline",
   "GroupImport.offline":
     "You need a connection to check and import a file. Your file stays selected.",
@@ -1109,7 +1109,7 @@ export default {
   "GuestProfile.deleteSummary": "Deletes this guest account and everything in it, right away.",
   "GuestProfile.deleteTitle": "Delete this guest account?",
   "GuestProfile.deleteText":
-    "This deletes its notes and groups right away, and nobody can bring them back: a guest account has no sign-in method to restore it with. Export a group first if you want a copy.",
+    "This permanently deletes your notes and groups right away. A guest account has no sign-in method, so you can’t recover it. To keep a copy, export each group first. Exports don’t include attachments. Save those separately.",
   "GuestProfile.typeWord": "Type “{word}” to confirm",
   "GuestProfile.deleteForGood": "Delete for good",
   "GuestProfile.inviteTitle": "Inviting needs a sign-in method",

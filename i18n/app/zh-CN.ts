@@ -288,7 +288,7 @@ export default {
   "GroupImport.unchecked": "无法检查这个文件。",
   "GroupImport.title": "导入群组",
   "GroupImport.back": "返回群组",
-  "GroupImport.intro": "用导出文件创建一个新群组。你现有的群组不受影响。",
+  "GroupImport.intro": "用导出文件创建一个新群组。附件不会恢复。你现有的群组不受影响。",
   "GroupImport.offlineTitle": "你已离线",
   "GroupImport.offline": "检查和导入文件需要联网。你选择的文件会保留。",
   "GroupImport.file": "导出文件",
@@ -956,7 +956,7 @@ export default {
   "GuestProfile.deleteSummary": "立即删除这个访客账号及其中的所有内容。",
   "GuestProfile.deleteTitle": "删除这个访客账号？",
   "GuestProfile.deleteText":
-    "这会立即删除它的笔记和群组，且无人能够找回：访客账号没有可用于恢复的登录方式。如果想保留一份副本，请先导出群组。",
+    "这会立即永久删除你的笔记和群组。访客账号没有登录方式，因此无法找回。如需保留副本，请先逐个导出群组。导出文件不包含附件，请单独保存附件。",
   "GuestProfile.typeWord": "输入“{word}”以确认",
   "GuestProfile.deleteForGood": "永久删除",
   "GuestProfile.inviteTitle": "邀请他人需要登录方式",

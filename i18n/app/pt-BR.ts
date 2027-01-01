@@ -368,7 +368,7 @@ export default {
   "GroupImport.title": "Importar um grupo",
   "GroupImport.back": "Voltar para os grupos",
   "GroupImport.intro":
-    "Crie um grupo novo a partir de um arquivo exportado. Seus grupos atuais continuam como estão.",
+    "Crie um grupo novo a partir de um arquivo exportado. Os anexos não serão restaurados. Seus grupos atuais continuam como estão.",
   "GroupImport.offlineTitle": "Você está offline",
   "GroupImport.offline":
     "Você precisa de conexão para verificar e importar um arquivo. O arquivo continua selecionado.",
@@ -1210,7 +1210,7 @@ export default {
   "GuestProfile.deleteSummary": "Exclui esta conta de visitante e tudo o que há nela, na hora.",
   "GuestProfile.deleteTitle": "Excluir esta conta de visitante?",
   "GuestProfile.deleteText":
-    "As notas e os grupos dela são excluídos na hora, e ninguém consegue recuperá-los: uma conta de visitante não tem forma de entrar para isso. Se quiser uma cópia, exporte um grupo antes.",
+    "Suas notas e seus grupos serão excluídos na hora e para sempre. Não é possível recuperar uma conta de visitante porque ela não tem um método de login. Para manter uma cópia, exporte cada grupo antes de excluir a conta. As exportações não incluem os anexos. Salve-os separadamente.",
   "GuestProfile.typeWord": "Digite “{word}” para confirmar",
   "GuestProfile.deleteForGood": "Excluir de vez",
   "GuestProfile.inviteTitle": "Para convidar, adicione uma forma de entrar",

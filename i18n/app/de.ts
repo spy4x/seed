@@ -366,7 +366,7 @@ export default {
   "GroupImport.title": "Gruppe importieren",
   "GroupImport.back": "Zurück zu den Gruppen",
   "GroupImport.intro":
-    "Erstelle eine neue Gruppe aus einer Exportdatei. Deine bestehenden Gruppen bleiben, wie sie sind.",
+    "Erstelle eine neue Gruppe aus einer Exportdatei. Anhänge werden nicht wiederhergestellt. Deine bestehenden Gruppen bleiben unverändert.",
   "GroupImport.offlineTitle": "Du bist offline",
   "GroupImport.offline":
     "Zum Prüfen und Importieren einer Datei brauchst du eine Verbindung. Deine Datei bleibt ausgewählt.",
@@ -1170,7 +1170,7 @@ export default {
   "GuestProfile.deleteSummary": "Löscht dieses Gastkonto mit allem, was darin ist – sofort.",
   "GuestProfile.deleteTitle": "Dieses Gastkonto löschen?",
   "GuestProfile.deleteText":
-    "Damit werden seine Notizen und Gruppen sofort gelöscht, und niemand kann sie zurückholen: Ein Gastkonto hat keine Anmeldemethode, über die es sich wiederherstellen ließe. Exportiere vorher eine Gruppe, wenn du eine Kopie willst.",
+    "Deine Notizen und Gruppen werden sofort und endgültig gelöscht. Du kannst dein Gastkonto nicht wiederherstellen, weil es keine Anmeldemethode hat. Wenn du eine Kopie behalten möchtest, exportiere zuerst jede Gruppe. Exporte enthalten keine Anhänge. Speichere sie separat.",
   "GuestProfile.typeWord": "Gib „{word}“ zur Bestätigung ein",
   "GuestProfile.deleteForGood": "Endgültig löschen",
   "GuestProfile.inviteTitle": "Zum Einladen brauchst du eine Anmeldemethode",
