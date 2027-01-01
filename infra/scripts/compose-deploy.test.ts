@@ -14,6 +14,7 @@ interface Answers {
   firstConfigFails?: boolean
   unhealthy?: boolean
   covered?: boolean
+  stale?: string[]
 }
 const stagedCheck = [`check-migrations`, `--existing-data`, `--deploy=../app/infra/compose`]
 const liveStart = [`up`, `-d`, `--deploy`]
@@ -77,6 +78,9 @@ function rollout(answers: Answers = {}, env = {}, failure = ``, active = false) 
         events.push(`live`)
         expect(args).not.toContain(`--deploy`)
       }
+      if (args.includes(`rm`) && args.includes(`--stop`)) {
+        events.push(`rm:${args.slice(args.indexOf(`--force`) + 1).join(`,`)}`)
+      }
       return Promise.resolve(args.includes(`build`) ? answers.exit ?? 0 : 0)
     },
     ask(_engine, args, _timeout, input?: string) {
@@ -107,9 +111,16 @@ function rollout(answers: Answers = {}, env = {}, failure = ``, active = false) 
       }
       if (args.includes(`config`)) return reply(config)
       if (args.includes(`--env-file`)) {
+        const services = [
+          `db`,
+          `garage`,
+          `api`,
+          `spa`,
+          ...(args.includes(`--profile`) ? answers.stale ?? [] : []),
+        ]
         return reply(
           JSON.stringify(
-            [`db`, `garage`, `api`, `spa`].map((Service) => ({
+            services.map((Service) => ({
               Service,
               State: `running`,
               Health: answers.unhealthy ? `unhealthy` : `healthy`,
@@ -308,6 +319,16 @@ Deno.test(`a failed start or readiness check keeps maintenance on`, async () => 
     expect(await runCompose(liveStart, h)).toBe(1)
     expect(events).not.toContain(`back`)
   }
+})
+
+Deno.test(`removed-profile containers are stopped only after finish restores live traffic`, async () => {
+  const ok = rollout({ stale: [`mpa`, `admin`] }, {}, ``, true)
+  expect(await runCompose(liveStart, ok.h)).toBe(0)
+  expect(ok.events).toEqual([`live`, `verify`, `back`, `rm:mpa,admin`])
+
+  const failedFinish = rollout({ stale: [`mpa`] }, {}, `live`, true)
+  expect(await runCompose(liveStart, failedFinish.h)).toBe(1)
+  expect(failedFinish.events).toEqual([`live`, `verify`])
 })
 
 for (
