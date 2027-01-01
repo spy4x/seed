@@ -73,6 +73,8 @@ export default {
   "AdminBlogComments.cancel": "取消",
   "AdminBlogComments.doneApproved": "评论已批准，现在显示在文章下方。",
   "AdminBlogComments.doneRemoved": "评论已移除。",
+  "AdminBlogComments.more": "显示更多评论",
+  "AdminBlogComments.loadingMore": "正在加载…",
   "AdminBlogDialogs.untitled": "无标题",
   "AdminBlogDialogs.cancel": "取消",
   "AdminBlogDialogs.unscheduleTitle": "取消“{title}”的定时发布？",

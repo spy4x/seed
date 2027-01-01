@@ -870,8 +870,10 @@ After Send it says that the comment waits for approval, never that it is publish
   one, 403 across sites, 403 to a guest account (`GUEST_LIMITED_PATHS.comment`), 429 past 5
   comments per person in 10 minutes (every attempt counts; a failing store refuses), 404 for a
   post that is not live.
-- **Moderating.** Under the operator gate: `GET /api/admin/blog/comments?status=&limit=` (default
-  `pending`, oldest first; the others newest first; 50 by default, 100 at most) and
+- **Moderating.** Under the operator gate: `GET /api/admin/blog/comments?status=&limit=&cursor=`
+  (default `pending`, oldest first; the others newest first; a page is 50 by default, 100 at most;
+  the answer's `next` is the cursor of the following page, which the admin page's "Show more
+  comments" button reads) and
   `POST /api/admin/blog/comments/:id/approve` or `/remove`, each with an audit row
   (`blog.comment_approved`, `blog.comment_removed`). Repeating a move changes nothing. The public
   demo's admin may read the queue but not moderate. The routes are served beside the blog

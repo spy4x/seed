@@ -41,6 +41,97 @@ function build(write: () => AdminApiResult<unknown> = () => ok({})) {
   return { state: createBlogCommentsState(request, toasts), calls, toasts }
 }
 
+const C = `0195f0b4-3c1e-7a00-8000-0000000000c3`
+const LIST = `/api/admin/blog/comments?status=approved`
+
+/** A state over an API whose first read answers `first`; every later page waits in `held`. */
+async function paged(first: string[], next: string | null = `n1`) {
+  const calls: string[] = []
+  const held: ((result: AdminApiResult<unknown>) => void)[] = []
+  const toasts = createToastStore()
+  let reads = 0
+  const request = ((path: string, init?: RequestInit) => {
+    calls.push(`${init?.method ?? `GET`} ${path}`)
+    if (init?.method === `POST`) return Promise.resolve(ok({}))
+    if (path.includes(`cursor=`)) {
+      return new Promise<AdminApiResult<unknown>>((resolve) => held.push(resolve))
+    }
+    const ids = reads++ ? [C] : first
+    return Promise.resolve(ok({
+      comments: ids.map((id) => commentOf(id, `approved`)),
+      next: reads > 1 ? null : next,
+    }))
+  }) as AdminFetch
+  const state = createBlogCommentsState(request, toasts)
+  await state.load(`approved`)
+  const answer = (ids: string[], after: string | null = null) =>
+    held.shift()!(ok({ comments: ids.map((id) => commentOf(id, `approved`)), next: after }))
+  const listed = () => state.comments.value?.map((comment) => comment.id)
+  return { state, calls, held, answer, listed, toasts }
+}
+
+it(`appends the next page and keeps the cursor after it`, async () => {
+  const { state, calls, answer, listed } = await paged([A])
+  const more = state.more()
+  expect(state.loadingMore.value).toBe(true)
+  answer([B], `n2`)
+  await more
+  expect(calls.at(-1)).toBe(`GET ${LIST}&cursor=n1`)
+  expect(listed()).toEqual([A, B])
+  expect(state.next.value).toBe(`n2`)
+  expect(state.loadingMore.value).toBe(false)
+})
+
+it(`asks for no page while one is loading, or when none is left`, async () => {
+  const { state, calls, answer } = await paged([A])
+  const first = state.more()
+  await state.more()
+  expect(calls).toHaveLength(2)
+  answer([B])
+  await first
+  await state.more()
+  expect(calls).toHaveLength(2)
+})
+
+it(`keeps the rows and the cursor, and shows a toast, when the next page fails`, async () => {
+  const { state, held, listed, toasts } = await paged([A])
+  const more = state.more()
+  held.shift()!(fail(500, `Try later.`))
+  await more
+  expect(listed()).toEqual([A])
+  expect(state.next.value).toBe(`n1`)
+  expect(state.loadingMore.value).toBe(false)
+  expect(state.error.value).toBeNull()
+  expect(toasts.list.value.at(-1)?.body).toBe(`Try later.`)
+})
+
+it(`drops a next page that answers after the filter changed`, async () => {
+  const { state, answer, listed } = await paged([A])
+  const more = state.more()
+  await state.load(`removed`)
+  expect(state.loadingMore.value).toBe(false)
+  answer([B], `n2`)
+  await more
+  expect(listed()).toEqual([C])
+  expect(state.next.value).toBeNull()
+})
+
+it(`keeps a comment moved while the next page loads out of the list`, async () => {
+  const { state, answer, listed } = await paged([A, B])
+  const more = state.more()
+  await state.remove(A)
+  answer([C])
+  await more
+  expect(listed()).toEqual([B, C])
+})
+
+it(`reads the list again when a move empties it and more is left`, async () => {
+  const { state, calls, listed } = await paged([A])
+  await state.remove(A)
+  expect(calls.filter((call) => call === `GET ${LIST}`)).toHaveLength(2)
+  expect(listed()).toEqual([C])
+})
+
 it(`reads the comments of the chosen status`, async () => {
   const { state, calls } = build()
   await state.load(`approved`)

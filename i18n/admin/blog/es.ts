@@ -82,6 +82,8 @@ export default {
   "AdminBlogComments.cancel": "Cancelar",
   "AdminBlogComments.doneApproved": "Comentario aprobado. Ya se muestra bajo la entrada.",
   "AdminBlogComments.doneRemoved": "Comentario quitado.",
+  "AdminBlogComments.more": "Mostrar más comentarios",
+  "AdminBlogComments.loadingMore": "Cargando…",
   "AdminBlogDialogs.untitled": "Sin título",
   "AdminBlogDialogs.cancel": "Cancelar",
   "AdminBlogDialogs.unscheduleTitle": "¿Cancelar la programación de «{title}»?",

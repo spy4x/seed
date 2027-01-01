@@ -82,6 +82,8 @@ export default {
   "AdminBlogComments.cancel": "Отмена",
   "AdminBlogComments.doneApproved": "Комментарий одобрен. Он появился под постом.",
   "AdminBlogComments.doneRemoved": "Комментарий убран.",
+  "AdminBlogComments.more": "Показать ещё комментарии",
+  "AdminBlogComments.loadingMore": "Загрузка…",
   "AdminBlogDialogs.untitled": "Без заголовка",
   "AdminBlogDialogs.cancel": "Отмена",
   "AdminBlogDialogs.unscheduleTitle": "Отменить публикацию «{title}»?",

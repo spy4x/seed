@@ -25,6 +25,11 @@ export interface AdminBlogCommentsScreenProps {
   error: string | null
   /** The ids of the comments being moved; their buttons wait. */
   busy: readonly string[]
+  /** Comments of the status are left to read. */
+  hasMore: boolean
+  /** The following page is loading. */
+  loadingMore: boolean
+  onMore: () => void
   onStatus: (status: BlogCommentStatus) => void
   onRetry: () => void
   onApprove: (id: string) => void
@@ -49,7 +54,8 @@ const NONE_KEYS = {
  * The blog's comments queue: the comments of one status, each with the post it is under, who wrote
  * it, when, and its text as plain text. A waiting or removed comment can be approved, a waiting or
  * approved one removed, and a removal asks first. When a comment leaves the list, focus goes to
- * the next row's first button, else the filter.
+ * the next row's first button, else the filter. When more comments arrive under the list, focus
+ * goes to the first new row's first button.
  */
 export function AdminBlogCommentsScreen(props: AdminBlogCommentsScreenProps): JSX.Element {
   const { status, comments, busy, navigate } = props
@@ -57,6 +63,23 @@ export function AdminBlogCommentsScreen(props: AdminBlogCommentsScreenProps): JS
   const [removing, setRemoving] = useState<AdminBlogComment | null>(null)
   const [focusOn, setFocusOn] = useState<{ id: string; index: number } | null>(null)
   const page = useRef<HTMLDivElement>(null)
+  // The ids listed when "Show more comments" was pressed, until a new one arrives.
+  const listed = useRef<Set<string> | null>(null)
+  useEffect(() => {
+    // No list means it is read again from the start, so nothing in it is "more".
+    if (!comments) listed.current = null
+    const before = listed.current
+    if (!before || !comments) return
+    const first = comments.findIndex((comment) => !before.has(comment.id))
+    if (first < 0) return
+    listed.current = null
+    // Only from the button, or from nowhere once the last page took the button away.
+    const { activeElement, body } = page.current!.ownerDocument
+    const onButton = activeElement?.getAttribute(`data-e2e`) === `admin-blog-comments-more`
+    if (activeElement && activeElement !== body && !onButton) return
+    page.current?.querySelectorAll(`[data-e2e=admin-blog-comment]`)[first]
+      ?.querySelector<HTMLElement>(`button`)?.focus()
+  }, [comments])
   useEffect(() => {
     if (!focusOn || !comments || busy.includes(focusOn.id)) return
     // A refused move leaves the row, and focus where the dialog or the button left it.
@@ -134,6 +157,22 @@ export function AdminBlogCommentsScreen(props: AdminBlogCommentsScreenProps): JS
               ))}
             </ListCard>
           )}
+        {comments !== null && props.hasMore && (
+          <div class="flex justify-center">
+            <Button
+              variant="secondary"
+              data-e2e="admin-blog-comments-more"
+              busy={props.loadingMore}
+              busyLabel={t.t(`AdminBlogComments.loadingMore`)}
+              onClick={() => {
+                listed.current = new Set(comments.map((comment) => comment.id))
+                props.onMore()
+              }}
+            >
+              {t.t(`AdminBlogComments.more`)}
+            </Button>
+          </div>
+        )}
       </Stack>
       {removing && (
         <ConfirmDialog
