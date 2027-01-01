@@ -137,6 +137,7 @@ function buildApp(
         Promise.resolve(id === ID && revisionId === REVISION_ID ? revision : null)
     ),
     topics: () => (calls.push([`topics`]), Promise.resolve([{ topic: `Product`, count: 2 }])),
+    originals: (filter) => (calls.push([`originals`, filter]), Promise.resolve([])),
     create: write(`create`),
     update: write(`update`),
     publish: write(`publish`),
@@ -194,6 +195,7 @@ const ROUTES: { method: string; path: string; body?: unknown }[] = [
   { method: `POST`, path: `/posts/${ID}/change-url`, body: { version: 1, slug: `new-address` } },
   { method: `POST`, path: `/posts/${ID}/delete`, body: { version: 1 } },
   { method: `GET`, path: `/topics` },
+  { method: `GET`, path: `/originals` },
   { method: `POST`, path: `/preview`, body: { bodyMd: `Hi` } },
   { method: `GET`, path: `/newsletter` },
 ]
@@ -477,6 +479,40 @@ describe(`operator area: blog routes`, () => {
       [`list`, { status: `scheduled`, query: `a`.repeat(100) }],
       [`list`, { status: null, query: `` }],
     ])
+  })
+
+  it(`forwards valid originals search filters and drops invalid optional params (#2316)`, async () => {
+    const { app, calls } = buildApp()
+    const upperId = ID.toUpperCase()
+    const res1 = await request(
+      app,
+      `GET`,
+      `/originals?q=${`%20` + `b`.repeat(150)}&excludeId=${upperId}&excludeLanguage=de`,
+    )
+    const res2 = await request(
+      app,
+      `GET`,
+      `/originals?q=hello&excludeId=not-a-uuid&excludeLanguage=xx`,
+    )
+    const res3 = await request(app, `GET`, `/originals?id=${upperId}`)
+
+    expect(res1.status).toBe(200)
+    expect(res2.status).toBe(200)
+    expect(res3.status).toBe(200)
+    expect(calls).toEqual([
+      [`originals`, { query: `b`.repeat(100), excludeId: ID, excludeLanguage: `de` }],
+      [`originals`, { query: `hello`, excludeId: null, excludeLanguage: null }],
+      [`originals`, { query: ``, id: ID }],
+    ])
+  })
+
+  it(`answers empty originals without querying the database for an invalid id (#2316)`, async () => {
+    const { app, calls } = buildApp()
+    const response = await request(app, `GET`, `/originals?id=not-a-uuid`)
+
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ originals: [] })
+    expect(calls).toEqual([])
   })
 
   it(`serves an existing cover SVG from SEED_COVERS_DIR with nosniff, private cache and SVG CSP`, async () => {

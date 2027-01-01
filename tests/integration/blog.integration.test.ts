@@ -6,6 +6,7 @@ import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import type { OutboxEvent } from "@spy4x/server/outbox"
 import {
+  ADMIN_BLOG_ORIGINALS_MAX,
   BLOG_AUDIT_KINDS,
   BLOG_CROSSPOST_JOB,
   BLOG_FEED_COUNT,
@@ -2601,5 +2602,52 @@ Deno.test(`blog: a mailed post that is deleted is never mailed again (#3026)`, a
       await blog.publish(post.id, post.version, null, `news`, maya)
       expect(await queued()).toBe(before + 1)
     })
+  })
+})
+
+Deno.test(`blog: originals() searches past ADMIN_BLOG_ORIGINALS_MAX, excludes translations/id/language, and looks up by id (#2316)`, async () => {
+  await withSchema(async (sql) => {
+    const blog = new PostgresBlogRepository(sql)
+    const maya = await operator(sql)
+    const oldest = await blog.create(
+      uuidV7(),
+      fields(`needle-oldest-post`, { title: `Needle Oldest Post`, language: `en` }),
+      maya,
+    )
+    // Backdate the oldest original and add more than ADMIN_BLOG_ORIGINALS_MAX newer originals.
+    await sql`UPDATE blog_posts SET updated_at = '2020-01-01T00:00:00Z' WHERE id = ${oldest.id}`
+    const totalNewer = ADMIN_BLOG_ORIGINALS_MAX + 5
+    for (let i = 0; i < totalNewer; i++) {
+      await blog.create(uuidV7(), fields(`newer-original-${i}`, { language: `en` }), maya)
+    }
+    const german = await blog.create(
+      uuidV7(),
+      fields(`german-translation`, {
+        title: `Needle German Translation`,
+        language: `de`,
+        translationOf: oldest.id,
+      }),
+      maya,
+    )
+
+    // Without a query, the cap hides the oldest original.
+    const page = await blog.originals({ query: `` })
+    expect(page).toHaveLength(ADMIN_BLOG_ORIGINALS_MAX)
+    expect(page.some((entry) => entry.id === oldest.id)).toBe(false)
+
+    // Searching by title or slug finds the oldest original past the cap and skips translations.
+    const byTitle = await blog.originals({ query: `needle oldest` })
+    expect(byTitle.map((entry) => entry.id)).toEqual([oldest.id])
+    const bySlug = await blog.originals({ query: `needle-oldest` })
+    expect(bySlug.map((entry) => entry.id)).toEqual([oldest.id])
+
+    // Excludes self and same language.
+    expect(await blog.originals({ query: `needle`, excludeId: oldest.id })).toEqual([])
+    expect(await blog.originals({ query: `needle`, excludeLanguage: `en` })).toEqual([])
+
+    // Lookup by id returns the original past the cap, and returns nothing for a translation.
+    expect((await blog.originals({ query: ``, id: oldest.id })).map((entry) => entry.id))
+      .toEqual([oldest.id])
+    expect(await blog.originals({ query: ``, id: german.id })).toEqual([])
   })
 })
