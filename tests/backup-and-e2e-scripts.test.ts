@@ -118,6 +118,21 @@ function runBackup(dir: string, mode: string, extra: Record<string, string>) {
   }).output()
 }
 
+Deno.test(`weekly readback reports an unsaved schedule without failing the daily backup`, async () => {
+  const dir = await tempDir()
+  try {
+    await Deno.mkdir(`${dir}/check`)
+    const run = await runBackup(dir, `schedule`, {})
+    expect(run.code).toBe(42)
+    const output = new TextDecoder().decode(run.stdout)
+    expect(output).toContain(`Could not save the weekly check schedule.`)
+    expect(output).toMatch(/Backup done\.[\s\S]*Backup check failed\.\ndelay 86400/)
+    expect(output).not.toContain(`BACKUP FAILED.`)
+  } finally {
+    await Deno.remove(dir, { recursive: true })
+  }
+})
+
 Deno.test(`weekly readback survives restarts and retries a failed part the next week (#2141)`, async () => {
   const dir = await tempDir()
   try {

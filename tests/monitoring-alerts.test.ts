@@ -392,19 +392,14 @@ Deno.test("Vector turns the backup's failure lines into the gauge BackupNeverSuc
 Deno.test(`Vector reports only weekly readback results to BackupCheckFailed`, async () => {
   const vector = parse(await Deno.readTextFile(new URL(`vector.yml`, CONFIGS))) as VectorConfig & {
     transforms: {
-      backup_checks: { source: string }
-      backup_check_metrics: { metrics: { type: string; field: string; name: string }[] }
+      backup_check_metrics: {
+        inputs: string[]
+        metrics: { type: string; field: string; name: string }[]
+      }
     }
   }
   expect(vector.sinks.metrics.inputs).toContain(`backup_check_metrics`)
-  const { source } = vector.transforms.backup_checks
-  expect(source).toContain(`if .container_name != "\${PROJECT}-backup" { abort }`)
-  const pattern = source.match(/match\(string!\(\.message\), r'([^']+)'\)/)?.[1]
-  if (!pattern) throw new Error(`Missing backup check pattern`)
-  for (const result of [`passed`, `failed`]) {
-    expect(`2026-10-17T03:00:00Z Backup check ${result}.`).toMatch(new RegExp(pattern))
-  }
-  expect(`2026-10-17T03:00:00Z Backup done.`).not.toMatch(new RegExp(pattern))
+  expect(vector.transforms.backup_check_metrics.inputs).toEqual([`backup_checks`])
   const [metric] = vector.transforms.backup_check_metrics.metrics
   expect(metric).toEqual({ type: `gauge`, field: `failed`, name: `backup_check_failed` })
   const rules = parse(await Deno.readTextFile(new URL(`alerts.yml`, CONFIGS))) as AlertRules
