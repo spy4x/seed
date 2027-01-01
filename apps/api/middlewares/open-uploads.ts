@@ -3,7 +3,10 @@ import { InFlightLimit } from "@spy4x/platform/universal/concurrency"
 import type { APIContext } from "../_types.ts"
 import { errorResponse } from "../services/error-response.ts"
 
-/** Uploads one person may have in progress: every screen sends one file at a time. */
+/**
+ * Uploads one person may have in progress. The group import page can start a second when another
+ * file is chosen during a check.
+ */
 export const UPLOADS_PER_PERSON = 1
 
 /**

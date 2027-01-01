@@ -114,7 +114,6 @@ export function cleanupSteps(
     }],
     // After the purges above, so the files of notes and groups they removed go tonight.
     ["clean up attachments", async () => {
-      if (!files) return
       const done = await cleanUpAttachments(sql, files)
       if (done.uploads + done.staging + done.deleted > 0) {
         log(

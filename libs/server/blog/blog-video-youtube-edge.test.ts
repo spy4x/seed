@@ -70,12 +70,22 @@ function makeSession(uploadUrl: string | null = null): VideoSendSession {
   const session: VideoSendSession = {
     uploadUrl,
     externalVideoId: null,
+    captionsSent: false,
+    thumbnailSent: false,
     saveUploadUrl(url) {
       session.uploadUrl = url
       return Promise.resolve()
     },
     saveExternalVideoId(id) {
       session.externalVideoId = id
+      return Promise.resolve()
+    },
+    markCaptionsSent() {
+      session.captionsSent = true
+      return Promise.resolve()
+    },
+    markThumbnailSent() {
+      session.thumbnailSent = true
       return Promise.resolve()
     },
   }

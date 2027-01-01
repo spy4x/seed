@@ -10,7 +10,7 @@ import type { PlanRefusals } from "@domain/billing"
 import type { OnboardingSteps } from "@domain/identity"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { useAppText } from "../shell/i18n.ts"
-import { focusPageHeading, GUEST_PATHS } from "../auth/guest-screens.tsx"
+import { focusPageHeading, GUEST_PATHS } from "../auth/+lib.ts"
 import {
   GROUP_PATHS,
   type Navigate,

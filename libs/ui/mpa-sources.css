@@ -2,7 +2,6 @@
    apps/mpa/library-imports.test.ts fails, naming the line, when this list and the imports differ.
    Paths are relative to this folder (see sources.css) and never start with "./": in the Alpine
    image Tailwind's scanner finds nothing for a "./" path that names a file. */
-@source "auth/auth-card.tsx";
 @source "blog/islands/CostCalculator.tsx";
 @source "blog/islands/HostingCost.tsx";
 @source "blog/islands/OfflineSyncDemo.tsx";
@@ -11,6 +10,7 @@
 @source "blog/site-price.ts";
 @source "newsletter/site-text.ts";
 @source "newsletter/subscribe-screen.tsx";
+@source "shell/auth-card.tsx";
 @source "shell/honeypot.tsx";
 @source "shell/i18n.ts";
 @source "shell/progressive.tsx";

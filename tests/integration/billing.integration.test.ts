@@ -1669,7 +1669,7 @@ Deno.test("billing notices reach the owner through the worker's queue", async (t
     const DAY = 24 * 60 * 60_000
     const start = new Date()
     let tick = 0
-    /** One webhook event for the group, a millisecond after the one before. */
+    /** One webhook event for the group, a millisecond after the one before unless `at` is given. */
     const apply = (
       groupId: string,
       changes: {
