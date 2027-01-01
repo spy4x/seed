@@ -618,8 +618,8 @@ export const benchmarkLocalData: BenchmarkLocalData | null = benchmarkOverLayer
 
 /**
  * Remembers who is signed in for a start with no network; nothing while the module is off. When
- * the device remembers someone else, everything the app kept in the browser is deleted at once, as
- * on sign-out ({@link wipeDevice}), their queue of unsent writes included.
+ * the device remembers someone else, delete their copies and queues as on sign-out
+ * ({@link wipeDevice}). Queues awaiting their owner's decision survive the switch.
  */
 export function rememberUser(
   user: SessionUser,
@@ -638,8 +638,7 @@ export function forgetUser(storage?: OfflineStorage): Promise<void> {
 }
 
 /**
- * Signing out on this device: deletes everything the app keeps in the browser, so the next
- * person on a shared device finds nothing of the last one.
+ * Signing out clears the app's browser data except queues awaiting their owner's decision.
  */
 export function wipeDevice(storage?: OfflineStorage, databases?: QueueDatabases): Promise<void> {
   const owner = queueOwner

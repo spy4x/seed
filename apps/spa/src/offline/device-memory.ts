@@ -272,8 +272,8 @@ export function createDeviceMemory(isOfflineOn: () => boolean): DeviceMemory {
   ): Promise<void> => {
     const owner = isOfflineOn() ? keptQueue.recall() ?? signedInHint.recall()?.id : undefined
     if (owner === undefined) return wipeDevice(storage, databases)
-    // Kept before the hint is forgotten, so a page closed in between still knows whose queue it is.
-    keptQueue.remember(owner)
+    // A keep marker would hide a missing decision even if saving the hold later failed.
+    if (!decisions().held.has(owner)) keptQueue.remember(owner)
     // Read after the write: a chosen sign-out in another tab, before or meanwhile, wins.
     if (chosenSignOut.recall()) return wipeDevice(storage, databases)
     void forgetUser(storage)

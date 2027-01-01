@@ -98,6 +98,35 @@ describe("legacy read cleanup without a queue decision (#2933)", () => {
     }
   })
 
+  for (const switchAccount of [false, true]) {
+    const scenario = switchAccount ? "another account wipes the device" : "saving the hold fails"
+    it(`holds the edit on signed-out startup when ${scenario}`, async () => {
+      configureModules({ realtime: false, offline: true })
+      localStorage.setItem(`offline:session`, JSON.stringify(user(7)))
+      const setItem = localStorage.setItem.bind(localStorage)
+      if (!switchAccount) {
+        localStorage.setItem = (key, value) => {
+          if (key === `offline:owed-queues`) throw new Error(`blocked`)
+          setItem(key, value)
+        }
+      }
+      await wipeDeviceKeepingQueue(storage, storage.databases)
+      localStorage.setItem = setItem
+      if (switchAccount) {
+        start(8, true)
+        stopChanges()
+        await wipeDevice(storage, storage.databases)
+      }
+      start(7)
+      await pause(0)
+      expect(sent).toBe(0)
+      expect(await storage.of(7).queue.readOutbox()).toHaveLength(1)
+      const wait = await watchUnsentChanges()
+      expect(wait?.view.value.unsent).toBe(1)
+      wait?.dispose()
+    })
+  }
+
   it("records only the owner's discard before a wipe and never replays it", async () => {
     start(7)
     const wait = await watchUnsentChanges()
