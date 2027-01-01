@@ -90,8 +90,11 @@ export function noteErrorResponse(c: Context<APIContext>, error: unknown): Respo
       ? IDEMPOTENCY_CODES[error.code]
       : "INTERNAL_ERROR"
   const definition = ERROR_DEFINITIONS[code]
+  const message = error instanceof NoteFeatureError && error.code === "INVALID_REQUEST"
+    ? error.message || definition.message
+    : definition.message
   return errorResponse(c, codeForStatus(definition.status), {
-    message: definition.message,
+    message,
     reason: code,
     status: definition.status,
     fields: fieldsOf(error),

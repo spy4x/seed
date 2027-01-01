@@ -3,6 +3,8 @@ import { describe, it } from "@std/testing/bdd"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { NOTES_OFF } from "@server/notes/setup.ts"
 import { TEST_PLANS, testUsage } from "../../../../libs/domain/billing/test-plans.ts"
+import { apiError } from "../../_testing/api-error.ts"
+import { MAX_JSON_BODY_BYTES } from "../../services/json-body.ts"
 import {
   API,
   errorCode,
@@ -203,6 +205,23 @@ describe(`token API: tag writes`, () => {
       expect([body, response.status]).toEqual([body, 400])
       expect(await errorCode(response)).toBe(`INVALID_REQUEST`)
     }
+    expect(tags.writes).toBe(0)
+  })
+
+  it(`refuses a body over 64 KiB with 400 INVALID_REQUEST saying it is too large`, async () => {
+    const { app, tags } = buildApp()
+    const response = await create(app, WRITER, {
+      id: tagId,
+      name: `a`.repeat(MAX_JSON_BODY_BYTES),
+      color: COLOR,
+    })
+
+    expect(response.status).toBe(400)
+    expect(await apiError(response)).toMatchObject({
+      code: `bad_request`,
+      reason: `INVALID_REQUEST`,
+      message: `Request body is too large`,
+    })
     expect(tags.writes).toBe(0)
   })
 
