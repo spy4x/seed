@@ -52,8 +52,9 @@ export const SAMPLE_CHANNELS: readonly SampleChannel[] = [
 
 /**
  * Adds {@link SAMPLE_CHANNELS} for English posts, then marks the newest live English post posted
- * on Reddit with plainly fake numbers and skipped on Hacker News. Every insert skips a row that
- * exists, and numbers go only on a share this run added, so seeding again adds nothing.
+ * on Reddit with plainly fake numbers and skipped on Hacker News. Channel inserts skip rows that
+ * exist, and once any sample channel already has a share this function adds nothing, so seeding
+ * again stays idempotent even after a newer English post is published.
  */
 export async function seedSampleSharing(sql: postgres.Sql): Promise<void> {
   for (const channel of SAMPLE_CHANNELS) {
@@ -67,6 +68,11 @@ export async function seedSampleSharing(sql: postgres.Sql): Promise<void> {
       ON CONFLICT DO NOTHING
     `
   }
+  const channelIds = SAMPLE_CHANNELS.map((channel) => channel.id)
+  const [existing] = await sql<{ id: string }[]>`
+    SELECT id FROM blog_post_shares WHERE channel_id IN ${sql(channelIds)} LIMIT 1
+  `
+  if (existing) return
   const [post] = await sql<{ id: string; slug: string }[]>`
     SELECT id, slug FROM blog_posts
     WHERE status = 'published' AND published_at IS NOT NULL AND language = 'en'
