@@ -116,4 +116,14 @@ describe("a plan's offer in a group's billing", () => {
 
     expect(read(sent)).toEqual(sent)
   })
+
+  it("keeps boughtTwice only when true and drops entries where it is not a boolean", () => {
+    const flagged = purchase({ id: NEWER, boughtTwice: true })
+    const sent = {
+      ...billing(),
+      purchases: [flagged, purchase({ boughtTwice: false }), { ...purchase(), boughtTwice: "yes" }],
+    }
+
+    expect(read(sent)?.purchases).toEqual([flagged, purchase()])
+  })
 })

@@ -418,6 +418,9 @@ export default {
   "AdminPurchases.title": "Achats ponctuels",
   "AdminPurchases.empty": "Aucun achat pour l’instant.",
   "AdminPurchases.refund": "Remboursez un achat dans Stripe. Un remboursement total apparaît ici.",
+  "AdminPurchases.alreadyOwnedBadge": "Déjà acquis",
+  "AdminPurchases.alreadyOwnedNote":
+    "Couvert par un achat précédent. Remboursez cet achat dans Stripe.",
   "PurchaseList.credits": "Pack de crédits",
   "PurchaseList.times": "× {count}",
   "PurchaseList.refunded": "Remboursé le {date}",

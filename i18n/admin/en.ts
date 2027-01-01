@@ -402,6 +402,9 @@ export default {
   "AdminPurchases.title": "One-time purchases",
   "AdminPurchases.empty": "No purchases yet.",
   "AdminPurchases.refund": "Refund a purchase in Stripe. A full refund shows here.",
+  "AdminPurchases.alreadyOwnedBadge": "Already owned",
+  "AdminPurchases.alreadyOwnedNote":
+    "Covered by an earlier purchase. Refund this purchase in Stripe.",
   "PurchaseList.credits": "Credit pack",
   "PurchaseList.times": "× {count}",
   "PurchaseList.refunded": "Refunded {date}",

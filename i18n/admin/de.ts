@@ -410,6 +410,9 @@ export default {
   "AdminPurchases.empty": "Noch keine Käufe.",
   "AdminPurchases.refund":
     "Einen Kauf erstattest du in Stripe. Eine vollständige Erstattung wird hier angezeigt.",
+  "AdminPurchases.alreadyOwnedBadge": "Bereits vorhanden",
+  "AdminPurchases.alreadyOwnedNote":
+    "Durch einen früheren Kauf abgedeckt. Erstatte diesen Kauf in Stripe.",
   "PurchaseList.credits": "Guthabenpaket",
   "PurchaseList.times": "× {count}",
   "PurchaseList.refunded": "Erstattet am {date}",

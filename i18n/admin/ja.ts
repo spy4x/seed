@@ -400,6 +400,9 @@ export default {
   "AdminPurchases.title": "買い切りの商品",
   "AdminPurchases.empty": "購入はまだありません。",
   "AdminPurchases.refund": "購入の返金はStripeで行ってください。全額返金はここに表示されます。",
+  "AdminPurchases.alreadyOwnedBadge": "購入済み",
+  "AdminPurchases.alreadyOwnedNote":
+    "以前の購入に含まれています。この購入はStripeで返金してください。",
   "PurchaseList.credits": "クレジットパック",
   "PurchaseList.times": "× {count}",
   "PurchaseList.refunded": "{date}に返金済み",
