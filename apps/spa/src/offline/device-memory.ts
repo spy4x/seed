@@ -43,12 +43,8 @@ const owedDeletions = createSignedInHint<number[]>(`offline:owed-deletion`, {
 })
 
 /** An empty list alongside a read debt means only reads remain. Older pages left no list. */
-const owedQueues = createSignedInHint<string[]>(`offline:owed-queues`, {
-  validate: (value): value is string[] =>
-    Array.isArray(value) && value.every((name) => {
-      const owner = typeof name === `string` && /^offline:user:(\d+):/.exec(name)
-      return !!owner && isQueueOf(name, Number(owner[1]))
-    }),
+const owedQueues = createSignedInHint<unknown[]>(`offline:owed-queues`, {
+  validate: Array.isArray,
 })
 
 function queues(userId: number): string[] {
@@ -93,10 +89,20 @@ export interface DeviceMemory {
 export function createDeviceMemory(isOfflineOn: () => boolean): DeviceMemory {
   const owedIds = (): number[] => owedDeletions.recall() ?? []
 
-  // Before queues had their own marker, a deletion covered all queues unless explicitly kept.
-  const pending = () =>
-    owedQueues.recall() ??
-      owedIds().filter((id) => keptQueue.recall() !== id).flatMap(queues)
+  const pending = (): string[] => {
+    const names = owedQueues.recall()
+    if (names?.length === 0) return []
+    // An upgrade can retire a collection while another queue still needs deleting.
+    const known = new Set<string>()
+    for (const name of names ?? []) {
+      if (typeof name !== `string` || known.has(name)) continue
+      const owner = /^offline:user:(\d+):/.exec(name)
+      if (owner && isQueueOf(name, Number(owner[1]))) known.add(name)
+    }
+    // Without a usable marker, legacy deletions cover all queues unless explicitly kept.
+    if (known.size) return [...known]
+    return owedIds().filter((id) => keptQueue.recall() !== id).flatMap(queues)
+  }
 
   const record = (names: string[]): void => {
     if (names.length || owedIds().length) owedQueues.remember(names)
