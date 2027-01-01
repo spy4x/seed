@@ -27,11 +27,20 @@ export function createOriginalsState(request: AdminFetch) {
     pending,
     error,
 
-    /** Loads the initial page of original posts without query filters. */
-    async loadInitial(): Promise<void> {
+    /** Loads the initial page of original posts without a text query. */
+    async loadInitial(
+      opts?: { excludeId?: string | null; excludeLanguage?: Language | null },
+    ): Promise<void> {
       const seq = ++listSeq
       pending.value = true
-      const result = await request<AdminBlogOriginalsResponse>(ORIGINALS_API)
+      error.value = null
+      const params = new URLSearchParams()
+      if (opts?.excludeId) params.set(`excludeId`, opts.excludeId)
+      if (opts?.excludeLanguage) params.set(`excludeLanguage`, opts.excludeLanguage)
+      const search = params.toString()
+      const result = await request<AdminBlogOriginalsResponse>(
+        `${ORIGINALS_API}${search ? `?${search}` : ``}`,
+      )
       if (seq !== listSeq) return
       pending.value = false
       if (result.ok) {
@@ -97,7 +106,9 @@ export function createOriginalsState(request: AdminFetch) {
 
     /** Resets selection and search state for a new post. */
     reset(): void {
+      listSeq++
       selectedSeq++
+      pending.value = false
       selected.value = null
       query.value = ``
       error.value = null

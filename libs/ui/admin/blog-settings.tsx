@@ -238,18 +238,26 @@ export function BlogEditorSettings(
                 </div>
               )}
             </Field>
-            {props.originalsError && props.onRetryOriginals && (
-              <div>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  class="min-h-11 sm:min-h-9"
-                  data-e2e="admin-blog-originals-retry"
-                  onClick={props.onRetryOriginals}
-                >
-                  {t.t(`AdminBlogEditor.retry`)}
-                </Button>
+            {props.originalsError && (
+              <div
+                class="mt-2 flex flex-wrap items-center gap-2"
+                data-e2e="admin-blog-originals-error"
+              >
+                <p class="text-sm text-muted">
+                  {t.t(`AdminBlogEditor.translationSearchError`)}
+                </p>
+                {props.onRetryOriginals && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    class="min-h-11 sm:min-h-9"
+                    data-e2e="admin-blog-originals-retry"
+                    onClick={props.onRetryOriginals}
+                  >
+                    {t.t(`AdminBlogEditor.retry`)}
+                  </Button>
+                )}
               </div>
             )}
           </div>

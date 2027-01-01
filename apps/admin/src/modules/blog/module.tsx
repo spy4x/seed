@@ -156,7 +156,7 @@ function BlogEditorView(
     const timer = setTimeout(() => void state.renderPreview(), PROBLEMS_CHECK_DELAY)
     return () => clearTimeout(timer)
   }, [body])
-  // Search originals when the operator types or switches language.
+  // Search originals when the operator types, switches language, or opens another post.
   const originalsQuery = state.originalsQuery.value
   const postLanguage = editor.value.language
   const originalsMount = useRef(true)
@@ -170,7 +170,7 @@ function BlogEditorView(
       ORIGINALS_SEARCH_DELAY,
     )
     return () => clearTimeout(timer)
-  }, [originalsQuery, postLanguage])
+  }, [editor.id, originalsQuery, postLanguage])
   // A live post's summary of where it was shared, read from its checklist.
   const sharing = sharingState(context)
   const live = editor.post?.status === `published` ? editor.post.id : null

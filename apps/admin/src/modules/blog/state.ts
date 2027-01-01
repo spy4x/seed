@@ -363,6 +363,7 @@ export function createBlogState(
     /** Opens the post `id` and reads it. */
     async openPost(id: string): Promise<void> {
       editor.value = { ...freshEditor(id), loading: true, saveStatus: `saved` }
+      originalsState.reset()
       dialog.value = NO_DIALOG
       preview.value = NO_PREVIEW
       history.value = NO_BLOG_HISTORY
@@ -389,7 +390,10 @@ export function createBlogState(
     async loadExtras(): Promise<void> {
       const [topicsResult, , newsletterResult] = await Promise.all([
         request<{ topics: BlogTopic[] }>(`${API}/topics`),
-        originalsState.loadInitial(),
+        originalsState.loadInitial({
+          excludeId: editor.value.id,
+          excludeLanguage: editor.value.value.language,
+        }),
         request<BlogNewsletterResponse>(`${API}/newsletter`),
       ])
       if (topicsResult.ok) topics.value = topicsResult.data.topics.map((entry) => entry.topic)

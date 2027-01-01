@@ -202,3 +202,93 @@ it(`fetches selectedOriginal by id on openPost, reload and restoreRevision, and 
   state.openNew()
   expect(state.selectedOriginal.value).toBeNull()
 })
+
+it(`resets query, error, selection, and drops in-flight searches when switching posts`, async () => {
+  const ID_B = `0195f0b4-3c1e-7a00-8000-0000000000bb`
+  let resolveSearch!: (value: AdminApiResult<unknown>) => void
+  const { state } = build((path) => {
+    if (path.includes(`/originals?q=stale`)) {
+      return new Promise((resolve) => {
+        resolveSearch = resolve
+      })
+    }
+    if (path.endsWith(`/posts/${ID_B}`)) {
+      return Promise.resolve(ok({ post: { ...post, id: ID_B } }))
+    }
+    return undefined
+  })
+
+  await state.openPost(ID)
+  state.selectOriginal(ORIGINAL_A)
+  state.originalsError.value = `Previous error.`
+  const pendingSearch = state.searchOriginals(`stale`)
+  expect(state.originalsPending.value).toBe(true)
+
+  await state.openPost(ID_B)
+  expect(state.originalsQuery.value).toBe(``)
+  expect(state.originalsError.value).toBeNull()
+  expect(state.selectedOriginal.value).toBeNull()
+  expect(state.originalsPending.value).toBe(false)
+
+  // Stale response from post A must not overwrite post B state.
+  resolveSearch({
+    ok: false,
+    status: 500,
+    error: { message: `Late failure.` },
+  } as AdminApiResult<unknown>)
+  await pendingSearch
+  expect(state.originalsError.value).toBeNull()
+  expect(state.originalsPending.value).toBe(false)
+})
+
+it(`passes excludeId and excludeLanguage on loadExtras and clears stale error`, async () => {
+  const { state, calls } = build((path) =>
+    path.endsWith(`/newsletter`)
+      ? Promise.resolve(ok({ enabled: false, lists: [], siteUrl: `https://www.example.com` }))
+      : path.endsWith(`/topics`)
+      ? Promise.resolve(ok({ topics: [] }))
+      : path.startsWith(`/api/admin/blog/originals`)
+      ? Promise.resolve(ok({ originals: [ORIGINAL_B] }))
+      : undefined
+  )
+  state.openNew()
+  state.originalsError.value = `Stale error.`
+  await state.loadExtras()
+  expect(calls).toContain(`GET /api/admin/blog/originals?excludeId=${ID}&excludeLanguage=en`)
+  expect(state.originalsError.value).toBeNull()
+  expect(state.originals.value).toEqual([ORIGINAL_B])
+})
+
+it(`clears selectedOriginal when reload receives 404`, async () => {
+  let missing = false
+  const translated: BlogPost = {
+    ...post,
+    language: `de`,
+    translationOf: ORIGINAL_A.id,
+  }
+  const { state } = build((path) => {
+    if (path.endsWith(`/posts/${ID}`)) {
+      return Promise.resolve(
+        missing
+          ? ({ ok: false, status: 404, error: { message: `Not found.` } } as AdminApiResult<
+            unknown
+          >)
+          : ok({ post: translated }),
+      )
+    }
+    if (path.includes(`/originals?id=${ORIGINAL_A.id}`)) {
+      return Promise.resolve(ok({ originals: [ORIGINAL_A] }))
+    }
+    return undefined
+  })
+
+  await state.openPost(ID)
+  await Promise.resolve()
+  await Promise.resolve()
+  expect(state.selectedOriginal.value).toEqual(ORIGINAL_A)
+
+  missing = true
+  await state.reload()
+  expect(state.editor.value.notFound).toBe(true)
+  expect(state.selectedOriginal.value).toBeNull()
+})

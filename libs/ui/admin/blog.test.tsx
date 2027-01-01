@@ -726,11 +726,50 @@ describe("the blog editor", () => {
       "This post is in the same language as its original. Clear this link or pick another language.",
     )
     expect(find("[data-e2e=admin-blog-cover-of]").textContent).toContain("Older English")
+    const errorBox = find("[data-e2e=admin-blog-originals-error]")
+    expect(errorBox.getAttribute("role")).toBeNull()
+    expect(errorBox.textContent).toContain("Couldn't load posts. Try again.")
     const retry = find<HTMLButtonElement>("[data-e2e=admin-blog-originals-retry]")
+    expect(errorBox.contains(retry)).toBe(true)
     await act(() => {
       retry.click()
     })
     expect(retried).toBe(1)
+
+    // Typing a non-empty query hides the pinned selectedOriginal fallback row.
+    await type("[data-e2e=admin-blog-translation-of] input[role=combobox]", "zzz")
+    await act(() => {
+      comboInput.dispatchEvent(
+        new window.KeyboardEvent("keydown", {
+          key: "ArrowDown",
+          bubbles: true,
+        }) as unknown as Event,
+      )
+    })
+    expect(
+      document.querySelectorAll("[data-e2e=admin-blog-translation-of] [role=option]").length,
+    ).toBe(0)
+    expect(find("[data-e2e=admin-blog-originals-error]").textContent).toContain(
+      "Couldn't load posts. Try again.",
+    )
+
+    // Also visible when closed with no selectedOriginal pinned.
+    await mount(
+      <AdminBlogEditorScreen
+        {...editorProps([], {
+          originals: [],
+          selectedOriginal: null,
+          originalsError: "Boom",
+          onRetryOriginals: () => {
+            retried++
+          },
+        })}
+      />,
+    )
+    const closedError = find("[data-e2e=admin-blog-originals-error]")
+    expect(closedError.getAttribute("role")).toBeNull()
+    expect(closedError.textContent).toContain("Couldn't load posts. Try again.")
+    expect(closedError.contains(find("[data-e2e=admin-blog-originals-retry]"))).toBe(true)
   })
 
   it("offers the website's languages, and a post's own when the website no longer serves it (#2757)", async () => {

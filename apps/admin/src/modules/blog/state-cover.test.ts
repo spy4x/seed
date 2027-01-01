@@ -79,12 +79,12 @@ it(`maps coverFile alongside coverUrl and coverAlt into originals when loading e
       ? Promise.resolve(ok({ enabled: false, lists: [], siteUrl: `https://www.example.com` }))
       : path.endsWith(`/topics`)
       ? Promise.resolve(ok({ topics: [] }))
-      : path.endsWith(`/originals`)
+      : path.startsWith(`/api/admin/blog/originals`)
       ? Promise.resolve(ok({ originals: [original] }))
       : undefined
   )
   await state.loadExtras()
-  expect(calls).toContain(`GET /api/admin/blog/originals`)
+  expect(calls).toContain(`GET /api/admin/blog/originals?excludeId=${ID}&excludeLanguage=en`)
   expect(calls.some((call) => call.includes(`/posts`))).toBe(false)
   expect(state.originals.value).toEqual([{
     id: original.id,
