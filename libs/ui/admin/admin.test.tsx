@@ -782,6 +782,7 @@ describe("one person in the admin app", () => {
         AuthAuditEventType.SESSIONS_ENDED,
         AuthAuditEventType.API_TOKEN_REFUSED,
         AuthAuditEventType.UNCONFIRMED_ADDRESS_TAKEN,
+        AuthAuditEventType.EMAIL_CHANGED,
       ],
       danger: [AuthAuditEventType.USER_BLOCKED],
     }

@@ -27,7 +27,7 @@ const GIVES_NO_ACCESS = new Set(
   blog_post_revisions blog_post_shares blog_posts blog_share_results blog_slug_redirects catalog_ai_quota
   catalog_categories catalog_item_colours catalog_item_sizes catalog_items catalog_link_sources
   catalog_photos catalog_sold_out catalog_tracking_links contact_links data_exports demo_seeds
-  departed_group_cohorts dev_mail email_code_failures feedback feedback_replies file_deletions
+  departed_group_cohorts dev_mail email_change_notices email_code_failures feedback feedback_replies file_deletions
   file_uploads group_change_tombstones group_import_upload_parts group_import_uploads
   group_invitation_acceptances guest_events guest_reminders
   idempotency_keys image_variants images import_records imports migrations note_attachments

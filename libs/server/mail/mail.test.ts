@@ -14,6 +14,7 @@ import {
   compose,
   createMailSender,
   dataExportReadyMail,
+  emailChangedMail,
   emailCodeMail,
   invitationMail,
   LRM,
@@ -381,6 +382,42 @@ describe("signInMethodChangedMail for a passkey", () => {
     expect(mail.text).toContain(
       "If this wasn't you, sign in, change your password and add your passkey again.",
     )
+  })
+})
+
+describe("emailChangedMail", () => {
+  const brand = { webAppUrl: "https://app.example.com" }
+  const at = new Date("2026-10-15T14:03:00Z")
+
+  it("tells the old address when the sign-in email changed and what to do if it was someone else", () => {
+    const mail = emailChangedMail(brand, { to: "old@example.com", at, reader: EN })
+    expect(mail.to).toBe("old@example.com")
+    expect(mail.subject).toBe("Your sign-in email was changed")
+    expect(mail.text).toContain(
+      "The sign-in email for your account at app.example.com was changed on October 15, 2026 at 14:03.",
+    )
+    expect(mail.text).toContain(
+      "If this wasn't you, sign in with another method to change it back and change your password, or contact the team behind app.example.com.",
+    )
+    expect(mail.html).toContain(`href="https://app.example.com/"`)
+  })
+
+  it("formats the time in the reader's locale and time zone", () => {
+    const newYork = emailChangedMail(brand, {
+      to: "old@example.com",
+      at,
+      reader: { language: "en", locale: "en-US", timeZone: "America/New_York", hourCycle: null },
+    })
+    expect(newYork.text).toContain("on October 15, 2026 at 10:03 AM.")
+    expect(newYork.text).not.toContain("UTC")
+
+    const london = emailChangedMail(brand, {
+      to: "old@example.com",
+      at,
+      reader: { language: "en", locale: "en-GB", timeZone: "Europe/Berlin", hourCycle: "h23" },
+    })
+    expect(london.text).toContain("on 15 October 2026 at 16:03.")
+    expect(london.text).not.toContain("UTC")
   })
 })
 
