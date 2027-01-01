@@ -134,7 +134,7 @@ Deno.test(`a busy source or target refuses the move promptly and permits a retry
       const before = await sequenceOf(sql, id)
       await sql.begin(async (holder) => {
         await holder`SELECT id FROM groups WHERE id = ${id} FOR NO KEY UPDATE`
-        let timer: number | undefined
+        let timer: ReturnType<typeof setTimeout> | undefined
         try {
           const deadline = new Promise((resolve) => {
             timer = setTimeout(() => resolve(`still waiting after five seconds`), 5000)
