@@ -103,6 +103,10 @@ function createCopyQueue(
  * The members of the group whose settings are open follow the same rule, so a member who was just
  * removed never asks for the members of a group they left.
  *
+ * A group moves to its listed sequence only when every open list of it was read. When one fails,
+ * the other groups still move and the copies are still queued, then the pull rejects. The socket
+ * then leaves the group's position where it was, and its next hint or check reads it again.
+ *
  * The device copy of every other group in the list is pulled in the background, one group at a
  * time, for a group's hint (that group only) and for start-up, reconnect or recovery (all). The
  * returned promise does not wait for them. The groups the notes and tags stores hold are left out:
@@ -172,12 +176,13 @@ export function createPull(
       store,
       id: store?.groupId.value,
     }))
-    await Promise.all(
+    const reads = await Promise.allSettled(
       views.map(({ store, id }) => {
         if (!store || !id || !ids.has(id) || (gap && gap.groupId !== id)) return
         return store === notes || store === tags ? store.refresh(refreshId) : store.refresh()
       }),
     )
+    const unread = new Set(views.filter((_, i) => reads[i].status === "rejected").map((v) => v.id))
     copyQueue.keep(ids)
     for (const { id, changeSequence } of due) {
       // A switched view may have discarded its response or missed the read entirely.
@@ -185,10 +190,12 @@ export function createPull(
       if (id !== notes.groupId.value && id !== tags?.groupId.value) {
         copyQueue.enqueue(id, changeSequence)
       }
-      if (changeSequence !== undefined && views.some((v) => v.id === id)) {
+      if (changeSequence !== undefined && views.some((v) => v.id === id) && !unread.has(id)) {
         dependencies.advance(id, Number(changeSequence))
       }
     }
+    const failed = reads.find((read) => read.status === "rejected")
+    if (failed) throw failed.reason
   }
 }
 
@@ -233,6 +240,8 @@ export function createChangeCheck(dependencies: ChangeCheckDependencies) {
   return async (full: boolean): Promise<void> => {
     if (dependencies.signal?.aborted) return
     if (full) {
+      // A pull that fails leaves nothing marked as read, so the next check reads every open list.
+      held.clear()
       await pull()
       for (const [kind, store] of stores) {
         const groupId = store.groupId.value
