@@ -362,6 +362,14 @@ finishes. Keep `runs.json` to preserve dispatch claims and pending reports.
 To roll back the timer, run `systemctl --user disable --now seed-hourly.timer`, let any active
 service finish and remove only the disabled `hourly` cron. Leave `nightly` in place.
 
+### Going back to waiting for main
+
+`infra/scripts/merge-seed.sh` merges on the pull request's own checks while a run on main is red or
+pending. To make each merge wait for the previous push again, revert the change that closed
+[#3477](https://github.com/spy4x/seed/issues/3477) through a reviewed pull request. That restores
+the script, its test and the guide in `AGENTS.seed.md` together. Branch protection, the merge
+lock and its `~/.local/state/seed-merge/last` record stay as they are.
+
 ## Running the two GitHub suites on main
 
 Run `gh workflow run hourly.yml --ref main` from the repository. This workflow has no schedule.
