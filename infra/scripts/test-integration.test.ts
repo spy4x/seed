@@ -1,7 +1,8 @@
 /// <reference lib="deno.ns" />
 import { expect } from "@std/expect"
-import { integrationArgs, READS, splitArgs } from "./test-integration.ts"
-import { runsAll } from "./test.ts"
+import { integrationArgs, READS, RUNS_ALL, splitArgs } from "./test-integration.ts"
+import { READERS } from "./test-readers.ts"
+import { relatedFlags } from "./test.ts"
 
 const BASE = [
   `test`,
@@ -76,6 +77,30 @@ Deno.test("consumes --changed only as a task flag and respects explicit integrat
   ])
 })
 
-Deno.test("runs every integration test when a file they read from disk changes", () => {
-  for (const path of READS) expect(runsAll(path)).toBe(true)
+/** The flags a pull request that changes `path` gives the integration tests. */
+const flagsFor = async (path: string) =>
+  (await relatedFlags(
+    false,
+    (name) => name === `CI_PIPELINE_EVENT` ? `pull_request` : `main`,
+    () => Promise.resolve(`M\0${path}\0`),
+    RUNS_ALL,
+  )).flags
+
+Deno.test("runs every integration test when the database's structure changes", async () => {
+  for (const path of [`libs/server/db/migrations/x.sql`, `libs/server/db/schema.sql`]) {
+    expect(await flagsFor(path)).toEqual([])
+  }
+})
+
+Deno.test("runs the integration tests that read the blog posts when one changes", async () => {
+  expect(await flagsFor(`libs/server/blog/seed-posts/x.md`))
+    .toContain(`--related=tests/integration/demo-seed.integration.test.ts`)
+})
+
+Deno.test("every path the integration tests read runs them all or has a list of readers", () => {
+  const unlisted = READS.filter((path) =>
+    !RUNS_ALL.includes(path) &&
+    !READERS.some(({ pattern, integration }) => integration?.length && pattern.test(`${path}/x.md`))
+  )
+  expect(unlisted).toEqual([])
 })

@@ -54,8 +54,8 @@ end date when known. Deletion can proceed once the provider reports the plan as 
 Do not sell a plan a person pays for yet. The API takes the payment and stores the plan, but these
 parts are missing:
 
-- Groups still use only their own plans. The
-  [owner lookup](https://github.com/spy4x/seed/issues/3084),
+- Groups still use only their own plans. `groupPlans` finds a group's own plan and its current
+  owner's live personal plan from the group id, but nothing calls it yet. The
   [API checks](https://github.com/spy4x/seed/issues/3085),
   [jobs](https://github.com/spy4x/seed/issues/3086)
   and [billing view](https://github.com/spy4x/seed/issues/3087) still need wiring.
@@ -199,12 +199,13 @@ and the limits on free groups and stored imports per person. A free plan with an
 refuses a file over its caps, and the import page names the cap.
 
 The file's size limit is `GROUP_IMPORT_MAX_BYTES` (5 MiB) where large imports are off. They are on
-when `LARGE_IMPORTS=true`, off when `false`, and by default on only with billing and the demo off.
-A large file arrives in 1 MiB parts (`/api/groups/import/uploads`). Postgres keeps the parts until
+when `LARGE_IMPORTS=true`, off when `false`, and by default on only with billing and the demo off. A
+large file arrives in 1 MiB parts (`/api/groups/import/uploads`). Postgres keeps the parts until
 import and saves the preview and result for retries. Nightly cleanup removes uploads and results
 after a day of inactivity. The server reads the file as a stream. One value, such as a note, takes
-at most 5 MiB.
-One person stages one file, and each API process reads one at a time.
+at most 5 MiB. One person stages one file, and each API process reads one at a time. The same
+setting lets an import into a group take a file in parts
+([imports.md](imports.md#staging-files-in-parts)).
 
 **Billing off.** With `BILLING_PROVIDER=off` nobody can pay to lift a cap, so every group gets every
 feature with no cap (`UNLIMITED`). The settings page still shows the group as Free.
