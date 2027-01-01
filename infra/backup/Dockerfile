@@ -5,6 +5,8 @@ ARG POSTGRES_IMAGE=docker.io/library/postgres:19.0
 FROM docker.io/restic/restic:0.18.1 AS restic
 
 FROM ${POSTGRES_IMAGE}
+# Docker copies the directory's ownership into the new volume for Compose's backup user.
+RUN install -d -o 1000 -g 1000 /var/lib/backup-state
 COPY --from=restic /usr/bin/restic /usr/local/bin/restic
 COPY --chmod=755 backup.sh /usr/local/bin/backup
 COPY --chmod=644 end-access.sql /usr/local/bin/end-access.sql
