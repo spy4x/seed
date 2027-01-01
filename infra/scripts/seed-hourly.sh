@@ -30,8 +30,8 @@ poll() {
     def fresh: type=="number" and . >= $record.since and . <= now+60;
     def complete: .status=="completed" and .conclusion=="success";
     def steps:
-      {"ci":["clone","postgres","valkey","install","audit","secrets","check","integration",
-             "backup-restore","alert-rules","runtimes"],
+      {"ci":["clone","postgres","valkey","fetch-linked","install","audit","secrets","check",
+             "integration","backup-restore","alert-rules","runtimes"],
        "ci-browser":["clone","postgres","valkey","valkey-smoke","ready","browser","lighthouse"],
        "e2e-full":["clone","postgres","valkey","e2e-full"],
        "e2e-switched":["clone","postgres","valkey","e2e-switched"]};
