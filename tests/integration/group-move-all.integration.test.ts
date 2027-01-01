@@ -554,9 +554,18 @@ Deno.test("moving all of a group's data", async (t) => {
           null,
         )).note
         const tagId = await insertTag(sql, from, "Work", editor)
-        const addFile = (groupId: string, recordId: string, size: number) => {
+        const addFile = async (groupId: string, recordId: string, size: number) => {
           const id = uuidV7()
-          return attachments.add(
+          await sql`
+            INSERT INTO file_uploads (
+              id, record_kind, record_id, user_id, staging_key, name, content_type, size_bytes,
+              settled_at
+            ) VALUES (
+              ${id}, 'note', ${recordId}, ${editor}, ${`uploads/tmp/${id}`}, 'scan.pdf',
+              'application/pdf', ${size}, now()
+            )
+          `
+          return await attachments.add(
             groupId,
             {
               id,
