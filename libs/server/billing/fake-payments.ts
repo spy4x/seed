@@ -30,10 +30,16 @@ export type FakeFirstPayments = (
 /**
  * What one `period` of `plan` costs a subscription of `seats` members, in the plan's currency's
  * smallest unit: the price once per member on a per-member plan, once otherwise. `null` when the
- * plan is not sold for that period.
+ * plan is not sold for that period. With `founding`, the price is the plan's founding rate if it
+ * has one.
  */
-export function periodCharge(plan: Plan, period: BillingPeriod, seats: number): number | null {
-  const price = priceOf(plan, period)
+export function periodCharge(
+  plan: Plan,
+  period: BillingPeriod,
+  seats: number,
+  founding = false,
+): number | null {
+  const price = priceOf(plan, period, founding)
   return price === null ? null : price * (plan.perSeat ? seats : 1)
 }
 
