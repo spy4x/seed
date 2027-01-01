@@ -272,8 +272,9 @@ function CreateForm(
                   variant="outline"
                   class="min-h-11 sm:min-h-9"
                   data-e2e="app-error-list"
-                  // "You haven't created these credentials yet" would contradict a lost answer.
-                  data-unsaved-ok={errors.form === APP_CREDENTIALS_MESSAGES.answerLost || undefined}
+                  // At the limit the message tells the person to delete one first; on a lost answer
+                  // saying they haven't been created would contradict the message.
+                  data-unsaved-ok
                 >
                   {t.t(`ApprovalPage.openTokens`)}
                 </Button>

@@ -143,6 +143,9 @@ export default {
     "Paste all three into the app and connect. It will send you to a page where you approve it.",
   "AppNewScreen.lostSecret": "Lost the secret later? Delete these credentials and create new ones.",
   "AppNewScreen.done": "Done",
+  "AppNewView.creatingTitle": "Leave while creating?",
+  "AppNewView.creatingMessage":
+    "These credentials are still being created. If you leave now, you won't see the Client secret. Wait to copy it, or check your profile later.",
   "AppNewView.leaveMessage":
     "You won't be able to see the Client secret again. Without it, you'll need to delete these credentials and create new ones.",
   "AppNewView.discardMessage": "You haven't created these credentials yet.",
