@@ -11,7 +11,7 @@ import {
   type TimerHandle,
 } from "@spy4x/realtime"
 import { createOperationDispatcher, type Operations } from "@spy4x/realtime/operations"
-import { GROUP_AGGREGATE, GroupError, GROUPS_RECOVERY_ID } from "@domain/groups"
+import { GROUP_AGGREGATE, GroupBusyError, GroupError, GROUPS_RECOVERY_ID } from "@domain/groups"
 import {
   AccessError,
   type Actor,
@@ -81,6 +81,7 @@ interface LiveSocket {
  */
 export function toRequestError(error: unknown): RealtimeRequestError | null {
   if (error instanceof RealtimeRequestError) return error
+  if (error instanceof GroupBusyError) return new RealtimeRequestError(`timeout`, error.message)
   if (error instanceof GroupError) {
     return new RealtimeRequestError(GROUP_ERROR_CODES[error.code], error.message, {
       code: error.code,

@@ -7,6 +7,7 @@ import type { APIContext } from "../../_types.ts"
 import {
   codeForStatus,
   errorResponse,
+  groupBusyResponse,
   guestRefusalResponse,
   VIEW_ONLY_MESSAGE,
 } from "../../services/error-response.ts"
@@ -84,6 +85,8 @@ const IDEMPOTENCY_CODES: Record<IdempotencyError["code"], BillingFeatureErrorCod
 
 /** The JSON error of a billing route. */
 export function billingErrorResponse(c: Context<APIContext>, error: unknown): Response {
+  const busy = groupBusyResponse(c, error)
+  if (busy) return busy
   const refusedGuest = guestRefusalResponse(c, error)
   if (refusedGuest) return refusedGuest
   const code: BillingFeatureErrorCode =
