@@ -82,7 +82,7 @@ not come from its own pages, then sends the post on to the API with `DOMAIN`'s o
 
 With `INDEXNOW_KEY` and `MPA_DOMAIN` set, Seed tells [IndexNow](https://www.indexnow.org/), and so
 Bing and the engines that share it, about the website's new and changed pages. A
-[blog post](blog.md#indexnow) and a [catalog item](catalog.md#indexnow) each have a job of their own.
+[blog post](blog.md#indexnow) and a [catalog item](catalog.md#indexnow) each have their own job.
 Every other page, such as the home, pricing, compare and docs pages, is covered by the
 `site.indexnow` job (`libs/server/jobs/site-indexnow-job.ts`):
 
