@@ -140,11 +140,11 @@ kind lacks, a column past the file and an unmapped required field are refused wi
 anything is queued. `options`, `choices` and `keep` are optional, and a check of a kind with a
 review also answers `reviews`: see "Options, review and choices" below.
 
-For a file stored whole, a check and a save of a read import read it and hold all its rows in memory, so the
-API caps those reads (`readLimit` in `apps/api/features/imports/handlers.ts`): one check and one
-save read per import at a time, and at most `IMPORT_READS_MAX` (4) file reads per API process. A
-request past either cap is refused at once with 429 `IMPORT_BUSY` and `Retry-After: 1`, before the
-file is read. A check and a save of the same import may run together.
+For a file stored whole, a check and a save of a read import read it and hold all its rows in
+memory, so the API caps those reads (`readLimit` in `apps/api/features/imports/handlers.ts`): one
+check and one save read per import at a time, and at most `IMPORT_READS_MAX` (4) file reads per API
+process. A request past either cap is refused at once with 429 `IMPORT_BUSY` and `Retry-After: 1`,
+before the file is read. A check and a save of the same import may run together.
 
 An upload asks whether the person may add the kind's records to the group, then whether the group's
 plan has room for one more, before it reads the file, so a refusal costs no memory. The API then
@@ -166,15 +166,14 @@ Every step records a change on the group's change log (`import.created`, `import
 gets the hint; the import's screen then reads the import again with `GET /:importId`. Imports are
 not part of the changes pull, because it would show them to every member.
 
-Errors keep the API's one shape (`docs/api-errors.md`) and reuse reasons the apps already have
-words for: `GROUP_NOT_FOUND` and `ITEM_NOT_FOUND` (404), `INVALID_REQUEST` (400, also an unknown
-kind), `IMPORT_REFUSED` (422, a file that cannot be read), `FILE_TOO_LARGE` (413),
-`VERSION_CONFLICT` (409, a step the import's status does not allow), `UPLOADS_PENDING` (409, the
-group's cap on waiting imports), `UPLOAD_NOT_FOUND` (404) and `IMPORT_UPLOAD_INCOMPLETE` (409, both for a
-file sent in parts), `ROLE_INSUFFICIENT` (403) and `PLAN_LIMIT_REACHED` (402, an upload
-to a group whose plan has no room).
-The one reason of their own is `IMPORT_BUSY` (429, a check or save past the read cap above). The
-message names the exact problem.
+Errors keep the API's one shape (`docs/api-errors.md`) and reuse reasons the apps already have words
+for: `GROUP_NOT_FOUND` and `ITEM_NOT_FOUND` (404), `INVALID_REQUEST` (400, also an unknown kind),
+`IMPORT_REFUSED` (422, a file that cannot be read), `FILE_TOO_LARGE` (413), `VERSION_CONFLICT` (409,
+a step the import's status does not allow), `UPLOADS_PENDING` (409, the group's cap on waiting
+imports), `UPLOAD_NOT_FOUND` (404) and `IMPORT_UPLOAD_INCOMPLETE` (409, both for a file sent in
+parts), `ROLE_INSUFFICIENT` (403) and `PLAN_LIMIT_REACHED` (402, an upload to a group whose plan has
+no room). The one reason of their own is `IMPORT_BUSY` (429, a check or save past the read cap
+above). The message names the exact problem.
 
 ## Who may do what
 
@@ -339,8 +338,8 @@ aggregate's table. Its rows go when the import goes; the records stay.
      (`decodeTextFile`, `sniffCsv`, `parseCsv` with limits), never by hand, and refuse text that
      `hasUnstorableTextCharacters` (`@spy4x/platform/universal/text`) finds, such as the NUL bytes
      of a binary file, which Postgres cannot store;
-   - optionally `readStream(open, context)`, for a file sent in parts: the header, the mapping and the
-     rows on demand, without holding the file in memory. `commit` and `review` then run once per
+   - optionally `readStream(open, context)`, for a file sent in parts: the header, the mapping and
+     the rows on demand, without holding the file in memory. `commit` and `review` then run once per
      batch, so a `review` leaves out the records this save wrote (`import_records`);
    - `check(row, mapping, options)`: the value to write, or each problem in words;
    - optionally `readOptions` and `review` ("Options, review and choices" above);
