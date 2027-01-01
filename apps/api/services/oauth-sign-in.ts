@@ -558,43 +558,57 @@ export function createOAuthOperations(
           current?.session.id !== connect.session ||
           current.session.secondFactor === SecondFactorStatus.Pending
         ) return failed()
-        let added: boolean | KeptGuest
+        const link: { added: boolean | KeptGuest } = { added: false }
         // The keys the link looked up, to find the other account when the identity is taken.
         const found: AuthKey[] = []
         try {
-          added = await db.begin(async (tx) => {
-            const taken: AuthKey[] = []
-            // The order an unlink and a reset take the account's rows in, before any key or address.
-            const store = lockingBeforeUser(tx.authStore, async (userId) => {
-              await tx.lockAuthUser(userId)
-              await tx.lockUser(userId)
-            })
-            const { key, outcome } = await signInWith(id, {
-              store: reportingTakenClaims(notingFoundKeys(store, found), taken),
-              sessions: own.sessionsOver(tx.sessionStore),
-              secondFactorFor: (user) => own.secondFactorAtSignUp(tx, user),
-            }).handleConnectCallback({
-              query,
-              browserState: connect.state,
-              userId: current.user.id,
-            })
-            if (outcome !== OAuthOutcome.Connected) return false
-            // The provider took its time: a reset that finished before the link locked the account
-            // ended this session, and one that comes later waits and lists the new key for review.
-            const session = await tx.sessionStore.findById(current.session.id)
-            if (session?.status !== SessionStatus.Active) {
-              throw new OAuthSignInError("invalid-state")
-            }
-            await recordMethodChange(
-              c,
-              tx,
-              key.userId,
-              AuthAuditEventType.SIGN_IN_METHOD_LINKED,
-              key.method,
-              own.auditRow,
-            )
-            await writeTakenClaims(c, tx, taken, key.method, own.auditRow)
-            return await own.guests?.keep(c, tx, key.userId, key.id, key.method) ?? true
+          await signInWith(id, {
+            store: db.authStore,
+            sessions,
+            secondFactorFor: own.secondFactorFor(c),
+          }).handleConnectCallback({
+            query,
+            browserState: connect.state,
+            userId: current.user.id,
+            withTransaction: (connect) =>
+              db.begin(async (tx) => {
+                const taken: AuthKey[] = []
+                // The order an unlink and a reset take the account's rows in, before any key or address.
+                const store = lockingBeforeUser(tx.authStore, async (userId) => {
+                  await tx.lockAuthUser(userId)
+                  await tx.lockUser(userId)
+                })
+                const result = await connect(
+                  reportingTakenClaims(notingFoundKeys(store, found), taken),
+                )
+                if (result.outcome !== OAuthOutcome.Connected) {
+                  link.added = false
+                  return result
+                }
+                // The provider took its time: a reset that finished before the link locked the account
+                // ended this session, and one that comes later waits and lists the new key for review.
+                const session = await tx.sessionStore.findById(current.session.id)
+                if (session?.status !== SessionStatus.Active) {
+                  throw new OAuthSignInError("invalid-state")
+                }
+                await recordMethodChange(
+                  c,
+                  tx,
+                  result.key.userId,
+                  AuthAuditEventType.SIGN_IN_METHOD_LINKED,
+                  result.key.method,
+                  own.auditRow,
+                )
+                await writeTakenClaims(c, tx, taken, result.key.method, own.auditRow)
+                link.added = await own.guests?.keep(
+                  c,
+                  tx,
+                  result.key.userId,
+                  result.key.id,
+                  result.key.method,
+                ) ?? true
+                return result
+              }),
           })
         } catch (error) {
           if (error instanceof OAuthSignInError) {
@@ -612,12 +626,18 @@ export function createOAuthOperations(
           }
           throw error
         }
-        if (typeof added === "object") {
+        if (typeof link.added === "object") {
           // The guest's sessions ended with the keep: this browser goes on with the new one.
-          await own.cookie.set(c, added.session, added.cookieValue)
+          await own.cookie.set(c, link.added.session, link.added.cookieValue)
           return { kind: "notice", notice: "kept", linking, next, app }
         }
-        return { kind: "notice", notice: added ? "linked" : "link-exists", linking, next, app }
+        return {
+          kind: "notice",
+          notice: link.added ? "linked" : "link-exists",
+          linking,
+          next,
+          app,
+        }
       }
 
       let held = ""
