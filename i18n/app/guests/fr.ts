@@ -10,7 +10,7 @@ export default {
   "GuestProfile.deleteSummary": "Supprime immédiatement ce compte invité et tout son contenu.",
   "GuestProfile.deleteTitle": "Supprimer ce compte invité ?",
   "GuestProfile.deleteText":
-    "Ses notes et ses groupes sont supprimés immédiatement, et personne ne pourra les récupérer : un compte invité n’a aucune méthode de connexion permettant de le restaurer. Exportez d’abord un groupe si vous voulez en garder une copie.",
+    "Vos notes et vos groupes seront immédiatement et définitivement supprimés. Vous ne pourrez pas récupérer votre compte invité, car il ne dispose d’aucun moyen de connexion. Pour garder une copie, exportez d’abord chaque groupe. Les exports ne contiennent pas les pièces jointes. Enregistrez-les séparément.",
   "GuestProfile.typeWord": "Saisissez « {word} » pour confirmer",
   "GuestProfile.deleteForGood": "Supprimer définitivement",
   "GuestProfile.inviteTitle": "Inviter nécessite une méthode de connexion",

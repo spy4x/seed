@@ -2,7 +2,7 @@ import type { CommandHandler, QueryHandler } from "@spy4x/platform/cqrs"
 import type { Operations } from "@spy4x/realtime/operations"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { type AttachmentRules, type Entitlements, PlanError } from "@domain/billing"
-import { canManageBilling, type GroupRole } from "@domain/groups"
+import { canManageBilling, GroupBusyError, type GroupRole } from "@domain/groups"
 import type { Actor } from "@domain/identity"
 import {
   type Attachment,
@@ -170,6 +170,7 @@ function planRefusal(role: GroupRole, limit: "maxAttachments" | "storageBytes", 
 function isRefusal(error: unknown, kind: AttachmentKindRules): boolean {
   const own = kind.recordNotFound().constructor
   return error instanceof AttachmentError || error instanceof PlanError ||
+    error instanceof GroupBusyError ||
     // A kind whose error class is plain `Error` would make every error a refusal.
     (own !== Error && error instanceof own)
 }
