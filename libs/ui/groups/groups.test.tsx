@@ -1995,8 +1995,11 @@ describe("PendingInvitations", () => {
         onLoadMore={loadMore.fn}
       />,
     )
-    expect(find<HTMLButtonElement>("[data-e2e=invitations-more]").disabled).toBe(true)
-    expect(find<HTMLButtonElement>("[data-e2e=invitations-more]").textContent).toBe("Loading…")
+    const loadingButton = find<HTMLButtonElement>("[data-e2e=invitations-more]")
+    expect(loadingButton.disabled).toBe(false)
+    expect(loadingButton.getAttribute("aria-busy")).toBe("true")
+    expect(loadingButton.getAttribute("aria-disabled")).toBe("true")
+    expect(loadingButton.textContent).toBe("Loading…")
   })
 
   it("keeps the section with error and retry when invitations is empty but hasMore is true", async () => {

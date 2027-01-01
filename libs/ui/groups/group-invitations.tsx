@@ -465,11 +465,12 @@ function InvitationList(
           <Button
             variant="outline"
             class="min-h-11 sm:min-h-9"
-            disabled={loadingMore}
+            busy={loadingMore}
+            busyLabel={t.t(`GroupInvitations.loadingMore`)}
             onClick={onLoadMore}
             data-e2e="invitations-more"
           >
-            {loadingMore ? t.t(`GroupInvitations.loadingMore`) : t.t(`GroupInvitations.loadMore`)}
+            {t.t(`GroupInvitations.loadMore`)}
           </Button>
         </div>
       )}
