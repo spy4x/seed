@@ -248,7 +248,9 @@ export default {
   "OwnedPlan.ending": "ينتهي اشتراكك في {date} ولن يُخصم منك مرة أخرى.",
   "OwnedPlan.pastDue":
     "ينتهي اشتراكك في {date} ولا يتجدد. وحتى ذلك الحين قد تحاول Stripe تحصيل الدفعة التي فشلت.",
-  "OwnedPlan.cancel": "لقد اشتريت {plan} بالفعل، فلن تخسر شيئًا بالإلغاء.",
+  "OwnedPlan.cancelTitle": "إلغاء اشتراكك",
+  "OwnedPlan.cancelButton": "إلغاء الاشتراك",
+  "OwnedPlan.cancelKeepsPlan": "لدى هذه المجموعة خطة {plan} بالفعل، فلن تخسر شيئًا بالإلغاء.",
   "PurchaseList.quantity": "الكمية: {count}",
   "PurchaseList.limit": {
     "zero": "لا تظهر أي عمليات شراء.",

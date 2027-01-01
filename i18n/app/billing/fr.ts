@@ -228,7 +228,10 @@ export default {
   "OwnedPlan.ending": "Votre abonnement prend fin le {date} et ne sera plus débité.",
   "OwnedPlan.pastDue":
     "Votre abonnement prend fin le {date} et n’est pas renouvelé. D’ici là, Stripe peut encore tenter d’encaisser le paiement qui a échoué.",
-  "OwnedPlan.cancel": "Vous avez déjà acheté {plan}, vous ne perdez donc rien en résiliant.",
+  "OwnedPlan.cancelTitle": "Résilier votre abonnement",
+  "OwnedPlan.cancelButton": "Résilier l’abonnement",
+  "OwnedPlan.cancelKeepsPlan":
+    "Ce groupe a déjà {plan}, la résiliation ne lui fait donc rien perdre.",
   "PurchaseList.quantity": "Quantité\u00a0: {count}",
   "PurchaseList.limit": {
     "one": "Seul {count} achat est affiché, le plus récent.",

@@ -528,6 +528,7 @@ describe("GroupBillingPanel", () => {
       await click(`[data-e2e=billing-portal-${row}]`)
     }
     expect(app.portals).toBe(3)
+    expect(find("[data-e2e=billing-row-cancel]").textContent).toContain("Cancel Pro")
     expect(has("[data-e2e=billing-checkout]")).toBe(false)
   })
 

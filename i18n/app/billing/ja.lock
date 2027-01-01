@@ -115,7 +115,9 @@ GroupPurchases.description	ee6e99536bae4ccf
 GroupPurchases.history	3cbb5966fdfa8ebd
 GroupPurchases.title	f890dbfcc356a77c
 GroupPurchases.total	76df9b6f20d6f078
-OwnedPlan.cancel	a80e7489353785e3
+OwnedPlan.cancelButton	3f85967f7f8aa24f
+OwnedPlan.cancelKeepsPlan	2caccf5d18e56e85
+OwnedPlan.cancelTitle	6b2cae59315c8dec
 OwnedPlan.ending	44f96d521104a204
 OwnedPlan.pastDue	b135dd374c951760
 OwnedPlan.text	78d92e6cfc571fa5

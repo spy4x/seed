@@ -154,7 +154,7 @@ export default {
   "ReferralLink.label": "あなたの紹介リンク",
   "ReferralLink.copy": "リンクをコピー",
   "ReferralLink.copied": "リンクをコピーしました",
-  "GroupPurchases.title": "買い切りの商品",
+  "GroupPurchases.title": "1回限りの購入",
   "GroupPurchases.description": "お支払いは1回限りで、その後の請求はありません。",
   "GroupPurchases.bought": "<group>{group}</group>が購入した商品です。",
   "GroupPurchases.boughtMember":
@@ -195,7 +195,10 @@ export default {
   "OwnedPlan.ending": "サブスクリプションは{date}に終了し、以降の請求はありません。",
   "OwnedPlan.pastDue":
     "サブスクリプションは{date}に終了し、更新されません。それまでは、失敗したお支払いをStripeが引き続き請求する場合があります。",
-  "OwnedPlan.cancel": "{plan}は購入済みのため、解約しても失うものはありません。",
+  "OwnedPlan.cancelTitle": "サブスクリプションを解約",
+  "OwnedPlan.cancelButton": "サブスクリプションを解約",
+  "OwnedPlan.cancelKeepsPlan":
+    "このグループにはすでに{plan}があるため、解約しても失うものはありません。",
   "PurchaseList.quantity": "数量：{count}",
   "PurchaseList.limit": {
     "other": "最新の{count}件の購入を表示しています。",

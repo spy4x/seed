@@ -168,7 +168,9 @@ export default {
   "OwnedPlan.ending": "你的订阅将于{date}终止，之后不再扣款。",
   "OwnedPlan.pastDue":
     "你的订阅将于{date}终止，不再续订。在此之前，Stripe 仍可能尝试收取失败的那笔款项。",
-  "OwnedPlan.cancel": "你已购买 {plan}，取消订阅不会失去任何权益。",
+  "OwnedPlan.cancelTitle": "取消你的订阅",
+  "OwnedPlan.cancelButton": "取消订阅",
+  "OwnedPlan.cancelKeepsPlan": "此群组已拥有 {plan}，取消订阅不会失去任何权益。",
   "PurchaseList.quantity": "数量：{count}",
   "PurchaseList.limit": {
     "other": "仅显示最近 {count} 笔购买。",
