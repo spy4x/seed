@@ -402,14 +402,14 @@ export const BLOG_VIDEO_SEND_JOB = `blog.video-send`
 
 /**
  * Which channel kinds take each kind of video: an approval queues one send for each channel of
- * these kinds that lists the post. The long video goes to YouTube, the Short goes to Telegram,
- * and the other social networks (spy4x/seed#1134) add their kinds here.
+ * these kinds that lists the post. The long video goes to YouTube, the Short goes to Telegram and
+ * YouTube, and the other social networks (spy4x/seed#1134) add their kinds here.
  */
 export const BLOG_VIDEO_CHANNEL_KINDS: Readonly<
   Record<PostVideoKind, ReadonlySet<BlogChannelKind>>
 > = {
   [PostVideoKind.VIDEO]: new Set([`youtube`]),
-  [PostVideoKind.SHORT]: new Set([`telegram`]),
+  [PostVideoKind.SHORT]: new Set([`telegram`, `youtube`]),
 }
 
 /** One send of a video to a channel, as the operator's list shows it. */
