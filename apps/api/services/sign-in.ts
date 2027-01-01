@@ -56,7 +56,7 @@ import {
   PasswordSignInError,
   type PasswordSignInOptions,
 } from "@spy4x/server/auth/password"
-import { visitorRequestInfo } from "./client-ip.ts"
+import { visitorRequestInfo } from "@server/http/client-ip.ts"
 import {
   joinInvitedGroup,
   signUpAllowed,
@@ -77,7 +77,7 @@ import {
   UserMFAStatus,
   UserRole,
 } from "@domain/identity"
-import type { AppDbBase } from "./db-base.ts"
+import type { AppDbBase } from "@server/db/db-base.ts"
 import { hasUnstorableTextCharacters } from "@spy4x/platform/universal/text"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { createOAuthOperations, type OAuthOperations, type OAuthOptions } from "./oauth-sign-in.ts"
@@ -86,7 +86,7 @@ import {
   type PasskeyOperations,
   type PasskeyOptions,
 } from "./passkey-sign-in.ts"
-import { PasswordLockedError } from "./password-locked.ts"
+import { PasswordLockedError } from "@server/auth/password-locked.ts"
 import type { SignInParts } from "./sign-in-parts.ts"
 import { createGuestOperations, type GuestOperations } from "./guest-sign-in.ts"
 import { createSignUpOperations, type SignUpOperations } from "./sign-up.ts"

@@ -34,7 +34,7 @@ import {
 } from "@server/files/files.ts"
 import type { LedgerUpload, UploadRefusal } from "@server/files/upload-ledger.ts"
 import { UserProfileUpdatedEvent } from "../../cqrs/events.ts"
-import type { AppDbBase } from "../../services/db-base.ts"
+import type { AppDbBase } from "@server/db/db-base.ts"
 import type { OperationBuses } from "../operation-buses.ts"
 import { operationRequest } from "../../cqrs/actor.ts"
 

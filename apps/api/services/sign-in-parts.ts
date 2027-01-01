@@ -18,7 +18,7 @@ import type {
 import type { AuthSessionRecord } from "@spy4x/server/auth"
 import type { PasswordSignIn, PasswordSignInOptions } from "@spy4x/server/auth/password"
 import type { AuthAuditBase, AuthAuditEventType, User } from "@domain/identity"
-import type { AppDbBase } from "./db-base.ts"
+import type { AppDbBase } from "@server/db/db-base.ts"
 import type { GuestOperations } from "./guest-sign-in.ts"
 import type { OAuthOperations } from "./oauth-sign-in.ts"
 import type { AppAuthState, SignInOptions } from "./sign-in.ts"

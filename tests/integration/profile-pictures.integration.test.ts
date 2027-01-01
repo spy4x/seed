@@ -22,7 +22,7 @@ import {
   createPictureSignHandler,
   createPictureStore,
 } from "../../apps/api/features/profile/picture.ts"
-import { AppDbBase } from "../../apps/api/services/db-base.ts"
+import { AppDbBase } from "@server/db/db-base.ts"
 import { insertUser, team, withSchema } from "./group-team.ts"
 
 const WEBP = `image/webp`

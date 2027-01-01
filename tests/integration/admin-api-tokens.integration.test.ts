@@ -4,7 +4,7 @@ import { Hono } from "hono"
 import postgres from "postgres"
 import { AuthAuditEventType, UserRole } from "@domain/identity"
 import { apiTokenRows } from "@server/api-tokens/api-tokens.ts"
-import { AppDbBase } from "../../apps/api/services/db-base.ts"
+import { AppDbBase } from "@server/db/db-base.ts"
 import type { AppAuthState } from "../../apps/api/services/sign-in.ts"
 import {
   PushDevicesUpdatedEvent,

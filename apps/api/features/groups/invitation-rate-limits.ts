@@ -12,7 +12,7 @@ import {
   serveRemoteAddr,
 } from "@spy4x/platform/rate-limit/hono"
 import type { APIContext } from "../../_types.ts"
-import { userThenVisitor } from "../../services/client-ip.ts"
+import { userThenVisitor } from "@server/http/client-ip.ts"
 import type { AppAuthState } from "../../services/sign-in.ts"
 
 /** Invitations one person may create per {@link INVITATION_WINDOW_MS}, across all their groups. */

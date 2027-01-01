@@ -9,9 +9,9 @@ import type { ApiErrorBody, ErrorCode, ErrorReason } from "@domain/errors"
 import { AccessError, guestRefusal, GuestRefusalError } from "@domain/identity"
 import { GroupBusyError } from "@domain/groups"
 import { FilesOffError } from "@server/files/files.ts"
+import { DemoResetError } from "@server/db/demo-reset-error.ts"
 
-/** The demo cannot keep a new account until its reset has finished. */
-export class DemoResetError extends Error {}
+export { DemoResetError }
 
 /** What an error answer says besides its code. */
 export interface ErrorResponseOptions {

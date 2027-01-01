@@ -19,7 +19,7 @@ import {
   type StoredPart,
 } from "@server/files/files.ts"
 import { type BlogVideoTarget, createBlogVideos } from "./blog-videos.ts"
-import type { AppDbBase } from "./db-base.ts"
+import type { AppDbBase } from "@server/db/db-base.ts"
 
 const MIB = 1024 * 1024
 const POST_ID = `0190f5a1-0000-7000-8000-000000000001`

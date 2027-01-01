@@ -88,7 +88,7 @@ cleanup's. The worker's own
 ([#2285](https://github.com/spy4x/seed/issues/2285)).
 
 A mail job queued by a request also takes the request's trace, `requestTrace()`
-(`apps/api/services/request-trace.ts`), as a fifth argument. The row keeps the request's id and
+(`libs/server/http/request-trace.ts`), as a fifth argument. The row keeps the request's id and
 the client's address, written with the row in one transaction, and every mail the run sends
 carries both: the SMTP sender puts the id in an `X-Request-Id` header and logs one line per send.
 So one entry in the mail server's log leads to the API's log line of the request that caused it.

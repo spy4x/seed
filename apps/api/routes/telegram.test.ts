@@ -18,7 +18,7 @@ import {
 } from "../_testing/mutation-requests.ts"
 import type { ICacheStorage } from "@spy4x/platform/cache"
 import { createCacheService } from "../services/cache-service.ts"
-import type { AppDbBase } from "../services/db-base.ts"
+import type { AppDbBase } from "@server/db/db-base.ts"
 import { createTelegramRuntime } from "../services/telegram.ts"
 import { fakeTelegramOptions, textUpdate } from "../telegram/fake-telegram.ts"
 import { createTelegramRoute, createTelegramWebhookRoute, TELEGRAM_OFF } from "./telegram.ts"

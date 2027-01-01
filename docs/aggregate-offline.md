@@ -81,7 +81,7 @@ part; copy them.
    `tag-changes.ts` does. A product that wrote its `sequences` before `bytes` existed adds the
    column when it takes this change; without it every pull fails. `rows` reads the rows in
    `(after, through]`, in the list's shape. Add it to `CHANGES_AGGREGATES` in
-   `apps/api/services/db-base.ts`. A write of many rows with long texts gives each
+   `libs/server/db/db-base.ts`. A write of many rows with long texts gives each
    `LARGE_ROWS_PER_SEQUENCE` of them the next sequence, then calls `passRowSequences`, as
    `insertNoteRows` does.
 2. **Tombstones.** A write that makes a row leave the group, such as a delete or a move away, calls

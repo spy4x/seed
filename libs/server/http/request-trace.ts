@@ -1,7 +1,7 @@
 import { tryGetContext } from "hono/context-storage"
 import type { EmailMessage, EmailTrace } from "@spy4x/email/message"
 import type { EmailSender } from "@spy4x/email/sender"
-import type { APIContext } from "../_types.ts"
+import type { RequestIdVariables } from "hono/request-id"
 import { requestClientIp } from "./client-ip.ts"
 
 /**
@@ -11,7 +11,7 @@ import { requestClientIp } from "./client-ip.ts"
  * request. `undefined` outside a request, such as in the worker.
  */
 export function requestTrace(): EmailTrace | undefined {
-  const c = tryGetContext<APIContext>()
+  const c = tryGetContext<{ Variables: RequestIdVariables }>()
   return c && { requestId: c.get(`requestId`), ip: requestClientIp(c) }
 }
 

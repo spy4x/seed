@@ -1,6 +1,6 @@
 import { GroupTransferCommand } from "@domain/groups"
 import type { CommandHandler } from "@spy4x/platform/cqrs"
-import type { AppDbBase } from "../../services/db-base.ts"
+import type { AppDbBase } from "@server/db/db-base.ts"
 import type { SignIn } from "../../services/sign-in.ts"
 import { createGroupTransferHandler } from "../../features/groups/handlers.ts"
 

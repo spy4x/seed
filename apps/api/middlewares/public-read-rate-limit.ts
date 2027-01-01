@@ -8,7 +8,7 @@ import {
 } from "@spy4x/platform/rate-limit"
 import { createRateLimitMiddleware, serveRemoteAddr } from "@spy4x/platform/rate-limit/hono"
 import type { APIContext } from "../_types.ts"
-import { userThenVisitor } from "../services/client-ip.ts"
+import { userThenVisitor } from "@server/http/client-ip.ts"
 
 /**
  * Reads of the public routes (including the blog and the catalog with its photos) one client

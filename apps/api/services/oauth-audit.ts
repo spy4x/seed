@@ -11,7 +11,7 @@ import { OAuthOutcome, type OAuthSignInResult } from "@spy4x/server/auth/oauth"
 import { PASSWORD_METHOD } from "@spy4x/server/auth/password"
 import { type AuthAuditBase, AuthAuditEventType } from "@domain/identity"
 import type { SignInMethodChange } from "@server/jobs/sign-in-method-mail.ts"
-import type { AppDbBase } from "./db-base.ts"
+import type { AppDbBase } from "@server/db/db-base.ts"
 
 /** Builds an `auth_audits` row for the request context `c`. */
 export type AuditRowBuilder = (

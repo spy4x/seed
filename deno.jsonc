@@ -44,6 +44,8 @@
     "./libs/server/telegram",
     "./libs/server/push",
     "./libs/server/cursors",
+    "./libs/server/db",
+    "./libs/server/http",
     "./libs/server/signals",
     "./libs/ui"
   ],
@@ -558,6 +560,8 @@
     "@server/telegram/": "./libs/server/telegram/",
     "@server/push/": "./libs/server/push/",
     "@server/cursors/": "./libs/server/cursors/",
+    "@server/db/": "./libs/server/db/",
+    "@server/http/": "./libs/server/http/",
     "@server/signals/": "./libs/server/signals/",
     "@platform/": "./libs/platform/",
     "@i18n/": "./i18n/",

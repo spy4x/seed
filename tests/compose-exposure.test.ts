@@ -190,7 +190,7 @@ Deno.test("no proxy rule touches CF-Connecting-IP, which the API reads behind Cl
     for (const [name, service] of Object.entries(await services(file))) {
       expect(
         service.labels?.filter((entry) => /cf-connecting-ip|strip-cf/i.test(entry)) ?? [],
-        `compose.${file}.yml's ${name} must pass CF-Connecting-IP on; remove the label (apps/api/services/client-ip.ts decides when it counts)`,
+        `compose.${file}.yml's ${name} must pass CF-Connecting-IP on; remove the label (libs/server/http/client-ip.ts decides when it counts)`,
       ).toEqual([])
     }
   }

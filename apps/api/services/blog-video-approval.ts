@@ -19,7 +19,7 @@ import type { Refused, VideoRefusal } from "@server/blog/post-video-sends.ts"
 import { deleteOrQueue, type ServerFiles } from "@server/files/files.ts"
 import { queueFileDeletion } from "@server/files/upload-ledger.ts"
 import type postgres from "postgres"
-import type { AppDbBase } from "./db-base.ts"
+import type { AppDbBase } from "@server/db/db-base.ts"
 
 /** A cut's captions or thumbnail as the route read and checked it. */
 export interface PostVideoAssetFile {

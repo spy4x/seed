@@ -1,5 +1,5 @@
 import type postgres from "postgres"
-import { AppDbBase } from "../../apps/api/services/db-base.ts"
+import { AppDbBase } from "@server/db/db-base.ts"
 
 /**
  * Makes `db`'s first `admin.isBlocked` answer as before and then block that user over `sql`: an

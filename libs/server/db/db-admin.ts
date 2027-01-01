@@ -41,7 +41,7 @@ import {
   removeAdminPushDevice,
 } from "@server/notifications/admin-notifications.ts"
 import { enqueuePasswordResetMail } from "@server/jobs/password-reset-mail.ts"
-import { requestTrace } from "./request-trace.ts"
+import { requestTrace } from "@server/http/request-trace.ts"
 import {
   readDatabaseFacts,
   readLastBackup,

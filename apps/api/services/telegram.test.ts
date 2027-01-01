@@ -2,7 +2,7 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import type { TelegramConversationStore } from "@spy4x/integrations/telegram"
 import { TelegramReceive } from "@server/telegram/setup.ts"
-import type { AppDbBase } from "./db-base.ts"
+import type { AppDbBase } from "@server/db/db-base.ts"
 import { createTelegramRuntime, MAX_SEEN_UPDATES } from "./telegram.ts"
 import {
   type FakeTelegramAnswer,

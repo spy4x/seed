@@ -33,13 +33,13 @@ import { PostgresPersonalBillingRepository } from "@server/billing/personal-bill
 import { PostgresBillingRepository } from "@server/billing/postgres-billing-repository.ts"
 import { emailChanges } from "@server/auth/email-verification.ts"
 import type { Lockout } from "@spy4x/server/lockout"
-import { createPasswordCheckFailures } from "./password-locked.ts"
-import { DemoResetError } from "./error-response.ts"
-import { createTotpFailures } from "./totp-failures.ts"
+import { createPasswordCheckFailures } from "@server/auth/password-locked.ts"
+import { createTotpFailures } from "@server/auth/totp-failures.ts"
+import { DemoResetError } from "./demo-reset-error.ts"
 import { scheduleStarterData } from "@server/jobs/starter-data.ts"
 import { enqueueApiTokenCreatedMail } from "@server/jobs/api-token-mail.ts"
 import { enqueueAppCredentialsMail } from "@server/jobs/app-credentials-mail.ts"
-import { requestTrace } from "./request-trace.ts"
+import { requestTrace } from "@server/http/request-trace.ts"
 import { scheduleEmailChangedMail } from "@server/jobs/email-changed-mail.ts"
 import {
   scheduleSignInMethodMail,
@@ -570,7 +570,7 @@ export class AppDbBase extends DbServiceBase {
   }
 
   /**
-   * The count of wrong one-time codes per user (`services/totp-failures.ts`). Only the pool's is
+   * The count of wrong one-time codes per user (`@server/auth/totp-failures.ts`). Only the pool's is
    * used, like {@link passwordCheckFailures}. Built per access, like `group`.
    */
   get totpFailures(): Lockout {

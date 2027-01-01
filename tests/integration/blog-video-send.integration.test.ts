@@ -26,7 +26,7 @@ import { FILES_OFF_STORE } from "@server/files/files.ts"
 import { enqueueJob } from "@server/jobs/jobs.ts"
 import { createOutboxProcessor } from "@server/jobs/wiring.ts"
 import { createPostgresAuthStore } from "@spy4x/server/auth/postgres"
-import { AppDbBase } from "../../apps/api/services/db-base.ts"
+import { AppDbBase } from "@server/db/db-base.ts"
 import { createBlogVideoApproval } from "../../apps/api/services/blog-video-approval.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
