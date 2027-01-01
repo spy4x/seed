@@ -571,6 +571,7 @@ one, belongs to:
 - payments,
 - sign-in, accounts and permissions,
 - the shared API, worker and app code these run on,
+- the file store (`libs/server/files/` and `tests/files/`),
 - dependencies, images, the server's setup or CI itself.
 
 `HIGH_RISK_NAMES` finds such files by the words in their path, and `HIGH_RISK_PATHS` lists the rest.
