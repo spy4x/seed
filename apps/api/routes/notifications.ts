@@ -18,6 +18,7 @@ import {
   listNotificationsPage,
   type NotificationListDependencies,
 } from "../features/notifications/list.ts"
+import { readFeatureJson } from "../services/json-body.ts"
 
 export interface NotificationsRouteDependencies extends NotificationListDependencies {
   unreadCount(query: NotificationUnreadCountQuery): Promise<{ unreadCount: number }>
@@ -35,7 +36,7 @@ export interface NotificationsRouteDependencies extends NotificationListDependen
  * - `GET /unread-count` answers `{ unreadCount }`, the bell's number.
  * - `POST /:id/read` marks one read; an id that is not the person's is 404, like one that does not
  *   exist.
- * - `POST /read-all` marks every notification read.
+ * - `POST /read-all` marks notifications read; an optional JSON `{ upToId }` bounds the update.
  */
 export function createNotificationsRoute(
   dependencies: NotificationsRouteDependencies,
@@ -68,8 +69,22 @@ export function createNotificationsRoute(
       )
     })
     .post("/read-all", requireSameOrigin, async (c) => {
+      let upToId: string | undefined
+      if (c.req.header("content-type") !== undefined || c.req.raw.body !== null) {
+        const body = await readFeatureJson(
+          c,
+          (message) => new NotificationFeatureError("INVALID_REQUEST", message),
+        )
+        if (typeof body !== "object" || body === null || Array.isArray(body)) {
+          throw new NotificationFeatureError("INVALID_REQUEST", "Request body must be an object")
+        }
+        const raw = (body as Record<string, unknown>).upToId
+        if (raw !== undefined) upToId = parseNotificationId(raw)
+      }
       return c.json(
-        await dependencies.markAllRead(new NotificationMarkAllReadCommand({ actor: actorOf(c) })),
+        await dependencies.markAllRead(
+          new NotificationMarkAllReadCommand({ actor: actorOf(c), upToId }),
+        ),
       )
     })
     .post("/:id/read", requireSameOrigin, async (c) => {
