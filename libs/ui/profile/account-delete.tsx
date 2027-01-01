@@ -45,13 +45,13 @@ export interface AccountDeleteErrors {
 }
 
 /**
- * What a blocker asks the person to do, shown under its heading. A date is written in the
- * person's own format.
+ * What a blocker asks the person to do. Plan dates use the same UTC day as billing,
+ * written in the person's format.
  */
 export function blockerHint(
   t: Translator<string>,
   blocker: AccountDeletionBlocker,
-  format: Pick<Formatters, "date">,
+  format: Pick<Formatters, `utc`>,
 ): string {
   const personal = blocker.groupId === null
   switch (blocker.reason) {
@@ -62,7 +62,7 @@ export function blockerHint(
     case AccountDeletionBlockReason.PlanEnding:
       return blocker.endsAt
         ? t.t(personal ? `AccountDelete.personalEnding` : `AccountDelete.planEnding`, {
-          day: format.date(blocker.endsAt, "long"),
+          day: format.utc().date(blocker.endsAt, `long`),
         })
         : t.t(personal ? `AccountDelete.personalEndingPeriod` : `AccountDelete.planEndingPeriod`)
   }
