@@ -110,6 +110,18 @@ Deno.test("the wipe empties every table but the kept ones, keeps the blog, its o
     // A visitor's sample groups, whose files' objects the wipe queues for deletion.
     await signUpVisitor(sql, "wiped@example.net")
     await drainJobs(sql)
+    // Scheduled seed posts leave pending website publish jobs that the wipe keeps.
+    const [{ scheduledPosts }] = await sql<{ scheduledPosts: number }[]>`
+      SELECT COUNT(*)::int AS scheduled_posts FROM blog_posts WHERE status = 'scheduled'
+    `
+    const scheduledJobs = await sql<{ id: string }[]>`
+      SELECT id FROM outbox_events
+      WHERE aggregate_type = 'job' AND group_id IS NULL
+        AND processed_at IS NULL AND cancelled_at IS NULL
+        AND event_kind = ${BLOG_PUBLISH_JOB}
+      ORDER BY id
+    `
+    expect(scheduledJobs).toHaveLength(scheduledPosts)
     await sql`
       INSERT INTO subscriber_issue_content (id, list_id, issue_id, subject, html, text)
       VALUES (${uuidV7()}, 'news', 'past', 'Past issue', '<p>Past</p>', 'Past')
@@ -164,6 +176,9 @@ Deno.test("the wipe empties every table but the kept ones, keeps the blog, its o
       if (KEPT_TABLES.includes(name)) {
         expect({ name, kept: rows > 0 }).toEqual({ name, kept: true })
         expect(wiped).not.toContain(name)
+      } else if (name === `outbox_events`) {
+        expect(await sql<{ id: string }[]>`SELECT id FROM outbox_events ORDER BY id`)
+          .toEqual(scheduledJobs)
       } else {
         expect({ name, rows }).toEqual({ name, rows: 0 })
       }

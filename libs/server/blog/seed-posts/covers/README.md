@@ -109,6 +109,7 @@ What each cover shows, in one sentence; a post's `coverAlt` takes it.
 | `test-offline-sync-conflicts-playwright`           | A violet pot holds a forked stem with two folded paper notes for leaves, one violet and one ivory.                                                   |
 | `turn-web-app-into-android-and-ios-apps`           | Two empty wooden frames, a tall one and a narrow one, stand on a ledge in front of a garden bed, with one violet plant seen through the tall frame.  |
 | `welcome-to-the-seed-blog`                         | A violet seedling in a pot beside an open envelope from which leaves drift out like letters.                                                         |
+| `whats-new-in-seed-november-december-2026`         | A glass greenhouse holding a violet tree with buds shaped like a key, a coin, a spark, a shield and a phone, with pale snowflakes drifting outside.  |
 | `whats-new-in-seed-october-2026`                   | A tree whose new branches end in buds shaped like a key, a coin, a globe, a house and a gear, with leaves falling around it.                         |
 | `why-seed-free-saas-starter-web-standards`         | A violet sprout growing from a violet cube on top of a stepped pile of plain grey cubes.                                                             |
 | `your-first-feature-copy-the-notes-aggregate`      | A stack of translucent violet and grey layers beside a copy of it being built, one more layer hovering into place.                                   |
