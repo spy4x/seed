@@ -10,7 +10,7 @@ export default {
   "GuestProfile.deleteSummary": "Elimina esta cuenta de invitado y todo su contenido, al instante.",
   "GuestProfile.deleteTitle": "¿Eliminar esta cuenta de invitado?",
   "GuestProfile.deleteText":
-    "Sus notas y grupos se eliminan al instante y nadie podrá recuperarlos: una cuenta de invitado no tiene ningún método de inicio de sesión con el que restaurarla. Si quieres una copia, exporta antes un grupo.",
+    "Tus notas y grupos se eliminarán de inmediato y para siempre. No podrás recuperar tu cuenta de invitado porque no tiene ningún método de inicio de sesión. Para conservar una copia, exporta primero cada grupo. Las exportaciones no incluyen los archivos adjuntos. Guárdalos por separado.",
   "GuestProfile.typeWord": "Escribe «{word}» para confirmar",
   "GuestProfile.deleteForGood": "Eliminar para siempre",
   "GuestProfile.inviteTitle": "Para invitar hace falta un método de inicio de sesión",

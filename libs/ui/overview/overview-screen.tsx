@@ -106,6 +106,8 @@ export interface OverviewScreenProps {
   views: Readonly<Record<string, WidgetView>>
   onRetry: (id: string) => void
   onHide: (id: string) => void
+  /** A fresh focus request when Undo brings back the last hidden widget. */
+  restored?: { id: string } | null
   /**
    * Every widget the person's role sees, hidden ones included, for the Customise dialog, each
    * named by the `app` catalog key of its name.
@@ -230,6 +232,11 @@ export function OverviewScreen(props: OverviewScreenProps): JSX.Element {
       page.current.querySelector<HTMLElement>("[data-e2e=overview-all-hidden-customise]")
     next?.focus()
   }, [props.widgets.length])
+  useEffect(() => {
+    if (!props.restored || props.customising) return
+    page.current?.querySelector<HTMLElement>(`[data-e2e="overview-widget-${props.restored.id}"]`)
+      ?.focus()
+  }, [props.restored])
   // When the Customise dialog closes (Done, the ✕ or Escape), the dialog puts focus back where it
   // was when it opened. Two cases need help: the "All widgets are hidden" card's button opened it
   // (focus goes back to that button while it is still there), and that button is gone by the time

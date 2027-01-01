@@ -254,6 +254,9 @@ transaction, with the removed member in its list of users who lost access (a dem
 access). Note writes and rename read the actor's role again inside their own transaction with
 `lockActorRole` (`libs/server/groups/group-change-log.ts`): it locks the group row, then the
 membership `FOR SHARE`, so a write racing a removal or demotion waits for it and is then refused.
+If the group row stays locked for two seconds, the transaction rolls back and the API answers
+`timeout` (HTTP 504) with a request to try again. The limit applies separately to each group
+in a move and ends before the membership check.
 The member commands lock the group row too, then the memberships of the actor and the target with
 `lockMemberRoles` (`FOR UPDATE`), and check the rule on those rows. Keep the group row first in
 both: the other order deadlocks a write against a member change (the "lock order" tests in
