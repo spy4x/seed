@@ -19,5 +19,6 @@ admin app:
 - `leave.ts`: `guardNavigate`, a `navigate` that asks first while a page holds unsaved changes.
 - `oauth-paths.ts`: the OAuth addresses on the app's host, which the API answers. The API and the
   browser tests' proxies import it too.
+- `owed-sign-out.ts`: stores, settles, and retries an owed sign-out on `online`.
 - `palette-recent.ts`: where the search palette keeps its recent picks on this device.
 - `shortcuts.ts`: binding the keyboard shortcuts, with single-key shortcuts on or off.
