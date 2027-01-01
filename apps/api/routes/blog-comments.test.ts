@@ -119,11 +119,26 @@ describe(`writing a blog comment`, () => {
     expect(calls).toEqual([])
   })
 
+  it(`refuses NUL and lone surrogates as body errors without creating a comment`, async () => {
+    const { app, calls } = buildApp()
+
+    for (const body of [`x\0y`, `x\ud800y`]) {
+      const response = await post(app, json({ body }))
+      expect(response.status).toBe(400)
+      expect(await apiError(response)).toMatchObject({
+        code: `bad_request`,
+        reason: `validation`,
+        fields: { body: { code: `unstorableCharacters` } },
+      })
+    }
+    expect(calls).toEqual([])
+  })
+
   it(`refuses a body over the length cap with 400 and takes one at the cap`, async () => {
     const { app, calls } = buildApp()
 
     const over = await post(app, json({ body: `a`.repeat(BLOG_COMMENT_MAX_LENGTH + 1) }))
-    const at = await post(app, json({ body: `a`.repeat(BLOG_COMMENT_MAX_LENGTH) }))
+    const at = await post(app, json({ body: `🌱`.repeat(BLOG_COMMENT_MAX_LENGTH) }))
 
     expect(over.status).toBe(400)
     expect(at.status).toBe(201)

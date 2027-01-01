@@ -1,6 +1,7 @@
 import { Hono, type MiddlewareHandler } from "hono"
 import type postgres from "postgres"
 import type { Logger } from "@spy4x/platform/universal/logger"
+import { hasUnstorableTextCharacters } from "@spy4x/platform/universal/text"
 import {
   BLOG_TOPIC_MAX_LENGTH,
   blogSlugProblem,
@@ -73,7 +74,10 @@ export function createPublicBlogRoute(reads: PublicBlogReads, limit?: Middleware
   return app
     .get(`/posts`, async (c) => {
       const topic = c.req.query(`topic`)?.trim() || null
-      if (topic !== null && Array.from(topic).length > BLOG_TOPIC_MAX_LENGTH) {
+      if (
+        topic !== null &&
+        (hasUnstorableTextCharacters(topic) || Array.from(topic).length > BLOG_TOPIC_MAX_LENGTH)
+      ) {
         return c.json({ posts: [] })
       }
       return c.json({ posts: await reads.list(topic) })
