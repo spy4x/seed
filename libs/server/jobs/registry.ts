@@ -172,8 +172,8 @@ export interface JobDeps {
   autoPost?: AutoPostSetup
   /**
    * The sender of each channel kind that takes a post's video (`blog.video-send`); none when left
-   * out, so every send fails with a clear error. The worker adds the Telegram one with the bot,
-   * file storage and the website's address (spy4x/seed#1134).
+   * out, so every send fails with a clear error. The worker adds Telegram and YouTube when their
+   * keys, file storage and the website's address are set (spy4x/seed#1134, spy4x/seed#1778).
    */
   videoSenders?: Partial<Record<BlogChannelKind, VideoSender>>
   /** How jobs ask the public website something, such as whether a post is live. */
@@ -593,8 +593,8 @@ export const JOBS: readonly JobDefinition[] = [
     handler: ({ sql, mail, crosspost }) =>
       blogCrosspostJob({ sql, setup: crosspost, log: mail.log }),
   }),
-  // Sends once: the job marks the send before calling the sender, and a retry fails a marked send
-  // (libs/server/blog/blog-video-send-job.ts).
+  // Sends once for non-resumable senders; resumable senders (YouTube) save session progress and
+  // resume on retry (libs/server/blog/blog-video-send-job.ts).
   defineJob({
     kind: BLOG_VIDEO_SEND_JOB,
     label: `Send an approved blog video to a channel`,

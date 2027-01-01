@@ -319,9 +319,13 @@ API sends the admin only that date. Past it, the channel stays manual until you 
 
 ### YouTube
 
-A YouTube channel is posted to by hand for now. Signing in gets the keys the video upload
-([#1778](https://github.com/spy4x/seed/issues/1778)) will use; until it lands, nothing on the
-server reads them.
+Once `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET` and `YOUTUBE_REFRESH_TOKEN` are set on the worker
+(with file storage and `MPA_DOMAIN`), approving a post's long video or Short uploads it to that
+YouTube channel right away, private with `publishAt` set to the approved time (or public when the
+time is now, in the past or unset). A Short is vertical and three minutes or less so YouTube makes
+it a Short; its description includes the long video's link when the long video is already sent on
+that channel, and goes without it otherwise. The post's sharing checklist marks the row as posted
+with the watch link and shows the Short with its link. Signing in gets the three settings:
 
 1. In a Google Cloud project, enable the YouTube Data API v3 and the YouTube Analytics API.
 2. Set up the project's OAuth consent screen for external users and publish the app, so its status
@@ -663,29 +667,33 @@ them. `:kind` is `video` or `short`.
   post's publish time, else when the post last went live, else now. A withdraw keeps it.
 - **The sends.** An approval writes one `post_video_sends` row per channel that takes the kind,
   is not archived and lists the post as it will be when live, and queues one `blog.video-send` job
-  for each at the publish time, in the same transaction. A row is queued, sent (with the channel's
-  address), withdrawn or failed (with the reason). A withdraw and a new cut mark the queued rows
-  withdrawn. The demo's nightly wipe keeps the rows, like the videos.
+  for each in the same transaction: right away for YouTube (so YouTube holds the video private until
+  `publishAt`), and at the publish time for other kinds. A row is queued, sent (with the channel's
+  address), withdrawn or failed (with the reason); settling a send as sent also marks the post's
+  `blog_post_shares` row as posted with that link unless it is already posted. A withdraw and a new
+  cut mark the queued rows withdrawn. The demo's nightly wipe keeps the rows, like the videos.
 - **The job** (`libs/server/blog/blog-video-send-job.ts`) sends only a queued row whose video is
   still approved at the same cut on a channel that is not archived, and marks any other queued row
   withdrawn. It reads the file, title, description, chapters, captions and thumbnail when it
   sends, so a sender gets what the row holds then. A channel kind without a sender fails the row
-  with a clear error. A channel may have no lookup or idempotency key, so the job writes
-  `attempted_at` on the row and commits before it calls the sender, holding no lock during the
-  call. A queued row with `attempted_at` set belongs to a run that stopped before the channel
-  answered: the job fails it with "An earlier run stopped before the channel answered and may
-  have sent the video", and never calls the sender again. So a sender is called at most once per
-  send. While such a row is queued, a withdraw or a replaced caption or thumbnail answers 409
-  `VIDEO_ALREADY_SENT`, and a new cut leaves the row alone.
+  with a clear error. Non-resumable senders write `attempted_at` and commit before calling, and a
+  retry after a cut-off fails the row with "An earlier run stopped before the channel answered and
+  may have sent the video", calling the sender at most once. Resumable senders (YouTube) persist
+  `upload_url` before sending bytes and `external_video_id` once done, so a retry resumes the same
+  session (or finishes without calling YouTube again) and never uploads a second copy. Settling a
+  send clears `upload_url`, and no API response or admin screen includes it. While an attempted row
+  is queued, a withdraw or a replaced caption or thumbnail answers 409 `VIDEO_ALREADY_SENT`, and a
+  new cut leaves the row alone.
 - **A deploy during a send.** The worker finishes the upload before it stops, so a deploy may wait
   up to seven and a half minutes while a video uploads. A file not read within a minute fails the
   send, and nothing is sent.
-- **Which channels take a video.** `BLOG_VIDEO_CHANNEL_KINDS` lists Telegram for a Short and no
-  kind for the video, until the YouTube upload
-  ([#1778](https://github.com/spy4x/seed/issues/1778)) and the other social networks
-  ([#1134](https://github.com/spy4x/seed/issues/1134)) add theirs (`JobDeps.videoSenders`). The
-  worker adds the Telegram sender when the bot, file storage and `MPA_DOMAIN` are set; without
-  them a Telegram send fails with "No sender for telegram channels".
+- **Which channels take a video.** `BLOG_VIDEO_CHANNEL_KINDS` lists YouTube for the long video and
+  Telegram and YouTube for a Short; other social networks
+  ([#1134](https://github.com/spy4x/seed/issues/1134))
+  add theirs (`JobDeps.videoSenders`). The worker adds the Telegram sender when the bot, file
+  storage and `MPA_DOMAIN` are set, and the YouTube sender when `YOUTUBE_CLIENT_ID`,
+  `YOUTUBE_CLIENT_SECRET`, `YOUTUBE_REFRESH_TOKEN`, file storage and `MPA_DOMAIN` are set; without
+  them a send for that kind fails with "No sender for `<kind>` channels".
 
 ### The video page
 

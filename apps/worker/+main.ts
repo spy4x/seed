@@ -23,6 +23,7 @@ import { readNotesSetup } from "@server/notes/setup.ts"
 import type { AutoPostSetup } from "@server/blog/auto-post.ts"
 import { telegramPoster } from "@server/blog/blog-post-telegram-job.ts"
 import { telegramVideoSender } from "@server/blog/blog-video-telegram.ts"
+import { readYoutubeVideoSender } from "@server/blog/blog-video-youtube.ts"
 import { readMastodonPoster } from "@server/blog/blog-post-mastodon-job.ts"
 import { readBlueskyPoster } from "@server/blog/blog-post-bluesky-job.ts"
 import { readHashnodePoster } from "@server/blog/blog-post-hashnode-job.ts"
@@ -196,16 +197,28 @@ const autoPost: AutoPostSetup = {
   },
 }
 
-// Approved Shorts (docs/blog.md, "Approval") go to a Telegram channel as an uploaded video by the
-// same bot, while file storage and the website's address are set.
-const videoSenders: JobDeps["videoSenders"] = telegram && telegramSetup && files && autoPost.siteUrl
+// Approved Shorts go to Telegram and approved long videos go to YouTube (docs/blog.md, "Approval")
+// while file storage, the website's address and each kind's own keys are set.
+const youtubeVideo = files && autoPost.siteUrl
+  ? readYoutubeVideoSender(processEnv, {
+    files,
+    siteUrl: autoPost.siteUrl,
+    log: (line) => log.warn(line),
+  })
+  : null
+const videoSenders: JobDeps["videoSenders"] = files && autoPost.siteUrl
   ? {
-    telegram: telegramVideoSender({
-      client: telegram,
-      files,
-      siteUrl: autoPost.siteUrl,
-      token: telegramSetup.token,
-    }),
+    ...(telegram && telegramSetup
+      ? {
+        telegram: telegramVideoSender({
+          client: telegram,
+          files,
+          siteUrl: autoPost.siteUrl,
+          token: telegramSetup.token,
+        }),
+      }
+      : {}),
+    ...(youtubeVideo ? { youtube: youtubeVideo } : {}),
   }
   : undefined
 
