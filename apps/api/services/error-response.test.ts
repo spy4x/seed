@@ -35,7 +35,7 @@ function appWith(handle: (c: Context) => Response | Promise<Response>, requestId
 for (
   const mapper of [billingErrorResponse, importErrorResponse, noteErrorResponse, tagErrorResponse]
 ) {
-  Deno.test(`${mapper.name} answers a busy group with a retryable timeout`, async () => {
+  it(`${mapper.name} answers a busy group with a retryable timeout`, async () => {
     const app = new Hono<APIContext>().get(`/`, (c) => mapper(c, new GroupBusyError()))
     const response = await app.request(`/`)
     expect(response.status).toBe(504)
