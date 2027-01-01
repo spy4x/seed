@@ -655,12 +655,7 @@ export async function prepareDeploy(
   }
 }
 
-/**
- * Runs the steps in order and stops at the first that fails, unless it is optional: that one only
- * warns. Resolves with the exit code of the failed step, or 0.
- *
- * @param runStep Runs one step and resolves with its exit code; replaced in tests.
- */
+/** Warns on optional failures and returns the first required step's failure code, or 0. */
 export async function runSteps(
   steps: readonly DeployStep[],
   runStep: (step: DeployStep) => Promise<number> = run,
@@ -675,6 +670,14 @@ export async function runSteps(
       continue
     }
     error(failure)
+    if (step.label === "Starting the app") {
+      error(`The server has the new files. Old containers may still be running.
+If a migration failed, the API and worker may be down even if the website starts.
+If maintenance was active during the migration failure, it still serves 503.
+In the app directory on the server, run deno task compose ps --all and deno task compose logs migrate.
+Fix the cause and retry deno task deploy. Rolling back code does not undo migrations.
+Check schema compatibility first. See docs/deploy-updates.md#roll-back.`)
+    }
     return code
   }
   return 0

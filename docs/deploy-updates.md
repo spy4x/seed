@@ -144,6 +144,18 @@ still fails, and its last lines name the services that are not up. With `podman-
 A deploy never restarts the proxy. To restart the existing container on the server, run
 `docker restart traefik` or `podman restart traefik`.
 
+## If “Starting the app” fails
+
+The live directory already contains the new files. Some old containers may still be running.
+An SSH failure alone does not tell you whether a migration failed. In the app directory on the
+server, run `deno task compose ps --all` to see running and stopped services and
+`deno task compose logs migrate` to check the migration result.
+
+If a migration failed, the API and worker may be down even if the website, SPA or admin app
+started separately. If maintenance was active, it keeps serving 503. Fix the cause and retry
+`deno task deploy` from your checkout. If you need to [roll back](#roll-back), first check that
+the older code works with the current database. A code rollback leaves applied migrations in place.
+
 ## Pending migrations need a backup
 
 With `backup` in `COMPOSE_PROFILES`, the deploy runs one backup before it applies pending
