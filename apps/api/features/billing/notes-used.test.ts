@@ -32,6 +32,7 @@ async function read(
         return Promise.resolve(2)
       },
       handedOver: () => Promise.resolve(false),
+      ownerSubscriptionOf: () => Promise.resolve(null),
       giftOf: () =>
         Promise.resolve(planId === FREE_PLAN_ID ? null : { planId, endsAt: null, endedAt: null }),
       lockedRoleOf: unused,

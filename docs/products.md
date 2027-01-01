@@ -92,21 +92,23 @@ Seed runs a pull request's `check`, `lighthouse`, `browser`, `e2e-smoke`, `integ
 with nothing to change. Two more jobs of the workflow have no Woodpecker step: `shell-tests` runs
 `infra/scripts/*.test.sh`, the tests of Seed's own merge and sync scripts, of the linked libraries
 and of the deploy's copies, and fails when there is none, and `file-store` runs the
-[file store suite](files.md#check-it-works) when a change needs it.
+[file store suite](files.md#check-it-works) for a high-risk change.
 Choose what happens to `.github/workflows/browser.yml`:
 
 - **Woodpecker only:** delete it, `infra/scripts/browser-plan.ts`,
   `infra/scripts/browser-plan.test.ts`, `tests/github-browser-workflow.test.ts` and
   `infra/scripts/shell-tests.sh`, and list the five in `.seed/skip`. In `infra/scripts/test.ts`,
-  delete the group that holds `browser-plan.test.ts` and the workflow's test, and the
-  `browser-plan.test.ts` line in the `ignore` list above it. Nothing then runs a
+  delete the group that holds `browser-plan.test.ts` and the workflow's test. Nothing then runs a
   `infra/scripts/*.test.sh`, though the test guard still accepts one, and the file store suite
   runs only by hand. Left in place with GitHub Actions enabled, the workflow runs the other six
   steps a second time, and a private repository pays for the minutes.
 - **GitHub too:** replace `spy4x/seed` with the product's `<owner>/<name>` in the `evaluate`
   conditions of `.woodpecker/ci-browser.yml`, `.woodpecker/ci.yml` and `.woodpecker/wip.yml` and in
   `GITHUB_BROWSER_REPO` (`tests/woodpecker-when.ts`), and require the `browser` check in branch
-  protection.
+  protection. The workflow runs its slow jobs only for a
+  [high-risk change](woodpecker-ci-setup.md#pull-request-steps-on-github), because Seed tests `main`
+  every hour. A product without an hourly run makes `needsFull` in `infra/scripts/browser-plan.ts`
+  return `true`, so every pull request runs them.
 
 `.woodpecker/nightly-notice.yml` names `spy4x/seed` too, so in a product a red nightly run tells
 nobody until the product adds three secrets and puts its own name there:

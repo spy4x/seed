@@ -388,7 +388,7 @@ export const DATA_EXPORT_SECTIONS: readonly DataExportSection[] = [
       `skippedCount`,
     ],
     rows: (sql, userId) =>
-      sql`SELECT id, group_id, kind, file_name, file_size, row_count, saved_count, error_count,
+      sql`SELECT id, group_id, kind, file_name, file_size::float8 AS file_size, row_count, saved_count, error_count,
         failure, created_at, committed_at, undone_at, mapping::text, options::text, choices::text,
         keep, skipped_count
       FROM imports

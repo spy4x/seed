@@ -21,7 +21,7 @@ import { ADMIN_API_TOKENS_PATH, Ago, Day, useFocusAfterConfirm } from "./api-tok
 import { ADMIN_PATHS } from "./frame.tsx"
 import { useAdminText } from "../shell/i18n.ts"
 import { type Navigate, ScreenForm } from "../shell/progressive.tsx"
-import { FORM_WIDTH } from "../notes/tag-editor-screen.tsx"
+import { FORM_WIDTH } from "../notes/+lib.ts"
 
 /** Common fields shared by admin token list rows (upload and operator tokens). */
 export interface AdminTokenRow {

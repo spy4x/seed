@@ -26,6 +26,7 @@ import {
   type Product,
   PRODUCTS,
   type StoredGift,
+  type StoredPersonalSubscription,
   type StoredSubscription,
 } from "@domain/billing"
 import type { GroupRole } from "@domain/groups"
@@ -42,7 +43,12 @@ import { recordFoundingSubscription } from "./founding-places.ts"
 import { recordDuplicateSubscription } from "./duplicate-subscriptions.ts"
 import { purchasedProductsOf, queueOwnedPlanCancel, recordPurchaseRefund } from "./owned-plans.ts"
 import { readPurchasesOf } from "./purchases.ts"
-import { applyPersonalEvent, lockPersonNamed, lockPersonPaying } from "./personal-billing.ts"
+import {
+  applyPersonalEvent,
+  lockPersonNamed,
+  lockPersonPaying,
+  ownerSubscriptionOf,
+} from "./personal-billing.ts"
 import { queueSeatSync } from "./seat-sync.ts"
 import { recordReferral, referralCodeOf } from "./referrals.ts"
 import {
@@ -116,6 +122,10 @@ export class PostgresBillingRepository implements BillingRepository {
 
   purchasedProductsOf(groupId: string): Promise<string[]> {
     return purchasedProductsOf(this.sql, groupId)
+  }
+
+  ownerSubscriptionOf(groupId: string): Promise<StoredPersonalSubscription | null> {
+    return ownerSubscriptionOf(this.sql, groupId)
   }
 
   /** A trial reminder locks the subscription until it has released a skipped job's slot. */

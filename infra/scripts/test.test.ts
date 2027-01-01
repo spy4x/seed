@@ -12,6 +12,7 @@ import {
   runsAll,
   selectable,
   summaryOf,
+  tableFaults,
   testArgs,
   testFiles,
   totalsOf,
@@ -72,7 +73,7 @@ Deno.test("batches source scans with only scoped reads and runs a requested file
   const file = `tests/ui-boundary.test.ts`
   const scans = groupOf(file)!
   const scoped = GROUPS.filter((group) =>
-    group.paths[0].startsWith(`tests/`) && !selectable(group) && group.flags.length === 1 &&
+    group.paths[0].startsWith(`tests`) && !selectable(group) && group.flags.length === 1 &&
     group.flags[0].startsWith(`--allow-read=`) && group.flags[0] !== `--allow-read=.`
   )
   expect(scoped).toEqual([scans])
@@ -81,7 +82,8 @@ Deno.test("batches source scans with only scoped reads and runs a requested file
   const reads = scans.flags[0].slice(`--allow-read=`.length).split(`,`)
   expect(reads.filter((path) => path.startsWith(`infra/envs`))).toEqual([`infra/envs/.env.example`])
   for (const path of [`.`, `infra`, `infra/configs`]) expect(reads).not.toContain(path)
-  expect(testArgs(scans, [file])).toEqual([
+  const args = testArgs(scans, [file])
+  expect(args.filter((arg) => !arg.startsWith(`--ignore=`))).toEqual([
     `test`,
     `--no-prompt`,
     `--parallel`,
@@ -267,7 +269,8 @@ Deno.test("runs a file with the permissions of the group that tests it", () => {
   expect(changelog.flags).toContain(`--allow-run=git`)
   // The website's other files run in the group that leaves this one out.
   const website = groupOf(`./apps/mpa/routes/index.test.ts`)!
-  expect(website.ignore).toEqual([`apps/mpa/changelog-start.test.ts`])
+  expect(website).not.toBe(changelog)
+  expect(testArgs(website)).toContain(`--ignore=apps/mpa/changelog-start.test.ts`)
   expect(groupOf(`libs/ui/notes/notes.test.tsx`)).toBe(GROUPS[0])
   expect(groupOf(`tests/no-uuid-v4.test.ts`)!.flags).toContain(
     `--allow-run=git`,
@@ -277,15 +280,48 @@ Deno.test("runs a file with the permissions of the group that tests it", () => {
   expect(groupOf(`docs/x.test.ts`)).toBeUndefined()
 })
 
+Deno.test("runs a new file in tests/ with the source scans' permissions, without listing it", () => {
+  const scans = groupOf(`tests/example.test.ts`)!
+  expect(scans).toBe(groupOf(`tests/ui-boundary.test.ts`))
+  expect(ungrouped([`tests/example.test.ts`])).toEqual([])
+  // What another group or another task runs stays out of the folder's run.
+  const ignored = testArgs(scans).find((arg) => arg.startsWith(`--ignore=`))!
+    .slice(`--ignore=`.length).split(`,`)
+  for (
+    const path of [
+      `tests/no-uuid-v4.test.ts`,
+      `tests/admin-modules.test.ts`,
+      `tests/load/run.test.ts`,
+      `tests/integration`,
+      `tests/files`,
+      `tests/.scratch-*`,
+    ]
+  ) expect(ignored).toContain(path)
+  expect(ignored).not.toContain(`infra/scripts/heavy.test.ts`)
+  expect(groupOf(`tests/load/run.test.ts`)!.flags).toContain(`--allow-run=deno`)
+  expect(groupOf(`tests/integration/notes.test.ts`)).toBeUndefined()
+})
+
+Deno.test("says what to do about a path named twice and a named file that does not exist", () => {
+  const table = [
+    { flags: [], paths: [`tests`, `tests/a.test.ts`] },
+    { flags: [], paths: [`tests/a.test.ts`, `tests/gone.test.tsx`, `tests/b.test.ts`] },
+  ]
+  expect(tableFaults([`tests/a.test.ts`, `tests/b.test.ts`], table)).toEqual([
+    `tests/a.test.ts is named twice: keep it only in the group whose permissions it needs.`,
+    `tests/gone.test.tsx does not exist: remove it from its group, or correct its path.`,
+  ])
+})
+
 Deno.test("names the test files no group runs, but not those another task runs", () => {
   expect(ungrouped([
-    `./tests/x.test.ts`,
+    `./x.test.ts`,
     `./libs/ui/notes/notes.test.tsx`,
     `./tests/integration/notes.test.ts`,
     `./tests/files/store.test.ts`,
     `./infra/scripts/video-cut-flow.test.ts`,
     `./docs/y.test.tsx`,
-  ])).toEqual([`./tests/x.test.ts`, `./docs/y.test.tsx`])
+  ])).toEqual([`./x.test.ts`, `./docs/y.test.tsx`])
 })
 
 Deno.test("names a shell test file that no CI step runs, even inside a group's folder", () => {

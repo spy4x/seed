@@ -18,7 +18,7 @@ import type {
   GroupImportSummary,
 } from "@domain/groups"
 import { type Navigate, SCREEN_PATHS, ScreenForm } from "../shell/progressive.tsx"
-import { FORM_WIDTH } from "../notes/tag-editor-screen.tsx"
+import { FORM_WIDTH } from "../notes/+lib.ts"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { useAppText } from "../shell/i18n.ts"
 import { type Message, messageText, say } from "../shell/message.ts"

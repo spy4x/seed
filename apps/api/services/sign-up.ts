@@ -131,8 +131,9 @@ export interface SignUpOperations {
   cancelSignUp(c: Context): Promise<void>
   /**
    * Checks `code` for the waiting sign-up. The right one creates the account, as `signUp` does but
-   * with its address proven, and signs it in; or, when an account already uses the address, it
-   * creates nothing and says how that account signs in. Either way the waiting sign-up is gone.
+   * with its address proven, and signs it in, ending the session the browser held before; or, when
+   * an account already uses the address, it creates nothing and says how that account signs in.
+   * Either way the waiting sign-up is gone.
    * Where sign-up is by invitation, the new account accepts `invitation` in the transaction that
    * makes it, which uses it up and joins its group; when it no longer admits the address (used up
    * or revoked meanwhile), nothing is made, the sign-up ends and this throws `SignUpClosedError`.
@@ -162,6 +163,7 @@ export function createSignUpOperations(own: SignInParts): SignUpOperations {
     guests,
     createProfile,
     assertSignUpAllowed,
+    replaceSession,
     auditRow,
     deviceOf,
   } = own
@@ -399,7 +401,7 @@ export function createSignUpOperations(own: SignInParts): SignUpOperations {
         throw error
       }
       deleteCookie(c, PASSWORD_SIGN_UP_COOKIE, signUpCookieOptions)
-      await cookie.set(c, created.session, created.cookieValue)
+      await replaceSession(c, c.get("auth") as AppAuthState | null | undefined, created)
       return {
         outcome: SignUpOutcome.Created,
         signedIn: { user: created.user, session: created.session },

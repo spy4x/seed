@@ -30,7 +30,7 @@ import {
   type CatalogText,
   catalogText,
 } from "@domain/catalog"
-import { ListCard, ListEmpty, MENU_TRIGGER_CLASSES } from "../notes/notes-screen.tsx"
+import { ListCard, ListEmpty, MENU_TRIGGER_CLASSES } from "../notes/+lib.ts"
 import { useAdminText } from "../shell/i18n.ts"
 import { type Navigate, ScreenForm } from "../shell/progressive.tsx"
 import type { Translator } from "@spy4x/platform/universal/i18n"

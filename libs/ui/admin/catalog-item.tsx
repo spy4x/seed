@@ -31,7 +31,7 @@ import type { AdminCatalogItemScreenProps, CatalogItemDraft } from "./catalog-it
 import { Photos } from "./catalog-item-photos.tsx"
 import { ShareLinks } from "./catalog-item-share.tsx"
 import { Availability, Colours, Sizes, Texts } from "./catalog-item-variants.tsx"
-import { ListEmpty } from "../notes/notes-screen.tsx"
+import { ListEmpty } from "../notes/+lib.ts"
 import { ScreenForm } from "../shell/progressive.tsx"
 import { useAdminText } from "../shell/i18n.ts"
 import { Isolated } from "@spy4x/preact-ui/bdi"

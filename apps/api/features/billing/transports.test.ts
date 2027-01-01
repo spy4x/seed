@@ -138,6 +138,7 @@ function stack(
       customerOf: () => Promise.resolve(customer),
       membersOf: () => Promise.resolve(members),
       handedOver: () => Promise.resolve(handedOver),
+      ownerSubscriptionOf: () => Promise.resolve(null),
       giftOf: () => Promise.resolve(gift),
       referralCodeOf: (id: string) => Promise.resolve(`code of ${id}`),
       purchasesOf: () => Promise.resolve([]),

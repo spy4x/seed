@@ -38,7 +38,8 @@ zero amount. Failed attempts create no receipt. The event guard and receipt comm
 Several event ids can describe one invoice, so count receipts by invoice id.
 
 The operator's paying groups, revenue and "Never paid" list, and the dashboard's paying numbers,
-read these receipts ([billing-operator.md](billing-operator.md)). A subscription with no receipt
+read these receipts ([billing-operator.md](billing-operator.md)), and so do the daily report's
+[billing measures](self-improving.md#billing-measures). A subscription with no receipt
 from its first day has an unknown history and counts as paid if it was ever active.
 
 Customer and subscription references stay inside billing and can be absent. A receipt alone

@@ -125,6 +125,7 @@ function stack(
       customerOf: () => Promise.resolve(customer),
       membersOf: () => Promise.resolve(1),
       handedOver: () => Promise.resolve(false),
+      ownerSubscriptionOf: () => Promise.resolve(null),
       giftOf: () => Promise.resolve(gift),
       referralCodeOf: () => Promise.reject(new Error("a purchase reads no referral code")),
       purchasedProductsOf: () => Promise.resolve([]),

@@ -88,40 +88,63 @@ Saved and undone imports stay until their group or their uploader goes.
 
 ## Staging files in parts
 
-`PostgresJobUploads` in `libs/server/imports/postgres-import-parts.ts` stages one file per
-person separately from group restores. Starting another job upload replaces that file. Send
-zero-based parts of the returned size, with only the last part allowed to be shorter. Sending
-the same index again replaces its bytes. Read the iterator inside the `read` callback while
-the file is locked. A retry starts from the first part. Remove the file after use or cancellation.
-Nightly cleanup skips locked files and deletes uploads idle for more than a day.
+A file of any size goes up in parts where the installation takes large files (`LARGE_IMPORTS`,
+[Plans](billing-plans.md); by default on only with billing and the demo off) and its kind has a
+`readStream`. Anywhere else these requests answer 413 `FILE_TOO_LARGE`, and the upload in one
+request keeps its limits everywhere. The app does not send parts yet
+([#3482](https://github.com/spy4x/seed/issues/3482)).
 
-This storage is separate from the current API and its file limits.
+1. `POST /uploads` with the query of an upload and `{ byteSize }` checks the role, the plan, the
+   file's ending and whether options are allowed, and answers `{ id, partBytes }`. A person has one
+   unfinished upload: starting another drops the first.
+2. `PUT /uploads/:uploadId/parts/:part` takes each part as `application/octet-stream`, numbered
+   from 0. Only the last may be shorter than `partBytes`. Sending a part again replaces it.
+3. `POST /uploads/:uploadId/complete`, with the same query, checks everything again and makes the
+   import. A missing part is refused with 409 `IMPORT_UPLOAD_INCOMPLETE` and starts nothing. The
+   import's id is the upload's, so completing again answers the same import.
+
+`DELETE /uploads/:uploadId` drops an unfinished upload, and nightly cleanup drops one idle for more
+than a day. Once complete, the file belongs to the import (`group_import_uploads.import_id`): nobody
+can change it, and it goes when the import is saved, fails, is cancelled or is deleted. It counts
+towards the group's waiting imports, but not towards their bytes.
+
+The jobs and a check read the file one part at a time and hold at most one batch of rows
+(`libs/server/imports/import-stream.ts`). The read keeps the file's widest row in
+`imports.column_count`, so asking for a save reads no file. A check answers the review of the first
+5,000 valid rows, or fewer when their text passes 4 million characters. The save job reviews and
+writes batch by batch in one transaction, so a fault in the last batch still saves nothing.
+`PostgresJobUploads` in `libs/server/imports/postgres-import-parts.ts` keeps the parts, in the
+tables group restores use, without either seeing the other's files.
 
 ## The API
 
 Under `/api/groups/:groupId/imports`, over HTTP only, because a file is an upload:
 
-| Request                                                  | Answer                                                                                                                          |
-| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `POST /?kind=notes&name=notes.csv&options=…`, file       | 201 with the import. The body is the file, at most 5 MiB.                                                                       |
-| `GET /`                                                  | The person's own imports in the group, newest first, up to 50.                                                                  |
-| `GET /:importId`                                         | One import, with its preview.                                                                                                   |
-| `POST /:importId/check`, `{ mapping }`                   | Every refused row (up to 100, 10 errors each). Saves nothing. 429 `IMPORT_BUSY` while another check of the import runs.         |
-| `POST /:importId/commit`, `{ mapping, choices?, keep? }` | 202 with the import, without its preview. The commit job saves it. 429 `IMPORT_BUSY` while another save of the import reads it. |
-| `POST /:importId/options`, `{ options }`                 | 202 with the import, reading again. Only from `NEEDS_INPUT`.                                                                    |
-| `POST /:importId/undo`                                   | The import, undone, in the same request, without its preview.                                                                   |
-| `DELETE /:importId`                                      | 204. Cancels a `READY` or `NEEDS_INPUT` import: deletes it and its file.                                                        |
+| Request                                                    | Answer                                                                                                                          |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /?kind=notes&name=notes.csv&options=…`, file         | 201 with the import. The body is the file, at most 5 MiB.                                                                       |
+| `POST /uploads?kind=…&name=…&options=…`, `{ byteSize }`    | 201 with `{ id, partBytes }`. Starts a file sent in parts ("Staging files in parts" above).                                     |
+| `PUT /uploads/:uploadId/parts/:part`, bytes                | 204.                                                                                                                            |
+| `POST /uploads/:uploadId/complete?kind=…&name=…&options=…` | 201 with the import, the same one when asked again.                                                                             |
+| `DELETE /uploads/:uploadId`                                | 204. Drops an unfinished upload.                                                                                                |
+| `GET /`                                                    | The person's own imports in the group, newest first, up to 50.                                                                  |
+| `GET /:importId`                                           | One import, with its preview.                                                                                                   |
+| `POST /:importId/check`, `{ mapping }`                     | Every refused row (up to 100, 10 errors each). Saves nothing. 429 `IMPORT_BUSY` while another check of the import runs.         |
+| `POST /:importId/commit`, `{ mapping, choices?, keep? }`   | 202 with the import, without its preview. The commit job saves it. 429 `IMPORT_BUSY` while another save of the import reads it. |
+| `POST /:importId/options`, `{ options }`                   | 202 with the import, reading again. Only from `NEEDS_INPUT`.                                                                    |
+| `POST /:importId/undo`                                     | The import, undone, in the same request, without its preview.                                                                   |
+| `DELETE /:importId`                                        | 204. Cancels a `READY` or `NEEDS_INPUT` import: deletes it and its file.                                                        |
 
 A mapping is the field's key to the zero-based column: `{ "title": 0, "body": 1 }`. A field the
 kind lacks, a column past the file and an unmapped required field are refused with 400 before
 anything is queued. `options`, `choices` and `keep` are optional, and a check of a kind with a
 review also answers `reviews`: see "Options, review and choices" below.
 
-A check and a save of a read import read the stored file and hold all its rows in memory, so the
-API caps those reads (`readLimit` in `apps/api/features/imports/handlers.ts`): one check and one
-save read per import at a time, and at most `IMPORT_READS_MAX` (4) file reads per API process. A
-request past either cap is refused at once with 429 `IMPORT_BUSY` and `Retry-After: 1`, before the
-file is read. A check and a save of the same import may run together.
+For a file stored whole, a check and a save of a read import read it and hold all its rows in
+memory, so the API caps those reads (`readLimit` in `apps/api/features/imports/handlers.ts`): one
+check and one save read per import at a time, and at most `IMPORT_READS_MAX` (4) file reads per API
+process. A request past either cap is refused at once with 429 `IMPORT_BUSY` and `Retry-After: 1`,
+before the file is read. A check and a save of the same import may run together.
 
 An upload asks whether the person may add the kind's records to the group, then whether the group's
 plan has room for one more, before it reads the file, so a refusal costs no memory. The API then
@@ -143,14 +166,14 @@ Every step records a change on the group's change log (`import.created`, `import
 gets the hint; the import's screen then reads the import again with `GET /:importId`. Imports are
 not part of the changes pull, because it would show them to every member.
 
-Errors keep the API's one shape (`docs/api-errors.md`) and reuse reasons the apps already have
-words for: `GROUP_NOT_FOUND` and `ITEM_NOT_FOUND` (404), `INVALID_REQUEST` (400, also an unknown
-kind), `IMPORT_REFUSED` (422, a file that cannot be read), `FILE_TOO_LARGE` (413),
-`VERSION_CONFLICT` (409, a step the import's status does not allow), `UPLOADS_PENDING` (409, the
-group's cap on waiting imports), `ROLE_INSUFFICIENT` (403) and `PLAN_LIMIT_REACHED` (402, an upload
-to a group whose plan has no room).
-The one reason of their own is `IMPORT_BUSY` (429, a check or save past the read cap above). The
-message names the exact problem.
+Errors keep the API's one shape (`docs/api-errors.md`) and reuse reasons the apps already have words
+for: `GROUP_NOT_FOUND` and `ITEM_NOT_FOUND` (404), `INVALID_REQUEST` (400, also an unknown kind),
+`IMPORT_REFUSED` (422, a file that cannot be read), `FILE_TOO_LARGE` (413), `VERSION_CONFLICT` (409,
+a step the import's status does not allow), `UPLOADS_PENDING` (409, the group's cap on waiting
+imports), `UPLOAD_NOT_FOUND` (404) and `IMPORT_UPLOAD_INCOMPLETE` (409, both for a file sent in
+parts), `ROLE_INSUFFICIENT` (403) and `PLAN_LIMIT_REACHED` (402, an upload to a group whose plan has
+no room). The one reason of their own is `IMPORT_BUSY` (429, a check or save past the read cap
+above). The message names the exact problem.
 
 ## Who may do what
 
@@ -315,6 +338,9 @@ aggregate's table. Its rows go when the import goes; the records stay.
      (`decodeTextFile`, `sniffCsv`, `parseCsv` with limits), never by hand, and refuse text that
      `hasUnstorableTextCharacters` (`@spy4x/platform/universal/text`) finds, such as the NUL bytes
      of a binary file, which Postgres cannot store;
+   - optionally `readStream(open, context)`, for a file sent in parts: the header, the mapping and
+     the rows on demand, without holding the file in memory. `commit` and `review` then run once per
+     batch, so a `review` leaves out the records this save wrote (`import_records`);
    - `check(row, mapping, options)`: the value to write, or each problem in words;
    - optionally `readOptions` and `review` ("Options, review and choices" above);
    - `commit(tx, values, context)`: writes every value in the flow's transaction, stamped with
@@ -360,7 +386,8 @@ The upload accepts either or both settings, for example
   or `ibm866`.
 
 A file that is not text, such as a picture renamed `.csv`, fails with "The file is not a text file."
-A row needs a title. Its body is optional. Undo moves the batch's notes to the trash.
+A row needs a title. Its body is optional. A file sent in parts has no size or row limit; the 50
+columns and 10,000 characters per cell still hold. Undo moves the batch's notes to the trash.
 
 Its review skips a row whose title a live note of the same group already has, as "A note with
 this title exists". Two notes may share a title, so the skip is overridable: "Import anyway" saves

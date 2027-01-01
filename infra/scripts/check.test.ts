@@ -63,7 +63,7 @@ Deno.test(`a red test run ends by naming what failed, in full and by path`, asyn
     `test-readers.ts`,
     `test-locks.ts`,
   ]
-  await inCopy({ init: `git init -q` }, scripts, async (cwd) => {
+  await inCopy({ init: `git init -q && git add tests` }, scripts, async (cwd) => {
     for (const path of GROUPS.flatMap((group) => group.paths)) {
       const file = /\.tsx?$/.test(path) ? path : `${path}/empty.test.ts`
       await Deno.mkdir(`${cwd}/${file.slice(0, file.lastIndexOf(`/`))}`, { recursive: true })
@@ -92,6 +92,11 @@ Deno.test(`a red test run ends by naming what failed, in full and by path`, asyn
     )
     const one = await deno(cwd, [`run`, `-A`, `infra/scripts/test.ts`, broken[0]])
     expect(one.output).not.toContain(`Failed: deno task`)
+
+    await Deno.remove(`${cwd}/tests/no-uuid-v4.test.ts`)
+    const gone = await deno(cwd, [`run`, `-A`, `infra/scripts/test.ts`])
+    expect(gone.code).toBe(2)
+    expect(gone.output).toContain(`tests/no-uuid-v4.test.ts does not exist: remove it`)
   })
 })
 

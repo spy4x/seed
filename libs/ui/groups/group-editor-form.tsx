@@ -23,7 +23,7 @@ import { useAppText } from "../shell/i18n.ts"
 import { type Message, messageText } from "../shell/message.ts"
 import { type Navigate, SCREEN_PATHS, ScreenForm } from "../shell/progressive.tsx"
 import { useSelling } from "../billing/+lib.ts"
-import { FORM_WIDTH } from "../notes/tag-editor-screen.tsx"
+import { FORM_WIDTH } from "../notes/+lib.ts"
 import { TimeZonePicker } from "../shell/time-zone-picker.tsx"
 
 /** What the editor's fields hold. The emoji is the text typed, an empty string for none. */

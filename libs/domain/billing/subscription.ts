@@ -1,7 +1,8 @@
 import { ONE_DAY_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constants"
 import type { BillingPeriod } from "@spy4x/billing"
-import { findPlan, FREE_PLAN_ID, isGroupPlan, type Plan, PLANS } from "./plans.ts"
+import { findPlan, FREE_PLAN_ID, isGroupPlan, isUserPlan, type Plan, PLANS } from "./plans.ts"
 import type { BillingRepository } from "./commands.ts"
+import type { StoredPersonalSubscription } from "./personal.ts"
 import { ownedPlanId, planRank } from "./plan-purchases.ts"
 import { type Product, PRODUCTS } from "./products.ts"
 
@@ -122,7 +123,7 @@ export function cancellationEndsAt(
  * comes first. `null` when it renews. The provider's webhook normally arrives at that moment; this
  * bounds a late or lost one.
  */
-export function accessEndsAt(subscription: StoredSubscription): Date | null {
+export function accessEndsAt(subscription: StoredPersonalSubscription): Date | null {
   const ends = [
     subscription.status === BillingStatus.Trialing ? subscription.trialEnd : null,
     cancellationEndsAt(subscription),
@@ -136,7 +137,10 @@ export function accessEndsAt(subscription: StoredSubscription): Date | null {
  * due. `null` for any other status. A past-due subscription with no recorded start has no grace, and
  * neither has one that never was active: a trial whose first charge fails ends when it fails.
  */
-export function graceEndsAt(subscription: StoredSubscription, graceDays: number): Date | null {
+export function graceEndsAt(
+  subscription: StoredPersonalSubscription,
+  graceDays: number,
+): Date | null {
   if (subscription.status !== BillingStatus.PastDue) return null
   if (subscription.pastDueSince === null) return new Date(0)
   if (!subscription.everActive) return subscription.pastDueSince
@@ -187,7 +191,7 @@ export function effectivePlanId(
   const given = giftIsActive(gift, now) && isGroupPlan(findPlan(gift.planId, plans))
     ? gift.planId
     : null
-  const subscribed = subscribedPlanId(subscription, now, graceDays, plans)
+  const subscribed = subscribedPlanId(subscription, now, graceDays, plans, isGroupPlan)
   if (planRank(owned, plans) < 0) return given ?? subscribed ?? FREE_PLAN_ID
   return [given, subscribed].reduce<string>(
     (best, planId) => planRank(planId, plans) > planRank(best, plans) ? planId! : best,
@@ -195,12 +199,13 @@ export function effectivePlanId(
   )
 }
 
-/** The plan the subscription alone gives at `now`, or `null` for none. */
+/** The plan the subscription alone gives at `now` when `canHold` it, or `null` for none. */
 function subscribedPlanId(
-  subscription: StoredSubscription | null,
+  subscription: StoredPersonalSubscription | null,
   now: Date,
   graceDays: number,
   plans: readonly Plan[],
+  canHold: (plan: Plan | null) => boolean,
 ): string | null {
   if (subscription === null || subscription.planId === null) return null
   const graceEnd = graceEndsAt(subscription, graceDays)
@@ -209,7 +214,7 @@ function subscribedPlanId(
   if (!paid) return null
   const accessEnd = accessEndsAt(subscription)
   if (accessEnd !== null && now.getTime() >= accessEnd.getTime()) return null
-  return isGroupPlan(findPlan(subscription.planId, plans)) ? subscription.planId : null
+  return canHold(findPlan(subscription.planId, plans)) ? subscription.planId : null
 }
 
 /**
@@ -233,6 +238,37 @@ export async function groupPlanId(
   ])
   const owned = ownedPlanId(bought, plans, products)
   return effectivePlanId(subscription, now, graceDays, plans, gift, owned)
+}
+
+/** The plans that count for a group, as `entitlementsOf` and `attachmentRulesOf` combine them. */
+export interface GroupPlans {
+  /** The group's own plan ({@link groupPlanId}). */
+  planId: string
+  /** The live personal plan of the group's current owner, or `null`. */
+  ownerPlanId: string | null
+}
+
+/**
+ * The group's own plan at `now` and its current owner's personal one. The owner is read from the
+ * group, never taken from the caller. A personal subscription follows the same status, grace and end
+ * rules as a group's.
+ */
+export async function groupPlans(
+  billing: Pick<
+    BillingRepository,
+    "get" | "giftOf" | "purchasedProductsOf" | "ownerSubscriptionOf"
+  >,
+  groupId: string,
+  now: Date,
+  graceDays: number,
+  plans: readonly Plan[] = PLANS,
+  products: readonly Product[] = PRODUCTS,
+): Promise<GroupPlans> {
+  const [planId, personal] = await Promise.all([
+    groupPlanId(billing, groupId, now, graceDays, plans, products),
+    billing.ownerSubscriptionOf(groupId),
+  ])
+  return { planId, ownerPlanId: subscribedPlanId(personal, now, graceDays, plans, isUserPlan) }
 }
 
 /** Days before the end of a trial that its owner is told it is ending. */
