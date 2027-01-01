@@ -1,7 +1,12 @@
 import { expect } from "@std/expect"
 import { it } from "@std/testing/bdd"
 import { createToastStore } from "@spy4x/preact-signals/toast"
-import type { AdminBlogShareRow, AdminBlogSharingResponse, BlogShare } from "@domain/blog"
+import type {
+  AdminBlogShareRow,
+  AdminBlogSharingResponse,
+  BlogShare,
+  BlogShareState,
+} from "@domain/blog"
 import type { AdminFetch } from "../../state.ts"
 import { createSharingState } from "./sharing-state.ts"
 
@@ -24,7 +29,10 @@ const posted: BlogShare = {
   updatedAt: NOW,
 }
 
-function sharingOf(share: BlogShare): AdminBlogSharingResponse {
+function sharingOf(
+  share: BlogShare | null,
+  state: BlogShareState = share?.status ?? `todo`,
+): AdminBlogSharingResponse {
   const row: AdminBlogShareRow = {
     channel: {
       id: CHANNEL_ID,
@@ -43,7 +51,7 @@ function sharingOf(share: BlogShare): AdminBlogSharingResponse {
       version: 1,
     },
     share,
-    state: share.status,
+    state,
     text: null,
     link: `https://seedsaas.com/blog/hello`,
     submitUrl: null,
@@ -99,6 +107,84 @@ it(`undoes a change by sending the row back with its date, its automatic flag an
     sharedAt: `2026-11-02T09:30:00.000Z`,
     automatic: true,
     error: `Dev.to answered 503 once`,
+  })
+})
+
+it(`undoes a change on a row with no share by sending status none`, async () => {
+  const sent: unknown[] = []
+  let current = sharingOf(null, `todo`)
+  const request = ((path: string, init?: RequestInit) => {
+    if (init?.method === `POST`) {
+      const body = JSON.parse(String(init.body))
+      sent.push(body)
+      current = sharingOf({ ...posted, status: body.status, url: body.url ?? null })
+      return Promise.resolve({ ok: true, status: 200, data: { saved: true } })
+    }
+    expect(path).toBe(`/api/admin/blog/posts/${POST_ID}/sharing`)
+    return Promise.resolve({ ok: true, status: 200, data: current })
+  }) as unknown as AdminFetch
+  const toasts = createToastStore()
+  const state = createSharingState(request, toasts)
+  await state.loadSharing(POST_ID)
+
+  await state.setShares({
+    channelIds: [CHANNEL_ID],
+    status: `posted`,
+    url: `https://dev.to/seed/hello`,
+  })
+  await toasts.list.value.at(-1)?.action?.onAction()
+
+  expect(sent.at(-1)).toEqual({
+    channelIds: [CHANNEL_ID],
+    status: `none`,
+  })
+})
+
+it(`undoes a change on an existing todo share by sending status todo with its fields`, async () => {
+  const sent: unknown[] = []
+  const todoShare: BlogShare = {
+    ...posted,
+    status: `todo`,
+    url: null,
+    skipReason: null,
+    sharedAt: null,
+    automatic: false,
+    error: `earlier error`,
+  }
+  let current = sharingOf(todoShare, `todo`)
+  const request = ((path: string, init?: RequestInit) => {
+    if (init?.method === `POST`) {
+      const body = JSON.parse(String(init.body))
+      sent.push(body)
+      current = sharingOf({
+        ...todoShare,
+        status: body.status,
+        skipReason: body.skipReason ?? null,
+      })
+      return Promise.resolve({ ok: true, status: 200, data: { saved: true } })
+    }
+    expect(path).toBe(`/api/admin/blog/posts/${POST_ID}/sharing`)
+    return Promise.resolve({ ok: true, status: 200, data: current })
+  }) as unknown as AdminFetch
+  const toasts = createToastStore()
+  const state = createSharingState(request, toasts)
+  await state.loadSharing(POST_ID)
+
+  await state.setShares({
+    channelIds: [CHANNEL_ID],
+    status: `skipped`,
+    skipReason: `later`,
+  })
+  await toasts.list.value.at(-1)?.action?.onAction()
+
+  expect(sent.at(-1)).toEqual({
+    channelIds: [CHANNEL_ID],
+    status: `todo`,
+    url: null,
+    skipReason: null,
+    sharedAt: null,
+    automatic: false,
+    error: `earlier error`,
   })
 })
 
