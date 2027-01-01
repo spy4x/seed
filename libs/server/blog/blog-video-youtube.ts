@@ -192,6 +192,15 @@ function secretValues(
   return secrets
 }
 
+function isPermanentYoutubeError(error: string): boolean {
+  const statusMatch = /^youtube answered HTTP (4\d\d)\b/.exec(error)
+  if (statusMatch) return statusMatch[1] !== `408` && statusMatch[1] !== `429`
+  return /^youtube answered with a redirect\b/.test(error) ||
+    /^youtube answered with a malformed Range\b/.test(error) ||
+    /^youtube answered without a usable upload address\b/.test(error) ||
+    /^invalid (?:options|video):/.test(error)
+}
+
 /** The resumable sender of approved long videos to YouTube. */
 export function youtubeVideoSender({
   clientId,
@@ -215,6 +224,10 @@ export function youtubeVideoSender({
     let uploadUrl = session.uploadUrl
     const scrub = (text: string) =>
       autoPostReason(text, secretValues(clientSecret, refreshToken, accessToken, uploadUrl))
+    const classify = (error: string) => {
+      const reason = scrub(error)
+      return isPermanentYoutubeError(error) ? { problem: reason } : { retry: reason }
+    }
 
     const refresh = async (): Promise<
       { token: string } | { stop: { problem: string } | { retry: string } }
@@ -270,7 +283,7 @@ export function youtubeVideoSender({
         fetch,
         sleep,
       })
-      if (!started.success) return { retry: scrub(started.error) }
+      if (!started.success) return classify(started.error)
       uploadUrl = started.output.uploadUrl
       // Persist the session URL before any byte is sent so a crash resumes this session.
       await session.saveUploadUrl(uploadUrl)
@@ -318,7 +331,7 @@ export function youtubeVideoSender({
         accessToken = next.token
         continue
       }
-      return { retry: scrub(uploaded.error) }
+      return classify(uploaded.error)
     }
   }
   send.resumable = true

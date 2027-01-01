@@ -6,6 +6,8 @@
  */
 import type postgres from "postgres"
 import { type BlogChannelKind, PostVideoSendStatus, PostVideoStatus } from "@domain/blog"
+import { autoPostReason } from "./auto-post.ts"
+import { JOB_RETRY } from "../jobs/job-failures.ts"
 import type { JobHandler } from "../jobs/jobs.ts"
 import { postVideoSendRows, type VideoSendRow } from "./post-video-sends.ts"
 
@@ -72,13 +74,35 @@ async function boundSave(tx: postgres.TransactionSql): Promise<void> {
 const CUT_OFF = `An earlier run stopped before the channel answered and may have sent the video. ` +
   `Check the channel before sending it again.`
 
+const CUT_CHANGED =
+  `The video's cut changed before the upload finished, so it was stopped to avoid mixing files. ` +
+  `Check the channel before uploading again.`
+
+/** Redacts any upload session URLs (and their `upload_id` query values) from an unexpected error. */
+function redactUploadUrls(text: string, urls: readonly (string | null)[]): string {
+  const secrets: string[] = []
+  for (const url of urls) {
+    if (!url) continue
+    secrets.push(url)
+    for (const match of url.matchAll(/[?&]upload_id=([^&#]+)/g)) secrets.push(match[1])
+    try {
+      for (const value of new URL(url).searchParams.getAll(`upload_id`)) secrets.push(value)
+    } catch {
+      // Full URL is already included above.
+    }
+  }
+  return autoPostReason(text, secrets)
+}
+
 /**
  * The job, about one `post_video_sends` row, in two short transactions around the call, so no row
  * lock is held while a large file uploads. For non-resumable senders, the first fails a queued row
- * an earlier run already marked attempted, before any other check. A resumable sender with saved
- * progress (`uploadUrl` or `externalVideoId`) resumes even if the video or channel changed; with
- * no saved progress it still withdraws an ineligible send. The second settles the row as sent or
- * failed, or throws on `{ retry }` so the outbox retries while keeping `upload_url`.
+ * an earlier run already marked attempted, before any other check. A resumable sender with
+ * `uploadUrl` and no `externalVideoId` fails when the video's cut changed so two cuts are never
+ * mixed; otherwise saved progress resumes even if the video or channel changed, and no progress
+ * still withdraws an ineligible send. The second settles the row as sent or failed, or throws on
+ * `{ retry }` while keeping `upload_url` until the final attempt (`JOB_RETRY.maxAttempts`), which
+ * settles the row as failed and clears `upload_url` before rethrowing.
  */
 export function blogVideoSendJob({ sql, senders }: BlogVideoSendJobDeps): JobHandler {
   return async (event) => {
@@ -95,6 +119,13 @@ export function blogVideoSendJob({ sql, senders }: BlogVideoSendJobDeps): JobHan
       // quietly withdrawn.
       if (send.attemptedAt && !resumable) {
         await rows.settle(send.id, PostVideoSendStatus.FAILED, { error: CUT_OFF })
+        return null
+      }
+      if (
+        send.uploadUrl !== null && send.externalVideoId === null &&
+        video.cutVersion !== send.cutVersion
+      ) {
+        await rows.settle(send.id, PostVideoSendStatus.FAILED, { error: CUT_CHANGED })
         return null
       }
       if (
@@ -134,8 +165,27 @@ export function blogVideoSendJob({ sql, senders }: BlogVideoSendJobDeps): JobHan
         session.externalVideoId = externalVideoId
       },
     }
-    const result = await claimed.sender(claimed.input, session)
-    if (`retry` in result) throw new Error(result.retry)
+    const finalAttempt = event.attemptCount >= JOB_RETRY.maxAttempts
+    const failSend = async (error: string) => {
+      await sql.begin(async (tx) => {
+        await boundSave(tx)
+        await postVideoSendRows(tx).settle(claimed.id, PostVideoSendStatus.FAILED, { error })
+      })
+    }
+    let result: VideoSendResult
+    try {
+      result = await claimed.sender(claimed.input, session)
+    } catch (error) {
+      if (finalAttempt) {
+        const raw = error instanceof Error ? error.message : String(error)
+        await failSend(redactUploadUrls(raw, [claimed.uploadUrl, session.uploadUrl]))
+      }
+      throw error
+    }
+    if (`retry` in result) {
+      if (finalAttempt) await failSend(result.retry)
+      throw new Error(result.retry)
+    }
     await sql.begin(async (tx) => {
       await boundSave(tx)
       const rows = postVideoSendRows(tx)

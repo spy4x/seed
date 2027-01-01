@@ -585,7 +585,7 @@ Deno.test(`youtube video: transient refresh or upload failure returns retry with
       return Promise.resolve(
         jsonResponse(
           { error: { message: `leak ${ACCESS_TOKEN} ${UPLOAD_URL} ${UPLOAD_ID}` } },
-          403,
+          503,
         ),
       )
     },
@@ -596,6 +596,79 @@ Deno.test(`youtube video: transient refresh or upload failure returns retry with
   expect(serialized).not.toContain(ACCESS_TOKEN)
   expect(serialized).not.toContain(UPLOAD_URL)
   expect(serialized).not.toContain(UPLOAD_ID)
+})
+
+const TOKEN_URL = `https://oauth2.googleapis.com/token`
+const sendWith = (
+  onReq: (url: string, init?: RequestInit) => Response,
+  session = makeSession().session,
+  extra: Parameters<typeof videoInput>[0] = {},
+) =>
+  youtubeVideoSender({
+    clientId: CLIENT_ID,
+    clientSecret: CLIENT_SECRET,
+    refreshToken: REFRESH_TOKEN,
+    files: makeFiles(new Uint8Array(4)).files,
+    siteUrl: SITE,
+    now: () => NOW,
+    fetch: (input, init) => Promise.resolve(onReq(String(input), init)),
+    sleep: () => Promise.resolve(),
+  })(videoInput({ ...extra, video: { size: 4, ...extra.video } }), session)
+
+const okToken = (url: string) =>
+  url === TOKEN_URL ? jsonResponse({ access_token: ACCESS_TOKEN, expires_in: 3600 }) : null
+
+Deno.test(`youtube video: startYoutubeUpload retries transient errors and fails permanently on 400, 403, redirect, or missing upload address`, async () => {
+  for (
+    const [key, make] of [
+      ...([408, 429, 500, 503].map((s) =>
+        [`retry`, () => jsonResponse({ error: { message: `t ${ACCESS_TOKEN}` } }, s)] as const
+      )),
+      [`problem`, () => jsonResponse({ error: { message: `b ${ACCESS_TOKEN}` } }, 400)] as const,
+      [`problem`, () => jsonResponse({ error: { message: `f ${ACCESS_TOKEN}` } }, 403)] as const,
+      [
+        `problem`,
+        () => new Response(null, { status: 302, headers: { Location: `https://evil.example/` } }),
+      ] as const,
+      [`problem`, () => new Response(null, { status: 200 })] as const,
+    ]
+  ) {
+    const { session, savedUploadUrls } = makeSession()
+    const res = await sendWith((url) => okToken(url) ?? make(), session)
+    expect(key in res).toBe(true)
+    expect(JSON.stringify(res)).not.toContain(ACCESS_TOKEN)
+    expect(savedUploadUrls).toEqual([])
+  }
+})
+
+Deno.test(`youtube video: resumeYoutubeUpload fails permanently on 400, 403, redirect, or malformed Range and retries on 408 or 429`, async () => {
+  const secretErr = `${ACCESS_TOKEN} ${UPLOAD_URL} ${UPLOAD_ID}`
+  for (
+    const [key, make] of [
+      [`problem`, () => jsonResponse({ error: { message: `b ${secretErr}` } }, 400)] as const,
+      [`problem`, () => jsonResponse({ error: { message: `d ${secretErr}` } }, 403)] as const,
+      [
+        `problem`,
+        () => new Response(null, { status: 302, headers: { Location: `https://evil.example/` } }),
+      ] as const,
+      [
+        `problem`,
+        () => new Response(null, { status: 308, headers: { Range: `bytes=0-99` } }),
+      ] as const,
+      [`retry`, () => jsonResponse({ error: { message: `wait` } }, 408)] as const,
+      [`retry`, () => jsonResponse({ error: { message: `wait` } }, 429)] as const,
+    ]
+  ) {
+    const res = await sendWith(
+      (url) => okToken(url) ?? make(),
+      makeSession({ uploadUrl: UPLOAD_URL }).session,
+    )
+    expect(key in res).toBe(true)
+    const serialized = JSON.stringify(res)
+    expect(serialized).not.toContain(ACCESS_TOKEN)
+    expect(serialized).not.toContain(UPLOAD_URL)
+    expect(serialized).not.toContain(UPLOAD_ID)
+  }
 })
 
 Deno.test(`youtube video: missing file or size mismatch fails permanently before opening a session`, async () => {
@@ -632,7 +705,7 @@ Deno.test(`youtube video: missing file or size mismatch fails permanently before
   expect(starts).toBe(0)
 })
 
-Deno.test(`youtube video: file disappearing mid-upload fails permanently, short chunk retries`, async () => {
+Deno.test(`youtube video: file disappearing or resizing mid-upload fails permanently, short chunk retries`, async () => {
   const fakeFetch: typeof fetch = (input, init) => {
     const url = String(input)
     if (url === `https://oauth2.googleapis.com/token`) {
@@ -652,6 +725,18 @@ Deno.test(`youtube video: file disappearing mid-upload fails permanently, short 
     sleep: () => Promise.resolve(),
   })(videoInput({ video: { size: 4 } }), makeSession({ uploadUrl: UPLOAD_URL }).session)
   expect(gone).toEqual({ problem: `The video's file is gone from the file store` })
+
+  const resized = await youtubeVideoSender({
+    clientId: CLIENT_ID,
+    clientSecret: CLIENT_SECRET,
+    refreshToken: REFRESH_TOKEN,
+    files: makeFiles(new Uint8Array(4), { reportedSize: 9 }).files,
+    siteUrl: SITE,
+    fetch: fakeFetch,
+    sleep: () => Promise.resolve(),
+  })(videoInput({ video: { size: 4 } }), makeSession({ uploadUrl: UPLOAD_URL }).session)
+  expect(`problem` in resized).toBe(true)
+  expect((resized as { problem: string }).problem).toContain(`expected 4 bytes, found 9`)
 
   const short = await youtubeVideoSender({
     clientId: CLIENT_ID,

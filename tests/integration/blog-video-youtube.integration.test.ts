@@ -16,6 +16,7 @@ import { UserRole } from "@domain/identity"
 import { PostgresBlogRepository } from "@server/blog/postgres-blog-repository.ts"
 import { postVideoSendRows } from "@server/blog/post-video-sends.ts"
 import { postVideoRows } from "@server/blog/post-videos.ts"
+import { JOB_RETRY } from "@server/jobs/job-failures.ts"
 import {
   blogVideoSendJob,
   type VideoSender,
@@ -157,9 +158,10 @@ async function runYoutubeJob(
   sql: postgres.Sql,
   sendId: string,
   sender?: VideoSender,
+  attemptCount = 1,
 ): Promise<void> {
   const job = blogVideoSendJob({ sql, senders: sender ? { youtube: sender } : {} })
-  await job({ aggregateId: sendId } as Parameters<typeof job>[0])
+  await job({ aggregateId: sendId, attemptCount } as Parameters<typeof job>[0])
 }
 
 Deno.test(`youtube approve: queues blog.video-send immediately even with a future publishAt`, async () => {
@@ -260,7 +262,7 @@ Deno.test(`youtube job: retry after crash before saveUploadUrl runs sender, and 
   })
 })
 
-Deno.test(`youtube job: retry with upload_url or external_video_id resumes without withdrawing even if cut changed`, async () => {
+Deno.test(`youtube job: retry with upload_url resumes same cut in draft; external_video_id settles SENT even if cut changed`, async () => {
   await withSchema(async (sql) => {
     const { postId, videoId, actor, approval } = await youtubeSetup(sql)
     await approval.approve(postId, VIDEO, { cutVersion: 1, publishAt: AT.toISOString() }, actor)
@@ -271,7 +273,7 @@ Deno.test(`youtube job: retry with upload_url or external_video_id resumes witho
       WHERE id = ${sendId}
     `
     await sql`
-      UPDATE post_videos SET status = ${PostVideoStatus.DRAFT}, approved_at = NULL, cut_version = 2
+      UPDATE post_videos SET status = ${PostVideoStatus.DRAFT}, approved_at = NULL
       WHERE id = ${videoId}
     `
     let seenUrl: string | null = null
@@ -290,8 +292,8 @@ Deno.test(`youtube job: retry with upload_url or external_video_id resumes witho
       externalVideoId: YOUTUBE_VIDEO_ID,
     })
 
-    // Crash after saveExternalVideoId before settle.
-    const { postId: p2, actor: a2, approval: ap2 } = await youtubeSetup(sql)
+    // Crash after saveExternalVideoId before settle, even if the video moved to cut 2.
+    const { postId: p2, videoId: v2, actor: a2, approval: ap2 } = await youtubeSetup(sql)
     await ap2.approve(p2, VIDEO, { cutVersion: 1 }, a2)
     const s2 = (await sends(sql)).find((s) => s.id !== sendId)!
     await sql`
@@ -299,6 +301,10 @@ Deno.test(`youtube job: retry with upload_url or external_video_id resumes witho
       SET attempted_at = CURRENT_TIMESTAMP, upload_url = ${YOUTUBE_UPLOAD_URL},
         external_video_id = ${YOUTUBE_VIDEO_ID}
       WHERE id = ${s2.id}
+    `
+    await sql`
+      UPDATE post_videos SET status = ${PostVideoStatus.DRAFT}, approved_at = NULL, cut_version = 2
+      WHERE id = ${v2}
     `
     let seenId: string | null = null
     const finishSender: VideoSender = Object.assign(
@@ -318,6 +324,34 @@ Deno.test(`youtube job: retry with upload_url or external_video_id resumes witho
       uploadUrl: null,
       externalVideoId: YOUTUBE_VIDEO_ID,
     })
+  })
+})
+
+Deno.test(`youtube job: cut changed with upload_url and no external_video_id fails, clears upload_url and skips sender`, async () => {
+  await withSchema(async (sql) => {
+    const { postId, videoId, actor, approval } = await youtubeSetup(sql)
+    await approval.approve(postId, VIDEO, { cutVersion: 1, publishAt: AT.toISOString() }, actor)
+    const [{ id: sendId }] = await sends(sql)
+    await sql`
+      UPDATE post_video_sends
+      SET attempted_at = CURRENT_TIMESTAMP, upload_url = ${YOUTUBE_UPLOAD_URL}
+      WHERE id = ${sendId}
+    `
+    await sql`UPDATE post_videos SET cut_version = 2 WHERE id = ${videoId}`
+    let calls = 0
+    const sender: VideoSender = Object.assign(
+      (): Promise<VideoSendResult> => {
+        calls++
+        return Promise.resolve({ url: YOUTUBE_WATCH_URL, externalVideoId: YOUTUBE_VIDEO_ID })
+      },
+      { resumable: true as const },
+    )
+    await runYoutubeJob(sql, sendId, sender)
+    expect(calls).toBe(0)
+    const [send] = await sends(sql)
+    expect(send.status).toBe(PostVideoSendStatus.FAILED)
+    expect(send.error).toContain(`cut changed`)
+    expect(await sendSecrets(sql, sendId)).toEqual({ uploadUrl: null, externalVideoId: null })
   })
 })
 
@@ -397,6 +431,129 @@ Deno.test(`youtube job: SENT updates a todo share row to posted and preserves an
       url: existingUrl,
       sharedAt: existingAt,
       automatic: false,
+    })
+  })
+})
+
+Deno.test(`youtube job: exhausted retries settle FAILED, clear upload_url and redact thrown uploadUrl`, async () => {
+  await withSchema(async (sql) => {
+    const { postId, actor, approval } = await youtubeSetup(sql)
+    await approval.approve(postId, VIDEO, { cutVersion: 1 }, actor)
+    const [{ id: sendId }] = await sends(sql)
+    const retrying: VideoSender = Object.assign(
+      async (_input: VideoSendInput, session: VideoSendSession): Promise<VideoSendResult> => {
+        if (!session.uploadUrl) await session.saveUploadUrl(YOUTUBE_UPLOAD_URL)
+        return { retry: `still rate limited` }
+      },
+      { resumable: true as const },
+    )
+    await expect(runYoutubeJob(sql, sendId, retrying, JOB_RETRY.maxAttempts - 1)).rejects.toThrow(
+      `still rate limited`,
+    )
+    expect((await sends(sql))[0].status).toBe(PostVideoSendStatus.QUEUED)
+    expect(await sendSecrets(sql, sendId)).toEqual({
+      uploadUrl: YOUTUBE_UPLOAD_URL,
+      externalVideoId: null,
+    })
+
+    await expect(runYoutubeJob(sql, sendId, retrying, JOB_RETRY.maxAttempts)).rejects.toThrow(
+      `still rate limited`,
+    )
+    const [afterRetry] = await sends(sql)
+    expect([afterRetry.status, afterRetry.error]).toEqual([
+      PostVideoSendStatus.FAILED,
+      `still rate limited`,
+    ])
+    expect(await sendSecrets(sql, sendId)).toEqual({ uploadUrl: null, externalVideoId: null })
+
+    // Unexpected throw on final attempt also settles FAILED, clears upload_url and redacts URL.
+    const { postId: p2, actor: a2, approval: ap2 } = await youtubeSetup(sql)
+    await ap2.approve(p2, VIDEO, { cutVersion: 1 }, a2)
+    const s2 = (await sends(sql)).find((s) => s.id !== sendId)!
+    await sql`UPDATE post_video_sends SET upload_url = ${YOUTUBE_UPLOAD_URL} WHERE id = ${s2.id}`
+    const throwing: VideoSender = Object.assign(
+      (): Promise<VideoSendResult> =>
+        Promise.reject(new Error(`boom ${YOUTUBE_UPLOAD_URL} session-123`)),
+      { resumable: true as const },
+    )
+    await expect(runYoutubeJob(sql, s2.id, throwing, JOB_RETRY.maxAttempts)).rejects.toThrow(
+      `boom`,
+    )
+    const failed = (await sends(sql)).find((s) => s.id === s2.id)!
+    expect(failed.status).toBe(PostVideoSendStatus.FAILED)
+    expect(failed.error).not.toContain(YOUTUBE_UPLOAD_URL)
+    expect(failed.error).not.toContain(`session-123`)
+    expect(await sendSecrets(sql, s2.id)).toEqual({ uploadUrl: null, externalVideoId: null })
+  })
+})
+
+Deno.test(`settle: Telegram Short SENT does not write blog_post_shares`, async () => {
+  await withSchema(async (sql) => {
+    const { postId } = await youtubeSetup(sql)
+    const short = await sql.begin((tx) =>
+      postVideoRows(tx).upsertCompleted({
+        postId,
+        kind: PostVideoKind.SHORT,
+        fileKey: `blog/videos/${postId}/${uuidV7()}.mp4`,
+        contentType: `video/mp4`,
+        size: 500,
+      })
+    )
+    await sql`
+      UPDATE post_videos SET status = ${PostVideoStatus.APPROVED}, approved_at = CURRENT_TIMESTAMP
+      WHERE id = ${short.id}
+    `
+    const tgChannelId = uuidV7()
+    await sql`
+      INSERT INTO blog_channels (id, name, kind, address, utm_source, languages)
+      VALUES (${tgChannelId}, ${`telegram ${tgChannelId.slice(-6)}`}, 'telegram',
+        ${`https://t.me/example`}, ${`telegram-${tgChannelId.slice(-6)}`}, ${[`en`]})
+    `
+    const sendId = uuidV7()
+    await sql`
+      INSERT INTO post_video_sends (id, video_id, channel_id, cut_version, status)
+      VALUES (${sendId}, ${short.id}, ${tgChannelId}, 1, ${PostVideoSendStatus.QUEUED})
+    `
+    const job = blogVideoSendJob({
+      sql,
+      senders: { telegram: () => Promise.resolve({ url: `https://t.me/example/42` }) },
+    })
+    await job({ aggregateId: sendId, attemptCount: 1 } as Parameters<typeof job>[0])
+    expect((await sends(sql)).find((s) => s.id === sendId)!.status).toBe(PostVideoSendStatus.SENT)
+    expect(await shareRow(sql, postId, tgChannelId)).toBeNull()
+  })
+})
+
+Deno.test(`settle: already FAILED or WITHDRAWN send ignores late SENT and writes no blog_post_shares row`, async () => {
+  await withSchema(async (sql) => {
+    for (const initialStatus of [PostVideoSendStatus.FAILED, PostVideoSendStatus.WITHDRAWN]) {
+      const { postId, channelId, actor, approval } = await youtubeSetup(sql)
+      await approval.approve(postId, VIDEO, { cutVersion: 1 }, actor)
+      const sendId = (await sends(sql)).find((s) => s.channelId === channelId)!.id
+      await sql`UPDATE post_video_sends SET status = ${initialStatus} WHERE id = ${sendId}`
+      await postVideoSendRows(sql).settle(sendId, PostVideoSendStatus.SENT, {
+        url: YOUTUBE_WATCH_URL,
+        externalVideoId: YOUTUBE_VIDEO_ID,
+      })
+      expect((await sends(sql)).find((s) => s.id === sendId)!.status).toBe(initialStatus)
+      expect(await shareRow(sql, postId, channelId)).toBeNull()
+    }
+  })
+})
+
+Deno.test(`settle: preserves existing external_video_id when outcome omits it`, async () => {
+  await withSchema(async (sql) => {
+    const { postId, actor, approval } = await youtubeSetup(sql)
+    await approval.approve(postId, VIDEO, { cutVersion: 1 }, actor)
+    const [{ id: sendId }] = await sends(sql)
+    await postVideoSendRows(sql).saveExternalVideoId(sendId, YOUTUBE_VIDEO_ID)
+    await postVideoSendRows(sql).settle(sendId, PostVideoSendStatus.SENT, {
+      url: YOUTUBE_WATCH_URL,
+    })
+    expect((await sends(sql))[0].status).toBe(PostVideoSendStatus.SENT)
+    expect(await sendSecrets(sql, sendId)).toEqual({
+      uploadUrl: null,
+      externalVideoId: YOUTUBE_VIDEO_ID,
     })
   })
 })

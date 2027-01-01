@@ -593,19 +593,22 @@ export function postVideoSendRows(
         ? outcome.externalVideoId.slice(0, 100)
         : null
       const error = outcome && `error` in outcome ? outcome.error.slice(0, 500) : null
-      await sql`
+      const updated = await sql<{ id: string }[]>`
         UPDATE post_video_sends SET status = ${status}, url = ${url}, error = ${error},
           upload_url = NULL,
           external_video_id = COALESCE(${externalVideoId}, external_video_id),
           updated_at = CURRENT_TIMESTAMP
         WHERE id = ${sendId} AND status = ${PostVideoSendStatus.QUEUED}
+        RETURNING id
       `
-      if (status === PostVideoSendStatus.SENT && url !== null) {
+      if (updated.length > 0 && status === PostVideoSendStatus.SENT && url !== null) {
         await sql`
           INSERT INTO blog_post_shares (id, post_id, channel_id, status, url, shared_at, automatic)
           SELECT ${uuidV7()}, v.post_id, s.channel_id, 'posted', ${url}, CURRENT_TIMESTAMP, true
-          FROM post_video_sends s JOIN post_videos v ON v.id = s.video_id
-          WHERE s.id = ${sendId}
+          FROM post_video_sends s
+          JOIN post_videos v ON v.id = s.video_id
+          JOIN blog_channels c ON c.id = s.channel_id
+          WHERE s.id = ${sendId} AND c.kind = 'youtube'
           ON CONFLICT (post_id, channel_id) DO UPDATE SET
             status = 'posted', url = EXCLUDED.url, shared_at = CURRENT_TIMESTAMP,
             skip_reason = NULL, automatic = true, error = NULL, post_attempted_at = NULL,
