@@ -69,8 +69,9 @@
 #
 # `deno task e2e:switched` runs each spec that needs `NOTES`, `SPA_NOTES` or `E2E_SITE` with them.
 #
-# CI runs this script too (.woodpecker/ci-browser.yml and e2e-switched.yml), in a container that is thrown away
-# afterwards and has no container tool. Two variables stand in for the containers there:
+# CI runs this script too (ci-browser.yml, e2e-full.yml and e2e-switched.yml in .woodpecker/, and
+# .github/workflows/browser.yml), in a container that is thrown away afterwards and has no
+# container tool. Two variables stand in for the containers there:
 #   - `E2E_SERVICES=environment`: Postgres and Valkey are already running and named by `DB_HOST`,
 #     `DB_PORT`, `DB_USER`, `DB_PASS`, `DB_NAME`, `KV_HOSTNAME`, `KV_PORT` and `KV_PASSWORD`. The
 #     script waits for both, connects to `DB_NAME`, creates its own database
