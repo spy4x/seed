@@ -18,12 +18,12 @@ slow push service never holds a sign-in code or a reset mail back. `SLOW_JOB_KIN
 `BULK_JOB_KINDS` (`libs/server/jobs/registry.ts`) list the kinds of the first two, and
 `OUTBOX_LANES` (`libs/server/jobs/wiring.ts`) gives each kind to exactly one lane.
 
-| Lane  | Kinds                                                                                                                                                                                                                                                                                                                            |
-| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Image | `files.image-process`, `files.image-widths` (`SLOW_JOB_KINDS`)                                                                                                                                                                                                                                                                   |
-| Bulk  | the newsletter send, weekly digest mail, the data export build, the import read and commit, the blog share-results read and the one-off `blog.share-read`, the blog video send, the referral rewards, the outbox clean-up, `blog.publish`, the Dev.to cross-post, the automatic posts and both IndexNow pings (`BULK_JOB_KINDS`) |
-| Push  | `push.notification`                                                                                                                                                                                                                                                                                                              |
-| Main  | every other job, and every group change                                                                                                                                                                                                                                                                                          |
+| Lane  | Kinds                                                                                                                                                                                                                                                                                                                                 |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Image | `files.image-process`, `files.image-widths` (`SLOW_JOB_KINDS`)                                                                                                                                                                                                                                                                        |
+| Bulk  | the newsletter send, weekly digest mail, the data export build, the import read and commit, the blog share-results read and the one-off `blog.share-read`, the blog video send, the referral rewards, the outbox clean-up, `blog.publish`, the Dev.to cross-post, the automatic posts and the three IndexNow pings (`BULK_JOB_KINDS`) |
+| Push  | `push.notification`                                                                                                                                                                                                                                                                                                                   |
+| Main  | every other job, and every group change                                                                                                                                                                                                                                                                                               |
 
 The bulk jobs run one at a time among themselves, so an import's read still comes before its
 commit. The cost: while a long newsletter send runs, a scheduled post and its automatic posts can go
@@ -115,8 +115,9 @@ at `0 3 * * *`, the gift endings (`billing.gift-endings`,
 sharing results read (`blog.share-results`, [blog.md](blog.md#sharing-results)) at `17 * * * *`, the
 blog's due posts (`blog.publish-due`, [blog.md](blog.md#the-life-of-a-post)) at `29 * * * *`, the
 referral rewards (`billing.referral-rewards`, [billing.md](billing.md#referrals)) at `41 * * * *`,
-and the weekly digest's queue (`notifications.weekly-digest-schedule`,
-[weekly-digest.md](weekly-digest.md)) at `5 * * * *`.
+the weekly digest's queue (`notifications.weekly-digest-schedule`,
+[weekly-digest.md](weekly-digest.md)) at `5 * * * *`, and the website's IndexNow check
+(`site.indexnow`, [apps.md](apps.md#indexnow)) at `53 * * * *`.
 
 ## Failures
 
