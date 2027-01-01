@@ -473,6 +473,45 @@ describe(`operator area: blog routes`, () => {
       [`list`, { status: null, query: `` }],
     ])
   })
+
+  it(`serves an existing cover SVG from SEED_COVERS_DIR with nosniff, private cache and SVG CSP`, async () => {
+    const { app } = buildApp()
+    const response = await request(app, `GET`, `/covers/account-deletion-and-data-export-gdpr.svg`)
+
+    expect(response.status).toBe(200)
+    expect(response.headers.get(`content-type`)).toContain(`image/svg+xml`)
+    expect(response.headers.get(`x-content-type-options`)).toBe(`nosniff`)
+    expect(response.headers.get(`content-security-policy`)).toBe(
+      `default-src 'none'; style-src 'unsafe-inline'`,
+    )
+    expect(response.headers.get(`cache-control`)).toBe(`private, max-age=86400`)
+    expect(await response.text()).toContain(`<svg`)
+
+    const viewer = buildAuthData({ user: { id: 7, role: UserRole.VIEWER } })
+    const viewerResponse = await request(
+      buildApp(viewer).app,
+      `GET`,
+      `/covers/account-deletion-and-data-export-gdpr.svg`,
+    )
+    expect(viewerResponse.status).toBe(404)
+  })
+
+  it(`returns 404 for invalid cover filenames, traversal attempts, and missing files`, async () => {
+    const { app } = buildApp()
+    for (
+      const name of [
+        `..%2Fsecret.svg`,
+        `blog-cover.ts`,
+        `foo.png`,
+        `bad%20name.svg`,
+        `Upper.svg`,
+        `does-not-exist.svg`,
+      ]
+    ) {
+      const response = await request(app, `GET`, `/covers/${name}`)
+      expect(response.status, name).toBe(404)
+    }
+  })
 })
 
 describe(`blogNewsletterEnabled`, () => {

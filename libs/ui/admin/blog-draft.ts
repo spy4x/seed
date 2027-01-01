@@ -252,8 +252,8 @@ export interface BlogOriginal {
 }
 
 /**
- * What choosing `translationOf` changes: copies the original's cover URL and description once;
- * later changes to the original do not update the copy.
+ * What choosing `translationOf` changes: copies the original's cover URL and description once
+ * when the original has a cover URL; later changes to the original do not update the copy.
  */
 export function translationPatch(
   translationOf: string,
@@ -261,5 +261,9 @@ export function translationPatch(
 ): Partial<BlogDraft> {
   const original = originals.find((entry) => entry.id === translationOf)
   if (!original) return { translationOf }
-  return { translationOf, coverUrl: original.coverUrl ?? ``, coverAlt: original.coverAlt ?? `` }
+  return {
+    translationOf,
+    coverUrl: original.coverUrl ?? ``,
+    coverAlt: original.coverUrl !== null ? (original.coverAlt ?? ``) : ``,
+  }
 }

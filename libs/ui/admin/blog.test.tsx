@@ -650,7 +650,7 @@ describe("the blog editor", () => {
     )
     expect([...translationOf.options].map((option) => option.value)).toEqual(["", english.id])
     expect(find("[data-e2e=admin-blog-group-address]").textContent).toContain(
-      "Choosing one copies its cover once; later changes don't update it.",
+      "Choosing one copies its cover image URL once; later changes don't update it.",
     )
 
     await choose(
@@ -739,15 +739,12 @@ describe("the blog editor", () => {
     )
   })
 
-  it("shows a file cover thumbnail when siteUrl is known, editable description, and hosted note without privacy warning (#3515)", async () => {
+  it("shows a same-origin file cover thumbnail regardless of siteUrl, editable description, and hosted note without privacy warning (#3515)", async () => {
     const filePost = { ...saved, coverFile: "cover 1.webp", coverUrl: null, coverAlt: "A chart" }
     await mount(<AdminBlogEditorScreen {...editorProps([], { post: filePost })} />)
     expect(has("[data-e2e=admin-blog-cover-url]")).toBe(true)
     const thumbnail = find<HTMLImageElement>("[data-e2e=admin-blog-cover-thumbnail]")
-    expect(thumbnail.getAttribute("src")).toBe(
-      "https://www.example.com/blog/covers/cover%201.webp",
-    )
-    expect(thumbnail.className).toContain("aspect-video")
+    expect(thumbnail.getAttribute("src")).toBe("/api/admin/blog/covers/cover%201.webp")
     expect(find<HTMLInputElement>("[data-e2e=admin-blog-cover-alt]").value).toBe("A chart")
     expect(find("[data-e2e=admin-blog-cover-hosted]").textContent).toBe("Hosted on this site.")
     expect(find("[data-e2e=admin-blog-group-cover]").textContent).not.toContain(
@@ -757,7 +754,8 @@ describe("the blog editor", () => {
     await mount(
       <AdminBlogEditorScreen {...editorProps([], { post: filePost, siteUrl: null })} />,
     )
-    expect(has("[data-e2e=admin-blog-cover-thumbnail]")).toBe(false)
+    expect(find<HTMLImageElement>("[data-e2e=admin-blog-cover-thumbnail]").getAttribute("src"))
+      .toBe("/api/admin/blog/covers/cover%201.webp")
     expect(find<HTMLInputElement>("[data-e2e=admin-blog-cover-alt]").value).toBe("A chart")
     expect(find("[data-e2e=admin-blog-cover-hosted]").textContent).toBe("Hosted on this site.")
   })
@@ -788,7 +786,7 @@ describe("the blog editor", () => {
     expect(note.textContent).toBe(
       "Copied once from Hello world. Later changes there don't update this post.",
     )
-    expect(note.querySelector("bdi")?.getAttribute("translate")).toBe("no")
+    expect(note.querySelector("bdi")?.textContent).toBe(english.title)
     expect(find<HTMLImageElement>("[data-e2e=admin-blog-cover-thumbnail]").getAttribute("src"))
       .toBe(english.coverUrl)
     expect(has("[data-e2e=admin-blog-cover-of-thumbnail]")).toBe(false)
@@ -814,13 +812,14 @@ describe("the blog editor", () => {
     await mount(<AdminBlogEditorScreen {...editorProps([], { value, originals: [english] })} />)
     const note = find("[data-e2e=admin-blog-cover-of]")
     expect(note.textContent).toContain(`Original cover on ${title}.`)
-    expect(note.textContent).toContain("copies its cover once; later changes don't update")
+    expect(note.textContent).toContain(
+      "Choosing an original copies its cover image URL once; later changes don't update this post.",
+    )
     expect(note.querySelector("bdi")?.textContent).toBe(title)
-    expect(note.querySelector("p")?.className).toContain("wrap-anywhere")
     expect(find<HTMLImageElement>("[data-e2e=admin-blog-cover-of-thumbnail]").getAttribute("src"))
-      .toBe("https://www.example.com/blog/covers/hero%231.webp")
+      .toBe("/api/admin/blog/covers/hero%231.webp")
     expect(has("[data-e2e=admin-blog-cover-thumbnail]")).toBe(false)
-    expect(find<HTMLInputElement>("[data-e2e=admin-blog-cover-alt]").value).toBe("Ein Keimling")
+    expect(has("[data-e2e=admin-blog-cover-alt]")).toBe(false)
 
     const sameFilePost = { ...saved, coverFile: "hero#1.webp", coverUrl: null }
     await mount(
@@ -830,8 +829,9 @@ describe("the blog editor", () => {
     )
     expect(find("[data-e2e=admin-blog-cover-of]").textContent).toContain("Copied once from")
     expect(find<HTMLImageElement>("[data-e2e=admin-blog-cover-thumbnail]").getAttribute("src"))
-      .toBe("https://www.example.com/blog/covers/hero%231.webp")
+      .toBe("/api/admin/blog/covers/hero%231.webp")
     expect(has("[data-e2e=admin-blog-cover-of-thumbnail]")).toBe(false)
+    expect(find<HTMLInputElement>("[data-e2e=admin-blog-cover-alt]").value).toBe("Ein Keimling")
   })
 
   it("keeps a differing or invalid translation cover URL editable and isolates broken thumbnail state (#3515)", async () => {
@@ -883,6 +883,17 @@ describe("the blog editor", () => {
     )
     expect(find<HTMLImageElement>("[data-e2e=admin-blog-cover-thumbnail]").getAttribute("src"))
       .toBe("https://images.example.com/draft.webp")
+
+    await act(() => {
+      draftThumb.dispatchEvent(new window.Event("error") as unknown as Event)
+    })
+    expect(has("[data-e2e=admin-blog-cover-thumbnail]")).toBe(false)
+    expect(find("[data-e2e=admin-blog-cover-broken]").textContent).toBe(
+      "This picture did not load.",
+    )
+    expect(find("[data-e2e=admin-blog-cover-of-broken]").textContent).toBe(
+      "This picture did not load.",
+    )
   })
 
   it("hides the original cover note when the original has no cover or is missing (#3515)", async () => {

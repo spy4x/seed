@@ -331,8 +331,8 @@ function SettingsGroup(
   )
 }
 
-const fileCoverSrc = (file: string | null, siteUrl: string | null): string | null =>
-  file !== null && siteUrl !== null ? `${siteUrl}/blog/covers/${encodeURIComponent(file)}` : null
+const fileCoverSrc = (file: string | null): string | null =>
+  file !== null ? `/api/admin/blog/covers/${encodeURIComponent(file)}` : null
 
 /**
  * The cover group: the address, its description and a 16:9 thumbnail (or "This picture did not
@@ -346,10 +346,8 @@ function CoverSettings(props: AdminBlogEditorScreenProps): JSX.Element {
   const edit = (patch: Partial<BlogDraft>) => onChange({ ...value, ...patch })
   const cover = value.coverUrl.trim()
   const draftFile = props.post?.coverFile ?? null
-  const draftSrc = cover !== ``
-    ? (isHttpsUrl(cover) ? cover : null)
-    : fileCoverSrc(draftFile, props.siteUrl)
-  const showAlt = cover !== `` || draftFile !== null || value.coverAlt.trim() !== ``
+  const draftSrc = cover !== `` ? (isHttpsUrl(cover) ? cover : null) : fileCoverSrc(draftFile)
+  const showAlt = cover !== `` || draftFile !== null
   const showHosted = cover === `` && draftFile !== null
   const showPrivacy = cover !== ``
   // Each failed address is tracked separately so one broken image never hides the other.
@@ -365,7 +363,7 @@ function CoverSettings(props: AdminBlogEditorScreenProps): JSX.Element {
   const originalSrc = original === null
     ? null
     : original.coverFile !== null
-    ? fileCoverSrc(original.coverFile, props.siteUrl)
+    ? fileCoverSrc(original.coverFile)
     : (original.coverUrl !== null && isHttpsUrl(original.coverUrl.trim())
       ? original.coverUrl.trim()
       : null)
@@ -373,14 +371,7 @@ function CoverSettings(props: AdminBlogEditorScreenProps): JSX.Element {
     ((draftSrc !== null && draftSrc === originalSrc) ||
       (cover === `` && draftFile !== null && draftFile === original.coverFile))
   const titleTags = {
-    title: (text: string) => (
-      <bdi
-        translate={false}
-        ref={(el: HTMLElement | null) => el?.setAttribute(`translate`, `no`)}
-      >
-        {text}
-      </bdi>
-    ),
+    title: (text: string) => <bdi translate={false}>{text}</bdi>,
   }
   return (
     <SettingsGroup title={t.t(`AdminBlogEditor.groupCover`)} data-e2e="admin-blog-group-cover">
