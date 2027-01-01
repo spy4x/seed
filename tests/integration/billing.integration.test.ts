@@ -813,6 +813,19 @@ Deno.test("billing events against Postgres", async (t) => {
     )
 
     await t.step(
+      "the owner check hides a busy group from a nonmember",
+      async () => {
+        const { groupId } = await seedGroup(sql)
+        const { owner: stranger } = await seedGroup(sql)
+        await sql.begin(async (holder) => {
+          await holder`SELECT id FROM groups WHERE id = ${groupId} FOR NO KEY UPDATE`
+          const result = await billing.lockedRoleOf(groupId, stranger).catch((error) => error)
+          expect(result).toBeNull()
+        })
+      },
+    )
+
+    await t.step(
       "the owner check reads the role as group writes do: a removed member and a deleted group get none",
       async () => {
         const { groupId, owner } = await seedGroup(sql)

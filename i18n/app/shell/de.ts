@@ -256,8 +256,10 @@ export default {
   "Search.openNotifications": "Benachrichtigungen öffnen",
   "Search.openProfile": "Profil öffnen",
   "Search.downloadData": "Meine Daten herunterladen",
-  "Search.downloadDetail": "Eine ZIP-Datei mit deinem Profil, deinen Gruppen und Notizen",
-  "Search.downloadDetailPlain": "Eine ZIP-Datei mit deinem Profil und deinen Gruppen",
+  "Search.downloadDetail":
+    "Eine ZIP-Datei mit deinen Kontodaten, einschließlich Profil, Gruppen und Notizen",
+  "Search.downloadDetailPlain":
+    "Eine ZIP-Datei mit deinen Kontodaten, einschließlich Profil und Gruppen",
   "Search.changePicture": "Profilbild ändern",
   "Search.turnOffTwoFactor": "Zwei-Faktor-Schutz ausschalten",
   "Search.feedback": "Feedback senden",
