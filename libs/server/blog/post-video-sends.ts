@@ -93,6 +93,8 @@ export interface VideoSendRow {
   uploadUrl: string | null
   /** External channel video id once uploaded (such as YouTube's video id). */
   externalVideoId: string | null
+  /** The newest sent long video URL on the same channel, when this send is a Short. */
+  longVideoUrl: string | null
 }
 
 /** The approval and send operations, bound to one transaction. */
@@ -510,7 +512,16 @@ export function postVideoSendRows(
           v.description, v.chapters, v.captions_key, v.thumbnail_key, v.publish_at,
           p.id AS post_id, p.slug, p.language, p.title AS post_title,
           p.description AS post_description, p.intro AS post_intro, p.tldr AS post_tldr,
-          p.topic AS post_topic
+          p.topic AS post_topic,
+          CASE WHEN v.kind = ${PostVideoKind.SHORT} THEN (
+            SELECT ls.url FROM post_video_sends ls
+            JOIN post_videos lv ON lv.id = ls.video_id
+            WHERE lv.post_id = v.post_id AND lv.kind = ${PostVideoKind.VIDEO}
+              AND ls.channel_id = s.channel_id
+              AND ls.status = ${PostVideoSendStatus.SENT} AND ls.url IS NOT NULL
+            ORDER BY ls.cut_version DESC, ls.updated_at DESC
+            LIMIT 1
+          ) ELSE NULL END AS long_video_url
         FROM post_video_sends s
         JOIN blog_channels c ON c.id = s.channel_id
         JOIN post_videos v ON v.id = s.video_id
@@ -560,6 +571,7 @@ export function postVideoSendRows(
         attemptedAt: row.attemptedAt,
         uploadUrl: row.uploadUrl,
         externalVideoId: row.externalVideoId,
+        longVideoUrl: row.longVideoUrl,
       }
     },
 
@@ -602,19 +614,41 @@ export function postVideoSendRows(
         RETURNING id
       `
       if (updated.length > 0 && status === PostVideoSendStatus.SENT && url !== null) {
-        await sql`
-          INSERT INTO blog_post_shares (id, post_id, channel_id, status, url, shared_at, automatic)
-          SELECT ${uuidV7()}, v.post_id, s.channel_id, 'posted', ${url}, CURRENT_TIMESTAMP, true
+        const [meta] = await sql<{
+          postId: string
+          channelId: string
+          videoKind: PostVideoKind
+          channelKind: BlogChannelKind
+        }[]>`
+          SELECT v.post_id, s.channel_id, v.kind AS video_kind, c.kind AS channel_kind
           FROM post_video_sends s
           JOIN post_videos v ON v.id = s.video_id
           JOIN blog_channels c ON c.id = s.channel_id
-          WHERE s.id = ${sendId} AND c.kind = 'youtube'
-          ON CONFLICT (post_id, channel_id) DO UPDATE SET
-            status = 'posted', url = EXCLUDED.url, shared_at = CURRENT_TIMESTAMP,
-            skip_reason = NULL, automatic = true, error = NULL, post_attempted_at = NULL,
-            read_error = NULL, read_failed_at = NULL, updated_at = CURRENT_TIMESTAMP
-          WHERE blog_post_shares.status <> 'posted'
+          WHERE s.id = ${sendId}
         `
+        if (meta && meta.channelKind === `youtube`) {
+          const isLong = meta.videoKind === PostVideoKind.VIDEO
+          await sql`
+            INSERT INTO blog_post_shares
+              (id, post_id, channel_id, status, url, shared_at, automatic)
+            VALUES (${uuidV7()}, ${meta.postId}, ${meta.channelId}, 'posted', ${url},
+              CURRENT_TIMESTAMP, true)
+            ON CONFLICT (post_id, channel_id) DO UPDATE SET
+              status = 'posted', url = EXCLUDED.url, shared_at = CURRENT_TIMESTAMP,
+              skip_reason = NULL, automatic = true, error = NULL, post_attempted_at = NULL,
+              read_error = NULL, read_failed_at = NULL, updated_at = CURRENT_TIMESTAMP
+            WHERE blog_post_shares.status <> 'posted'
+              OR (${isLong} AND blog_post_shares.automatic = true AND EXISTS (
+                SELECT 1 FROM post_video_sends ss
+                JOIN post_videos sv ON sv.id = ss.video_id
+                WHERE sv.post_id = blog_post_shares.post_id
+                  AND sv.kind = ${PostVideoKind.SHORT}
+                  AND ss.channel_id = blog_post_shares.channel_id
+                  AND ss.status = ${PostVideoSendStatus.SENT}
+                  AND ss.url = blog_post_shares.url
+              ))
+          `
+        }
       }
     },
   }
@@ -711,6 +745,7 @@ interface LockedSendRow {
   postIntro: string | null
   postTldr: string[]
   postTopic: string | null
+  longVideoUrl: string | null
 }
 
 function toDetail(row: VideoDetailRow, sends: SendRow[]): PostVideoDetail {

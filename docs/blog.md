@@ -320,10 +320,12 @@ API sends the admin only that date. Past it, the channel stays manual until you 
 ### YouTube
 
 Once `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET` and `YOUTUBE_REFRESH_TOKEN` are set on the worker
-(with file storage and `MPA_DOMAIN`), approving a post's long video uploads it to that YouTube
-channel right away, private with `publishAt` set to the approved time (or public when the time is
-now, in the past or unset), and marks the post's sharing checklist row as posted with the watch
-link. Signing in gets the three settings:
+(with file storage and `MPA_DOMAIN`), approving a post's long video or Short uploads it to that
+YouTube channel right away, private with `publishAt` set to the approved time (or public when the
+time is now, in the past or unset). A Short is vertical and three minutes or less so YouTube makes
+it a Short; its description includes the long video's link when the long video is already sent on
+that channel, and goes without it otherwise. The post's sharing checklist marks the row as posted
+with the watch link and shows the Short with its link. Signing in gets the three settings:
 
 1. In a Google Cloud project, enable the YouTube Data API v3 and the YouTube Analytics API.
 2. Set up the project's OAuth consent screen for external users and publish the app, so its status
@@ -686,7 +688,8 @@ them. `:kind` is `video` or `short`.
   up to seven and a half minutes while a video uploads. A file not read within a minute fails the
   send, and nothing is sent.
 - **Which channels take a video.** `BLOG_VIDEO_CHANNEL_KINDS` lists YouTube for the long video and
-  Telegram for a Short; other social networks ([#1134](https://github.com/spy4x/seed/issues/1134))
+  Telegram and YouTube for a Short; other social networks
+  ([#1134](https://github.com/spy4x/seed/issues/1134))
   add theirs (`JobDeps.videoSenders`). The worker adds the Telegram sender when the bot, file
   storage and `MPA_DOMAIN` are set, and the YouTube sender when `YOUTUBE_CLIENT_ID`,
   `YOUTUBE_CLIENT_SECRET`, `YOUTUBE_REFRESH_TOKEN`, file storage and `MPA_DOMAIN` are set; without

@@ -134,6 +134,7 @@ export default {
   "AdminBlogSharing.statusFor": "Status on {channel}: {status}",
   "AdminBlogSharing.postedOn": "Posted {date}",
   "AdminBlogSharing.openCopy": "Open copy",
+  "AdminBlogSharing.openShort": "Open Short",
   "AdminBlogSharing.suggestedOn": "Suggested {date}",
   "AdminBlogSharing.postedAutomatically": "Posted automatically {date}",
   "AdminBlogSharing.copyText": "Copy text",
