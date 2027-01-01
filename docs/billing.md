@@ -481,8 +481,9 @@ have one.
 **What a buyer sees.** Setting `founding` and its price settings turns the screens on; there is
 no other switch. While a place is left:
 
-- Billing shows the group's owner the founding price with the regular one struck, the places left,
-  and that the price is kept only on the same billing period.
+- Billing names the plan and shows the group's owner the founding price with the regular one
+  labelled and struck, the places left, what is taken today and at each renewal, and that
+  cancelling or changing the billing period loses the price for good.
 - `/features` shows the same on its plan cards. The website reads the count once while rendering,
   and `/pricing` adds the question "What is the founding price?". Search descriptions and
   structured data keep the regular prices.

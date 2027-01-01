@@ -131,7 +131,8 @@ export default {
   "GroupBillingPanel.unitMemberMonth": "в месяц за участника",
   "GroupBillingPanel.unitMemberYear": "в год за участника",
   "FoundingPrice.offer": "Цена для первых клиентов: осталось мест — {count} из {places}.",
-  "FoundingPrice.offerKept": "Действует, пока вы не меняете период оплаты.",
+  "FoundingPrice.offerKept":
+    "Действует, пока у вас есть подписка с этим периодом оплаты. Если вы отмените подписку и тариф закончится или если вы смените период оплаты, эта цена пропадёт навсегда.",
   "FoundingPrice.regular": "обычная цена",
   "FoundingPrice.month": "{price} в месяц",
   "FoundingPrice.year": "{price} в год",
@@ -180,6 +181,14 @@ export default {
     "few": "{count} дня бесплатно, затем {amount} каждый год, пока вы не отмените подписку.",
     "many": "{count} дней бесплатно, затем {amount} каждый год, пока вы не отмените подписку.",
     "other": "{count} дня бесплатно, затем {amount} каждый год, пока вы не отмените подписку.",
+  },
+  "GroupBillingPanel.renewsMonth":
+    "Сегодня {amount}, затем {amount} каждый месяц, пока вы не отмените подписку.",
+  "GroupBillingPanel.renewsMonthTrial": {
+    "one": "{count} день бесплатно, затем {amount} каждый месяц, пока вы не отмените подписку.",
+    "few": "{count} дня бесплатно, затем {amount} каждый месяц, пока вы не отмените подписку.",
+    "many": "{count} дней бесплатно, затем {amount} каждый месяц, пока вы не отмените подписку.",
+    "other": "{count} дня бесплатно, затем {amount} каждый месяц, пока вы не отмените подписку.",
   },
   "GroupBillingPanel.joinInstead":
     "Хотите присоединиться к чужой группе? Попросите её владельца прислать ссылку-приглашение — платить не нужно.",

@@ -117,7 +117,8 @@ export default {
   "GroupBillingPanel.unitMemberMonth": "pro Mitglied und Monat",
   "GroupBillingPanel.unitMemberYear": "pro Mitglied und Jahr",
   "FoundingPrice.offer": "Gründerpreis: noch {count} von {places} Plätzen frei.",
-  "FoundingPrice.offerKept": "Er bleibt, solange du bei diesem Abrechnungszeitraum bleibst.",
+  "FoundingPrice.offerKept":
+    "Er bleibt, solange du mit diesem Abrechnungszeitraum abonniert bist. Wenn du kündigst und dein Tarif endet oder wenn du den Abrechnungszeitraum wechselst, verlierst du diesen Preis endgültig.",
   "FoundingPrice.regular": "regulärer Preis",
   "FoundingPrice.month": "{price} im Monat",
   "FoundingPrice.year": "{price} im Jahr",
@@ -161,6 +162,11 @@ export default {
   "GroupBillingPanel.renewsYearTrial": {
     "one": "{count} Tag kostenlos, danach {amount} jedes Jahr, bis du kündigst.",
     "other": "{count} Tage kostenlos, danach {amount} jedes Jahr, bis du kündigst.",
+  },
+  "GroupBillingPanel.renewsMonth": "Heute {amount}, danach {amount} jeden Monat, bis du kündigst.",
+  "GroupBillingPanel.renewsMonthTrial": {
+    "one": "{count} Tag kostenlos, danach {amount} jeden Monat, bis du kündigst.",
+    "other": "{count} Tage kostenlos, danach {amount} jeden Monat, bis du kündigst.",
   },
   "GroupBillingPanel.joinInstead":
     "Du möchtest der Gruppe einer anderen Person beitreten? Bitte ihren Inhaber um einen Einladungslink, statt selbst zu bezahlen.",

@@ -110,7 +110,8 @@ export default {
   "GroupBillingPanel.unitMemberMonth": "per member a month",
   "GroupBillingPanel.unitMemberYear": "per member a year",
   "FoundingPrice.offer": "Founding price: {count} of {places} places left.",
-  "FoundingPrice.offerKept": "Kept while you stay on this billing period.",
+  "FoundingPrice.offerKept":
+    "Kept while you stay subscribed on this billing period. If you cancel and your plan ends, or you change the billing period, you lose this price for good.",
   "FoundingPrice.regular": "regular price",
   "FoundingPrice.month": "{price} a month",
   "FoundingPrice.year": "{price} a year",
@@ -151,6 +152,11 @@ export default {
   "GroupBillingPanel.renewsYearTrial": {
     "one": "Free for {count} day, then {amount} every year until you cancel.",
     "other": "Free for {count} days, then {amount} every year until you cancel.",
+  },
+  "GroupBillingPanel.renewsMonth": "{amount} today, then {amount} every month until you cancel.",
+  "GroupBillingPanel.renewsMonthTrial": {
+    "one": "Free for {count} day, then {amount} every month until you cancel.",
+    "other": "Free for {count} days, then {amount} every month until you cancel.",
   },
   "GroupBillingPanel.joinInstead":
     "Joining someone else's group? Ask its owner for an invitation link instead of paying.",
