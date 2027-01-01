@@ -582,7 +582,7 @@
     "@spy4x/platform": "jsr:@spy4x/platform@1.182.0",
     // 1.157.0 lets the app draw the error pages of the MCP OAuth server.
     "@spy4x/server": "jsr:@spy4x/server@1.182.0",
-    "@spy4x/realtime": "jsr:@spy4x/realtime@1.182.0",
+    "@spy4x/realtime": "jsr:@spy4x/realtime@1.183.0",
     // the client codec from before error frames gained `reason` and `fields`, for the SPA's
     // version check test; declared here so a bump's `deno install --frozen=false` keeps it in
     // deno.lock
