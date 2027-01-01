@@ -393,8 +393,8 @@ describe("the data export with the notes off", () => {
         notes,
       }, () => {}).find((option) => option.id === `action-download-data`)?.detail
 
-    expect(detail()).toBe(`A ZIP of your profile, groups and notes`)
-    expect(detail(false)).toBe(`A ZIP of your profile and groups`)
+    expect(detail()).toBe(`A ZIP of your account data, including profile, groups and notes`)
+    expect(detail(false)).toBe(`A ZIP of your account data, including profile and groups`)
   })
 })
 
