@@ -370,6 +370,62 @@ describe("uploading a file", () => {
     expect(writes).toEqual([])
   })
 
+  it("refuses wrong file ending, unsupported options, or malformed name/options before reading the body", async () => {
+    const cases: [string, typeof noteImportKind, number, string][] = [
+      [`kind=notes&name=notes.xlsx`, noteImportKind, 422, `IMPORT_REFUSED`],
+      [
+        `kind=notes&name=notes.csv&options=${encodeURIComponent(JSON.stringify({ account: "a" }))}`,
+        NO_OPTIONS,
+        400,
+        `INVALID_REQUEST`,
+      ],
+      [`kind=notes&name=`, noteImportKind, 400, `INVALID_REQUEST`],
+      [
+        `kind=notes&name=notes.csv&options=${encodeURIComponent("{bad")}`,
+        noteImportKind,
+        400,
+        `INVALID_REQUEST`,
+      ],
+    ]
+    for (const [query, kind, status, reason] of cases) {
+      const { hono, writes } = app(STARTER, kind)
+      const file = slowBody(FILE)
+      const response = await hono.request(`${base}?${query}`, {
+        method: `POST`,
+        headers: origin,
+        body: file.body,
+      })
+      expect([query, response.status, (await apiError(response)).reason]).toEqual([
+        query,
+        status,
+        reason,
+      ])
+      expect(file.wasRead()).toBe(false)
+      expect(writes).toEqual([])
+    }
+  })
+
+  it("answers a stranger and a viewer about their role before checking the file ending", async () => {
+    const viewer = { ...noteImportKind, canCreate: () => false }
+    const cases: [number, typeof noteImportKind, number, string][] = [
+      [STRANGER, noteImportKind, 404, `GROUP_NOT_FOUND`],
+      [STARTER, viewer, 403, `ROLE_INSUFFICIENT`],
+    ]
+    for (const [user, kind, status, reason] of cases) {
+      const { hono, writes } = app(user, kind)
+      const file = slowBody(FILE)
+      const response = await hono.request(`${base}?kind=notes&name=notes.xlsx`, {
+        method: `POST`,
+        headers: origin,
+        body: file.body,
+      })
+      expect(response.status).toBe(status)
+      expect((await apiError(response)).reason).toBe(reason)
+      expect(file.wasRead()).toBe(false)
+      expect(writes).toEqual([])
+    }
+  })
+
   it("asks for a session first", async () => {
     const { hono } = app(null)
     const response = await hono.request(`${base}?kind=notes&name=a.csv`, {

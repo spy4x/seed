@@ -98,6 +98,10 @@ export default {
     "{provider} foi desvinculado da sua conta em {host} em {when}. Você não pode mais entrar com ele.",
   "SignInMethodMail.unlinkedNotYou":
     "Se não foi você, entre, troque sua senha e vincule {provider} de novo.",
+  "EmailChangedMail.subject": "Seu e-mail para entrar foi alterado",
+  "EmailChangedMail.changed": "O e-mail para entrar da sua conta em {host} foi alterado em {when}.",
+  "EmailChangedMail.notYou":
+    "Se não foi você, entre com outra forma de entrar para alterá-lo de volta e troque sua senha, ou entre em contato com a equipe responsável por {host}.",
   "ApiTokenMail.subject": "Um novo token de API foi criado",
   "ApiTokenMail.created": "Um token de API chamado “{name}” foi criado para sua conta em {host}.",
   "ApiTokenMail.readUntil": "Ele pode ler o grupo “{group}” e expira em {date}.",
