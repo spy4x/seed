@@ -28,6 +28,9 @@ export interface PullDependencies {
   /** The first-steps checklist and the tour, which the person may have closed in another tab.
    * Its `hint` reads only while the page that draws the card is open. */
   onboarding?: { hint(): Promise<void> }
+  /** The person's weekly digest setting, which may have changed in another tab, via email or by
+   * an operator. Its `hint` reads only while the profile page is open. */
+  weeklyDigest?: { hint(): Promise<void> }
   /** Brings the device copy of a group that is not open up to date. */
   copies?: { pull(groupId: string): Promise<void> }
 }
@@ -121,12 +124,14 @@ export function createPull(
     notifications,
     onboarding,
     preferences,
+    weeklyDigest,
   } = dependencies
   return async (hint?: { groupId: string }): Promise<void> => {
     if (dependencies.signal?.aborted) return
     const gap = hint?.groupId === GROUPS_RECOVERY_ID ? undefined : hint
     // The hint for this person's own changes (profile, push devices, selected group, inbox, the
-    // first-steps checklist, preferences), sent after a change in another tab or a notification.
+    // first-steps checklist, preferences, weekly digest), sent after a change in another tab or a
+    // notification.
     if (gap?.groupId === userChangeGroupId(userId)) {
       await Promise.all([
         profile.refresh(),
@@ -134,6 +139,7 @@ export function createPull(
         notifications.refresh(),
         onboarding?.hint(),
         preferences?.refresh(),
+        weeklyDigest?.hint(),
       ])
       // The selection may name a group this page has never read, such as a sample group written
       // after the page opened. Any other hint of the person's own leaves the list as it is.
@@ -147,10 +153,11 @@ export function createPull(
     // Writes made offline go out before anything is read, so the read shows their result.
     await dependencies.flushOutbox()
     if (dependencies.signal?.aborted) return
-    // A full read also catches up on missed inbox and preference changes.
+    // A full read also catches up on missed inbox, preference and weekly digest changes.
     if (!gap) {
       void notifications.refresh()
       void preferences?.refresh().catch(() => {})
+      void weeklyDigest?.hint()
     }
     await Promise.all([selection.refresh(), groups.refresh()])
     if (dependencies.signal?.aborted) return

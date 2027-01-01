@@ -79,7 +79,18 @@ The pricing FAQ on how `HIRE_PRICES.mvpFrom` is worked out goes with it.
 | Replace | Open Graph images                                                          | `static/og/`, drawn by `screenshots/og.html`                                                                                                                           |
 | Replace | Browser frames titled `app.seedsaas.com/…`                                 | `routes/index.tsx`, `feature-tiers.tsx`, `components/features-visuals.tsx`                                                                                             |
 
-`i18n/site/` is at the repository's root, not under `apps/mpa/`: one file per language.
+Edit the website copy under `i18n/site/` at the repository root. Each folder holds English,
+translations and their locks. The files directly under `i18n/site/` join them by language.
+
+- Replace the product pitch in `home/` (including testimonials and feature tiers), `features/`
+  (cards and overview), `feature-pages/` (individual features) and `pricing/` (with the demo
+  catalog).
+- Edit `blog/`, `newsletter/` and `shell/` (navigation and footer) for your brand. The founders,
+  download, legal, error and search pages share `pages/`.
+- Review `compare/`, `launch/` and `admin-tour/` when replacing or removing those pages.
+
+List a folder in `.seed/skip` only when the product owns all its copy and has replaced or removed
+every page that uses it. A retained Seed page may need a new English key from a later sync.
 
 **`/compare` has more parts.** Also delete:
 

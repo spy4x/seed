@@ -26,8 +26,12 @@ function row(id: number, read = false): NotificationRow {
 
 function deferred<T>() {
   let resolve!: (value: T) => void
-  const promise = new Promise<T>((r) => (resolve = r))
-  return { promise, resolve }
+  let reject!: (reason?: unknown) => void
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res
+    reject = rej
+  })
+  return { promise, resolve, reject }
 }
 
 function dependencies(overrides: Partial<NotificationDependencies> = {}): NotificationDependencies {
@@ -246,7 +250,134 @@ describe("notifications store", () => {
 
     await store.check()
 
-    expect(store.notifications.value.find((n) => n.id === "2")?.readAt).not.toBeNull()
+    const updated = store.notifications.value.find((n) => n.id === "2")
+    expect(updated).toBeDefined()
+    expect(updated?.readAt).not.toBeNull()
+  })
+
+  it("drops a deleted tail row from a one-page open inbox even when unread count is unchanged", async () => {
+    const { store, server, shown } = await openInbox([2, 1])
+    await store.markAllRead()
+    server.ids = [2]
+
+    await store.check()
+
+    expect(shown()).toEqual(["2"])
+    expect(store.unreadCount.value).toBe(0)
+  })
+
+  it("clears a one-page open inbox when all rows are deleted and unread count stays zero", async () => {
+    const { store, server, shown } = await openInbox([2, 1])
+    await store.markAllRead()
+    server.ids = []
+
+    await store.check()
+
+    expect(shown()).toEqual([])
+    expect(store.unreadCount.value).toBe(0)
+  })
+
+  it("drops deleted tail rows when a paginated inbox shrinks to one page and does not refetch again", async () => {
+    let listCalls = 0
+    const server = { ids: [3, 2, 1], read: new Set<number>([3, 2, 1]) }
+    const store = createNotificationsStore(dependencies({
+      list: ({ cursor }) => {
+        listCalls++
+        const rest = server.ids.slice(cursor === null ? 0 : server.ids.indexOf(Number(cursor)) + 1)
+        return Promise.resolve({
+          notifications: rest.slice(0, 2).map((id) => row(id, server.read.has(id))),
+          nextCursor: rest.length > 2 ? String(rest[1]) : null,
+          unreadCount: server.ids.filter((id) => !server.read.has(id)).length,
+        })
+      },
+    }))
+    await store.open()
+    await store.loadMore()
+    expect(store.notifications.value.map((n) => n.id)).toEqual(["3", "2", "1"])
+
+    server.ids = [3, 2]
+    listCalls = 0
+    await store.check()
+    expect(store.notifications.value.map((n) => n.id)).toEqual(["3", "2"])
+    expect(store.nextCursor.value).toBeNull()
+    expect(listCalls).toBe(2)
+
+    listCalls = 0
+    await store.check()
+    expect(store.notifications.value.map((n) => n.id)).toEqual(["3", "2"])
+    expect(listCalls).toBe(1)
+  })
+
+  it("updates the bell without refetching when the inbox closes during a check", async () => {
+    let listCalls = 0
+    const answer = deferred<NotificationPageResult>()
+    const store = createNotificationsStore(dependencies({
+      list: () =>
+        ++listCalls === 1
+          ? Promise.resolve({ notifications: [row(1)], nextCursor: null, unreadCount: 1 })
+          : answer.promise,
+    }))
+    await store.open()
+
+    const checking = store.check()
+    store.close()
+    answer.resolve({ notifications: [row(2), row(1)], nextCursor: null, unreadCount: 2 })
+    await checking
+
+    expect(store.unreadCount.value).toBe(2)
+    expect(store.notifications.value.map((n) => n.id)).toEqual(["1"])
+    expect(listCalls).toBe(2)
+  })
+
+  it("drops a check answer when signed out during the check", async () => {
+    const { store, server } = await openInbox([2, 1])
+    const answer = deferred<void>()
+    server.answer = answer.promise
+
+    const checking = store.check()
+    store.reset()
+    server.answer = Promise.resolve()
+    answer.resolve()
+    await checking
+
+    expect(store.unreadCount.value).toBe(0)
+    expect(store.notifications.value).toEqual([])
+  })
+
+  it("drops a stale check answer when the inbox closes and refreshes during the check", async () => {
+    const answer = deferred<NotificationPageResult>()
+    let listCalls = 0
+    const store = createNotificationsStore(dependencies({
+      list: () =>
+        ++listCalls === 1
+          ? Promise.resolve({ notifications: [row(1)], nextCursor: null, unreadCount: 1 })
+          : answer.promise,
+      unreadCount: () => Promise.resolve(5),
+    }))
+    await store.open()
+
+    const checking = store.check()
+    store.close()
+    await store.refresh()
+    answer.resolve({ notifications: [row(2), row(1)], nextCursor: null, unreadCount: 2 })
+    await checking
+
+    expect(store.unreadCount.value).toBe(5)
+    expect(listCalls).toBe(2)
+  })
+
+  it("keeps the last bell count and no error when a check fails offline after close", async () => {
+    const { store, server } = await openInbox([2, 1])
+    const answer = deferred<void>()
+    server.answer = answer.promise
+
+    const checking = store.check()
+    store.close()
+    answer.reject(new TypeError("Failed to fetch"))
+    await checking
+
+    expect(store.unreadCount.value).toBe(2)
+    expect(store.error.value).toBeNull()
   })
 
   it("drops a check's answer when a notification was marked read meanwhile", async () => {
