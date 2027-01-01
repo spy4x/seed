@@ -115,9 +115,10 @@ function GroupView(
   const notes = moduleIds === null ? null : moduleIds.has(`notes`)
   const attachments = moduleIds === null ? null : moduleIds.has(`attachments`)
   const filesOn = moduleIds === null ? null : moduleIds.has(`files`)
+  const demoAdmin = context.demoAdmin?.value
   const widgets = adminWidgets(notes !== false)
   useEffect(() => {
-    if (groupId !== null && attachments === true && filesOn === true) {
+    if (groupId !== null && attachments === true && filesOn === true && demoAdmin !== true) {
       state.loadFiles(groupId, fileFilter)
     }
   }, [groupId, fileFilter, attachments, filesOn])
@@ -195,7 +196,7 @@ function GroupView(
       operator={operatorOf(context.operator)}
       files={shownFiles?.files ?? null}
       filesError={shownFiles?.error ?? null}
-      filesRefused={shownFiles?.refused ?? false}
+      filesRefused={demoAdmin === true || (shownFiles?.refused ?? false)}
       fileFilter={fileFilter}
       onFileFilter={(next) => goFiles(next)}
       onRetryFiles={() => {
@@ -237,7 +238,7 @@ function GroupView(
       filesOn={filesOn !== false}
       gift={billingOn && gift.groupId === groupId ? gift.gift : undefined}
       billingOn={billingOn}
-      demoAdmin={context.demoAdmin?.value}
+      demoAdmin={demoAdmin}
       navigate={context.navigate}
     />
   )

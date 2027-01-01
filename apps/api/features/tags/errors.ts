@@ -8,6 +8,7 @@ import {
   codeForStatus,
   errorResponse,
   fieldsOf,
+  groupBusyResponse,
   VIEW_ONLY_MESSAGE,
 } from "../../services/error-response.ts"
 
@@ -73,6 +74,8 @@ const IDEMPOTENCY_CODES: Record<IdempotencyError["code"], TagFeatureErrorCode> =
  * whose writes take an `Idempotency-Key`. A version conflict also carries `currentVersion`.
  */
 export function tagErrorResponse(c: Context<APIContext>, error: unknown): Response {
+  const busy = groupBusyResponse(c, error)
+  if (busy) return busy
   const code: TagFeatureErrorCode =
     error instanceof TagFeatureError || error instanceof TagError || error instanceof AccessError
       ? error.code
@@ -80,8 +83,11 @@ export function tagErrorResponse(c: Context<APIContext>, error: unknown): Respon
       ? IDEMPOTENCY_CODES[error.code]
       : "INTERNAL_ERROR"
   const definition = ERROR_DEFINITIONS[code]
+  const message = error instanceof TagFeatureError && error.code === "INVALID_REQUEST"
+    ? error.message || definition.message
+    : definition.message
   return errorResponse(c, codeForStatus(definition.status), {
-    message: definition.message,
+    message,
     reason: code,
     status: definition.status,
     fields: fieldsOf(error),

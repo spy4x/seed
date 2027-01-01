@@ -40,6 +40,7 @@ ENTRYPOINT ["/usr/local/bin/upload-sourcemaps.sh"]
 # Keep this stage identical in both web apps. The weekly scan builds it from the SPA.
 FROM ghcr.io/nginx/nginx-unprivileged:1.30.9-alpine@sha256:b21a4fb0c5ab736b3f6f6f268d1b99880a1e5b3d45bab58791280ec317aaa25d AS nginx-runtime
 USER root
+ARG SEED_PACKAGE_REFRESH
 RUN timeout 300 apk upgrade --no-cache \
   || { sleep 10; timeout 300 apk upgrade --no-cache; } \
   || { sleep 30; timeout 300 apk upgrade --no-cache; }

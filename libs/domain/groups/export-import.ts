@@ -21,6 +21,33 @@ export const GROUP_EXPORT_FORMAT = "seed.group-export"
  */
 export const GROUP_EXPORT_VERSION = 1
 
+/** The earliest timestamp an export file may carry (`1970-01-01T00:00:00.000Z`). */
+export const GROUP_EXPORT_DATE_MIN = Date.UTC(1970, 0, 1)
+
+/** The latest timestamp an export file may carry (`2100-01-01T00:00:00.000Z`). */
+export const GROUP_EXPORT_DATE_MAX = Date.UTC(2100, 0, 1)
+
+/** Whether a date or ISO string is finite and within the export date bounds. */
+export function isExportDateInRange(value: Date | string): boolean {
+  const ms = typeof value === "string" ? Date.parse(value) : value.getTime()
+  return Number.isFinite(ms) && ms >= GROUP_EXPORT_DATE_MIN && ms <= GROUP_EXPORT_DATE_MAX
+}
+
+/**
+ * The first own key on `value` not in `allowed`, stopping on the first hit without allocating
+ * an `Object.keys` array. Returns `undefined` for non-objects, `null`, arrays, or valid objects.
+ */
+export function firstUnknownKey(
+  value: unknown,
+  allowed: ReadonlySet<string>,
+): string | undefined {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return undefined
+  for (const key in value) {
+    if (Object.hasOwn(value, key) && !allowed.has(key)) return key
+  }
+  return undefined
+}
+
 /**
  * The six colour names tags and groups had before any `#rrggbb` was allowed, with the hex
  * the migration `2026_11_27_0001_hex_colours.sql` gave each. A version 1 file written before then

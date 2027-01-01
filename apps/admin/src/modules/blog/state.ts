@@ -1,4 +1,5 @@
 import { signal } from "@preact/signals"
+import { createListState, type ListState } from "@spy4x/preact-signals/guarded-read"
 import type { ToastStore } from "@spy4x/preact-signals/toast"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import {
@@ -55,13 +56,7 @@ import type { FigurePreview } from "./figure-preview.tsx"
 
 const API = `/api/admin/blog`
 
-export interface BlogListState {
-  /** The filter the list shows, or is loading. */
-  filter: AdminBlogFilter | null
-  list: AdminBlogListResponse | null
-  pending: boolean
-  error: string | null
-}
+export type BlogListState = ListState<AdminBlogFilter, AdminBlogListResponse>
 
 export interface BlogEditorState {
   /** The post's id; on the create page, the id the post gets when it is first saved. */
@@ -199,7 +194,19 @@ export function createBlogState(
   format: () => Pick<Formatters, `dateTime`>,
   ports: BlogStatePorts = browserPorts,
 ) {
-  const list = signal<BlogListState>({ filter: null, list: null, pending: false, error: null })
+  const listStore = createListState(async (filter: AdminBlogFilter) => {
+    const params = new URLSearchParams()
+    if (filter.status) params.set(`status`, filter.status)
+    if (filter.query) params.set(`q`, filter.query)
+    if (filter.sharing) params.set(`sharing`, `todo`)
+    const search = params.toString()
+    const result = await request<AdminBlogListResponse>(
+      `${API}/posts${search ? `?${search}` : ``}`,
+    )
+    if (!result.ok) throw new Error(result.error.message)
+    return result.data
+  })
+  const list = listStore.state
   /** The search typed on the list. Kept here for the session, never in the page's address. */
   const query = signal(``)
   const editor = signal<BlogEditorState>(freshEditor(ports.newId()))
@@ -325,21 +332,8 @@ export function createBlogState(
     demo,
 
     /** Reads the posts of `filter`, with each status's count. */
-    async loadList(filter: AdminBlogFilter): Promise<void> {
-      list.value = { ...list.value, filter, pending: true, error: null }
-      const params = new URLSearchParams()
-      if (filter.status) params.set(`status`, filter.status)
-      if (filter.query) params.set(`q`, filter.query)
-      if (filter.sharing) params.set(`sharing`, `todo`)
-      const search = params.toString()
-      const result = await request<AdminBlogListResponse>(
-        `${API}/posts${search ? `?${search}` : ``}`,
-      )
-      // An answer for a filter the page has left is dropped.
-      if (list.value.filter !== filter) return
-      list.value = result.ok
-        ? { filter, list: result.data, pending: false, error: null }
-        : { ...list.value, pending: false, error: result.error.message }
+    loadList(filter: AdminBlogFilter): Promise<void> {
+      return listStore.load(filter)
     },
 
     /** Opens the create page: an empty draft with a new id. */

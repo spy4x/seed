@@ -98,6 +98,7 @@ function stack(plan = FREE_PLAN_ID, plans: Record<string, string> = {}) {
       maxNotes: (group) =>
         Promise.resolve([...notes.notes.values()].filter((note) => note.groupId === group).length),
     }),
+    exists: { maxNotes: async (group, id) => (await notes.get(group, id)) !== null },
   }, ENTITLEMENT_NEEDS))
   commands.register(NoteCreateCommand, createNoteCreateHandler(dependencies))
   commands.register(NoteUpdateCommand, createNoteUpdateHandler(dependencies))
@@ -182,7 +183,7 @@ function rest(buses: ReturnType<typeof stack>["buses"], userId: number) {
 /** An answer in the socket's frame shape, whichever adapter carried the call. */
 type Answer =
   | { kind: "server.result"; payload: unknown }
-  | { kind: "server.error"; code: string; message: string; details?: unknown }
+  | { kind: "server.error"; code: string; message: string; details?: unknown; status?: number }
   | undefined
 
 /** One adapter of the operations table, signed in as one user. */
@@ -249,7 +250,7 @@ function callRoute(buses: ReturnType<typeof stack>["buses"], userId: number): Tr
     })
     const body = await response.json()
     if (response.ok) return { kind: "server.result", payload: body.result } as Answer
-    return { kind: "server.error", ...checkedError(body) } as Answer
+    return { kind: "server.error", ...checkedError(body), status: response.status } as Answer
   }
   return {
     command: (name, payload) => send(name, payload, { "idempotency-key": `key-${name}` }),
@@ -400,6 +401,29 @@ for (const [via, open] of TRANSPORTS) {
       })
       as.shutdown()
     })
+
+    for (const name of [`note.update`, `note.delete`]) {
+      it(`rejects ${name} above the database version limit but accepts the limit`, async () => {
+        const { notes, buses } = stack()
+        await seedNote(notes)
+        const as = open(buses, OWNER)
+        const fields = name === `note.update` ? { title: `Edit`, body: `` } : {}
+        const payload = { groupId, id: noteId, ...fields }
+
+        expect(await as.command(name, { ...payload, version: 2_147_483_648 })).toMatchObject({
+          kind: `server.error`,
+          code: `bad_request`,
+          details: { code: `INVALID_REQUEST` },
+          ...(open === callRoute && { status: 400 }),
+        })
+        expect(await as.command(name, { ...payload, version: 2_147_483_647 })).toMatchObject({
+          code: `conflict`,
+          details: { code: `VERSION_CONFLICT`, currentVersion: 2 },
+        })
+        expect(notes.writes).toBe(0)
+        as.shutdown()
+      })
+    }
 
     it("answers a stale update with a conflict and the current version", async () => {
       const { notes, buses } = stack()

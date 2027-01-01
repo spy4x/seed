@@ -137,11 +137,13 @@ export const GROUPS: TestGroup[] = [
       `tests/compose-profiles.test.ts`,
       `tests/compose-runtime.test.ts`,
       `tests/console-calls.test.ts`,
+      `tests/data-export-tables.test.ts`,
       `tests/dockerfile-base.test.ts`,
       `tests/dockerignore.test.ts`,
       `tests/docs-map.test.ts`,
       `tests/e2e-run-scripts.test.ts`,
       `tests/e2e-spec-location.test.ts`,
+      `tests/foreign-key-indexes.test.ts`,
       `tests/gitignore.test.ts`,
       `tests/layer-boundary.test.ts`,
       `tests/native-apps.test.ts`,
@@ -265,7 +267,11 @@ export const GROUPS: TestGroup[] = [
   },
   // Runs the notice's script from its workflow file against a server of its own.
   {
-    flags: [`--allow-read=.woodpecker`, `--allow-net=127.0.0.1`, `--allow-run=sh`],
+    flags: [
+      `--allow-read=.woodpecker,infra/scripts/seed-hourly.sh`,
+      `--allow-net=127.0.0.1`,
+      `--allow-run=sh`,
+    ],
     paths: [`tests/nightly-workflows.test.ts`],
   },
   // Runs `sleep` as a command that misses its deadline, `printenv` to read what a command got.

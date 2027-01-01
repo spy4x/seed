@@ -84,7 +84,9 @@ To run the stack for the first time, follow [Run the local stack](local-stack.md
 | `env:status`, `env:keygen`   | Lists the env files and whether a key is present, or makes a new key                                                                         |
 | **Other**                    |                                                                                                                                              |
 | `approval:css`               | Rebuilds the styles of the page that approves an app, after its markup or the theme changes                                                  |
-| `i18n:stamp`                 | Records which English each translation was made from ([i18n](../i18n/TRANSLATING.md))                                                        |
+| `i18n:pending`               | Lists pending translations by language; `--strict` exits 1 when any remain ([i18n](../i18n/TRANSLATING.md))                                  |
+| `i18n:split`                 | Split a flat namespace into [feature catalogs](products.md#when-the-patch-does-not-apply)                                                    |
+| `i18n:stamp`                 | Records which English each translation was made from; accepts optional language names ([i18n](../i18n/TRANSLATING.md))                       |
 | `video:admin`                | Records the website's admin panel video from a local stack                                                                                   |
 | `demo-video`                 | Records the README's demo video into `media/demo`                                                                                            |
 | `video:cut`                  | Cuts a talking-head recording into a long cut, one Short and drafts ([guide](video.md))                                                      |
@@ -323,8 +325,16 @@ Deno command**. Deno needs `vendor/<library>` even to read the task list. CI doe
 The script keeps the workspace packages, aligns their dependencies with Seed’s pins and leaves
 type checking inside the library to its own checks.
 
-The required release check fails while `linked.txt` or a root `links` or `patch` key remains.
-After publication and before merging, pass the released versions to `unlink`. This example
+To merge with a link, merge the library's pull request first, then link the commit its merge made.
+The last step of `ci-browser.yml`, `linked-libraries`, asks GitHub whether each linked commit is on
+its library's `main` and fails when one is not, or when GitHub gives no answer. GitHub answers 60
+such requests an hour, so restart the step later after a limit. It also refuses a root `links` key
+without `linked.txt` and any `patch` key.
+
+**After a linked merge, `main` cannot deploy or release until it is unlinked.** `deno task deploy`,
+the tag pipeline and Seed's daily release all refuse `linked.txt` and a root `links` or `patch` key,
+and products get none of the changes since the link. Once the library is released, pass its version
+to `unlink` in a pull request of its own, or in the linked one if it is still open. This example
 updates ts-libs.
 
 ```sh
@@ -333,10 +343,10 @@ deno task unlink ts-libs=1.163.0
 
 For two releases, add `preact-components=<version>` to the command. Plain `deno task unlink`
 returns to the existing pins. It removes both links and runs Deno’s installer. For a clean
-lock diff, unlink uses Git to replay the link from the common ancestor with `origin/main`.
-It keeps a lock that has independent updates. Commit the resulting pins and lockfile along
-with the removal of `linked.txt`. The preact-components version also appears in the lint settings
-of `apps/mpa/deno.json` and `libs/ui/deno.json`.
+lock diff, unlink uses Git to replay the link from the last unlinked commit shared with
+`origin/main`. It keeps a lock that has independent updates. Commit the resulting pins and
+lockfile along with the removal of `linked.txt`. The preact-components version also appears in
+the lint settings of `apps/mpa/deno.json` and `libs/ui/deno.json`.
 
 The website's `npmFileIds` plugin (`apps/mpa/npm-file-ids.ts`) keeps one copy of preact and the
 signals on the server while a checkout is linked. Without it the server bundle holds two copies of

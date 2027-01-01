@@ -6,18 +6,31 @@
  */
 
 import type postgres from "postgres"
-import { type GroupPurchase, PURCHASE_LIST_LIMIT } from "@domain/billing"
+import {
+  duplicatePlanPurchaseIds,
+  type GroupPurchase,
+  ownedPlanId,
+  type Plan,
+  PLANS,
+  type Product,
+  PRODUCTS,
+  PURCHASE_LIST_LIMIT,
+} from "@domain/billing"
 
 /**
  * The group's newest {@link PURCHASE_LIST_LIMIT} purchases, the last recorded first: the ids are
- * version 7. The row's customer, payment and checkout ids are never read.
+ * version 7. The row's customer, payment and checkout ids are never read. When the list hits the
+ * limit, older unrefunded purchases are checked too so a later duplicate plan purchase is flagged
+ * with `boughtTwice: true`.
  */
 export async function readPurchasesOf(
   sql: postgres.Sql,
   groupId: string,
+  plans: readonly Plan[] = PLANS,
+  products: readonly Product[] = PRODUCTS,
 ): Promise<GroupPurchase[]> {
   const rows = await sql<
-    (Omit<GroupPurchase, "amount" | "purchasedAt" | "refundedAt"> & {
+    (Omit<GroupPurchase, "amount" | "purchasedAt" | "refundedAt" | "boughtTwice"> & {
       amount: string
       purchasedAt: Date
       refundedAt: Date | null
@@ -28,7 +41,7 @@ export async function readPurchasesOf(
     WHERE group_id = ${groupId}
     ORDER BY id DESC LIMIT ${PURCHASE_LIST_LIMIT}
   `
-  return rows.map((row) => ({
+  const list: GroupPurchase[] = rows.map((row) => ({
     id: row.id,
     productId: row.productId,
     quantity: row.quantity,
@@ -37,4 +50,26 @@ export async function readPurchasesOf(
     purchasedAt: row.purchasedAt.toISOString(),
     refundedAt: row.refundedAt?.toISOString() ?? null,
   }))
+  let alreadyOwned: string | null = null
+  if (rows.length === PURCHASE_LIST_LIMIT) {
+    const oldest = rows[rows.length - 1]
+    const older = await sql<{ productId: string }[]>`
+      SELECT DISTINCT p.product_id
+      FROM billing_purchases p
+      WHERE p.group_id = ${groupId}
+        AND p.id < ${oldest.id}
+        AND NOT EXISTS (
+          SELECT 1 FROM billing_refunds r WHERE r.payment_id = p.payment_id
+        )
+    `
+    alreadyOwned = ownedPlanId(
+      older.map((row) => row.productId),
+      plans,
+      products,
+    )
+  }
+  const duplicates = duplicatePlanPurchaseIds(list, plans, products, alreadyOwned)
+  return list.map((purchase) =>
+    duplicates.has(purchase.id) ? { ...purchase, boughtTwice: true } : purchase
+  )
 }

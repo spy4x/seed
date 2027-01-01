@@ -54,7 +54,7 @@ describe("offline notes reads", () => {
       expect(saved).toMatchObject(draft)
       if (attempt === 1) count--
       const { id, title, body, tagIds, version } = saved
-      await deps.update({ groupId, id, title, body, tagIds, version })
+      await deps.update({ groupId, id, title, body, tagIds, version }, saved)
     }
     await layer.notes.outbox.flush()
     expect(accepted).toEqual([`note.create:first`, `note.create:second`])
@@ -85,7 +85,7 @@ describe("offline notes reads", () => {
     expect(store.offlineUnavailable.value).toBe(false)
   })
 
-  it(`shows a queued note before the first download`, async () => {
+  it(`shows the missing copy after deleting the only queued note until Undo`, async () => {
     const { online } = network([[]])
     const layer = layerWith({ socket: false })
     const deps = offlineNotes(online, () => layer)
@@ -93,6 +93,24 @@ describe("offline notes reads", () => {
     const store = createNotesStore(deps)
     await store.open(groupId, null)
     expect(store.notes.value.map((n) => n.title)).toEqual([`Offline note`])
+    expect(store.offlineUnavailable.value).toBe(false)
+    expect(await store.remove(store.notes.value[0])).toBe(true)
+    expect(store.notes.value).toEqual([])
+    expect(store.offlineUnavailable.value).toBe(true)
+    expect(await store.undoDelete()).toBe(true)
+    expect(store.notes.value.map((n) => n.id)).toEqual([`mine`])
+    expect(store.offlineUnavailable.value).toBe(false)
+  })
+
+  it(`keeps a downloaded group available after deleting its last note at cursor zero`, async () => {
+    const layer = layerWith({ socket: false })
+    await layer.seed([], groupId, 0)
+    const deps = offlineNotes(network([[]]).online, () => layer)
+    await deps.create({ groupId, id: `mine`, title: `Offline note`, body: ``, tagIds: [] })
+    const store = createNotesStore(deps)
+    await store.open(groupId, null)
+    expect(await store.remove(store.notes.value[0])).toBe(true)
+    expect(store.notes.value).toEqual([])
     expect(store.offlineUnavailable.value).toBe(false)
   })
 
@@ -325,7 +343,7 @@ describe("offline notes moves", () => {
     const { note } = await deps.create({ groupId, id, title: "First", body: "", tagIds: [] })
     await store.open(groupId, null)
     state.up = false
-    await deps.update({ id, version: note.version, ...payload })
+    await deps.update({ id, version: note.version, ...payload }, note)
     expect(await store.remove(note)).toBe(true)
     expect(layer.entries.value).toEqual([])
     expect(store.notes.value).toEqual([])
@@ -399,7 +417,7 @@ describe("the palette's search with writes still queued", () => {
       body: "",
       tagIds: [],
       version: 1,
-    })
+    }, note("edit", 1, "Oldtitle"))
     return createNoteSearch({
       canCall: () => false,
       server: () => Promise.reject(new Error("offline")),

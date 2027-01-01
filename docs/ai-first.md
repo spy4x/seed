@@ -23,7 +23,7 @@ The five rules that matter most:
 4. **One map, one way, one recipe.** Every doc is reachable from one map, every repeated shape has
    a recipe to copy, and every name means one thing.
 5. **Files small enough to read whole.** No source file is over 800 lines outside the
-   translations, and a ratchet stops the number of test files over it from growing.
+   translations, and the test files already over it are listed by path, so no new one joins them.
 
 What Seed lacks most: an agent can **operate** only a little of it (it reads the operator area,
 retries failed jobs and sends password resets). Its reading and writing side
@@ -42,7 +42,7 @@ person gains or loses, because nothing here may become harder for a person to re
 | One map links every doc                                        | `tests/docs-map.test.ts`               | one place to start      |
 | One way per thing, with a recipe to copy for each shape        | review: a new shape adds its recipe    | fewer patterns to learn |
 | Names are unique: two modules never share a name               | review                                 | less confusion          |
-| Files small enough to read whole                               | no source over 800; a ratchet on tests | less scrolling          |
+| Files small enough to read whole                               | no source over 800; large tests listed | less scrolling          |
 | A search finds source, not copies                              | `.ignore` skips translations and locks | the same                |
 | Docs say only what is true                                     | checks on claims a command can verify  | trust in what they read |
 
@@ -171,7 +171,7 @@ common shapes, the error body, the `.ignore` for search, and a local stack per b
 | An agent goes through a person's door           | Seed's `AGENTS.md`                                | operator MCP: `operator-mcp.integration.test.ts`                                                                                         |
 | Checks fast, quiet and honest                   | the `tests` skill; Seed's `infra/scripts/test.ts` | the runner                                                                                                                               |
 | One map, one way, one recipe                    | Seed's `AGENTS.md` ("Adding a feature")           | `docs-map`                                                                                                                               |
-| Files small enough to read whole                | Seed's `AGENTS.md`                                | `tests/file-size.test.ts`                                                                                                                |
+| Files small enough to read whole                | Seed's `AGENTS.md`                                | `tests/file-size.test.ts` and its list, `tests/large-files.txt`                                                                          |
 | User text is data; secrets never reach an agent | Seed's `AGENTS.md`                                | notes MCP: `mcp.integration.test.ts`; operator tools: `operator-mcp.test.ts`                                                             |
 | Readable by people first                        | the global rules, "Language style" (unchanged)    | review                                                                                                                                   |
 

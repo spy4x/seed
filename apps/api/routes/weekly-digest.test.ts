@@ -31,12 +31,14 @@ function memoryStore(): RateLimitStore {
 
 /** The route over an in-memory set of user ids whose digest is on. */
 async function build(
-  { on = [7], tokens }: {
+  { on = [7], tokens, failTurnOff = false }: {
     on?: number[]
     tokens?: WeeklyDigestTokens | null
+    failTurnOff?: boolean
   } = {},
 ) {
   const digests = new Set(on)
+  const emitted: number[] = []
   const route = createWeeklyDigestRoute({
     tokens: tokens === undefined ? createWeeklyDigestTokens(SETUP) : tokens,
     webAppUrl: WEB_APP_URL,
@@ -46,9 +48,13 @@ async function build(
       store: memoryStore,
       recipientKey: async (email) => await (await createRecipientLimitKey(SETUP))(email),
     }).tokenByIp,
-    turnOff: (userId) => Promise.resolve(void digests.delete(userId)),
+    turnOff: (userId) =>
+      failTurnOff
+        ? Promise.reject(new Error(`db down`))
+        : Promise.resolve(void digests.delete(userId)),
+    emit: (event) => emitted.push(event.data.userId),
   })
-  return { app: mountRoute(`/weekly-digest`, route, null), digests }
+  return { app: mountRoute(`/weekly-digest`, route, null), digests, emitted }
 }
 
 const sign = (userId: number) => createWeeklyDigestTokens(SETUP).sign(userId)
@@ -65,7 +71,7 @@ const oneClick = {
 
 describe(`weekly digest unsubscribe route`, () => {
   it(`turns the digest off on a signed-out one-click POST, and answers a second POST the same`, async () => {
-    const { app, digests } = await build()
+    const { app, digests, emitted } = await build()
     const token = await sign(7)
 
     const first = await app.request(url(token), oneClick)
@@ -76,6 +82,7 @@ describe(`weekly digest unsubscribe route`, () => {
     expect(await second.json()).toEqual({ state: `done` })
     expect(first.headers.get(`cache-control`)).toBe(`no-store`)
     expect(digests.has(7)).toBe(false)
+    expect(emitted).toEqual([7, 7])
   })
 
   it(`turns the digest off with a token signed before the shared unsubscribe helper`, async () => {
@@ -105,7 +112,7 @@ describe(`weekly digest unsubscribe route`, () => {
   })
 
   it(`takes the app page's form post, whose token is in the body`, async () => {
-    const { app, digests } = await build()
+    const { app, digests, emitted } = await build()
     const response = await app.request(`${API_URL}/weekly-digest/unsubscribe`, {
       method: `POST`,
       headers: {
@@ -117,10 +124,11 @@ describe(`weekly digest unsubscribe route`, () => {
     })
     expect(await response.json()).toEqual({ state: `done` })
     expect(digests.has(7)).toBe(false)
+    expect(emitted).toEqual([7])
   })
 
   it(`refuses a forged, truncated or oversize token and changes nothing`, async () => {
-    const { app, digests } = await build()
+    const { app, digests, emitted } = await build()
     const token = await sign(7)
     const forged = `${(await sign(8)).split(`.`)[0]}.${token.split(`.`)[1]}`
     for (const bad of [forged, token.slice(0, -1), `${token}${`A`.repeat(500)}`]) {
@@ -134,6 +142,7 @@ describe(`weekly digest unsubscribe route`, () => {
     const missing = await app.request(`${API_URL}/weekly-digest/unsubscribe`, oneClick)
     expect(missing.status).toBe(404)
     expect(digests.has(7)).toBe(true)
+    expect(emitted).toEqual([])
   })
 
   it(`refuses a cross-site browser POST and keeps the digest`, async () => {
@@ -151,7 +160,7 @@ describe(`weekly digest unsubscribe route`, () => {
   })
 
   it(`sends a person who opens the link to the app's confirm page, uncached`, async () => {
-    const { app, digests } = await build()
+    const { app, digests, emitted } = await build()
     const token = await sign(7)
     const response = await app.request(url(token))
     expect(response.status).toBe(303)
@@ -160,6 +169,14 @@ describe(`weekly digest unsubscribe route`, () => {
       `${WEB_APP_URL}/digest/unsubscribe?${new URLSearchParams({ token })}`,
     )
     expect(digests.has(7)).toBe(true)
+    expect(emitted).toEqual([])
+  })
+
+  it(`does not emit when turning off fails`, async () => {
+    const { app, emitted } = await build({ failTurnOff: true })
+    const response = await app.request(url(await sign(7)), oneClick)
+    expect(response.status).toBe(500)
+    expect(emitted).toEqual([])
   })
 
   it(`drops an oversize token from the redirect`, async () => {

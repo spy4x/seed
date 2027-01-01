@@ -1,0 +1,1 @@
+CREATE INDEX CONCURRENTLY idx_sign_in_code_requests_requested_by_user_id ON sign_in_code_requests (requested_by_user_id);

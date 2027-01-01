@@ -32,6 +32,7 @@ printf '#!/bin/sh\n' > "$dir/bin/docker"
 chmod +x "$dir/bin/ssh" "$dir/bin/docker"
 
 cp infra/deploy/include.txt infra/deploy/exclude.txt "$repo/infra/deploy/"
+echo '{}' > "$repo/deno.jsonc"
 echo "infra/envs/.env.prod" > "$repo/.gitignore"
 echo "ENV=dev" > "$repo/infra/envs/.env.example"
 echo old > "$repo/apps/removed"

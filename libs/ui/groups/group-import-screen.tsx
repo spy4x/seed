@@ -388,6 +388,7 @@ function Step(
       )
     case "refused": {
       const shown = state.problems.slice(0, 5)
+      // Server checks stop at GROUP_IMPORT_PROBLEMS_MAX (20), so `more` is capped at 15.
       const more = state.total - shown.length
       return (
         <Stack data-e2e="group-import-refused">

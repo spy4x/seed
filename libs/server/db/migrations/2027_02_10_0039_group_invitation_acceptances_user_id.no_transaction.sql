@@ -1,0 +1,1 @@
+CREATE INDEX CONCURRENTLY idx_group_invitation_acceptances_user_id ON group_invitation_acceptances (user_id);

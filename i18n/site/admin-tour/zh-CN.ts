@@ -1,0 +1,88 @@
+import type { Catalog } from "@spy4x/platform/universal/i18n"
+
+export default {
+  "AdminTour.title": "SaaS 管理后台：用户、账单、审计日志",
+  "AdminTour.description":
+    "Seed 的管理后台：查找用户、结束其会话、退款、重新运行失败的任务。有风险的操作会先确认，所有操作都有记录。免费，MIT 许可。",
+  "AdminTour.heroTitle": "为运营产品的人打造的管理后台",
+  "AdminTour.heroLead":
+    "Seed 自带一个运行在独立域名上的运营后台。运营人员可以查找用户，查看其登录方式、会话和群组，并提供帮助：结束会话、发送重置密码邮件、退款。有风险的操作会先确认，每个操作都会记入审计日志。",
+  "AdminTour.code": "阅读管理后台代码",
+  "AdminTour.dashboard": "仪表盘",
+  "AdminTour.dashboardText": "30 天内的用户数、注册数、活跃用户、群组和笔记。",
+  "AdminTour.stats": "统计",
+  "AdminTour.statsText": "来自你的 Umami 的网站访问量和下单点击。只显示总数。",
+  "AdminTour.users": "用户",
+  "AdminTour.usersText": "查找用户、封禁用户、结束会话或发送重置密码邮件。",
+  "AdminTour.groups": "群组",
+  "AdminTour.groupsText": "成员、邀请和文件。可以移除文件或更换所有者。",
+  "AdminTour.billing": "账单",
+  "AdminTour.billingText": "谁在付费，你赚了多少。可以退款、赠送免费时长或取消订阅。",
+  "AdminTour.newsletter": "邮件简报",
+  "AdminTour.newsletterText": "谁订阅了，发送过什么。可将列表导出为 CSV。",
+  "AdminTour.blog": "博客",
+  "AdminTour.blogText":
+    "网站上每种语言的文章，从草稿到发布，并自动发到你的各个渠道。读者的评论会等待你审核。",
+  "AdminTour.contactLinks": "联系方式",
+  "AdminTour.contactLinksText": "在网站页脚展示用户联系你的方式，无需重新部署。",
+  "AdminTour.feedback": "反馈",
+  "AdminTour.feedbackText": "用户从应用发来的反馈，附带页面和评分，可用邮件回复。",
+  "AdminTour.catalog": "商品目录",
+  "AdminTour.catalogText": "可选的网店：商品、价格、尺码、照片和分享链接。",
+  "AdminTour.audit": "审计日志",
+  "AdminTour.auditText": "每次登录、每项更改和每个运营操作。可导出为 CSV。",
+  "AdminTour.jobs": "任务",
+  "AdminTour.jobsText": "所有后台任务。可以重新运行失败的任务，或取消任务。",
+  "AdminTour.imports": "导入",
+  "AdminTour.importsText": "所有群组的文件导入：数量、耗时和失败原因。从不显示文件内容。",
+  "AdminTour.system": "系统",
+  "AdminTour.systemText": "数据库、缓存、任务队列和备份的健康状况。",
+  "AdminTour.tokens": "API 令牌",
+  "AdminTour.tokensText": "所有 API 令牌和已批准的应用、所属用户以及最后使用时间。",
+  "AdminTour.operator": "运营人员",
+  "AdminTour.operatorText": "日常支持：查找用户、结束会话、发送重置密码邮件、管理群组。",
+  "AdminTour.supervisor": "主管",
+  "AdminTour.supervisorText": "还可以退款、立即取消订阅，以及把群组转交给另一位成员。",
+  "AdminTour.administrator": "管理员",
+  "AdminTour.administratorText": "还可以分配角色，最高可分配到比自己低一级的角色。",
+  "AdminTour.guarantee2fa": "登录管理后台时，所有开启了双重验证的运营人员都需要输入验证码。",
+  "AdminTour.guaranteeHidden":
+    "低于运营人员的用户只会看到“页面不存在”，就像管理后台根本不存在一样。",
+  "AdminTour.guaranteeLogged": "有风险的操作会先确认，每个操作都会写入审计日志。",
+  "AdminTour.guaranteeView":
+    "运营人员可以用只读方式打开应用，看到用户所看到的界面，持续 30 分钟。查看的开始和结束都会记入审计日志。",
+  "AdminTour.guaranteePrivate":
+    "管理后台只显示统计数量和账号信息，绝不显示用户笔记的正文。运营人员可以在只读查看中看到笔记正文。",
+  "AdminTour.crumb": "管理后台",
+  "AdminTour.meta": "{seconds} 秒 · {sound} · 示例数据",
+  "AdminTour.transcriptJump": "阅读视频内容的文字说明",
+  "AdminTour.modulesEyebrow": "模块",
+  "AdminTour.modulesTitle": {
+    "other": "{count} 个模块，各司其职",
+  },
+  "AdminTour.modulesLead":
+    "每个模块对应管理后台图标栏中的一项。复制一个模块即可添加你自己的模块，步骤见 <doc>docs/admin-modules.md</doc>。",
+  "AdminTour.rolesEyebrow": "角色",
+  "AdminTour.rolesTitle": "任何人都不能操作同级或更高级别的角色",
+  "AdminTour.rolesLead":
+    "运营人员分级工作。高级角色能做低级角色能做的一切，但任何人都不能操作角色与自己同级或更高的人。",
+  "AdminTour.transcriptTitle": "视频内容",
+  "AdminTour.transcriptEnglish": "视频及其字幕为英文，因此下面的列表也是英文。",
+  "AdminTour.sampleData": "视频中的用户和群组都是虚构的示例数据。",
+  "AdminTour.download": "下载视频（MP4，{size}）",
+  "AdminTour.ctaTitle": "读一读代码，然后把它变成你的",
+  "AdminTour.ctaLead":
+    "管理后台与产品放在同一个仓库中，运行在独立的域名上，基于 MIT 许可证免费提供。",
+  "AdminTour.tryTitle": "亲自试试管理后台",
+  "AdminTour.tryLead":
+    "用这个账号登录在线演示的管理后台。你会看到虚构的用户，以及所有在演示中注册过的人，包括他们的邮箱和 IP 地址。所有内容每天都会清空。修改网站和给真实订阅者发邮件的功能已关闭。",
+  "AdminTour.tryEmail": "邮箱",
+  "AdminTour.tryPassword": "密码",
+  "AdminTour.tryOpen": "打开管理后台",
+  "AdminVideo.soundLine": "背景音乐，无旁白",
+  "AdminVideo.soundLabel": "配有背景音乐，无旁白",
+  "AdminVideo.soundTranscript": "视频配有背景音乐，没有旁白。",
+  "AdminVideo.label": "Seed 管理后台，一段 {seconds} 秒的视频，{sound}",
+  "AdminVideo.stillAlt":
+    "观看管理后台视频：用户页面，列出了虚构的用户及其角色、状态和最后在线时间。",
+} satisfies Catalog

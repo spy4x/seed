@@ -8,7 +8,7 @@ tldr:
   - Back up the database, the uploaded files and any key that exists only on the server, to a bucket on another provider.
   - A backup is proven only by a restore. Rehearse one into a spare database; in Seed that is four commands.
   - Seed saves a daily pg_dump, the files and the web push keys with restic, and warns when the last backup is two days old.
-  - It has no point-in-time recovery, so up to a day of writes can be lost, and it does not check the stored data on its own.
+  - It has no point-in-time recovery, so up to a day of writes can be lost.
 topic: Guides
 intro: "Self-hosting a SaaS on one server is cheap until the disk dies. Here is what to back up, where to keep it and how to prove the restore works, with the backup Seed ships as the worked example."
 relatedFeature: deploy
@@ -37,14 +37,14 @@ are from the [backup guide](/docs/backups) and the [restore guide](/docs/restore
 Everything you cannot rebuild from git. Here is Seed's list, from
 [docs/backups.md](/docs/backups):
 
-| What                                    | In the backup? | Why                                                               |
-| --------------------------------------- | -------------- | ----------------------------------------------------------------- |
-| The Postgres database, as a `pg_dump`   | Yes            | Accounts, groups, every record people made.                       |
-| The uploaded files (the bundled Garage) | Yes            | Its data blocks and its two newest hourly copies of its metadata. |
-| The web push keys, `vapid.json`         | Yes            | They exist on the server only; without them push stops working.   |
-| Valkey                                  | No             | It is a cache; it fills itself again.                             |
-| The production env file                 | No             | It holds the backup's own keys. Keep your own copy elsewhere.     |
-| Files on another S3 store               | No             | That store's own backups cover them.                              |
+| What                                    | In the backup? | Why                                                                 |
+| --------------------------------------- | -------------- | ------------------------------------------------------------------- |
+| The Postgres database, as a `pg_dump`   | Yes            | Accounts, groups, every record people made.                         |
+| The uploaded files (the bundled Garage) | Yes            | Its data blocks and its newest settled hourly copy of its metadata. |
+| The web push keys, `vapid.json`         | Yes            | They exist on the server only; without them push stops working.     |
+| Valkey                                  | No             | It is a cache; it fills itself again.                               |
+| The production env file                 | No             | It holds the backup's own keys. Keep your own copy elsewhere.       |
+| Files on another S3 store               | No             | That store's own backups cover them.                                |
 
 The env file is the one people forget. It holds the file store's key and the backup's password, so
 a backup that contained it would hand both to whoever reads the backup. Keep it in your password
@@ -167,11 +167,12 @@ deleting the old server's snapshots. That lesson is cheaper to read here.
 - It has no point-in-time recovery. It is one dump a day, so a failure can cost up to a day of
   writes, which is the right trade for most products on one server. Seed archives no write-ahead
   log, so if an hour of lost orders is too much for your product, you need that on top.
-- It does not read back the stored data on its own. `restic check` verifies the repository's
-  structure, and `--read-data` reads every stored pack
-  ([restic docs](https://restic.readthedocs.io/en/stable/045_working_with_repos.html)), but the
-  script runs neither. You can run one by hand:
-  `deno task compose run --rm backup restic check --read-data-subset=10%`.
+- It doesn’t read every pack each week. Seed checks the repository structure and reads one
+  of 20 groups of packs in turn with
+  `restic check --read-data-subset`
+  ([restic docs](https://restic.readthedocs.io/en/stable/045_working_with_repos.html)).
+  To read every pack in one go, run
+  `deno task compose run --rm backup restic check --read-data`.
 - It does not rehearse the restore for you. CI tests the script, and your bucket is still yours to
   check.
 - It does not save the env file, on purpose.

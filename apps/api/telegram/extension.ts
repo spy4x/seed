@@ -1,5 +1,5 @@
 /**
- * What a product adds to the Telegram bot (docs/telegram.md): its commands, button presses
+ * What a product adds to the Telegram bot (docs/telegram.md): commands, media, button presses
  * and conversations, each run as the person whose Telegram account is linked. Seed's bot owns
  * `/start`, `/link`, `/unlink` and `/help`; a product lists the rest in `commands.ts`.
  *
@@ -51,6 +51,8 @@ export interface TelegramProductCommand {
 /** Everything a product adds to the bot. */
 export interface TelegramProduct {
   commands: readonly TelegramProductCommand[]
+  voice?: TelegramAccountHandler
+  photo?: TelegramAccountHandler
   /** Button presses by `callback_data` prefix, as `TelegramBot.callback` routes them. */
   callbacks?: Readonly<Record<string, TelegramAccountHandler>>
   /**

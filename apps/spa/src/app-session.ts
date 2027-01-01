@@ -17,6 +17,7 @@ import { notificationsStore } from "./state/notifications.ts"
 import { invitationsStore } from "./state/invitations.ts"
 import { onboardingStore } from "./state/onboarding.ts"
 import { preferencesState } from "./state/preferences.ts"
+import { weeklyDigestStore } from "./state/weekly-digest.ts"
 import { newNoteStore } from "./state/new-note.ts"
 import { feedbackStore } from "./state/feedback.ts"
 import { billingStore, refusalsBillingStore } from "./state/billing.ts"
@@ -67,6 +68,7 @@ export function watchAppSession(api = modules) {
       notificationsStore.reset()
       onboardingStore.reset()
       preferencesState.reset({ keepCache })
+      weeklyDigestStore.reset()
       newNoteStore.reset()
       feedbackStore.reset()
       importsStore.reset()
@@ -99,6 +101,7 @@ export function watchAppSession(api = modules) {
       notifications: notificationsStore,
       onboarding: onboardingStore,
       preferences: preferencesState,
+      weeklyDigest: weeklyDigestStore,
       copies: viewAs ? undefined : { pull: api.pullCopy },
     }
     // The banner asks for a code while the address waits for one.

@@ -165,7 +165,17 @@ export function aggregateOps<
     id: string,
   ): Promise<S> {
     if (outcome.kind === "failed") throw outcome.error
+    const collection = o.parts(layer).collection
+    const entry = collection.outbox.entries().find((e) => e.entityId === id)
+    // A delete discovered during submit absorbs the edit. Leave the text in the editor.
+    if (entry?.kind === "delete") throw new Error(`The delete blocked the ${o.label} save`)
     const item = await find(layer, groupId, id)
+    // A gone conflict removed the cached row. Render the queued edit without changing its kind
+    // in storage or losing the version it was based on.
+    if (!item && outcome.kind === "queued" && entry?.kind === "update") {
+      const [queued] = collection.applyQueued([], [{ ...entry, kind: "create" }], groupId)
+      if (queued) return { ...queued, version: entry.baseVersion }
+    }
     if (!item) throw new Error(`The ${o.label} is not in the local store`)
     return item
   }
@@ -206,14 +216,18 @@ export function aggregateOps<
       })
       return await answer(outcome, layer, input.groupId, input.id)
     },
-    async update(layer: L, input: I & { version: number }): Promise<S> {
+    async update(
+      layer: L,
+      input: I & { version: number },
+      guard?: (current: Readonly<OutboxEntry<P, S>> | undefined) => boolean,
+    ): Promise<S> {
       await dropRefusedDelete(layer, input.id)
       const outcome = await o.parts(layer).collection.outbox.submit({
         kind: "update",
         entityId: input.id,
         payload: o.payload(input),
         version: input.version,
-      })
+      }, guard)
       return await answer(outcome, layer, input.groupId, input.id)
     },
     async delete(layer: L, input: { groupId: string; id: string; version: number }) {

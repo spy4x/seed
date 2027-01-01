@@ -294,8 +294,9 @@ export function createFileStore(
         return { success: false, error: FileRefusal.Missing }
       }
       await internal.copy(bucket, stagingKey, key)
+      // A failed staging delete leaves only a temp object for the nightly clean-up; keep the copy.
+      await internal.delete(bucket, stagingKey).catch(() => {})
       try {
-        await internal.delete(bucket, stagingKey)
         // The checks read the copy: nothing a browser PUTs from here on can change it.
         return await checkStored(key, signed)
       } catch (error) {

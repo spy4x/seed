@@ -11,6 +11,7 @@ import {
   codeForStatus,
   errorResponse,
   fieldsOf,
+  groupBusyResponse,
   guestRefusalResponse,
   VIEW_ONLY_MESSAGE,
 } from "../../services/error-response.ts"
@@ -28,6 +29,7 @@ export type GroupFeatureErrorCode =
   | PlanErrorCode
   | "REQUEST_ORIGIN_INVALID"
   | "TAG_LIMIT_REACHED"
+  | "UPLOAD_TIMEOUT"
   | "VIEW_ONLY"
 
 export class GroupFeatureError extends Error {
@@ -101,6 +103,7 @@ const ERROR_DEFINITIONS: Record<GroupFeatureErrorCode, ErrorDefinition> = {
     message: "The other group has no room for this group's tags",
   },
   UPLOAD_NOT_FOUND: { status: 404, message: "Upload not found. Upload the file again" },
+  UPLOAD_TIMEOUT: { status: 408, message: "The upload took too long. Try again." },
   USER_NOT_ACTIVE: { status: 401, message: "Authentication required" },
 }
 
@@ -112,6 +115,8 @@ const IDEMPOTENCY_CODES: Record<IdempotencyError["code"], GroupFeatureErrorCode>
 }
 
 export function groupErrorResponse(c: Context<APIContext>, error: unknown): Response {
+  const busy = groupBusyResponse(c, error)
+  if (busy) return busy
   const refusedGuest = guestRefusalResponse(c, error)
   if (refusedGuest) return refusedGuest
   // Handing a group over asks for the password, which the account's lock may refuse to check:

@@ -30,6 +30,7 @@ export interface WatchUnsentContext {
   online: ReadonlySignal<boolean>
   canSend: () => boolean
   isCurrent: () => boolean
+  discard?: () => void
   forgetting: Promise<void>
 }
 
@@ -171,7 +172,9 @@ async function watchLeftQueue(context: WatchUnsentContext): Promise<UnsentWait |
   })
   return {
     view: wait.view,
+    discard: context.discard,
     send() {
+      if (!isCurrent()) return
       wait.send()
       // Starting runs it once at once, then on reconnect and with backoff.
       runner.start()

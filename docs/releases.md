@@ -45,10 +45,17 @@ $HOME/.local/lib/seed-ship.sh
 
 Both paths lock the workstation, select the latest verified pass within 24 hours and
 require it on main at or after the demo guard. A newer untested tip stays out. No pass,
-a busy lock or a failed check stops the run. The script pushes an annotated stable patch
-tag (starting at `v0.0.1`) and deploys the same detached commit to the demo. Publication
-continues asynchronously. Check `journalctl --user -u seed-ship.service` and the GitHub
-Release workflow. A newer tag waits for the previous stable release to succeed.
+a busy lock, pending translations (`deno task i18n:pending --strict`), a
+[linked library](development.md#trying-a-library-change-before-its-release) in the
+commit or a failed check stops the run. When translations are pending at 00:30, shipping is
+skipped for that night and the log names `deno task i18n:pending` to list them. The script pushes
+an annotated stable patch tag (starting at `v0.0.1`) and deploys the same detached commit to the
+demo. Publication continues asynchronously. Check `journalctl --user -u seed-ship.service` and the
+GitHub Release workflow. A newer tag waits for the previous stable release to succeed.
+
+Tag CI also runs `deno task i18n:pending --strict`, so manual release tags require complete
+translations as well. Reinstall `seed-ship.sh` with the `install -Dm700` command above after
+updating it.
 
 Retry with the hotfix command. A rejected push leaves no local tag. A pushed tag with
 an unfinished demo deploy is reused if still selected. A completed commit is skipped.
@@ -104,7 +111,8 @@ shipped change, revert it on main and ship the tested revert. Never move an exis
 The pipeline publishes `<IMAGE_PREFIX>-base`, `-api`, `-api-node`, `-api-bun`, `-spa`, `-mpa`,
 `-mpa-node`, `-mpa-bun`, `-admin` and `-db`. The worker
 runs the API image of its runtime. It
-refuses a tag whose commit is not on `main`.
+refuses a tag whose commit is not on `main`, or has a
+[linked library](development.md#trying-a-library-change-before-its-release).
 
 After all images are pushed, [`.github/workflows/release.yml`](../.github/workflows/release.yml)
 creates the GitHub release with two files attached, `compose.images.yml` and

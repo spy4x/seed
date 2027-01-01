@@ -31,6 +31,7 @@ VAPID_NAME=vapid.json
 END_ACCESS=$(dirname "${BASH_SOURCE[0]}")/end-access.sql
 # Touched after every complete run; the service's health check reads its age.
 OK_FILE=${BACKUP_OK_FILE:-/tmp/backup-ok}
+CHECK_FILE=${BACKUP_CHECK_FILE:-/tmp/backup-check}
 INTERVAL_SECONDS=86400
 # restic's exit code when the repository is locked by another restic process.
 LOCKED=11
@@ -40,6 +41,9 @@ RETRY_SECONDS=3600
 FILES_NOT_READY=75
 # The file store has no metadata snapshot at all, as on a new install. Quiet on the service's first run.
 FILES_STARTING=76
+# Garage writes db.sqlite in place via SQLite VACUUM INTO and keeps two hourly snapshots. Wait
+# until a snapshot has not changed for two minutes before saving it.
+SNAPSHOT_SETTLE_SECONDS=120
 # libpq waits forever for a database that takes the connection and never answers; psql and pg_dump
 # give up after this many seconds instead, so a stuck database fails the run rather than hangs it.
 export PGCONNECT_TIMEOUT="${PGCONNECT_TIMEOUT:-10}"
@@ -134,8 +138,9 @@ save_run() {
     restic backup --host "$PROJECT" --tag vapid --tag "$1" --stdin-filename "$VAPID_NAME" --stdin \
       <"$VAPID_FILE" || explain_lock || return
   fi
-  # The files: Garage's blocks, and the snapshots of its metadata it writes every hour. The live
-  # metadata database changes under a copy, so it is left out; a restore takes the newest snapshot.
+  # The files: Garage's blocks, and the newest settled snapshot of its metadata it writes every
+  # hour. The live metadata database changes under a copy, so it is left out; a restore takes the
+  # saved snapshot.
   if [[ ${COMPOSE_PROFILES:-} =~ (^|,)[[:space:]]*(files|\*)[[:space:]]*(,|$) ]] ||
     [[ ! -v COMPOSE_PROFILES && -n ${FILES_DIR:-} ]]; then
     local absent=$FILES_NOT_READY
@@ -148,21 +153,51 @@ save_run() {
       log "Garage data directory missing. Check the file store mount and permissions."
       return "$absent"
     fi
-    local snapshots=("$FILES_DIR"/meta/snapshots/*) latest db
-    latest=${snapshots[-1]}
-    db=$latest/db.sqlite
-    if [[ ! -f $db || ! -s $db || -L $db || -L $latest || -L $FILES_DIR/meta/snapshots ]]; then
-      log "Garage needs a nonempty db.sqlite in the newest metadata snapshot." \
+    local files_dir=${FILES_DIR%/}
+    [[ -n $files_dir ]] || files_dir=/
+    if [[ -L $files_dir/meta/snapshots ]]; then
+      log "Garage needs a nonempty settled db.sqlite in a metadata snapshot." \
         "Allow an hour for the first snapshot, then check Garage's logs and permissions."
       return "$absent"
     fi
+    local snapshots=("$files_dir"/meta/snapshots/*) chosen= chosen_db= stat_before=
+    local now i dir db st chosen_name bad_id
+    now=$(date +%s)
+    for ((i = ${#snapshots[@]} - 1; i >= 0; i--)); do
+      dir=${snapshots[i]}
+      [[ -d $dir && ! -L $dir ]] || continue
+      db=$dir/db.sqlite
+      [[ -f $db && -s $db && ! -L $db ]] || continue
+      st=$(stat -c '%Y:%s' "$db" 2>/dev/null) || continue
+      if ((now - ${st%%:*} >= SNAPSHOT_SETTLE_SECONDS)); then
+        chosen=$dir
+        chosen_db=$db
+        stat_before=$st
+        break
+      fi
+    done
+    if [[ -z $chosen ]]; then
+      log "Garage needs a nonempty settled db.sqlite in a metadata snapshot." \
+        "Allow an hour for the first snapshot, then check Garage's logs and permissions."
+      return "$absent"
+    fi
+    chosen_name=${chosen##*/}
     log "Saving the file store."
-    restic backup --host "$PROJECT" --tag files --tag "$1" -- "$FILES_DIR/data" \
-      "$FILES_DIR/meta/snapshots" || explain_lock || return
-    # A new snapshot could have been only partly written when restic read it.
-    snapshots=("$FILES_DIR"/meta/snapshots/*)
-    if [[ ${snapshots[-1]} != "$latest" || ! -s $db ]]; then
-      log "Garage rotated its metadata snapshots during the backup. Retry after rotation."
+    restic backup --host "$PROJECT" --tag files --tag "$1" \
+      --exclude "$files_dir/meta/snapshots/*" \
+      --exclude "!$files_dir/meta/snapshots/$chosen_name" \
+      -- "$files_dir/data" "$files_dir/meta/snapshots" || explain_lock || return
+    # Reject the copy if the chosen db.sqlite disappeared, turned into a link, shrunk, or changed
+    # while restic read it. New snapshot folders created during the copy were excluded above.
+    if [[ ! -f $chosen_db || ! -s $chosen_db || -L $chosen_db ||
+      $(stat -c '%Y:%s' "$chosen_db" 2>/dev/null || true) != "$stat_before" ]]; then
+      bad_id=$(restic snapshots --json --host "$PROJECT" --tag "files,$1" 2>/dev/null |
+        grep -o '"short_id":"[0-9a-f]*' | head -n 1 | cut -d'"' -f4 || true)
+      if [[ -n $bad_id ]]; then
+        restic forget "$bad_id" >/dev/null ||
+          log "Could not delete the rejected Garage snapshot ${bad_id}; see restic's message above."
+      fi
+      log "Garage metadata snapshot changed during the backup. Retry after rotation."
       return "$FILES_NOT_READY"
     fi
   fi
@@ -176,6 +211,28 @@ record_success() {
      on conflict (target) do update set succeeded_at = excluded.succeeded_at" >/dev/null; then
     log "Could not record the backup's time for the System page; the backup itself is saved."
   fi
+}
+
+# The file's age schedules the next attempt across deploys. Its contents select the next
+# twentieth of the packs. Retry the same part after a failure.
+weekly_check() {
+  local part=1 result=failed
+  if [[ -f $CHECK_FILE ]]; then
+    if (($(date +%s) - $(stat -c %Y "$CHECK_FILE") < 7 * INTERVAL_SECONDS)); then
+      return
+    fi
+    read -r part < "$CHECK_FILE" || part=1
+    [[ $part =~ ^([1-9]|1[0-9]|20)$ ]] || part=1
+  fi
+  if restic check --read-data-subset="$part/20"; then
+    result=passed
+    part=$((part % 20 + 1))
+  fi
+  if ! echo "$part" > "$CHECK_FILE"; then
+    log "Could not save the weekly check schedule. Check backup-state permissions."
+    result=failed
+  fi
+  log "Backup check ${result}."
 }
 
 schedule() {
@@ -194,6 +251,8 @@ schedule() {
       log "BACKUP FAILED. The next try is in an hour."
     elif [ "$code" != 0 ]; then
       log "BACKUP FAILED. The next try is in $((INTERVAL_SECONDS / 3600)) hours."
+    else
+      weekly_check
     fi
     first_run=
     sleep "$wait_seconds" &

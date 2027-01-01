@@ -42,11 +42,10 @@ export function createSelectionStore(dependencies: SelectionDependencies) {
    */
   const known = signal(false)
   let userId: number | null = null
-  /**
-   * Moves when a choice starts and again when it ends, so a read can tell that one began or
-   * finished while it was out, and that its answer may predate the choice.
-   */
+  /** Invalidates older reads and sends when the person makes a new choice. */
   let choices = 0
+  // A pending choice can be waiting for a connection or already on its way.
+  let sending = false
   let session = 0
   /** A group was chosen in a support view: it lives on this page only, and no read replaces it. */
   let chosen = false
@@ -77,20 +76,20 @@ export function createSelectionStore(dependencies: SelectionDependencies) {
     known.value = cached !== null
   }
 
-  /** Sends a choice made while the server was out of reach. The server's refusal drops it. */
-  async function flushPending(): Promise<void> {
-    const started = session
-    const wanted = groupId.value
-    if (!pending.value || wanted === null) return
+  /** Returns true on refusal so the caller can read the server's fallback group. */
+  async function send(wanted: string): Promise<boolean> {
+    const choice = choices
+    sending = true
     try {
       const sent = await dependencies.send(wanted)
-      // The person may have picked another group meanwhile: that pick stays.
-      if (started === session && groupId.value === wanted && pending.value) {
-        show(sent.groupId, false)
-      }
+      if (choice === choices) show(sent.groupId, false)
+      return false
     } catch (error) {
       if (isUnknownOutcome(error)) throw error
-      if (started === session && groupId.value === wanted && pending.value) pending.value = false
+      if (choice === choices) pending.value = false
+      return choice === choices
+    } finally {
+      if (choice === choices) sending = false
     }
   }
 
@@ -99,10 +98,11 @@ export function createSelectionStore(dependencies: SelectionDependencies) {
    * and this resolves: a read with no network is not a failure. Any other failure rejects.
    */
   async function refresh(): Promise<void> {
+    if (sending) return
     const started = session
     const seen = choices
     try {
-      await flushPending()
+      if (pending.value && groupId.value !== null) await send(groupId.value)
       if (started !== session) return
       const server = await dependencies.fetch()
       // A choice made while this read was out is newer than the answer, which may predate it: the
@@ -122,35 +122,27 @@ export function createSelectionStore(dependencies: SelectionDependencies) {
    * pending when it cannot. Never rejects.
    */
   async function select(next: string): Promise<void> {
-    if (groupId.value === next && !pending.value) return
+    if (groupId.value === next && (!pending.value || sending)) return
     if (dependencies.viewing()) {
       chosen = true
       known.value = true
       groupId.value = next
       return
     }
-    const started = session
     choices++
     show(next, true)
     try {
-      const sent = await dependencies.send(next)
-      if (started !== session) return
-      choices++
-      // The person may have switched again while this went out: the later choice stays.
-      if (groupId.value === next) show(sent.groupId, false)
-    } catch (error) {
-      if (started !== session) return
-      choices++
-      if (isUnknownOutcome(error)) return
-      // Refused: the choice is not on its way any more, so the server's answer may replace it.
-      if (groupId.value === next) pending.value = false
-      await refresh().catch(() => {})
+      if (await send(next)) await refresh()
+    } catch {
+      // An unknown outcome stays pending. A failed fallback read can wait for the next refresh.
     }
   }
 
   /** A support view detaches the device's choice. Ordinary sign-out removes it. */
   function reset({ keepCache = false } = {}): void {
     session++
+    choices++
+    sending = false
     if (!keepCache && userId !== null) dependencies.writeCache(userId, null)
     userId = null
     chosen = false

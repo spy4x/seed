@@ -333,6 +333,31 @@ tests:
               summary: 'apionly: 5 API failures in 5 minutes (HTTP 5xx or unexpected WebSocket errors)'
               description: 'Read the API log in Grafana (VictoriaLogs, container_name: the api container) and the error tracker.'
 
+  # Daily successes cannot clear a failed weekly readback. The next good check does.
+  - interval: 1h
+    input_series:
+      - series: 'backup_check_failed{project="seed"}'
+        values: '1 _x167 0'
+      - series: 'backup_check_failed{project="other"}'
+        values: '0'
+      - series: 'backup_last_success_timestamp_seconds{project="seed"}'
+        values: '0x23 86400x23'
+      - series: 'backup_last_success_timestamp_seconds{project="manual"}'
+        values: '0'
+    alert_rule_test:
+      - eval_time: 167h
+        groupname: backup
+        alertname: BackupCheckFailed
+        exp_alerts:
+          - exp_labels: { project: seed, severity: critical }
+            exp_annotations:
+              summary: 'seed: the weekly backup check failed'
+              description: 'Read the restic error in deno task compose logs backup and follow docs/backups.md.'
+      - eval_time: 168h
+        groupname: backup
+        alertname: BackupCheckFailed
+        exp_alerts: []
+
   # The backup service completes a run every 24 hours. Vector keeps the gauge while it runs.
   - interval: 1h
     input_series:

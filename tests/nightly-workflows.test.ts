@@ -51,11 +51,16 @@ Deno.test(`e2e-full starts after ci-browser alone, whether that succeeded or fai
 
 Deno.test(`e2e-full's deadline, the offline pass and setup fit in a workflow's 90 minutes`, async () => {
   const { steps } = await workflow(`e2e-full`)
-  const first = Number(steps[`e2e-full`].environment?.E2E_LOCAL_TIMEOUT)
-  const offline = 300
+  const { environment } = steps[`e2e-full`]
+  const first = Number(environment?.E2E_LOCAL_TIMEOUT)
+  const offline = environment?.E2E_OFFLINE_TIMEOUT
   const setupAndShutdown = 600
   expect(
-    first + offline + setupAndShutdown,
+    offline,
+    `In .woodpecker/e2e-full.yml, set E2E_OFFLINE_TIMEOUT to "600" for the offline pass.`,
+  ).toBe(`600`)
+  expect(
+    first + Number(offline) + setupAndShutdown,
     `In .woodpecker/e2e-full.yml, lower E2E_LOCAL_TIMEOUT so the step ends within 90 minutes.`,
   ).toBeLessThanOrEqual(5400)
 })
@@ -122,7 +127,11 @@ Deno.test(`the switched specs run nightly as e2e-full does, on copies of ci.yml'
   const { steps, services } = await workflow(`e2e-switched`)
   const full = await workflow(`e2e-full`)
   const step = full.steps[`e2e-full`]
-  const { E2E_LOCAL_TIMEOUT: _deadline, ...environment } = step.environment!
+  const {
+    E2E_LOCAL_TIMEOUT: _deadline,
+    E2E_OFFLINE_TIMEOUT: _offline,
+    ...environment
+  } = step.environment!
   expect(Object.keys(steps)).toEqual([`e2e-switched`])
   expect(steps[`e2e-switched`]).toEqual({
     image: step.image,
@@ -324,3 +333,34 @@ for (const status of [500, 302]) {
       .toEqual({ code: 1, posts: Array(3).fill(post(`Seed nightly failed: check`)) })
   })
 }
+
+Deno.test(`seed-hourly.sh lists the exact steps each suite workflow runs on hourly`, async () => {
+  const path = fromFileUrl(new URL(`../infra/scripts/seed-hourly.sh`, import.meta.url))
+  const script = await Deno.readTextFile(path)
+  const match = script.match(/def steps:\s*(\{[\s\S]*?\});/)
+  expect(match, `In infra/scripts/seed-hourly.sh, keep def steps: as valid JSON.`).not.toBeNull()
+  const actual = JSON.parse(match![1]) as Record<string, string[]>
+  const expected: Record<string, string[]> = {}
+  for (const name of suite) {
+    const { skip_clone, services = {}, steps } = await workflow(name)
+    expected[name] = [
+      ...(skip_clone ? [] : [`clone`]),
+      ...Object.entries(services)
+        .filter(([, service]) => runsFor(service as Step, `cron`, `main`))
+        .map(([service]) => service),
+      ...Object.entries(steps)
+        .filter(([, step]) => runsFor(step as Step, `cron`, `main`))
+        .map(([step]) => step),
+    ].sort()
+  }
+  const actualSorted = Object.fromEntries(
+    Object.keys(actual).sort().map((name) => [name, [...actual[name]].sort()]),
+  )
+  const expectedSorted = Object.fromEntries(
+    Object.keys(expected).sort().map((name) => [name, expected[name]]),
+  )
+  expect(
+    actualSorted,
+    `seed-hourly.sh checks the exact hourly step names for every suite workflow. Update def steps: in infra/scripts/seed-hourly.sh to match .woodpecker/*.yml.`,
+  ).toEqual(expectedSorted)
+})

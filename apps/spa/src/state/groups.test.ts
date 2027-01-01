@@ -52,8 +52,12 @@ const UNUSED = {
 
 function deferred<T>() {
   let resolve!: (value: T) => void
-  const promise = new Promise<T>((r) => (resolve = r))
-  return { promise, resolve }
+  let reject!: (reason?: unknown) => void
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res
+    reject = rej
+  })
+  return { promise, resolve, reject }
 }
 
 function harness(
@@ -527,6 +531,96 @@ describe("groups store", () => {
       await store.create()
       expect(created.map((input) => input.id)).toEqual(["new-id", "new-id-2", "new-id-2"])
     })
+  })
+
+  it("ignores a late group create reply after reset, keeping the new session's list, form and creating state", async () => {
+    const firstReply = deferred<{ group: GroupItem }>()
+    const secondReply = deferred<{ group: GroupItem }>()
+    let attempts = 0
+    const { store, advanced } = harness({
+      create: () => (++attempts === 1 ? firstReply.promise : secondReply.promise),
+    })
+    store.edit(null, { ...EMPTY_GROUP_DRAFT, name: "Old session" })
+    const first = store.create()
+    expect(store.creating.value).toBe(true)
+
+    store.reset()
+    expect(store.groups.value).toEqual([])
+    expect(store.creating.value).toBe(false)
+
+    store.edit(null, { ...EMPTY_GROUP_DRAFT, name: "New session" })
+    const second = store.create()
+    expect(store.creating.value).toBe(true)
+
+    firstReply.resolve({ group: item("old-id", "1", "Old session") })
+    expect(await first).toBeNull()
+    expect(store.groups.value).toEqual([])
+    expect(advanced).toEqual([])
+    expect(store.draft(null).name).toBe("New session")
+    expect(store.creating.value).toBe(true)
+
+    secondReply.resolve({ group: item("new-session-id", "2", "New session") })
+    expect((await second)?.id).toBe("new-session-id")
+    expect(store.groups.value.map((group) => group.id)).toEqual(["new-session-id"])
+    expect(advanced).toEqual([["new-session-id", 2]])
+    expect(store.creating.value).toBe(false)
+  })
+
+  it("ignores a late group create error after reset", async () => {
+    const firstReply = deferred<{ group: GroupItem }>()
+    const secondReply = deferred<{ group: GroupItem }>()
+    let attempts = 0
+    const { store } = harness({
+      create: () => (++attempts === 1 ? firstReply.promise : secondReply.promise),
+    })
+    store.edit(null, { ...EMPTY_GROUP_DRAFT, name: "Old session" })
+    const first = store.create()
+
+    store.reset()
+    store.edit(null, { ...EMPTY_GROUP_DRAFT, name: "New session" })
+    const second = store.create()
+
+    firstReply.reject(new RealtimeRequestError("forbidden", "Old refusal"))
+    expect(await first).toBeNull()
+    expect(store.editorErrors.value).toEqual({})
+    expect(store.draft(null).name).toBe("New session")
+    expect(store.creating.value).toBe(true)
+
+    secondReply.resolve({ group: item("new-session-id", "2", "New session") })
+    await second
+  })
+
+  it("keeps a newly typed group name when a discarded create resolves late", async () => {
+    const late = deferred<{ group: GroupItem }>()
+    const { store, advanced } = harness({ create: () => late.promise })
+    store.edit(null, { ...EMPTY_GROUP_DRAFT, name: "First" })
+    const first = store.create()
+
+    store.discard()
+    store.edit(null, { ...EMPTY_GROUP_DRAFT, name: "Second" })
+
+    late.resolve({ group: item("new-id", "3", "First") })
+    expect((await first)?.id).toBe("new-id")
+    expect(store.groups.value.map((group) => group.id)).toEqual(["new-id"])
+    expect(advanced).toEqual([["new-id", 3]])
+    expect(store.draft(null).name).toBe("Second")
+    expect(store.creating.value).toBe(false)
+  })
+
+  it("keeps a newly typed group name and no error when a discarded create rejects late", async () => {
+    const late = deferred<{ group: GroupItem }>()
+    const { store } = harness({ create: () => late.promise })
+    store.edit(null, { ...EMPTY_GROUP_DRAFT, name: "First" })
+    const first = store.create()
+
+    store.discard()
+    store.edit(null, { ...EMPTY_GROUP_DRAFT, name: "Second" })
+
+    late.reject(new RealtimeRequestError("forbidden", "Discarded refusal"))
+    expect(await first).toBeNull()
+    expect(store.editorErrors.value).toEqual({})
+    expect(store.draft(null).name).toBe("Second")
+    expect(store.creating.value).toBe(false)
   })
 
   it("shows a group as saved until something is typed, and counts only real changes as unsaved", async () => {
