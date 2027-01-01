@@ -6,6 +6,7 @@ import {
   BLOG_CHANNEL_ENTITY,
   BLOG_CHANNELS_MAX,
   BLOG_CROSSPOST_JOB,
+  BLOG_FULL_COPY_KINDS,
   BLOG_POST_ENTITY,
   BLOG_POST_JOBS,
   BLOG_PUBLISH_JOB,
@@ -732,13 +733,16 @@ async function auditChannel(
   tx: postgres.TransactionSql,
   actor: SharingActor,
   kind: string,
-  channel: Pick<ChannelRow, `id` | `name` | `kind`>,
+  channel: Pick<ChannelRow, `id` | `name` | `kind` | `copyDelayDays`>,
 ): Promise<void> {
+  const details = BLOG_FULL_COPY_KINDS.has(channel.kind)
+    ? { name: channel.name, kind: channel.kind, copyDelayDays: channel.copyDelayDays }
+    : { name: channel.name, kind: channel.kind }
   await tx`
     INSERT INTO audit_events (event_kind, actor_user_id, request_id, entity_type, entity_id, details)
     VALUES (
       ${kind}, ${actor.userId}, ${actor.requestId}, ${BLOG_CHANNEL_ENTITY}, ${channel.id},
-      ${tx.json({ name: channel.name, kind: channel.kind })}
+      ${tx.json(details)}
     )
   `
 }
