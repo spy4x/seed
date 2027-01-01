@@ -374,7 +374,7 @@ function ExistingGroup({ groupId, tab }: { groupId: string; tab: GroupTab }) {
           // A failed list read shows its error on the Groups page. A failed selection read is left
           // alone: the leave is done, and the next pull reads the selection again.
           await Promise.all([store.refreshFromUser(), selectionStore.refresh().catch(() => {})])
-          if ((team.groupId.value ?? groupId) === groupId) navigate(SCREEN_PATHS.groups)
+          if (team.groupId.value === groupId) navigate(SCREEN_PATHS.groups)
         })}
       deleting={working?.groupId === groupId && working.action === "delete"}
       deleteError={failure?.action === "delete" ? failure.message : null}

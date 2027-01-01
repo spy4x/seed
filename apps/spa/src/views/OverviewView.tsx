@@ -275,7 +275,7 @@ export function OverviewView(
           } else {
             toasts.error({
               title: t.t(`NotesView.copyFailed`),
-              body: t.t(`NotesView.copyFailedHint`),
+              body: t.t(`OverviewView.copyFailedHint`),
             })
           }
         })}

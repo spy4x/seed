@@ -226,6 +226,7 @@ OverviewScreen.thisMonth	fd787ef3d46c9b82
 OverviewScreen.title	d4b1ea5708dd5329
 OverviewScreen.widgets	1fda79ffb6597357
 OverviewScreen.zoneNote	9b0a5613a3e6d333
+OverviewView.copyFailedHint	136eaade4f7ea9c8
 OverviewView.hidden	a4a2898b7f718549
 OverviewView.linkCopied	d12860c21e78baa5
 OverviewView.opening	f492d4ec6a71ef46

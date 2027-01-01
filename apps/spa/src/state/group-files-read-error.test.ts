@@ -41,16 +41,27 @@ describe("group import store unreadable files", () => {
 
   it("ignores a late read rejection after choosing another file or resetting", async () => {
     const store = createGroupImportStore(checkPorts())
-    const pending = Promise.withResolvers<string>()
-    const slow = file()
-    slow.text = () => pending.promise
+    const pendingReset = Promise.withResolvers<string>()
+    const slowReset = file()
+    slowReset.text = () => pendingReset.promise
 
-    const first = store.choose(slow)
+    const first = store.choose(slowReset)
     store.reset()
-    pending.reject(new DOMException("Unreadable", "NotReadableError"))
+    pendingReset.reject(new DOMException("Unreadable", "NotReadableError"))
     await first
 
     expect(store.state.value).toEqual({ step: "choose" })
+
+    const pendingNext = Promise.withResolvers<string>()
+    const slowNext = file()
+    slowNext.text = () => pendingNext.promise
+
+    const second = store.choose(slowNext)
+    await store.choose(file())
+    pendingNext.reject(new DOMException("Unreadable", "NotReadableError"))
+    await second
+
+    expect(store.state.value).toEqual({ step: "checked", summary })
   })
 
   it("re-reads and checks an unreadable file on retry once it becomes readable", async () => {

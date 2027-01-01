@@ -384,7 +384,7 @@ describe("Copy link on the overview", () => {
     expect(toast?.type).toBe("error")
     expect(toast?.title).toBe("Could not copy the link")
     expect(toast?.body).toBe(
-      "Your browser blocked it. Open the note and copy the link from the address bar.",
+      "Your browser blocked it. Copy the link from the address bar.",
     )
   })
 
@@ -398,7 +398,7 @@ describe("Copy link on the overview", () => {
     expect(toast?.type).toBe("error")
     expect(toast?.title).toBe("Could not copy the link")
     expect(toast?.body).toBe(
-      "Your browser blocked it. Open the note and copy the link from the address bar.",
+      "Your browser blocked it. Copy the link from the address bar.",
     )
   })
 

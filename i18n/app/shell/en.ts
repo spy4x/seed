@@ -136,6 +136,7 @@ export default {
   "OverviewView.hidden": "{widget} hidden.",
   "OverviewView.restored": "Default layout restored.",
   "OverviewView.linkCopied": "Link copied",
+  "OverviewView.copyFailedHint": "Your browser blocked it. Copy the link from the address bar.",
   "Feedback.title": "Send feedback",
   "Feedback.close": "Close",
   "Feedback.message": "Message",

@@ -270,4 +270,28 @@ describe("GroupEditorView member limit", () => {
 
     expect(location.history.slice(before)).toEqual([])
   })
+
+  it("does not navigate away when leaving finishes after unmounting the page", async () => {
+    groupsStore.groups.value = [
+      { ...known, role: GroupRole.EDITOR },
+      { ...known, id: "019a0000-0000-7000-8000-000000000002", name: "Other" },
+    ]
+    let finish = () => {}
+    membersHttp.leave = () => new Promise((resolve) => finish = () => resolve({ left: true }))
+    await show(GroupTab.GENERAL)
+    const before = location.history.length
+
+    await act(() => find("[data-e2e=group-menu]").click())
+    await act(() => find("[data-e2e=group-leave-open]").click())
+    const confirm = [...find("[data-e2e=group-leave-dialog]").querySelectorAll("button")]
+      .find((button) => button.textContent?.trim() === "Leave group")!
+    await act(() => confirm.click())
+
+    await act(() => render(null, root!))
+    expect(membersStore.groupId.value).toBeNull()
+    finish()
+    await settle()
+
+    expect(location.history.slice(before)).toEqual([])
+  })
 })
