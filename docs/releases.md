@@ -53,9 +53,23 @@ an annotated stable patch tag (starting at `v0.0.1`) and deploys the same detach
 demo. Publication continues asynchronously. Check `journalctl --user -u seed-ship.service` and the
 GitHub Release workflow. A newer tag waits for the previous stable release to succeed.
 
-Tag CI also runs `deno task i18n:pending --strict`, so manual release tags require complete
-translations as well. Reinstall `seed-ship.sh` with the `install -Dm700` command above after
+Tag CI runs `infra/scripts/release-translations.sh`, which enforces
+`deno task i18n:pending --strict` unless the annotated tag includes a single-line
+`skip-translations: <reason>` line. Use that only for an urgent security or data-loss release
+that cannot wait for translations; never for routine releases. Because Seed is public, reference
+the fix (for example, an issue or PR) instead of explaining the vulnerability. Broken translations
+still fail `check`. Reinstall `seed-ship.sh` with the `install -Dm700` command above after
 updating it.
+
+For an urgent Seed release while translations are pending, run:
+
+```sh
+$HOME/.local/lib/seed-ship.sh --skip-translations "fix #123"
+```
+
+This adds `skip-translations: <reason>` as the second line of the annotated tag. The nightly timer
+passes no arguments and still blocks on pending translations. Tag CI prints the skip reason
+alongside the list of pending translations.
 
 Retry with the hotfix command. A rejected push leaves no local tag. A pushed tag with
 an unfinished demo deploy is reused if still selected. A completed commit is skipped.
@@ -84,6 +98,14 @@ shipped change, revert it on main and ship the tested revert. Never move an exis
 
    ```sh
    git tag v1.2.3
+   ```
+
+   To bypass pending translations for an urgent security or data-loss release on a product, push
+   an annotated tag with a single-line `skip-translations: <reason>` line (broken translations
+   still fail `check`):
+
+   ```sh
+   git tag -a v1.2.3 -m "skip-translations: fix #123"
    ```
 
    For `spy4x/seed` itself, use the workstation running the

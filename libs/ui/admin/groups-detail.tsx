@@ -26,6 +26,7 @@ import {
 } from "@domain/groups"
 import { UserRole } from "@domain/identity"
 import { ADMIN_BILLING_PATHS } from "./billing-list.tsx"
+import { TabLabel } from "./detail-parts.tsx"
 import {
   type AdminGroupGiftAction,
   type AdminGroupGiftDialog,
@@ -552,16 +553,6 @@ export function AdminGroupScreen(props: AdminGroupScreenProps): JSX.Element {
         />
       )}
     </Stack>
-  )
-}
-
-/** A tab's name with how many rows it holds. */
-function TabLabel({ text, count }: { text: string; count: number }): JSX.Element {
-  return (
-    <span class="inline-flex items-center gap-2">
-      {text}
-      <span class="rounded-full bg-canvas px-2 text-xs text-muted">{count}</span>
-    </span>
   )
 }
 
