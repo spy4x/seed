@@ -2186,8 +2186,8 @@ CREATE INDEX idx_referrals_referrer ON referrals (referrer_group_id, created_at)
 -- A referral's reward for one side: a credit on that customer's balance at the payment provider.
 -- `side` is `ReferralSide` in libs/domain/billing: 1 = friend, 2 = referrer. Written before the
 -- provider is called, with exactly what is sent. `credited_at` says the provider confirmed it,
--- `failed_at` that it never did in time, so an operator settles it. See migration
--- 2027_02_01_0003_referral_credits.sql.
+-- `failed_at` that it never did in time, so an operator settles it. See migrations
+-- 2027_02_01_0003_referral_credits.sql and 2027_02_11_0002_referral_credits_zero_amount.sql.
 CREATE TABLE referral_credits (
     referral_id UUID NOT NULL REFERENCES referrals(id) ON DELETE CASCADE,
     side SMALLINT NOT NULL,
@@ -2200,7 +2200,7 @@ CREATE TABLE referral_credits (
     provider_credit_id VARCHAR(255),
     PRIMARY KEY (referral_id, side),
     CONSTRAINT referral_credits_side_check CHECK (side IN (1, 2)),
-    CONSTRAINT referral_credits_amount_check CHECK (amount > 0)
+    CONSTRAINT referral_credits_amount_check CHECK (amount >= 0)
 );
 
 -- #625: comments under blog posts; a comment waits for an operator before the public sees it. See

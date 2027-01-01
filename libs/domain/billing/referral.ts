@@ -5,8 +5,9 @@ import { adminBillingIdempotencyKey, adminBillingReason } from "./admin-fields.t
 /**
  * Referrals: each group has a link, `/r/<code>`, and the first group of an account made through it
  * is recorded as referred by the link's group. The worker's `billing.referral-rewards` job rewards a
- * pending referral once the referred group pays: a month's price as credit for each group. An operator
- * can refuse a pending referral and revoke a rewarded one.
+ * pending referral once the referred group pays: one member's monthly price of each group's own
+ * plan as credit, capped at its own first payment. An operator can refuse a pending referral and
+ * revoke a rewarded one.
  *
  * @module
  */
