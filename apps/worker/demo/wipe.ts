@@ -37,6 +37,8 @@ export const KEPT_TABLES: readonly string[] = [
   `image_variants`,
   `blog_images`,
   `contact_links`,
+  // The website's own addresses, already told to IndexNow: emptied, a deploy's changes are missed.
+  `site_indexnow_pages`,
   `subscribers`,
   `subscriber_unsubscribes`,
   `subscriber_sends`,

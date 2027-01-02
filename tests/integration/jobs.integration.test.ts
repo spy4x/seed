@@ -31,6 +31,7 @@ import {
   BLOG_VIDEO_SEND_JOB,
 } from "@domain/blog"
 import { CATALOG_INDEXNOW_JOB } from "@domain/catalog"
+import { SITE_INDEXNOW_JOB } from "@server/jobs/site-indexnow-job.ts"
 import { DATA_EXPORT_BUILD_JOB } from "@server/auth/data-export.ts"
 import { IMPORT_COMMIT_JOB, IMPORT_READ_JOB } from "@server/imports/postgres-import-repository.ts"
 import { IMAGE_PROCESS_JOB, IMAGE_WIDTHS_JOB } from "@server/files/images.ts"
@@ -1134,6 +1135,7 @@ const BULK_KINDS = [
   ...Object.values(BLOG_POST_JOBS),
   BLOG_INDEXNOW_JOB,
   CATALOG_INDEXNOW_JOB,
+  SITE_INDEXNOW_JOB,
 ]
 
 /**
