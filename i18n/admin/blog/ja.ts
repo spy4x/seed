@@ -76,6 +76,8 @@ export default {
   "AdminBlogComments.cancel": "キャンセル",
   "AdminBlogComments.doneApproved": "コメントを承認しました。記事の下に表示されます。",
   "AdminBlogComments.doneRemoved": "コメントを外しました。",
+  "AdminBlogComments.more": "コメントをさらに表示",
+  "AdminBlogComments.loadingMore": "読み込み中…",
   "AdminBlogDialogs.untitled": "無題",
   "AdminBlogDialogs.cancel": "キャンセル",
   "AdminBlogDialogs.unscheduleTitle": "「{title}」の予約を解除しますか？",

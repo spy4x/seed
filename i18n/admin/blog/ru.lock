@@ -48,6 +48,8 @@ AdminBlogComments.doneApproved	2ac619cd090c3d55
 AdminBlogComments.doneRemoved	4c874de33e64b109
 AdminBlogComments.listError	e6991d5aa8a5be84
 AdminBlogComments.loading	499d95f2a80e83f9
+AdminBlogComments.loadingMore	ba3bbbe10d8bef66
+AdminBlogComments.more	3ab503f76e76d3f4
 AdminBlogComments.noName	f5284e57ec6cc0bd
 AdminBlogComments.noneApproved	448f3d32e06884f9
 AdminBlogComments.noneApprovedHint	f0a6827bd0c27c10

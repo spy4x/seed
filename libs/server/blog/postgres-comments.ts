@@ -11,6 +11,19 @@ import {
 } from "@domain/blog"
 import { live } from "./public-blog.ts"
 
+/** Where a page of the operator's queue ends: the last comment's time and id. */
+export interface BlogCommentPageKey {
+  /** `created_at` in UTC to the microsecond, which a `Date` would cut to milliseconds. */
+  at: string
+  id: string
+}
+
+/** One page of the operator's queue, and the key of the next, `null` on the last. */
+export interface BlogCommentPage {
+  comments: AdminBlogComment[]
+  next: BlogCommentPageKey | null
+}
+
 /** The operator behind a moderation, for its audit row. */
 export interface BlogCommentActor {
   userId: number
@@ -33,6 +46,8 @@ interface AdminRow extends CommentRow {
   postSlug: string
   authorId: number
   authorEmail: string | null
+  /** {@link BlogCommentPageKey.at} of the row. */
+  pageAt: string
 }
 
 /** The author's first and last name, each trimmed; `null` when the account has neither. */
@@ -111,18 +126,36 @@ export class PostgresBlogComments {
   }
 
   /**
-   * The operator's queue: up to `limit` comments in `status`. Waiting ones come oldest first, so
-   * answering the top one drains the queue; approved and removed ones newest first.
+   * The operator's queue: up to `limit` comments in `status` after the key `after` (from the
+   * start with `null`). Waiting ones come oldest first, so answering the top one drains the queue;
+   * approved and removed ones newest first. The key holds values, so the comment it came from may
+   * have moved or gone.
    */
-  async list(status: BlogCommentStatus, limit: number): Promise<AdminBlogComment[]> {
+  async list(
+    status: BlogCommentStatus,
+    limit: number,
+    after: BlogCommentPageKey | null = null,
+  ): Promise<BlogCommentPage> {
     const sql = this.sql
+    const pending = status === `pending`
+    const order = sql.unsafe(pending ? `ASC` : `DESC`)
+    // `::text` first: the driver would send a timestamp parameter through a `Date`.
+    const past = after
+      ? sql`AND (c.created_at, c.id) ${sql.unsafe(pending ? `>` : `<`)}
+          (${after.at}::text::timestamptz, ${after.id}::uuid)`
+      : sql``
     const rows = await sql<AdminRow[]>`
       ${adminSelect(sql)}
-      WHERE c.status = ${status}
-      ORDER BY c.created_at ${sql.unsafe(status === `pending` ? `ASC` : `DESC`)}, c.id
-      LIMIT ${limit}
+      WHERE c.status = ${status} ${past}
+      ORDER BY c.created_at ${order}, c.id ${order}
+      LIMIT ${limit + 1}
     `
-    return rows.map(toAdmin)
+    const page = rows.slice(0, limit)
+    const last = page.at(-1)
+    return {
+      comments: page.map(toAdmin),
+      next: rows.length > limit && last ? { at: last.pageAt, id: last.id } : null,
+    }
   }
 
   /**
@@ -169,6 +202,7 @@ export class PostgresBlogComments {
 function adminSelect(sql: postgres.Sql | postgres.TransactionSql) {
   return sql`
     SELECT c.id, ${sql.unsafe(AUTHOR_NAME)} AS author_name, c.body, c.status, c.created_at,
+      to_char(c.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS page_at,
       c.moderated_at, c.post_id, p.title AS post_title, p.slug AS post_slug, u.id AS author_id,
       (
         SELECT COALESCE(k.email, CASE WHEN k.method = 'password' THEN k.subject END)

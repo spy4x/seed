@@ -88,6 +88,9 @@ function props(
     comments: [commentOf(A), commentOf(B, { authorName: "Grace" })],
     error: null,
     busy: [],
+    hasMore: false,
+    loadingMore: false,
+    onMore: () => calls.push(["more"]),
     onStatus: (status) => calls.push(["status", status]),
     onRetry: () => calls.push(["retry"]),
     onApprove: (id) => calls.push(["approve", id]),
@@ -103,6 +106,43 @@ function rows(): Element[] {
 /** The `data-e2e` of each button of each row. */
 function buttons(row: Element): string[] {
   return [...row.querySelectorAll("button")].map((one) => one.getAttribute("data-e2e") ?? "")
+}
+
+const C = "0195f0b4-3c1e-7a00-8000-0000000000c9"
+const MORE = "[data-e2e=admin-blog-comments-more]"
+
+/** A queue of one comment with more left that, as the app's state does, loads on a press. */
+function paging() {
+  let arrive = (_more: AdminBlogComment[], _hasMore: boolean) => {}
+  let fail = () => {}
+  function Queue() {
+    const [list, setList] = useState([commentOf(A)])
+    const [more, setMore] = useState({ hasMore: true, loadingMore: false })
+    arrive = (added, hasMore) => {
+      setList((before) => [...before, ...added])
+      setMore({ hasMore, loadingMore: false })
+    }
+    fail = () => setMore({ hasMore: true, loadingMore: false })
+    return (
+      <AdminBlogCommentsScreen
+        {...props([], {
+          comments: list,
+          ...more,
+          onMore: () => setMore({ hasMore: true, loadingMore: true }),
+        })}
+      />
+    )
+  }
+  return {
+    Queue,
+    arrive: (added: AdminBlogComment[], hasMore: boolean) => arrive(added, hasMore),
+    fail: () => fail(),
+    /** Focuses and presses the button, as a keyboard does; happy-dom's click focuses nothing. */
+    press: async () => {
+      find<HTMLElement>(MORE).focus()
+      await clickOn(find(MORE))
+    },
+  }
 }
 
 describe("the comments queue", () => {
@@ -224,6 +264,71 @@ describe("the comments queue", () => {
     await clickOn(rows()[0].querySelector("[data-e2e=admin-blog-comment-approve]")!)
     await act(() => finish())
     expect(rows()).toHaveLength(1)
+    expect(document.activeElement === rows()[0].querySelector("button")).toBe(true)
+  })
+
+  it("offers more comments only when some are left", async () => {
+    const calls: unknown[][] = []
+    await mount(<AdminBlogCommentsScreen {...props(calls)} />)
+    expect(document.querySelectorAll(MORE).length).toBe(0)
+    await mount(<AdminBlogCommentsScreen {...props(calls, { hasMore: true })} />)
+    expect(find(MORE).textContent).toContain("Show more comments")
+    await clickOn(find(MORE))
+    expect(calls).toEqual([["more"]])
+  })
+
+  it("moves focus to the first new comment when a page arrives, the last one too", async () => {
+    const page = paging()
+    await mount(<page.Queue />)
+    await page.press()
+    await act(() => page.arrive([commentOf(B)], true))
+    expect(document.activeElement === rows()[1].querySelector("button")).toBe(true)
+
+    await page.press()
+    await act(() => page.arrive([commentOf(C)], false))
+    expect(document.querySelectorAll(MORE).length).toBe(0)
+    expect(document.activeElement === rows()[2].querySelector("button")).toBe(true)
+  })
+
+  it("leaves focus on the button when the next page fails", async () => {
+    const page = paging()
+    await mount(<page.Queue />)
+    await page.press()
+    await act(() => page.fail())
+    expect(document.activeElement === find(MORE)).toBe(true)
+  })
+
+  it("does not take focus from where the person went while a page loaded", async () => {
+    const page = paging()
+    await mount(<page.Queue />)
+    await page.press()
+    const filter = find<HTMLElement>("[role=radio]")
+    filter.focus()
+    await act(() => page.arrive([commentOf(B)], true))
+    expect(rows()).toHaveLength(2)
+    expect(document.activeElement === filter).toBe(true)
+  })
+
+  it("moves focus to the first row after an emptied page is read again", async () => {
+    // As the app's state does: busy at once, then no list while it is read again.
+    let read = (_list: AdminBlogComment[] | null) => {}
+    function Queue() {
+      const [list, setList] = useState<AdminBlogComment[] | null>([commentOf(A)])
+      const [busy, setBusy] = useState<string[]>([])
+      read = (next) => {
+        setList(next)
+        setBusy([])
+      }
+      return (
+        <AdminBlogCommentsScreen
+          {...props([], { comments: list, busy, onApprove: (id) => setBusy([id]) })}
+        />
+      )
+    }
+    await mount(<Queue />)
+    await clickOn(rows()[0].querySelector("[data-e2e=admin-blog-comment-approve]")!)
+    await act(() => read(null))
+    await act(() => read([commentOf(C)]))
     expect(document.activeElement === rows()[0].querySelector("button")).toBe(true)
   })
 

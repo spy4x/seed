@@ -84,6 +84,8 @@ export default {
   "AdminBlogComments.cancel": "إلغاء",
   "AdminBlogComments.doneApproved": "تم قبول التعليق. يظهر الآن أسفل التدوينة.",
   "AdminBlogComments.doneRemoved": "أُزيل التعليق.",
+  "AdminBlogComments.more": "عرض المزيد من التعليقات",
+  "AdminBlogComments.loadingMore": "جارٍ التحميل…",
   "AdminBlogDialogs.untitled": "بلا عنوان",
   "AdminBlogDialogs.cancel": "إلغاء",
   "AdminBlogDialogs.unscheduleTitle": "إلغاء جدولة «{title}»؟",

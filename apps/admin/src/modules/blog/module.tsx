@@ -483,6 +483,9 @@ function BlogCommentsView({ context }: { context: AdminContext }): JSX.Element {
       comments={state.comments.value}
       error={state.error.value}
       busy={state.busy.value}
+      hasMore={state.next.value !== null}
+      loadingMore={state.loadingMore.value}
+      onMore={() => void state.more()}
       onStatus={(status) => void state.load(status)}
       onRetry={() => void state.load(state.status.value)}
       onApprove={(id) => void state.approve(id)}

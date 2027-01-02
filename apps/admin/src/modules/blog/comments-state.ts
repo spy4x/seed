@@ -7,15 +7,23 @@ import { adminText } from "../../i18n.ts"
 
 const API = `/api/admin/blog/comments`
 
+interface CommentsPage {
+  comments: AdminBlogComment[]
+  next: string | null
+}
+
 /**
- * The comments queue's state: the comments of one status, and the moves out of it. Every call goes
- * through the app's `request`. A comment that moved leaves the list, since it no longer has the
- * status shown; a refusal keeps the row and shows the API's message.
+ * The comments queue's state: the comments of one status, page by page, and the moves out of it.
+ * Every call goes through the app's `request`. A comment that moved leaves the list, since it no
+ * longer has the status shown; a refusal keeps the row and shows the API's message.
  */
 export function createBlogCommentsState(request: AdminFetch, toasts: ToastStore) {
   const status = signal<BlogCommentStatus>(`pending`)
   const comments = signal<AdminBlogComment[] | null>(null)
   const error = signal<string | null>(null)
+  // The cursor of the following page, or `null` when every comment is listed.
+  const next = signal<string | null>(null)
+  const loadingMore = signal(false)
   // The ids of the comments being moved, so a second click on one is refused.
   const busy = signal<readonly string[]>([])
   // Drops answers from older reads, so they never replace a newer one's list.
@@ -25,18 +33,46 @@ export function createBlogCommentsState(request: AdminFetch, toasts: ToastStore)
     status,
     comments,
     error,
+    next,
+    loadingMore,
     busy,
 
-    /** Reads the comments with `next`, which becomes the status shown. */
-    async load(next: BlogCommentStatus): Promise<void> {
+    /** Reads the first page of `shown`, which becomes the status shown. */
+    async load(shown: BlogCommentStatus): Promise<void> {
       const isCurrent = readGuard.start()
-      status.value = next
+      status.value = shown
       comments.value = null
       error.value = null
-      const result = await request<{ comments: AdminBlogComment[] }>(`${API}?status=${next}`)
+      next.value = null
+      loadingMore.value = false
+      const result = await request<CommentsPage>(`${API}?status=${shown}`)
       if (!isCurrent()) return
-      if (result.ok) comments.value = result.data.comments
-      else error.value = result.error.message
+      if (!result.ok) {
+        error.value = result.error.message
+        return
+      }
+      comments.value = result.data.comments
+      next.value = result.data.next
+    },
+
+    /** Appends the following page. A failure keeps the list, so the operator can press again. */
+    async more(): Promise<void> {
+      const cursor = next.value
+      if (!cursor || loadingMore.value) return
+      const isCurrent = readGuard.start()
+      loadingMore.value = true
+      const result = await request<CommentsPage>(
+        `${API}?status=${status.value}&cursor=${encodeURIComponent(cursor)}`,
+      )
+      if (!isCurrent()) return
+      loadingMore.value = false
+      if (!result.ok) {
+        toasts.error({ body: result.error.message, dataE2E: `blog-comments-toast` })
+        return
+      }
+      // The list as it is now: a comment may have been moved while the page loaded.
+      comments.value = [...comments.value ?? [], ...result.data.comments]
+      next.value = result.data.next
     },
 
     approve: (id: string): Promise<void> => state.move(id, `approve`),
@@ -65,6 +101,10 @@ export function createBlogCommentsState(request: AdminFetch, toasts: ToastStore)
         ),
         dataE2E: `blog-comments-toast`,
       })
+      // The page must not say that none are left while a following page has some.
+      if (status.value === from && comments.value?.length === 0 && next.value) {
+        await state.load(from)
+      }
     },
   }
   return state

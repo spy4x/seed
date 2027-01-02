@@ -84,6 +84,8 @@ export default {
   "AdminBlogComments.cancel": "Annuler",
   "AdminBlogComments.doneApproved": "Commentaire approuvé. Il s’affiche sous l’article.",
   "AdminBlogComments.doneRemoved": "Commentaire retiré.",
+  "AdminBlogComments.more": "Afficher plus de commentaires",
+  "AdminBlogComments.loadingMore": "Chargement…",
   "AdminBlogDialogs.untitled": "Sans titre",
   "AdminBlogDialogs.cancel": "Annuler",
   "AdminBlogDialogs.unscheduleTitle": "Annuler la programmation de « {title} » ?",

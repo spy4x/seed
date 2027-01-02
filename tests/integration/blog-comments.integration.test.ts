@@ -5,12 +5,19 @@ import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import {
+  ADMIN_BLOG_COMMENTS_DEFAULT_LIMIT,
   BLOG_COMMENT_AUDIT_KINDS,
   BLOG_COMMENT_MAX_LENGTH,
+  BLOG_COMMENT_STATUSES,
   BLOG_COMMENTS_PUBLIC_MAX,
+  type BlogCommentStatus,
 } from "@domain/blog"
 import { seedBlogComments } from "../../apps/worker/demo/blog-comments.ts"
-import { PostgresBlogComments } from "@server/blog/postgres-comments.ts"
+import {
+  type BlogCommentPage,
+  type BlogCommentPageKey,
+  PostgresBlogComments,
+} from "@server/blog/postgres-comments.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
@@ -192,7 +199,7 @@ Deno.test(`the queue lists one status with the post and the author's address, wa
     const one = await comments.create(`hello`, author, `one`)
     await comments.create(`hello`, author, `two`)
 
-    const waiting = await comments.list(`pending`, 10)
+    const { comments: waiting } = await comments.list(`pending`, 10)
 
     expect(waiting.map((comment) => comment.body)).toEqual([`one`, `two`])
     expect(waiting[0]).toEqual({
@@ -208,8 +215,103 @@ Deno.test(`the queue lists one status with the post and the author's address, wa
       authorId: author,
       authorEmail: `maya@example.com`,
     })
-    expect(await comments.list(`pending`, 1)).toHaveLength(1)
-    expect(await comments.list(`approved`, 10)).toEqual([])
+    expect((await comments.list(`pending`, 1)).comments).toHaveLength(1)
+    expect(await comments.list(`approved`, 10)).toEqual({ comments: [], next: null })
+  })
+})
+
+/** Stores one comment per time in `status`, on one post; the bodies are the times' positions. */
+async function commentsAt(sql: postgres.Sql, status: BlogCommentStatus, times: string[]) {
+  const postId = await post(sql, `hello-${status}`, `live`)
+  const author = await user(sql, `Maya`, `Chen`)
+  const rows = times.map((at, index) => ({ id: uuidV7(), at, body: `${status} ${index}` }))
+  for (const { id, at, body } of rows) {
+    await sql`
+      INSERT INTO blog_comments (id, post_id, user_id, body, status, created_at)
+      VALUES (${id}, ${postId}, ${author}, ${body}, ${status}, ${at}::text::timestamptz)
+    `
+  }
+  // The queue's order: by time, then id, waiting ones oldest first and the others newest first.
+  const key = (row: { at: string; id: string }) => `${row.at} ${row.id}`
+  rows.sort((a, b) => key(a) < key(b) ? -1 : 1)
+  if (status !== `pending`) rows.reverse()
+  return rows
+}
+
+/** Every page of `status`, following `next` to the end, as the bodies of each page. */
+async function pages(comments: PostgresBlogComments, status: BlogCommentStatus, limit?: number) {
+  const read: string[][] = []
+  let after: BlogCommentPageKey | null = null
+  do {
+    const page: BlogCommentPage = await comments.list(
+      status,
+      limit ?? ADMIN_BLOG_COMMENTS_DEFAULT_LIMIT,
+      after,
+    )
+    expect(page.comments).toBeDefined()
+    read.push(page.comments.map((comment) => comment.body))
+    after = page.next
+    // A key that does not move forward would read forever.
+    expect(read.length).toBeLessThan(100)
+  } while (after)
+  return read
+}
+
+Deno.test(`the queue's pages reach the oldest of more than a page, in every status`, async () => {
+  await withSchema(async (sql, comments) => {
+    const times = Array.from(
+      { length: ADMIN_BLOG_COMMENTS_DEFAULT_LIMIT + 5 },
+      (_, minute) => `2026-12-01T10:${String(minute).padStart(2, `0`)}:00.000000Z`,
+    )
+    for (const status of BLOG_COMMENT_STATUSES) {
+      const rows = await commentsAt(sql, status, times)
+
+      const read = await pages(comments, status)
+
+      expect(read.map((page) => page.length)).toEqual([ADMIN_BLOG_COMMENTS_DEFAULT_LIMIT, 5])
+      expect(read.flat()).toEqual(rows.map((row) => row.body))
+      // Waiting ones end at the newest, the others at the oldest.
+      expect(read.flat().at(-1)).toBe(`${status} ${status === `pending` ? times.length - 1 : 0}`)
+    }
+  })
+})
+
+Deno.test(`the queue's pages split equal times and microseconds without a repeat or a gap`, async () => {
+  await withSchema(async (sql, comments) => {
+    const times = [1, 2, 2, 2, 3, 4, 5].map((micro) => `2026-12-01T10:00:00.00000${micro}Z`)
+    for (const status of BLOG_COMMENT_STATUSES) {
+      const rows = await commentsAt(sql, status, times)
+
+      const read = await pages(comments, status, 2)
+
+      expect(read.flat()).toEqual(rows.map((row) => row.body))
+    }
+  })
+})
+
+Deno.test(`the queue names no next page for exactly one page of comments, or for none`, async () => {
+  await withSchema(async (sql, comments) => {
+    expect(await comments.list(`approved`, 2)).toEqual({ comments: [], next: null })
+    await commentsAt(sql, `approved`, [`2026-12-01T10:00:00Z`, `2026-12-02T10:00:00Z`])
+
+    expect((await comments.list(`approved`, 2)).next).toBeNull()
+  })
+})
+
+Deno.test(`the next page is right after the last comment of a page moved or was deleted`, async () => {
+  await withSchema(async (sql, comments) => {
+    const operator = await user(sql, `Op`, `Erator`, 3)
+    const times = [1, 2, 3, 4, 5].map((day) => `2026-12-0${day}T10:00:00Z`)
+    const rows = await commentsAt(sql, `approved`, times)
+    const first = await comments.list(`approved`, 2)
+
+    await comments.moderate(rows[1].id, `removed`, ACTOR(operator))
+    const second = await comments.list(`approved`, 2, first.next)
+    await sql`DELETE FROM blog_comments WHERE id = ${rows[3].id}`
+    const third = await comments.list(`approved`, 2, second.next)
+
+    expect(second.comments.map((comment) => comment.id)).toEqual([rows[2].id, rows[3].id])
+    expect(third.comments.map((comment) => comment.id)).toEqual([rows[4].id])
   })
 })
 
@@ -282,12 +384,12 @@ Deno.test(`a comment goes when its author's account or its post is deleted`, asy
     await comments.create(`hello`, staying, `from staying`)
 
     await sql`DELETE FROM users WHERE id = ${leaving}`
-    expect((await comments.list(`pending`, 10)).map((comment) => comment.body)).toEqual([
+    expect((await comments.list(`pending`, 10)).comments.map((comment) => comment.body)).toEqual([
       `from staying`,
     ])
 
     await sql`DELETE FROM blog_posts WHERE slug = 'hello'`
-    expect(await comments.list(`pending`, 10)).toEqual([])
+    expect((await comments.list(`pending`, 10)).comments).toEqual([])
   })
 })
 
@@ -321,6 +423,6 @@ Deno.test(`the demo seed writes only waiting comments, on live posts only`, asyn
       SELECT c.status, p.slug FROM blog_comments c JOIN blog_posts p ON p.id = c.post_id`
     expect(rows.map((row) => row.slug)).toEqual([`hello`, `hello`, `hello`, `hello`])
     expect(rows.map((row) => row.status)).toEqual([`pending`, `pending`, `pending`, `pending`])
-    expect(await comments.list(`approved`, 10)).toEqual([])
+    expect((await comments.list(`approved`, 10)).comments).toEqual([])
   })
 })
