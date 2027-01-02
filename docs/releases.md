@@ -86,6 +86,37 @@ systemctl --user status seed-ship.service
 Resume manual releases and demo deployments after checking the last workflow. To undo a
 shipped change, revert it on main and ship the tested revert. Never move an existing tag.
 
+### Daily translation batch timer
+
+Only for `spy4x/seed` by default; products built on Seed can use the template units
+`infra/ci/seed-translations@.service` and `infra/ci/seed-translations@.timer` with
+`~/.config/seed-translations/<product>.env`.
+
+Install from reviewed main. Repeat after script or unit updates.
+
+```sh
+install -Dm700 infra/scripts/seed-translations.sh ~/.local/lib/seed-translations.sh
+install -Dm644 -t ~/.config/systemd/user infra/ci/seed-translations.service infra/ci/seed-translations.timer
+systemctl --user daemon-reload
+systemctl --user enable --now seed-translations.timer
+systemctl --user list-timers seed-translations.timer
+```
+
+The timer runs at 18:00 local time and catches up after downtime. To run it once manually:
+
+```sh
+$HOME/.local/lib/seed-translations.sh
+```
+
+When translations are pending, it opens or updates one `p1-tooling` issue without touching its
+labels. When none are pending, it exits 0 without touching GitHub.
+
+To disable the timer:
+
+```sh
+systemctl --user disable --now seed-translations.timer
+```
+
 ## Releases
 
 1. Switch to `main` and pull. The tag must point at a commit on `main`:

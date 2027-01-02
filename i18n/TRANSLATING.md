@@ -56,7 +56,12 @@ back to English, so if you change a message's meaning or placeholders, give the 
 new key instead of editing the existing one.
 
 Translations land in a daily batch (one language per agent or person), and releases block until
-every translation is current.
+every translation is current. `seed-translations.timer` runs `infra/scripts/seed-translations.sh`
+every day at 18:00 local time. When any translations are pending on `main`, it opens or updates
+one `p1-tooling` issue listing the per-language counts and tested commit. Each daily batch is one
+pull request containing translations only: never edit `en.ts`, assign one agent per language, and
+have a separate reader check each new message by back-translation. Run
+`deno task i18n:stamp <language>` **before** merging `origin/main` in, never after.
 
 1. Change the English in `en.ts`, and name the key in the code.
 2. Run `deno task test`. `i18n/i18n.test.ts` fails on empty messages, mismatched placeholders, tags

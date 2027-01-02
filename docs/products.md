@@ -187,6 +187,14 @@ Both commands compare the two remote main branches, leaving local edits alone.
   keeps the labels people set. Take those changes manually below. The next clean run closes the
   issue. A run with the same inputs makes no new commit.
 
+When untranslated texts arrive from Seed through the nightly sync, wait for Seed's next daily
+translation batch to arrive in a later sync. Translate them in the product only when a release
+cannot wait. For a product's own English changes, install `infra/ci/seed-translations@.service`
+and `infra/ci/seed-translations@.timer` with `~/.config/seed-translations/<product>.env` setting
+`TRANSLATIONS_GITHUB_REPO`, `TRANSLATIONS_REPO_DIR`, `TRANSLATIONS_REMOTE`,
+`TRANSLATIONS_STATE_DIR` and `TRANSLATIONS_BRANCH` (see
+[Daily translation batch timer](releases.md#daily-translation-batch-timer)).
+
 To undo a sync, disable the **Seed sync** workflow in Actions, then revert the sync's pull
 request. The revert also restores the earlier `.seed/commit`, so an enabled workflow would take
 the same commit again that night. Enable it once Seed has a tested fix.
