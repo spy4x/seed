@@ -335,6 +335,13 @@ No public image has everything the `review` step needs, so `registry.example.com
 stands for your own: an image with `claude`, `gh`, `gitleaks` 8.30 or later and `deno` installed at
 pinned versions.
 
+Woodpecker limits secrets by event and image, never by branch, so anyone with push rights to the
+repository can reach the cron's secrets (`SIGNALS_DATABASE_URL`, the Umami settings, the GitHub
+token, the model API key and the notifier settings). When collaborators can push branches without
+production read access, run the review from a GitHub Actions job using an environment limited to
+`main` (which requires a paid plan on a private repository), from a separate repository only the
+owner can push to, or from a dedicated machine.
+
 **From a checkout** whose `infra/envs/.env.signals` holds the production read settings. The agent
 gets a fresh clone with the bundle in it. Set `GH_TOKEN` to [the review's own token](#reach-github)
 first:
