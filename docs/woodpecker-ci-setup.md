@@ -125,8 +125,8 @@ the host with it.
   file the pull request changes, since the merge base with its target branch, and the log says how
   many ran and how many were skipped. A blog post or a `.woodpecker/` file runs the tests that read
   it, and a migration or `schema.sql` runs every integration test. `.woodpecker/ci.yml`,
-  `deno.lock`, a `deno.json`, `package.json`, the test scripts and any deleted file of these kinds
-  run them all ([the full list](development.md#which-tests-a-pull-request-runs)).
+  `deno.lock`, a `deno.json`, `package.json`, `linked.txt`, the test scripts and any deleted file of
+  these kinds run them all ([the full list](development.md#which-tests-a-pull-request-runs)).
   A git failure fails the step, so a broken selection shows instead of silently costing a full run.
   Test groups that read the source tree from disk or run a program always run whole. A push to
   `main`, a tag and the nightly run test everything.

@@ -75,6 +75,7 @@ export function covers(root: string, path: string): boolean {
 const RUN_ALL = [
   `deno.lock`,
   `package.json`,
+  `linked.txt`, // Pins the library commits that `deno.jsonc` links to.
   `.woodpecker`,
   `libs/server/db/migrations`,
   `libs/server/db/schema.sql`,
