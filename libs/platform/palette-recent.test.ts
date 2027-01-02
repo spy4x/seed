@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { it } from "@std/testing/bdd"
+import { expect, it } from "vitest"
 import { memoryStorage } from "@spy4x/platform/browser/storage"
 import type { KeyValueStore } from "@spy4x/platform/universal/key-value-store"
 import {

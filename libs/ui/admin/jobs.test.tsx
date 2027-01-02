@@ -3,8 +3,7 @@
  * the search and state chips, which actions each run offers, the confirmations a mail job asks
  * for, and where focus goes once an action went through.
  */
-import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import { Window } from "happy-dom"
 import { render, type VNode } from "preact"
 import { useState } from "preact/hooks"

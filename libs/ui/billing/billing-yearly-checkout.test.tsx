@@ -4,8 +4,7 @@
  * today and every year. Kept apart from `billing-screen.test.tsx`, which holds the tab's other
  * states, so neither file grows past the size limit.
  */
-import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import { Window } from "happy-dom"
 import { render, type VNode } from "preact"
 import { act } from "preact/test-utils"

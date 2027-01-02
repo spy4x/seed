@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { adminBlogImageAddresses } from "@domain/blog"
 import { blogBodyLength, renderBlogBody, renderBlogPreview } from "./render.ts"
 

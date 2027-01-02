@@ -1,5 +1,4 @@
-/// <reference lib="deno.ns" />
-import { expect } from "@std/expect"
+import { expect, test } from "vitest"
 import { assertCanViewActivity, type GroupError, GroupRole } from "./+lib.ts"
 
 function codeOf(role: GroupRole | null): string | undefined {
@@ -10,7 +9,7 @@ function codeOf(role: GroupRole | null): string | undefined {
   }
 }
 
-Deno.test("activity: only an admin or the owner may read the log", () => {
+test("activity: only an admin or the owner may read the log", () => {
   expect(codeOf(GroupRole.OWNER)).toBeUndefined()
   expect(codeOf(GroupRole.ADMIN)).toBeUndefined()
   expect(codeOf(GroupRole.EDITOR)).toBe("ROLE_INSUFFICIENT")

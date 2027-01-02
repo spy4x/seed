@@ -2,8 +2,7 @@
  * The billing tab's one-time purchases, in a happy-dom page: what the owner and a member read in
  * each state, and what a press of Buy hands the app.
  */
-import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import { Window } from "happy-dom"
 import { render } from "preact"
 import { act } from "preact/test-utils"

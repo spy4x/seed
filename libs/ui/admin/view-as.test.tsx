@@ -2,8 +2,7 @@
  * "View as this person" on the person page, driven in a browser DOM (happy-dom): when the menu
  * offers it, why a disabled entry is off, its palette command and its dialog.
  */
-import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import { Window } from "happy-dom"
 import { render } from "preact"
 import { act } from "preact/test-utils"

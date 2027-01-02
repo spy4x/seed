@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { it } from "@std/testing/bdd"
+import { expect, it } from "vitest"
 import { attachmentRulesOf, entitlementsOf, UNLIMITED } from "./plans.ts"
 import { TEST_FREE_PLAN as free, TEST_PRO_PLAN, TEST_USER_PLAN, testLimits } from "./test-plans.ts"
 

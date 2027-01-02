@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { ChallengeOutcome } from "@spy4x/server/auth"
 import { MemoryAuthStore } from "@spy4x/server/auth/memory-store"
 import { MAILED_CODE_MAX_GUESSES, mailedCodes, minutesLeft } from "./mailed-codes.ts"

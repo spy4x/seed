@@ -1,5 +1,4 @@
-import { describe, it } from "@std/testing/bdd"
-import { expect } from "@std/expect"
+import { describe, expect, it } from "vitest"
 import { editCuts, reviewRows } from "./video-review.ts"
 
 /** One word of `0.2` s each, from `from`, a `0.5` s step apart. */

@@ -4,10 +4,9 @@
  * `/keep/taken`, the sign-out question, the refusal of a limited action, the Profile's delete and
  * the first steps for a guest. What each shows, what the app receives and where focus goes.
  */
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import { createTranslator } from "@spy4x/platform/universal/i18n"
 import appEn from "@i18n/app/en.ts"
-import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
 import { Window } from "happy-dom"
 import { render, type VNode } from "preact"
 import { useState } from "preact/hooks"

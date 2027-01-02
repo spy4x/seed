@@ -1,5 +1,4 @@
-/// <reference lib="deno.ns" />
-import { expect } from "@std/expect"
+import { expect, test } from "vitest"
 import { validate } from "@spy4x/validation"
 import {
   PUSH_SUBSCRIPTION_LIMITS,
@@ -28,24 +27,24 @@ function request(field: Field, length: number) {
 for (const field of FIELDS) {
   const limit = PUSH_SUBSCRIPTION_LIMITS[field]
 
-  Deno.test(`push limits: the subscribe request accepts ${limit} characters in ${field}`, () => {
+  test(`push limits: the subscribe request accepts ${limit} characters in ${field}`, () => {
     expect(validate(pushSubscribeRequestSchema, request(field, limit)).error).toBeNull()
   })
 
-  Deno.test(`push limits: the subscribe request refuses ${limit + 1} characters in ${field}`, () => {
+  test(`push limits: the subscribe request refuses ${limit + 1} characters in ${field}`, () => {
     const { error } = validate(pushSubscribeRequestSchema, request(field, limit + 1))
     expect(error?.description).toContain(field)
     expect(error?.description).toContain(`at most ${limit} characters`)
   })
 
-  Deno.test(`push limits: the row schema holds ${limit} characters in ${field} and no more`, () => {
+  test(`push limits: the row schema holds ${limit} characters in ${field} and no more`, () => {
     expect(validate(userPushTokenSchemaBase, { [field]: "x".repeat(limit) }).error).toBeNull()
     expect(validate(userPushTokenSchemaBase, { [field]: "x".repeat(limit + 1) }).error).not
       .toBeNull()
   })
 }
 
-Deno.test("push limits: the unsubscribe request holds a device id of the same length", () => {
+test("push limits: the unsubscribe request holds a device id of the same length", () => {
   const limit = PUSH_SUBSCRIPTION_LIMITS.deviceId
   expect(validate(pushUnsubscribeRequestSchema, { deviceId: "x".repeat(limit) }).error).toBeNull()
   expect(validate(pushUnsubscribeRequestSchema, { deviceId: "x".repeat(limit + 1) }).error).not

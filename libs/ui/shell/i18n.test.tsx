@@ -7,8 +7,7 @@
  * - A new translator switches the words at once, with no reload: what the app does when the person
  *   picks another language.
  */
-import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import { Window } from "happy-dom"
 import { type ComponentChildren, render, type VNode } from "preact"
 import { act } from "preact/test-utils"

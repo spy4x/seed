@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { denoFileSystem } from "@spy4x/platform/server/deno-fs"
 import { BLOG_INTRO_MAX_LENGTH } from "@domain/blog"
 import {

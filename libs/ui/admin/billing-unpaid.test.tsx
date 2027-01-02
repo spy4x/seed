@@ -2,8 +2,7 @@
  * What the billing list and a group's page say about an active or past-due subscription that has
  * not paid: a zero, and that no payment came, never a price as if it was billed.
  */
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { Window } from "happy-dom"
 import type { VNode } from "preact"
 import { renderToString } from "preact-render-to-string"

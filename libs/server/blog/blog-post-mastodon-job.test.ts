@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { afterEach, describe, it } from "@std/testing/bdd"
+import { afterEach, describe, expect, it } from "vitest"
 import type { AutoPostContext } from "./auto-post.ts"
 import {
   type MastodonPostClient,

@@ -2,8 +2,7 @@
  * The page that connects an app (`/apps/new`), driven in a browser DOM (happy-dom): the server's
  * address, the form, what the app receives, where focus goes and the credentials shown once.
  */
-import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import { Window } from "happy-dom"
 import { render, type VNode } from "preact"
 import { act } from "preact/test-utils"

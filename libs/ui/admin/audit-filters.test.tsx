@@ -2,8 +2,7 @@
  * The audit log's filters, driven in a browser DOM (happy-dom): the filter bar's search, menus and
  * date range, the IP address field under it, and what Clear takes away.
  */
-import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import { FakeTime } from "@std/testing/time"
 import { Window } from "happy-dom"
 import { render, type VNode } from "preact"

@@ -3,8 +3,7 @@
  * Markdown lands, what is refused before an upload, the pending and failed states, and where focus
  * goes after an insert.
  */
-import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import { Window } from "happy-dom"
 import { render } from "preact"
 import { useRef, useState } from "preact/hooks"

@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { GroupError, GroupRole } from "./+lib.ts"
 import {
   assertCanInvite,

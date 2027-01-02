@@ -3,8 +3,7 @@
  * The inbox screen and the header's bell: what they render (server-rendered HTML) and what a click
  * on a notification does in a browser DOM (happy-dom).
  */
-import { expect } from "@std/expect"
-import { afterAll, beforeAll, describe, it } from "@std/testing/bdd"
+import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { Window } from "happy-dom"
 import { render } from "preact"
 import { act } from "preact/test-utils"

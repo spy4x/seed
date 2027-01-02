@@ -2,8 +2,7 @@
  * The approval page as the API sends it: server-rendered HTML that never gets a script, parsed in
  * a browser DOM (happy-dom).
  */
-import { expect } from "@std/expect"
-import { afterAll, describe, it } from "@std/testing/bdd"
+import { afterAll, describe, expect, it } from "vitest"
 import { Window } from "happy-dom"
 import type { VNode } from "preact"
 import { render } from "preact-render-to-string"

@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { WEEKLY_DIGEST_TOKEN_MAX_LENGTH } from "@domain/notifications"
 import { createListCrypto } from "../subscribers/subscribers.ts"
 import { createWeeklyDigestTokens, weeklyDigestUnsubscribeLink } from "./weekly-digest.ts"

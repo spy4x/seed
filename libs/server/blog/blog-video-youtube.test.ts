@@ -1,5 +1,4 @@
-/// <reference lib="deno.ns" />
-import { expect } from "@std/expect"
+import { expect, test } from "vitest"
 import { PostVideoKind, PostVideoStatus } from "@domain/blog"
 import type { ServerFiles } from "../files/files.ts"
 import type { VideoSendInput, VideoSendSession } from "./blog-video-send-job.ts"
@@ -139,7 +138,7 @@ function jsonResponse(body: unknown, status = 200, headers: HeadersInit = {}): R
   })
 }
 
-Deno.test(`youtube video: happy path refreshes token, saves session before resuming, uploads and returns watch URL`, async () => {
+test(`youtube video: happy path refreshes token, saves session before resuming, uploads and returns watch URL`, async () => {
   const data = new Uint8Array([0, 1, 2, 3, 4, 5, 6, 7, 8, 9])
   const { files } = makeFiles(data)
   const { session, events, savedUploadUrls, savedVideoIds } = makeSession()
@@ -249,7 +248,7 @@ Deno.test(`youtube video: happy path refreshes token, saves session before resum
   expect(requests[3].body).toEqual(data)
 })
 
-Deno.test(`youtube video: past or null publishAt uploads as public without publishAt`, async () => {
+test(`youtube video: past or null publishAt uploads as public without publishAt`, async () => {
   for (const publishAt of [PAST, new Date(NOW), null]) {
     let sentStatus: unknown = null
     const fakeFetch: typeof fetch = (input, init) => {
@@ -291,7 +290,7 @@ Deno.test(`youtube video: past or null publishAt uploads as public without publi
   }
 })
 
-Deno.test(`youtube video: strips angle brackets, falls back from empty title, caps code points and keeps tagged link`, async () => {
+test(`youtube video: strips angle brackets, falls back from empty title, caps code points and keeps tagged link`, async () => {
   let snippet: { title: string; description: string; tags?: string[] } | null = null
   const fakeFetch: typeof fetch = (input, init) => {
     const url = String(input)
@@ -358,7 +357,7 @@ Deno.test(`youtube video: strips angle brackets, falls back from empty title, ca
   expect(snippet!.tags).toBeUndefined()
 })
 
-Deno.test(`fitYoutubeTags: respects YouTube 500-char budget including quotes for spaces and commas`, () => {
+test(`fitYoutubeTags: respects YouTube 500-char budget including quotes for spaces and commas`, () => {
   expect(fitYoutubeTags([`<alpha>`, `beta, gamma`, `ALPHA`, ``, `  `])).toEqual([
     `alpha`,
     `beta gamma`,
@@ -371,7 +370,7 @@ Deno.test(`fitYoutubeTags: respects YouTube 500-char budget including quotes for
   expect(fitYoutubeTags([`z`.repeat(501), `ok`])).toEqual([`ok`])
 })
 
-Deno.test(`youtube video: stored uploadUrl skips startYoutubeUpload and resumes from YouTube byte offset`, async () => {
+test(`youtube video: stored uploadUrl skips startYoutubeUpload and resumes from YouTube byte offset`, async () => {
   const data = new Uint8Array([0, 1, 2, 3, 4, 5, 6, 7, 8, 9])
   const { files, calls: readCalls } = makeFiles(data)
   const { session, savedVideoIds } = makeSession({ uploadUrl: UPLOAD_URL })
@@ -418,7 +417,7 @@ Deno.test(`youtube video: stored uploadUrl skips startYoutubeUpload and resumes 
   })
 })
 
-Deno.test(`youtube video: stored externalVideoId returns watch URL without calling YouTube or file store`, async () => {
+test(`youtube video: stored externalVideoId returns watch URL without calling YouTube or file store`, async () => {
   let fetches = 0
   const { files, calls: readCalls } = makeFiles(new Uint8Array(10))
   const sender = youtubeVideoSender({
@@ -440,7 +439,7 @@ Deno.test(`youtube video: stored externalVideoId returns watch URL without calli
   expect([fetches, readCalls.length]).toEqual([0, 0])
 })
 
-Deno.test(`youtube video: unauthorized during resume refreshes access token and continues, capped at 5`, async () => {
+test(`youtube video: unauthorized during resume refreshes access token and continues, capped at 5`, async () => {
   const tokens = [ACCESS_TOKEN, ACCESS_TOKEN_2]
   let tokenIndex = 0
   const authsSeen: (string | null)[] = []
@@ -507,7 +506,7 @@ Deno.test(`youtube video: unauthorized during resume refreshes access token and 
   expect(refreshCount).toBe(6) // initial + 5 refreshes
 })
 
-Deno.test(`youtube video: expired upload session fails permanently and never starts a new session`, async () => {
+test(`youtube video: expired upload session fails permanently and never starts a new session`, async () => {
   let starts = 0
   const fakeFetch: typeof fetch = (input, init) => {
     const url = String(input)
@@ -536,7 +535,7 @@ Deno.test(`youtube video: expired upload session fails permanently and never sta
   })
 })
 
-Deno.test(`youtube video: revoked refresh token fails permanently without uploading`, async () => {
+test(`youtube video: revoked refresh token fails permanently without uploading`, async () => {
   let uploads = 0
   const fakeFetch: typeof fetch = (input) => {
     if (String(input) === `https://oauth2.googleapis.com/token`) {
@@ -568,7 +567,7 @@ Deno.test(`youtube video: revoked refresh token fails permanently without upload
   expect(JSON.stringify(result)).not.toContain(REFRESH_TOKEN)
 })
 
-Deno.test(`youtube video: transient refresh or upload failure returns retry with secrets scrubbed`, async () => {
+test(`youtube video: transient refresh or upload failure returns retry with secrets scrubbed`, async () => {
   const refreshFail = await youtubeVideoSender({
     clientId: CLIENT_ID,
     clientSecret: CLIENT_SECRET,
@@ -630,7 +629,7 @@ const sendWith = (
 const okToken = (url: string) =>
   url === TOKEN_URL ? jsonResponse({ access_token: ACCESS_TOKEN, expires_in: 3600 }) : null
 
-Deno.test(`youtube video: startYoutubeUpload retries transient errors and fails permanently on 400, 403, redirect, or missing upload address`, async () => {
+test(`youtube video: startYoutubeUpload retries transient errors and fails permanently on 400, 403, redirect, or missing upload address`, async () => {
   for (
     const [key, make] of [
       ...([408, 429, 500, 503].map((s) =>
@@ -653,7 +652,7 @@ Deno.test(`youtube video: startYoutubeUpload retries transient errors and fails 
   }
 })
 
-Deno.test(`youtube video: resumeYoutubeUpload fails permanently on 400, 403, redirect, or malformed Range and retries on 408 or 429`, async () => {
+test(`youtube video: resumeYoutubeUpload fails permanently on 400, 403, redirect, or malformed Range and retries on 408 or 429`, async () => {
   const secretErr = `${ACCESS_TOKEN} ${UPLOAD_URL} ${UPLOAD_ID}`
   for (
     const [key, make] of [
@@ -683,7 +682,7 @@ Deno.test(`youtube video: resumeYoutubeUpload fails permanently on 400, 403, red
   }
 })
 
-Deno.test(`youtube video: missing file or size mismatch fails permanently before opening a session`, async () => {
+test(`youtube video: missing file or size mismatch fails permanently before opening a session`, async () => {
   let starts = 0
   const fakeFetch: typeof fetch = (input) => {
     const url = String(input)
@@ -717,7 +716,7 @@ Deno.test(`youtube video: missing file or size mismatch fails permanently before
   expect(starts).toBe(0)
 })
 
-Deno.test(`youtube video: file disappearing or resizing mid-upload fails permanently, short chunk retries`, async () => {
+test(`youtube video: file disappearing or resizing mid-upload fails permanently, short chunk retries`, async () => {
   const fakeFetch: typeof fetch = (input, init) => {
     const url = String(input)
     if (url === `https://oauth2.googleapis.com/token`) {
@@ -762,7 +761,7 @@ Deno.test(`youtube video: file disappearing or resizing mid-upload fails permane
   expect(`retry` in short).toBe(true)
 })
 
-Deno.test(`readYoutubeVideoSender: returns null when any var is missing and warns without logging values`, () => {
+test(`readYoutubeVideoSender: returns null when any var is missing and warns without logging values`, () => {
   const warnings: string[] = []
   const deps = {
     files: makeFiles(new Uint8Array(1)).files,

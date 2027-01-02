@@ -1,5 +1,4 @@
-/// <reference lib="deno.ns" />
-import { expect } from "@std/expect"
+import { expect, test } from "vitest"
 import { rate, readWebSetup, readWebSignals, type WebSetup } from "./web.ts"
 
 const BASE = `https://umami.example.com`
@@ -71,7 +70,7 @@ function failures(): { fail: (reason: string) => void; failed: string[] } {
 
 const env = (values: Record<string, string>) => ({ get: (name: string) => values[name] })
 
-Deno.test(`is off until the Umami address, token and website id are all set`, () => {
+test(`is off until the Umami address, token and website id are all set`, () => {
   const all = {
     UMAMI_API_URL: BASE,
     UMAMI_API_TOKEN: TOKEN,
@@ -89,7 +88,7 @@ Deno.test(`is off until the Umami address, token and website id are all set`, ()
   }
 })
 
-Deno.test(`reads totals and the period before for the period, 7 and 28 days, and breakdowns from 7 days`, async () => {
+test(`reads totals and the period before for the period, 7 and 28 days, and breakdowns from 7 days`, async () => {
   const { setup } = umami(null)
   const { fail, failed } = failures()
   const web = await readWebSignals(setup, 1, NOW, fail)
@@ -121,13 +120,13 @@ Deno.test(`reads totals and the period before for the period, 7 and 28 days, and
   expect(month.breakdowns!.events![2]).toEqual({ value: `not-found`, count: 2 })
 })
 
-Deno.test(`a period of 7 days is read once, not twice`, async () => {
+test(`a period of 7 days is read once, not twice`, async () => {
   const { setup } = umami(null)
   const web = await readWebSignals(setup, 7, NOW, failures().fail)
   expect(web.windows.map((window) => window.days)).toEqual([7, 28])
 })
 
-Deno.test(`asks each window from its own start to now, with the token only to the configured Umami`, async () => {
+test(`asks each window from its own start to now, with the token only to the configured Umami`, async () => {
   const { setup, seen } = umami(`try-demo`)
   await readWebSignals(setup, 1, NOW, failures().fail)
   // 3 totals, 3 goals, and 5 breakdowns and the missing pages for each of 2 windows.
@@ -144,7 +143,7 @@ Deno.test(`asks each window from its own start to now, with the token only to th
   )
 })
 
-Deno.test(`counts the goal event and its rate per visitor, and 0 when Umami has no row for it`, async () => {
+test(`counts the goal event and its rate per visitor, and 0 when Umami has no row for it`, async () => {
   const web = await readWebSignals(umami(`try-demo`).setup, 1, NOW, failures().fail)
   expect(web.goal).toBe(`try-demo`)
   expect(web.windows[0].goal).toBe(8)
@@ -154,7 +153,7 @@ Deno.test(`counts the goal event and its rate per visitor, and 0 when Umami has 
   expect(other.windows[0].goalRate).toBe(0)
 })
 
-Deno.test(`without a goal it asks no goal and shows none`, async () => {
+test(`without a goal it asks no goal and shows none`, async () => {
   const { setup, seen } = umami(null)
   const web = await readWebSignals(setup, 1, NOW, failures().fail)
   expect(seen.some((request) => request.url.searchParams.has(`event`))).toBe(false)
@@ -162,7 +161,7 @@ Deno.test(`without a goal it asks no goal and shows none`, async () => {
     .toBe(true)
 })
 
-Deno.test(`a read Umami refuses leaves its numbers out, is passed to fail, and never throws`, async () => {
+test(`a read Umami refuses leaves its numbers out, is passed to fail, and never throws`, async () => {
   const { setup } = umami(`try-demo`, [`stats`, `referrer`])
   const { fail, failed } = failures()
   const web = await readWebSignals(setup, 1, NOW, fail)
@@ -178,7 +177,7 @@ Deno.test(`a read Umami refuses leaves its numbers out, is passed to fail, and n
   for (const line of failed) expect(line).not.toContain(TOKEN)
 })
 
-Deno.test(`reads the missing pages from the not-found event's paths for 7 and 28 days, not 1`, async () => {
+test(`reads the missing pages from the not-found event's paths for 7 and 28 days, not 1`, async () => {
   const { setup, seen } = umami(null)
   const web = await readWebSignals(setup, 1, NOW, failures().fail)
   const asked = seen.filter((request) => request.url.pathname.endsWith(`/event-data/values`))
@@ -200,14 +199,14 @@ Deno.test(`reads the missing pages from the not-found event's paths for 7 and 28
   }
 })
 
-Deno.test(`no not-found event gives an empty list of missing pages`, async () => {
+test(`no not-found event gives an empty list of missing pages`, async () => {
   const { fail, failed } = failures()
   const web = await readWebSignals(umami(null, [], []).setup, 1, NOW, fail)
   expect(web.windows[1].breakdowns!.missingPages).toEqual([])
   expect(failed).toEqual([])
 })
 
-Deno.test(`a refused missing pages read leaves that list out alone and is passed to fail`, async () => {
+test(`a refused missing pages read leaves that list out alone and is passed to fail`, async () => {
   const { fail, failed } = failures()
   const web = await readWebSignals(umami(null, [`missing`]).setup, 1, NOW, fail)
   expect(failed.map((line) => line.slice(0, line.indexOf(`:`))).sort()).toEqual([
@@ -224,7 +223,7 @@ Deno.test(`a refused missing pages read leaves that list out alone and is passed
   ])
 })
 
-Deno.test(`keeps the first 10 missing pages and names an empty path (none)`, async () => {
+test(`keeps the first 10 missing pages and names an empty path (none)`, async () => {
   const values = Array.from(
     { length: 12 },
     (_, i) => ({ value: i ? `/gone-${i}` : ``, total: 12 - i }),
@@ -236,7 +235,7 @@ Deno.test(`keeps the first 10 missing pages and names an empty path (none)`, asy
   expect(rows[9]).toEqual({ value: `/gone-9`, count: 3 })
 })
 
-Deno.test(`rate is null without both numbers or with no visitors, else rounded to 4 places`, () => {
+test(`rate is null without both numbers or with no visitors, else rounded to 4 places`, () => {
   expect(rate(null, 10)).toBeNull()
   expect(rate(1, null)).toBeNull()
   expect(rate(1, 0)).toBeNull()

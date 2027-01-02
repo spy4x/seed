@@ -3,8 +3,7 @@
  * browser DOM (happy-dom). Which line shows in each case, where its links go, and the order Tab
  * meets them in.
  */
-import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import { Window } from "happy-dom"
 import { render } from "preact"
 import { act } from "preact/test-utils"

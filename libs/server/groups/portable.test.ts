@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import type postgres from "postgres"
 import { unzipSync } from "fflate"
 import { parseCsv } from "@spy4x/platform/universal/csv"

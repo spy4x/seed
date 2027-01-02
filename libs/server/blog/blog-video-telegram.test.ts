@@ -1,5 +1,4 @@
-/// <reference lib="deno.ns" />
-import { expect } from "@std/expect"
+import { expect, test } from "vitest"
 import { FakeTime } from "@std/testing/time"
 import type { TelegramResult } from "@spy4x/integrations/telegram"
 import { PostVideoKind, PostVideoStatus } from "@domain/blog"
@@ -116,7 +115,7 @@ function input(
   }
 }
 
-Deno.test(`telegram video: an address that is no public channel is a problem and sends nothing`, async () => {
+test(`telegram video: an address that is no public channel is a problem and sends nothing`, async () => {
   const { calls, reads, send } = setup()
   const result = await send(input({ address: `https://example.com/x` }))
   expect(result).toEqual({
@@ -125,7 +124,7 @@ Deno.test(`telegram video: an address that is no public channel is a problem and
   expect([calls.length, reads.length]).toEqual([0, 0])
 })
 
-Deno.test(`telegram video: a file of exactly 50 MB is sent`, async () => {
+test(`telegram video: a file of exactly 50 MB is sent`, async () => {
   const { calls, send } = setup()
   expect(await send(input({ size: TELEGRAM_VIDEO_MAX }))).toEqual({
     url: `https://t.me/example_channel/7`,
@@ -133,7 +132,7 @@ Deno.test(`telegram video: a file of exactly 50 MB is sent`, async () => {
   expect(calls).toHaveLength(1)
 })
 
-Deno.test(`telegram video: a file over 50 MB is refused with both sizes, without a read or a call`, async () => {
+test(`telegram video: a file over 50 MB is refused with both sizes, without a read or a call`, async () => {
   const { calls, reads, send } = setup()
   const result = await send(input({ size: TELEGRAM_VIDEO_MAX + 1 }))
   expect(result).toEqual({
@@ -144,13 +143,13 @@ Deno.test(`telegram video: a file over 50 MB is refused with both sizes, without
   expect(big).toEqual({ problem: `The video is 61.2 MB; Telegram takes at most 50 MB from a bot.` })
 })
 
-Deno.test(`telegram video: a file gone from the store is a problem and sends nothing`, async () => {
+test(`telegram video: a file gone from the store is a problem and sends nothing`, async () => {
   const { calls, send } = setup(undefined, null)
   expect(await send(input())).toEqual({ problem: `The video's file is gone from the file store` })
   expect(calls).toHaveLength(0)
 })
 
-Deno.test(`telegram video: a file not read within a minute is a problem and nothing is sent`, async () => {
+test(`telegram video: a file not read within a minute is a problem and nothing is sent`, async () => {
   const time = new FakeTime()
   try {
     const { calls, send } = senderReading((signal) =>
@@ -173,13 +172,13 @@ Deno.test(`telegram video: a file not read within a minute is a problem and noth
   }
 })
 
-Deno.test(`telegram video: a file store error before the deadline is thrown`, async () => {
+test(`telegram video: a file store error before the deadline is thrown`, async () => {
   const { calls, send } = senderReading(() => Promise.reject(new Error(`store is down`)))
   await expect(send(input())).rejects.toThrow(`store is down`)
   expect(calls).toHaveLength(0)
 })
 
-Deno.test(`telegram video: the call is one attempt that uploads the file with the full text as caption`, async () => {
+test(`telegram video: the call is one attempt that uploads the file with the full text as caption`, async () => {
   const { calls, reads, signals, send } = setup()
   expect(await send(input())).toEqual({ url: `https://t.me/example_channel/7` })
   expect(reads).toEqual([`blog/videos/p/v.mp4`])
@@ -201,7 +200,7 @@ Deno.test(`telegram video: the call is one attempt that uploads the file with th
   })
 })
 
-Deno.test(`telegram video: a text over 1,024 characters is cut to the bold title and the link`, async () => {
+test(`telegram video: a text over 1,024 characters is cut to the bold title and the link`, async () => {
   const { calls, send } = setup()
   await send(input({ post: { description: `Q`.repeat(1100) } }))
   const caption = calls[0].params.caption as string
@@ -211,7 +210,7 @@ Deno.test(`telegram video: a text over 1,024 characters is cut to the bold title
   expect(caption).not.toContain(`Q`)
 })
 
-Deno.test(`telegram video: a refusal Telegram explained is a problem without may-have-been-sent`, async () => {
+test(`telegram video: a refusal Telegram explained is a problem without may-have-been-sent`, async () => {
   const { send } = setup({
     ok: false,
     code: `http_error`,
@@ -222,7 +221,7 @@ Deno.test(`telegram video: a refusal Telegram explained is a problem without may
   expect(await send(input())).toEqual({ problem: `Bad Request: chat not found` })
 })
 
-Deno.test(`telegram video: a server error or a timeout says the video may have been sent`, async () => {
+test(`telegram video: a server error or a timeout says the video may have been sent`, async () => {
   for (
     const failure of [
       { code: `http_error` as const, status: 502, message: `Bad Gateway` },
@@ -236,7 +235,7 @@ Deno.test(`telegram video: a server error or a timeout says the video may have b
   }
 })
 
-Deno.test(`telegram video: the bot token in Telegram's message never reaches the problem`, async () => {
+test(`telegram video: the bot token in Telegram's message never reaches the problem`, async () => {
   const { send } = setup({
     ok: false,
     code: `http_error`,

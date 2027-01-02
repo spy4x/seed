@@ -2,8 +2,7 @@
  * The operator area's video page of one post, driven in a browser DOM (happy-dom): what each cut
  * state shows and offers, what it sends through its callbacks and where focus goes.
  */
-import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import { Window } from "happy-dom"
 import { render, type VNode } from "preact"
 import { act } from "preact/test-utils"

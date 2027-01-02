@@ -2,8 +2,7 @@
  * The CSV export in the header of the Newsletter, Users and Audit pages, rendered in a browser
  * DOM (happy-dom): the three are one action, so they must look alike.
  */
-import { expect } from "@std/expect"
-import { afterAll, beforeAll, describe, it } from "@std/testing/bdd"
+import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { Window } from "happy-dom"
 import { render, type VNode } from "preact"
 import { act } from "preact/test-utils"

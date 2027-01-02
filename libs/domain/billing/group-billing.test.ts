@@ -1,6 +1,5 @@
 /** Which actions a group's plan refuses outright, so the app leaves them out. */
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import {
   assertRoomFor,
   BillingPeriod,

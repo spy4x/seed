@@ -1,6 +1,4 @@
-/// <reference lib="deno.ns" />
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { BillingPeriod } from "@spy4x/billing"
 import { createEnvReader } from "@spy4x/server/config"
 import { type Plan, priceOf, PRO_PLAN_ID, yearlySavingOf } from "@domain/billing"

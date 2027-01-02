@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { it } from "@std/testing/bdd"
+import { expect, it } from "vitest"
 import { LLM_PRESETS } from "@spy4x/integrations/llm"
 import { CATALOG_OFF, readCatalogAiSetup, readCatalogSetup } from "./setup.ts"
 

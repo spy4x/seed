@@ -3,8 +3,7 @@
  * search and the filter menus send, what each row offers, what the dialog confirms, where focus goes, and
  * the empty, loading and error states.
  */
-import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import { FakeTime } from "@std/testing/time"
 import { Window } from "happy-dom"
 import { render, type VNode } from "preact"

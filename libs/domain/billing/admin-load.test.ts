@@ -1,8 +1,7 @@
 // Only `admin.ts` is imported, and first: a module that `admin.ts` and `gift.ts` both read from
 // the other one fails here with "Cannot access before initialization", as the built website did.
+import { describe, expect, it } from "vitest"
 import { adminBillingIdempotencyKey } from "./admin.ts"
-import { describe, it } from "@std/testing/bdd"
-import { expect } from "@std/expect"
 
 describe("admin.ts", () => {
   it("loads on its own, before the package's other files", () => {

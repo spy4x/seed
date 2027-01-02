@@ -1,5 +1,4 @@
-/// <reference lib="deno.ns" />
-import { expect } from "@std/expect"
+import { expect, test } from "vitest"
 import { StorageError } from "@spy4x/server/storage"
 import { createFileStore, deleteOrQueue, type ObjectStore, STAGING_PREFIX } from "./files.ts"
 
@@ -54,7 +53,7 @@ function spyLog() {
   }
 }
 
-Deno.test("confirmUpload logs a warning when deleting the staged upload fails after copy", async () => {
+test("confirmUpload logs a warning when deleting the staged upload fails after copy", async () => {
   const signed = { contentType: `image/png`, size: PNG.length }
   const makeStore = () => {
     const internal = fakeStore(new Map([[STAGED, { bytes: PNG, contentType: `image/png` }]]))
@@ -93,7 +92,7 @@ Deno.test("confirmUpload logs a warning when deleting the staged upload fails af
   })
 })
 
-Deno.test("confirmUpload logs a warning when post-copy cleanup delete fails after checkStored throws", async () => {
+test("confirmUpload logs a warning when post-copy cleanup delete fails after checkStored throws", async () => {
   const signed = { contentType: `image/png`, size: PNG.length }
   const makeStore = () => {
     const down = fakeStore(new Map([[STAGED, { bytes: PNG, contentType: `image/png` }]]))
@@ -124,7 +123,7 @@ Deno.test("confirmUpload logs a warning when post-copy cleanup delete fails afte
   await expect(filesNoLog.confirmUpload(STAGED, `k`, signed)).rejects.toThrow(`getRange boom`)
 })
 
-Deno.test("deleteOrQueue skips queue and warning when delete succeeds", async () => {
+test("deleteOrQueue skips queue and warning when delete succeeds", async () => {
   const queued: string[] = []
   const { warnings, log } = spyLog()
   await deleteOrQueue(
@@ -137,7 +136,7 @@ Deno.test("deleteOrQueue skips queue and warning when delete succeeds", async ()
   expect(warnings).toEqual([])
 })
 
-Deno.test("deleteOrQueue queues without warning when delete fails and queue succeeds", async () => {
+test("deleteOrQueue queues without warning when delete fails and queue succeeds", async () => {
   const queued: string[] = []
   const { warnings, log } = spyLog()
   await deleteOrQueue(
@@ -150,7 +149,7 @@ Deno.test("deleteOrQueue queues without warning when delete fails and queue succ
   expect(warnings).toEqual([])
 })
 
-Deno.test("deleteOrQueue swallows queue failure and logs warning with both errors", async () => {
+test("deleteOrQueue swallows queue failure and logs warning with both errors", async () => {
   const { warnings, log } = spyLog()
   const deleteError = new Error(`delete down`)
   const queueError = new Error(`db down`)

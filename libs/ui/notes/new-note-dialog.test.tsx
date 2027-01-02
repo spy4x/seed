@@ -3,8 +3,7 @@
  * error and after an add; what Enter and Ctrl Enter ask for; and what it shows with no group, one
  * group or several.
  */
-import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import { Window } from "happy-dom"
 import { render } from "preact"
 import { act } from "preact/test-utils"

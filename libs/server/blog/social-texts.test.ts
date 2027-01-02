@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { channelText, socialTexts, X_LINK_LENGTH, X_MAX } from "./social-texts.ts"
 
 const POST = {

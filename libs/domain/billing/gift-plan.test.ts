@@ -1,6 +1,5 @@
-import { expect } from "@std/expect"
+import { describe, expect, it } from "vitest"
 import { ONE_DAY_IN_MILLISECONDS as DAY } from "@spy4x/platform/universal/time-constants"
-import { describe, it } from "@std/testing/bdd"
 import { GroupRole } from "@domain/groups"
 import {
   BillingPeriod,

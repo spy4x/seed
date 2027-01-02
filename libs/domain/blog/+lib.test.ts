@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import {
   BLOG_AUTHOR_URL_MAX_LENGTH,
   BLOG_COVER_ALT_MAX_LENGTH,

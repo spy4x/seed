@@ -3,8 +3,7 @@
  * data, and what a person does on the page in a browser DOM (happy-dom): hide a widget from its
  * menu, customise the layout, retry a widget, and where focus goes.
  */
-import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import { Window } from "happy-dom"
 import { render } from "preact"
 import { useState } from "preact/hooks"

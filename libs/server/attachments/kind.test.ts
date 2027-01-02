@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { type AttachmentKind, attachmentKind, attachmentKindList } from "./kind.ts"
 import { attachmentKinds } from "./registry.ts"
 import { NOTES_OFF, NOTES_ON } from "../notes/setup.ts"

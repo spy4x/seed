@@ -2,9 +2,8 @@
  * The signed-in devices section and the password dialog's "Sign out of all other devices" box,
  * driven in a browser DOM (happy-dom): what is marked, what asks first and what the app receives.
  */
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import { formatTime } from "@spy4x/platform/universal/time"
-import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
 import { Window } from "happy-dom"
 import { render, type VNode } from "preact"
 import { act } from "preact/test-utils"

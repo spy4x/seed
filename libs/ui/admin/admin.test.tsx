@@ -2,8 +2,7 @@
  * The admin app's screens, driven in a browser DOM (happy-dom): what the search sends, what
  * the list and the person's page offer, what the action dialog sends and where focus goes.
  */
-import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import { FakeTime } from "@std/testing/time"
 import { Window } from "happy-dom"
 import { render, type VNode } from "preact"

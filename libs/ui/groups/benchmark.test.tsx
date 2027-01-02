@@ -2,8 +2,7 @@
  * The benchmark screen, `BenchmarkScreen`, in a browser DOM (happy-dom): choose a group, run, stop,
  * and where focus goes as the run starts and ends; a refused copy selects the results line.
  */
-import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import { Window } from "happy-dom"
 import { render, type VNode } from "preact"
 import { act } from "preact/test-utils"

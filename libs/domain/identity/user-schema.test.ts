@@ -1,5 +1,4 @@
-/// <reference lib="deno.ns" />
-import { expect } from "@std/expect"
+import { expect, test } from "vitest"
 import { validate } from "@spy4x/validation"
 import {
   userBaseSchema,
@@ -10,7 +9,7 @@ import {
   userRoleValues,
 } from "@domain/identity"
 
-Deno.test("userBaseSchema: refuses a role's name and keeps a role's number", () => {
+test("userBaseSchema: refuses a role's name and keeps a role's number", () => {
   for (const role of ["ADMIN", "VIEWER", "administrator"]) {
     const result = validate(userBaseSchema, { role })
     expect(Object.keys(result.error?.errors ?? {})).toEqual(["role"])
@@ -20,7 +19,7 @@ Deno.test("userBaseSchema: refuses a role's name and keeps a role's number", () 
   expect(result.data?.role).toBe(UserRole.ADMIN)
 })
 
-Deno.test("userRoleValues holds every role's number and no name", () => {
+test("userRoleValues holds every role's number and no name", () => {
   expect(userRoleValues).toEqual([
     UserRole.VIEWER,
     UserRole.OPERATOR,
@@ -31,7 +30,7 @@ Deno.test("userRoleValues holds every role's number and no name", () => {
   expect(userRoleNamed("ADMIN")).toBeNull()
 })
 
-Deno.test("userBaseSchema: refuses an MFA status's name and keeps its number", () => {
+test("userBaseSchema: refuses an MFA status's name and keeps its number", () => {
   expect(userMFAStatusValues).toEqual([
     UserMFAStatus.NOT_CONFIGURED,
     UserMFAStatus.CONFIGURATION_NOT_FINISHED,

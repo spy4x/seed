@@ -2,8 +2,7 @@
  * Sharing checklist rows for delayed full-copy posts, driven in a browser DOM (happy-dom): the
  * scheduled date display, active posting spinner, and cleared states (posted, cancelled, failed).
  */
-import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import { Window } from "happy-dom"
 import { render, type VNode } from "preact"
 import { act } from "preact/test-utils"

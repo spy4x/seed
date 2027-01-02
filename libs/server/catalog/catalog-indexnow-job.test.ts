@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { LANGUAGES, SITE_LANGUAGES, sitePath } from "@domain/identity"
 import { catalogItemUrls, itemPageChanged } from "./catalog-indexnow-job.ts"
 import { DEFAULT_ITEM_PATH } from "./tracking.ts"

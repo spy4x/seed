@@ -3,8 +3,7 @@
  * ranks it: which commands a person finds by which words, which are offered when, and what a pick
  * asks the app to do.
  */
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { createTranslator } from "@spy4x/platform/universal/i18n"
 import type { CommandPaletteOption } from "@spy4x/preact-ui/command-palette"
 import type { ThemePreference } from "@domain/identity"

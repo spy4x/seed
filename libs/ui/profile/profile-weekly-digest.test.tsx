@@ -2,8 +2,7 @@
  * The profile's weekly digest setting, driven in a browser DOM (happy-dom): what an off and an on
  * setting show, what the app receives on Save and where focus goes when a save fails.
  */
-import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import { Window } from "happy-dom"
 import { render, type VNode } from "preact"
 import { act } from "preact/test-utils"

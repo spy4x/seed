@@ -1,5 +1,4 @@
-/// <reference lib="deno.ns" />
-import { expect } from "@std/expect"
+import { expect, test } from "vitest"
 import { PostVideoKind, PostVideoStatus } from "@domain/blog"
 import type { ServerFiles } from "../files/files.ts"
 import type { VideoSendInput, VideoSendSession } from "./blog-video-send-job.ts"
@@ -122,7 +121,7 @@ function sendWith(
   })(makeInput(video, post), session)
 }
 
-Deno.test(`youtube video: falls back to post title and description when video fields are null and skips blank chapters`, async () => {
+test(`youtube video: falls back to post title and description when video fields are null and skips blank chapters`, async () => {
   let snippet: { title: string; description: string } | null = null
   const result = await sendWith(
     (url, init) => {
@@ -158,7 +157,7 @@ Deno.test(`youtube video: falls back to post title and description when video fi
   })
 })
 
-Deno.test(`youtube video: mid-upload token refresh distinguishes invalid_grant from transient failure`, async () => {
+test(`youtube video: mid-upload token refresh distinguishes invalid_grant from transient failure`, async () => {
   for (
     const [status, error, expectedKey, expectedCalls] of [
       [400, `invalid_grant`, `problem`, 2],
@@ -181,7 +180,7 @@ Deno.test(`youtube video: mid-upload token refresh distinguishes invalid_grant f
   }
 })
 
-Deno.test(`youtube short: includes longVideoUrl when set, omits it when empty or for long video, and keeps both links within 5000 code points`, async () => {
+test(`youtube short: includes longVideoUrl when set, omits it when empty or for long video, and keeps both links within 5000 code points`, async () => {
   const longUrl = `https://www.youtube.com/watch?v=longVideo01`
   const postLink = `https://example.com/blog/a-post?utm_source=youtube`
   const future = new Date(`2030-03-01T09:00:00.000Z`)

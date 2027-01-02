@@ -6,8 +6,7 @@
  * A form's native post is never sent here: a submit is dispatched as an event, and the helper
  * reports whether the app's callback cancelled it.
  */
-import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import { Window } from "happy-dom"
 import { render, type VNode } from "preact"
 import { act } from "preact/test-utils"

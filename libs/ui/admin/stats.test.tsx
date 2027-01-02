@@ -2,8 +2,7 @@
  * The Stats screen, driven in a browser DOM (happy-dom): the period and source in the
  * address, the ranked lists and their presses, every state, and the skeleton's delay.
  */
-import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import { FakeTime } from "@std/testing/time"
 import { Window } from "happy-dom"
 import { render, type VNode } from "preact"

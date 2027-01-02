@@ -2,8 +2,7 @@
  * An import whose read waits for the person's answer, driven in a browser DOM (happy-dom): the
  * question, the kind's form, when the file is read again, and the wait while the answer is sent.
  */
-import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import { Window } from "happy-dom"
 import { render, type VNode } from "preact"
 import { act } from "preact/test-utils"
