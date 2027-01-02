@@ -59,9 +59,14 @@ export function createSessionOperations(own: SignInParts): SessionOperations {
       const user = await loadUser(session.userId)
       if (!user) return null
       if (!secondFactorSatisfied(session.secondFactor, hasSecondFactor(user))) return null
+      const view = await db.viewAs.stateOf(session.id)
+      if (view && !view.active) {
+        await db.viewAs.endSession(session.id)
+        return null
+      }
       // A live socket counts as use, so a tab that only talks over it is not shown as idle. A
       // "view as" socket is the operator reading, never the person's use.
-      if (!(await db.viewAs.operatorOf(session.id))) touchSession(session.id, session.userId)
+      if (!view) touchSession(session.id, session.userId)
       return { session, user }
     },
 
@@ -97,6 +102,7 @@ export function createSessionOperations(own: SignInParts): SessionOperations {
         // the person out everywhere.
         const ended = await sessionsOver(tx.sessionStore).deleteOthers(user.id, session.id)
         await tx.pushTokens.removeAllBut(user.id, session.id)
+        await tx.viewAs.endOfOperator(user.id)
         if (ended > 0) {
           await tx.authAudit.insert(
             auditRow(c, user.id, AuthAuditEventType.SESSIONS_ENDED, "all other sessions"),

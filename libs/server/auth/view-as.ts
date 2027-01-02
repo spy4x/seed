@@ -9,6 +9,13 @@
  */
 
 import type postgres from "postgres"
+import { UserRole } from "@domain/identity"
+
+/** Whether a view's session is marked in `view_as_sessions` and its operator is still active. */
+export interface ViewAsState {
+  operatorId: number
+  active: boolean
+}
 
 /** The queries of `view_as_sessions` and the key a view's session is created under. */
 export interface ViewAsRows {
@@ -16,8 +23,15 @@ export interface ViewAsRows {
   firstKeyOf(userId: number): Promise<number | null>
   /** Marks session `sessionId` of person `userId` as a view by operator `operatorId`. */
   insert(view: { sessionId: number; userId: number; operatorId: number }): Promise<void>
-  /** The operator who views through session `sessionId`; `null` when it is not a view. */
-  operatorOf(sessionId: number): Promise<number | null>
+  /**
+   * The operator of view session `sessionId` and whether they remain active (not deleted, not
+   * blocked, role at least operator); `null` when the session is not a view.
+   */
+  stateOf(sessionId: number): Promise<ViewAsState | null>
+  /** Ends view session `sessionId`; the delete trigger signs it out and writes `VIEW_AS_ENDED`. */
+  endSession(sessionId: number): Promise<void>
+  /** Ends every view started by `operatorId`; the delete trigger signs each out and audits it. */
+  endOfOperator(operatorId: number): Promise<void>
 }
 
 /** {@link ViewAsRows} over `sql`, which may be a transaction. */
@@ -35,11 +49,27 @@ export function viewAsRows(sql: postgres.Sql): ViewAsRows {
         VALUES (${sessionId}, ${userId}, ${operatorId})
       `
     },
-    async operatorOf(sessionId) {
-      const [row] = await sql<{ operatorId: number }[]>`
-        SELECT operator_id FROM view_as_sessions WHERE session_id = ${sessionId}
+    async stateOf(sessionId) {
+      const [row] = await sql<ViewAsState[]>`
+        SELECT
+          v.operator_id,
+          (
+            u.id IS NOT NULL
+            AND u.deleted_at IS NULL
+            AND u.blocked_at IS NULL
+            AND u.role >= ${UserRole.OPERATOR}
+          ) AS active
+        FROM view_as_sessions v
+        LEFT JOIN users u ON u.id = v.operator_id
+        WHERE v.session_id = ${sessionId}
       `
-      return row?.operatorId ?? null
+      return row ?? null
+    },
+    async endSession(sessionId) {
+      await sql`DELETE FROM view_as_sessions WHERE session_id = ${sessionId}`
+    },
+    async endOfOperator(operatorId) {
+      await sql`DELETE FROM view_as_sessions WHERE operator_id = ${operatorId}`
     },
   }
 }

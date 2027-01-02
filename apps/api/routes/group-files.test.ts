@@ -43,7 +43,9 @@ import { createGroupFilesRoute } from "./group-files.ts"
 import { apiError } from "../_testing/api-error.ts"
 import { slowBody } from "../_testing/slow-bodies.ts"
 import { SecondFactorStatus } from "@spy4x/server/sign-in"
+import { CommandBus } from "@spy4x/platform/cqrs"
 import { UserMFAStatus } from "@domain/identity"
+import { refuseViewOnly } from "../cqrs/session-gate.ts"
 import { OpenUploads } from "../middlewares/open-uploads.ts"
 
 const GROUP_ID = uuidV7()
@@ -95,6 +97,8 @@ interface Setup {
   halfSignedIn?: boolean
   /** `null` is a request with no session. */
   userId?: number | null
+  /** Marks the session as an operator's read-only view. */
+  viewAs?: { operatorId: number }
   /** The Free-group cap; it lets everyone through unless a test passes its own. */
   freeGroupCap?: GroupUploadHandlerDependencies["freeGroupCap"]
 }
@@ -131,13 +135,16 @@ function app(setup: Setup = {}) {
     if (setup.userId !== null) {
       c.set(
         "auth",
-        buildAuthData({
-          user: {
-            id: setup.userId ?? OWNER,
-            ...(setup.halfSignedIn ? { mfa: UserMFAStatus.CONFIGURED } : {}),
-          },
-          session: setup.halfSignedIn ? { secondFactor: SecondFactorStatus.Pending } : {},
-        }),
+        {
+          ...buildAuthData({
+            user: {
+              id: setup.userId ?? OWNER,
+              ...(setup.halfSignedIn ? { mfa: UserMFAStatus.CONFIGURED } : {}),
+            },
+            session: setup.halfSignedIn ? { secondFactor: SecondFactorStatus.Pending } : {},
+          }),
+          ...(setup.viewAs ? { viewAs: setup.viewAs } : {}),
+        },
       )
     }
     await next()
@@ -145,7 +152,12 @@ function app(setup: Setup = {}) {
   hono.route(
     "/groups",
     createGroupFilesRoute({
-      exportGroup: createGroupExportHandler(dependencies),
+      exportGroup: (command) => {
+        const bus = new CommandBus()
+        bus.use(refuseViewOnly)
+        bus.register(command.constructor as never, createGroupExportHandler(dependencies))
+        return bus.execute(command)
+      },
       check: createGroupImportCheckHandler(dependencies),
       importGroup: createGroupImportHandler(dependencies),
       limits: createGroupImportLimitsHandler(dependencies),
@@ -324,6 +336,27 @@ describe("group export route", () => {
     expect((await owner.request(exportRequest("cross-site"))).status).toBe(403)
     const signedOut = app({ userId: null, porter: streaming })
     expect((await signedOut.request(exportRequest())).status).toBe(401)
+  })
+
+  it("refuses a group export in a view-as session with 403 VIEW_ONLY via commandBus refuseViewOnly", async () => {
+    let exported = false
+    const viewing = app({
+      roles: { [OWNER]: GroupRole.OWNER },
+      viewAs: { operatorId: 99 },
+      porter: {
+        exportGroup: () => {
+          exported = true
+          return streaming.exportGroup!(GROUP_ID, OWNER)
+        },
+      },
+    })
+    const response = await viewing.request(exportRequest())
+    expect(response.status).toBe(403)
+    expect(await apiError(response)).toMatchObject({
+      code: "forbidden",
+      reason: "VIEW_ONLY",
+    })
+    expect(exported).toBe(false)
   })
 })
 
