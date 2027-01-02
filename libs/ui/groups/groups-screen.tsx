@@ -96,9 +96,10 @@ export function roleName(t: Translator<string>, role: GroupRole): string {
 }
 
 /**
- * The groups page: one row per group, the whole row a link to the group's page, with the person's
- * role and "Current" on the group the notes show. "New group" in the header opens the create page;
- * its "More actions" menu opens the import page.
+ * The groups page: one row per group, each row's name a link to the group's page with a hover
+ * preview card and an overflow menu for switching and settings, plus the person's role and
+ * "Current" on the group the notes show. "New group" in the header opens the create page; its
+ * "More actions" menu opens the import page.
  * Deleted groups the person can still restore sit under a closed disclosure, each with Restore.
  */
 export function GroupsScreen(
@@ -408,7 +409,7 @@ function GroupItem(
   }
   const canSwitch = Boolean(onSelect && !current)
   return (
-    <li ref={rowRef} class="relative transition-colors" data-e2e={`group-${group.id}`}>
+    <li ref={rowRef} data-e2e={`group-${group.id}`}>
       <div class="flex min-h-14 items-center gap-3 px-4 py-3 sm:px-6">
         <GroupRowMark name={group.name} color={group.color} emoji={group.emoji} />
         <div class="flex min-w-0 flex-1 flex-col gap-1">
@@ -480,17 +481,16 @@ function GroupItem(
           </span>
           <span class="line-clamp-2 max-w-full text-sm text-muted">
             {current && (
-              <>
+              <span aria-hidden="true">
                 <span
-                  class="inline-flex items-center gap-1"
-                  aria-hidden="true"
+                  class="inline-flex items-center gap-1 align-middle"
                   data-e2e="group-current"
                 >
-                  <IconCheck class="size-4 shrink-0 text-accent" aria-hidden="true" />
+                  <IconCheck class="size-4 shrink-0 text-selected" aria-hidden="true" />
                   {t.t(`Groups.current`)}
                 </span>
                 {` · `}
-              </>
+              </span>
             )}
             {roleName(t, group.role)}
             {group.memberCount !== undefined && (

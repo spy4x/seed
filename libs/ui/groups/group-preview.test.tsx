@@ -134,8 +134,8 @@ describe(`GroupsScreen preview and row menu`, () => {
     await show({ onSelect: () => {} })
     const currentRow = row(TEAM.id)
     expect(findIn(currentRow, `[data-e2e=group-current]`).textContent).toBe(`Current`)
-    expect(currentRow.querySelector(`[data-e2e=group-preview-switch]`)).toBeNull()
-    expect(currentRow.querySelector(`[data-e2e=group-item-switch]`)).toBeNull()
+    expect(currentRow.querySelector(`[data-e2e=group-preview-switch]`) === null).toBe(true)
+    expect(currentRow.querySelector(`[data-e2e=group-item-switch]`) === null).toBe(true)
     expect(findIn(currentRow, `[data-e2e=group-preview-settings]`).getAttribute(`href`)).toBe(
       GROUP_PATHS.settings(TEAM.id),
     )
@@ -147,8 +147,8 @@ describe(`GroupsScreen preview and row menu`, () => {
   it(`hides Switch to this group in both surfaces when onSelect is not passed`, async () => {
     await show()
     const familyRow = row(FAMILY.id)
-    expect(familyRow.querySelector(`[data-e2e=group-preview-switch]`)).toBeNull()
-    expect(familyRow.querySelector(`[data-e2e=group-item-switch]`)).toBeNull()
+    expect(familyRow.querySelector(`[data-e2e=group-preview-switch]`) === null).toBe(true)
+    expect(familyRow.querySelector(`[data-e2e=group-item-switch]`) === null).toBe(true)
     expect(findIn(familyRow, `[data-e2e=group-preview-settings]`).getAttribute(`href`)).toBe(
       GROUP_PATHS.settings(FAMILY.id),
     )
@@ -205,7 +205,7 @@ describe(`GroupsScreen preview and row menu`, () => {
     await show({ groups: [unnamed], selectedId: null })
     const card = findIn(row(unnamed.id), CARD)
     expect(card.textContent).toContain(`3 members`)
-    expect(card.querySelectorAll(`p.text-muted`)).toHaveLength(0)
+    expect(card.querySelectorAll(`p`)).toHaveLength(2)
   })
 
   it(`omits the count line when memberCount is unknown, showing names only if present`, async () => {
@@ -226,7 +226,7 @@ describe(`GroupsScreen preview and row menu`, () => {
     expect(cardWith.textContent).toContain(`Ada and Ben`)
     const cardWithout = findIn(row(noNames.id), CARD)
     expect(cardWithout.textContent).not.toMatch(/members|Only you/)
-    expect(cardWithout.querySelectorAll(`p.text-muted`)).toHaveLength(0)
+    expect(cardWithout.querySelectorAll(`p`)).toHaveLength(1)
   })
 
   it(`calls onSelect with the right id for duplicate names and returns focus to the row link`, async () => {
@@ -248,17 +248,17 @@ describe(`GroupsScreen preview and row menu`, () => {
     previewSwitch.focus()
     await click(previewSwitch)
     expect(selected).toEqual([dupB.id])
-    expect(document.activeElement).toBe(findIn(row(dupB.id), `[data-e2e=group-open]`))
+    expect(document.activeElement === findIn(row(dupB.id), `[data-e2e=group-open]`)).toBe(true)
 
     const menuSwitch = findIn(row(dupB.id), `[data-e2e=group-item-switch]`)
     menuSwitch.focus()
     await click(menuSwitch)
     expect(selected).toEqual([dupB.id, dupB.id])
-    expect(document.activeElement).toBe(findIn(row(dupB.id), `[data-e2e=group-open]`))
+    expect(document.activeElement === findIn(row(dupB.id), `[data-e2e=group-open]`)).toBe(true)
 
     // Also verify focus returns when selectedId flips and HoverCard remounts.
     await show({ groups: [dupA, dupB], selectedId: dupB.id, onSelect })
-    expect(document.activeElement).toBe(findIn(row(dupB.id), `[data-e2e=group-open]`))
+    expect(document.activeElement === findIn(row(dupB.id), `[data-e2e=group-open]`)).toBe(true)
   })
 
   it(`navigates to Settings from both HoverCard and MoreMenu`, async () => {
@@ -300,7 +300,7 @@ describe(`GroupsScreen preview and row menu`, () => {
     const name = findIn(deletedRow, `[data-e2e=deleted-group-name]`)
     expect(name.textContent).toBe(`Old Group`)
     expect(name.getAttribute(`title`)).toBe(`Old Group`)
-    expect(deletedRow.querySelector(CARD)).toBeNull()
-    expect(deletedRow.querySelector(`[data-e2e=group-item-menu]`)).toBeNull()
+    expect(deletedRow.querySelector(CARD) === null).toBe(true)
+    expect(deletedRow.querySelector(`[data-e2e=group-item-menu]`) === null).toBe(true)
   })
 })

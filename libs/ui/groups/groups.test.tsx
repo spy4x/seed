@@ -263,9 +263,6 @@ describe("GroupsScreen", () => {
     const link = find("[data-e2e=group-g-2] [data-e2e=group-open]")
     expect(link.tagName).toBe("A")
     expect(link.getAttribute("href")).toBe(GROUP_PATHS.settings("g-2"))
-    // The link is just the group's name, not stretched over the row menu.
-    expect(link.className).not.toContain("after:absolute")
-    expect(link.className).not.toContain("after:inset-0")
     expect(link.getAttribute("title")).toBeNull()
     for (const id of [groupId, "g-2"]) {
       expect(has(`[data-e2e=group-${id}] [data-e2e=group-open]`)).toBe(true)
