@@ -365,8 +365,13 @@ demo.startReset()
 
 try {
   const stopReports = startIntervalRunner({
-    task: () => saveStrategyReports(sql, new Date(), billingSetup.provider !== null || demo),
-    runFirstTickNow: !demo,
+    task: () =>
+      saveStrategyReports(
+        sql,
+        new Date(),
+        billingSetup.provider !== null || demo.sampleData !== null,
+      ),
+    runFirstTickNow: demo.sampleData === null,
     intervalMs: SWEEP_INTERVAL_MS,
     onError: (error) => log.error("Strategy report failed, retrying next hour", { error }),
   })
