@@ -1,5 +1,4 @@
-/// <reference lib="deno.ns" />
-import { expect } from "@std/expect"
+import { expect, test } from "vitest"
 import { splitCatalogs } from "./split.ts"
 
 const catalog = (body: string) =>
@@ -19,7 +18,7 @@ const product = `  /* Custom text */
   },`
 const lock = `Shop.items\t0123456789abcdef\n`
 
-Deno.test(`split keeps comments, multiline messages, product keys and their stamps`, async () => {
+test(`split keeps comments, multiline messages, product keys and their stamps`, async () => {
   const files = await splitCatalogs({
     "en.ts": catalog(`${auth}\n${product}`),
     "de.ts": catalog(product),
@@ -33,7 +32,7 @@ Deno.test(`split keeps comments, multiline messages, product keys and their stam
   expect(files[`auth/de.lock`]).toBe(``)
 })
 
-Deno.test(`app and admin keep separate purchases and route only their own prefixes`, async () => {
+test(`app and admin keep separate purchases and route only their own prefixes`, async () => {
   const purchases = `  "PurchaseList.title": "Sales",`
   const video = `  "AdminBlogVideo.title": "Video",`
   const files = { "en.ts": catalog(`${purchases}\n${auth}\n${video}`) }
@@ -45,7 +44,7 @@ Deno.test(`app and admin keep separate purchases and route only their own prefix
   expect(admin[`product/en.ts`]).toBe(catalog(auth))
 })
 
-Deno.test(`admin joins blog-sharing with a valid binding and keeps its stamps`, async () => {
+test(`admin joins blog-sharing with a valid binding and keeps its stamps`, async () => {
   const video = `  "AdminBlogVideo.title": "Video",`
   const stamp = `AdminBlogVideo.title\t0123456789abcdef\n`
   const files = await splitCatalogs({
@@ -59,7 +58,7 @@ Deno.test(`admin joins blog-sharing with a valid binding and keeps its stamps`, 
   expect(files[`de.ts`]).toContain(`...blogSharingTexts,`)
 })
 
-Deno.test(`site joins feature pages with their stamps and leaves app keys in product`, async () => {
+test(`site joins feature pages with their stamps and leaves app keys in product`, async () => {
   const page = `  "FeaturePage.title":
     "Features",`
   const stamp = `FeaturePage.title\t0123456789abcdef\n`
@@ -75,7 +74,7 @@ Deno.test(`site joins feature pages with their stamps and leaves app keys in pro
   expect(files[`product/en.ts`]).toBe(catalog(auth))
 })
 
-Deno.test(`split refuses broken modules, repeated keys, bad stamps and existing features`, async () => {
+test(`split refuses broken modules, repeated keys, bad stamps and existing features`, async () => {
   const invalid: Record<string, string>[] = [
     { "de.ts": catalog(`  "Shop.items": ,`) },
     { "de.ts": catalog(`${product}\n${product}`) },

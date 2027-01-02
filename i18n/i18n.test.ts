@@ -1,10 +1,10 @@
-/// <reference lib="deno.ns" />
 /**
  * Holds every catalog to its English source (#216): a missing, extra, empty, stale or malformed
  * translation fails with a message that ends in the command that fixes it, and an English key no
  * code names fails too. The failure list is the translator's work list (`TRANSLATING.md`).
  */
-import { expect } from "@std/expect"
+import { readFile } from "node:fs/promises"
+import { expect, test } from "vitest"
 import { walk } from "@std/fs/walk"
 import { type Catalog, checkCatalogs, findUnusedKeys } from "@spy4x/platform/universal/i18n"
 import { LANGUAGES } from "@domain/identity"
@@ -31,14 +31,14 @@ async function sourceTexts(): Promise<string[]> {
         includeDirs: false,
         skip: [...SKIPPED_PATHS, /\.test\.tsx?$/],
       })
-    ) texts.push(await Deno.readTextFile(entry.path))
+    ) texts.push(await readFile(entry.path, `utf8`))
   }
   // An empty walk would find every key unused, and a wrong root would pass nothing: require both.
   if (texts.length < 100) throw new Error(`The walk of apps and libs found ${texts.length} files.`)
   return texts
 }
 
-Deno.test(`i18n: translations match their own feature's English and lock except pending work`, async () => {
+test(`i18n: translations match their own feature's English and lock except pending work`, async () => {
   const entries = await collectCatalogProblems()
   const errors = entries.flatMap(({ namespace, problem }) =>
     blockingProblems([problem]).map((issue) => `${namespace}: ${issue.message}`)
@@ -47,7 +47,7 @@ Deno.test(`i18n: translations match their own feature's English and lock except 
 })
 
 for (const namespace of NAMESPACES) {
-  Deno.test(`i18n ${namespace}: every language joins every feature without duplicate keys`, async () => {
+  test(`i18n ${namespace}: every language joins every feature without duplicate keys`, async () => {
     const dir = new URL(`${namespace}/`, import.meta.url)
     const folders = await readCatalogs(dir)
     const joined = await allCatalogs(namespace)
@@ -58,14 +58,14 @@ for (const namespace of NAMESPACES) {
     if (!folders[0]?.feature) return
     for (const language of LANGUAGES) {
       const file = `${language}.ts`
-      const module = await Deno.readTextFile(new URL(file, dir))
+      const module = await readFile(new URL(file, dir), `utf8`)
       const expected = joinNamespaceCatalogs(namespace, language, folders, module)
       expect(joined[language]).toEqual(expected)
     }
   })
 }
 
-Deno.test(`joinNamespaceCatalogs allows overrides last and lets overrides win`, () => {
+test(`joinNamespaceCatalogs allows overrides last and lets overrides win`, () => {
   const folders: NamespaceFolder[] = [
     {
       feature: `base`,
@@ -106,7 +106,7 @@ Deno.test(`joinNamespaceCatalogs allows overrides last and lets overrides win`, 
   })
 })
 
-Deno.test(`joinNamespaceCatalogs rejects duplicate keys across non-override folders`, () => {
+test(`joinNamespaceCatalogs rejects duplicate keys across non-override folders`, () => {
   const folders = [
     {
       feature: `alpha`,
@@ -142,7 +142,7 @@ Deno.test(`joinNamespaceCatalogs rejects duplicate keys across non-override fold
   )
 })
 
-Deno.test(`joinNamespaceCatalogs rejects unknown keys in overrides/en.ts`, () => {
+test(`joinNamespaceCatalogs rejects unknown keys in overrides/en.ts`, () => {
   const folders: NamespaceFolder[] = [
     {
       feature: `base`,
@@ -170,7 +170,7 @@ Deno.test(`joinNamespaceCatalogs rejects unknown keys in overrides/en.ts`, () =>
   )
 })
 
-Deno.test(`joinNamespaceCatalogs rejects overrides spread before a feature folder or omitted`, () => {
+test(`joinNamespaceCatalogs rejects overrides spread before a feature folder or omitted`, () => {
   const folders = [
     {
       feature: `base`,
@@ -208,7 +208,7 @@ Deno.test(`joinNamespaceCatalogs rejects overrides spread before a feature folde
   )
 })
 
-Deno.test(`joinNamespaceCatalogs accepts empty overrides`, () => {
+test(`joinNamespaceCatalogs accepts empty overrides`, () => {
   const folders: NamespaceFolder[] = [
     {
       feature: `base`,
@@ -234,7 +234,7 @@ Deno.test(`joinNamespaceCatalogs accepts empty overrides`, () => {
   expect(joinNamespaceCatalogs(`site`, `en`, folders, barrel)).toEqual({ "Site.title": `Title` })
 })
 
-Deno.test(`checkCatalogs and blockingProblems catch placeholder mismatch in overrides`, async () => {
+test(`checkCatalogs and blockingProblems catch placeholder mismatch in overrides`, async () => {
   const source: Catalog = { "Group.count": `{count} groups` }
   const languages: Record<string, Catalog> = {
     de: { "Group.count": `{anzahl} Haushalte` },
@@ -250,7 +250,7 @@ Deno.test(`checkCatalogs and blockingProblems catch placeholder mismatch in over
 // A Russian date ends with «г.» ("13 ноября 2026 г."), so a full stop after it shows "г..". The
 // mails drop the second stop in code (`oneStop`, libs/server/mail); the screens cannot, so their
 // Russian never puts one after a date.
-Deno.test(`i18n ru: no screen puts a full stop right after a date`, async () => {
+test(`i18n ru: no screen puts a full stop right after a date`, async () => {
   const doubled: string[] = []
   for (const namespace of NAMESPACES.filter((name) => name !== `mail`)) {
     const { languages } = await readFolder(new URL(`${namespace}/`, import.meta.url))
@@ -265,7 +265,7 @@ Deno.test(`i18n ru: no screen puts a full stop right after a date`, async () => 
 })
 
 // German keyboards print Ctrl as "Strg" (TRANSLATING.md), so a German shortcut hint says that.
-Deno.test(`i18n de: every Ctrl key is written Strg`, async () => {
+test(`i18n de: every Ctrl key is written Strg`, async () => {
   const english: string[] = []
   for (const namespace of NAMESPACES) {
     const { languages } = await readFolder(new URL(`${namespace}/`, import.meta.url))
@@ -281,7 +281,7 @@ Deno.test(`i18n de: every Ctrl key is written Strg`, async () => {
 
 // French puts a non-breaking space before `: ; ! ?` (TRANSLATING.md), so the mark never wraps onto
 // a line of its own.
-Deno.test(`i18n fr: every space before : ; ! ? is a non-breaking one`, async () => {
+test(`i18n fr: every space before : ; ! ? is a non-breaking one`, async () => {
   const breaking: string[] = []
   for (const namespace of NAMESPACES) {
     const { languages } = await readFolder(new URL(`${namespace}/`, import.meta.url))
@@ -305,7 +305,7 @@ async function allCatalogs(
 }
 
 // The operator and the person it is about read the same billing state.
-Deno.test(`i18n: the admin says a trial in the product's own word`, async () => {
+test(`i18n: the admin says a trial in the product's own word`, async () => {
   const app = await allCatalogs(`app`)
   const admin = await allCatalogs(`admin`)
   const differing: string[] = []
@@ -351,7 +351,7 @@ const CONFIRM_TITLES = [
   `AdminGroup.removeFileTitleUnknown`,
 ]
 
-Deno.test(`i18n admin: every confirm-only dialog's title is a question`, async () => {
+test(`i18n admin: every confirm-only dialog's title is a question`, async () => {
   const admin = await allCatalogs(`admin`)
   const marks: Record<string, string> = { ar: `؟`, ja: `？`, "zh-CN": `？` }
   const statements: string[] = []
@@ -371,7 +371,7 @@ Deno.test(`i18n admin: every confirm-only dialog's title is a question`, async (
   expect(statements).toEqual([])
 })
 
-Deno.test(`i18n: invitation Revoke and Cancel have distinct labels (#2719)`, async () => {
+test(`i18n: invitation Revoke and Cancel have distinct labels (#2719)`, async () => {
   for (const [language, catalog] of Object.entries(await allCatalogs(`app`))) {
     if (
       language !== `en` &&
@@ -383,7 +383,7 @@ Deno.test(`i18n: invitation Revoke and Cancel have distinct labels (#2719)`, asy
   }
 })
 
-Deno.test(`i18n: a token row's visible Revoke never reads like Cancel, nor starts mid-sentence`, async () => {
+test(`i18n: a token row's visible Revoke never reads like Cancel, nor starts mid-sentence`, async () => {
   const { source, languages } = await readFolder(new URL(`app/`, import.meta.url))
   const shown = (text: string) => text.replace(/<name>.*<\/name>/, ``).trim()
   for (const [language, catalog] of [[`en`, source], ...Object.entries(languages)] as const) {
@@ -398,7 +398,7 @@ Deno.test(`i18n: a token row's visible Revoke never reads like Cancel, nor start
 })
 
 // A demo guest's folded row (`firstSteps`) sits right above the card's heading (`title`).
-Deno.test(`i18n: the first-steps row and the card's heading under it read differently`, async () => {
+test(`i18n: the first-steps row and the card's heading under it read differently`, async () => {
   const app = await allCatalogs(`app`)
   const same = LANGUAGES.filter((language) => {
     const catalog = app[language]
@@ -415,7 +415,7 @@ Deno.test(`i18n: the first-steps row and the card's heading under it read differ
   expect(same).toEqual([])
 })
 
-Deno.test(`i18n: every English key is named somewhere in the code`, async () => {
+test(`i18n: every English key is named somewhere in the code`, async () => {
   const texts = await sourceTexts()
   const unused: string[] = []
   // `errors` is keyed by the API's error codes, which a screen reads at run time.
@@ -426,7 +426,7 @@ Deno.test(`i18n: every English key is named somewhere in the code`, async () => 
   expect(unused).toEqual([])
 })
 
-Deno.test(`i18n: a catalog that does not load, or exports no catalog, is named, with the fix`, async () => {
+test(`i18n: a catalog that does not load, or exports no catalog, is named, with the fix`, async () => {
   const module = (code: string) => `data:application/typescript,${encodeURIComponent(code)}`
   expect(
     await importCatalog(module(`export default { "Frame.notes": "Notizen" }`), `i18n/app/de.ts`),
