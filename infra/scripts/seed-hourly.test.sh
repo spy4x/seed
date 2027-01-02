@@ -13,6 +13,9 @@ if [[ $0 == */gh || $0 == */woodpecker-api.sh || $0 == */curl || $0 == */apk ]];
   fake_wood_url=${FAKE_WOOD_URL:-https://ci.antonshubin.com}
   fake_state_dir=${FAKE_STATE_DIR:-$HOME/.local/state/seed-hourly}
   fake_merge_dir=${FAKE_MERGE_DIR:-$HOME/.local/state/seed-merge}
+  if [[ $0 == */woodpecker-api.sh ]]; then
+    [[ ${WOODPECKER_SERVER:-} == "$fake_wood_url" ]] || exit 2
+  fi
   if [[ $0 == */curl ]]; then
     case ${!#} in
       "$fake_wood_url/api/repos/$fake_repo_id/pipelines/1") cat "$HOME/wood-1" ;;
@@ -552,7 +555,13 @@ done
   invalid_env "wood url http" HOURLY_WOODPECKER_URL=http://ci.example.test
   invalid_env "empty state dir" HOURLY_STATE_DIR=
   invalid_env "empty merge lock dir" HOURLY_MERGE_LOCK_DIR=
+  invalid_env "relative state dir" HOURLY_STATE_DIR=%h/.local/state/prod-hourly
+  invalid_env "relative merge lock dir" HOURLY_MERGE_LOCK_DIR=relative/dir
+  invalid_env "shards empty string" HOURLY_WORKFLOW_SHARDS=
   invalid_env "shards bad json" HOURLY_WORKFLOW_SHARDS='{'
+  invalid_env "shards non-object" HOURLY_WORKFLOW_SHARDS='[]'
+  invalid_env "shards non-string element" HOURLY_WORKFLOW_SHARDS='{"e2e-full":[1]}'
+  invalid_env "shards empty element" HOURLY_WORKFLOW_SHARDS='{"e2e-full":[""]}'
   invalid_env "shards unknown workflow" HOURLY_WORKFLOW_SHARDS='{"unknown":["1/2","2/2"]}'
   invalid_env "shards empty array" HOURLY_WORKFLOW_SHARDS='{"e2e-full":[]}'
   invalid_env "shards duplicate" HOURLY_WORKFLOW_SHARDS='{"e2e-full":["1/4","1/4"]}'

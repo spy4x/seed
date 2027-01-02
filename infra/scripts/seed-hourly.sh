@@ -26,8 +26,8 @@ if [[ ! $wood_url =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?(/[^[:space:]?#]*)?$ || $w
   echo "Invalid HOURLY_WOODPECKER_URL: expected an https:// URL without a trailing slash" >&2
   exit 2
 fi
-if [[ -z $dir || -z $merge ]]; then
-  echo "Invalid HOURLY_STATE_DIR or HOURLY_MERGE_LOCK_DIR: must be non-empty" >&2
+if [[ $dir != /* || $merge != /* ]]; then
+  echo "Invalid HOURLY_STATE_DIR or HOURLY_MERGE_LOCK_DIR: must be absolute paths" >&2
   exit 2
 fi
 shards=$(printf '%s' "$shards" | jq -cse '
@@ -53,7 +53,7 @@ read_run() {
   elif [[ $1 == https://api.github.com ]]; then
     gh api "$2"
   else
-    "$api" "$2"
+    WOODPECKER_SERVER="$wood_url" "$api" "$2"
   fi | jq -cs 'if length==1 then .[0] else null end'
 }
 
@@ -196,12 +196,12 @@ if jq -e --arg sha "$main" '.runs|has($sha)' "$state" >/dev/null; then
   save --arg sha "$main" '.main=$sha | .runs[$sha] |=
     if .result=="unknown" then . else .result="error" end'
 else
-  cron=$("$api" "repos/$repo_id/cron" | jq -ser --argjson repo_id "$repo_id" '
+  cron=$(WOODPECKER_SERVER="$wood_url" "$api" "repos/$repo_id/cron" | jq -ser --argjson repo_id "$repo_id" '
     select(length==1) | .[0] | map(select(.name=="hourly")) | select(length==1) | .[0] |
     select(.repo_id==$repo_id and .branch=="main" and .enabled==false) |
     .id | select(type=="number" and .>0 and floor==.)')
   save --arg sha "$main" '.main=$sha | .runs[$sha]={since:(now|floor),result:"unknown"}'
-  if wood=$("$api" "repos/$repo_id/cron/$cron" -X POST | jq -cse --arg url "$wood_url/repos/$repo_id/pipeline/" '
+  if wood=$(WOODPECKER_SERVER="$wood_url" "$api" "repos/$repo_id/cron/$cron" -X POST | jq -cse --arg url "$wood_url/repos/$repo_id/pipeline/" '
     select(length==1) | .[0] | select([.number,.id]|all(type=="number" and .>0 and floor==.)) |
     {number,id,woodpecker:($url+(.number|tostring))}'); then
     save --argjson wood "$wood" '.runs[.main]+=$wood'

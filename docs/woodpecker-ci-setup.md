@@ -372,14 +372,18 @@ Create `~/.config/seed-hourly/<product>.env` (mode `0600`) with the product's va
 HOURLY_GITHUB_REPO=<owner>/<repo>
 HOURLY_WOODPECKER_REPO_ID=<repo-id>
 HOURLY_WOODPECKER_URL=https://ci.example.com
-HOURLY_STATE_DIR=%h/.local/state/<product>-hourly
-HOURLY_MERGE_LOCK_DIR=%h/.local/state/<product>-merge
-HOURLY_WORKFLOW_SHARDS={"e2e-full":["1/4","2/4","3/4","4/4"]}
+HOURLY_STATE_DIR=/home/<user>/.local/state/<product>-hourly
+HOURLY_MERGE_LOCK_DIR=/home/<user>/.local/state/<product>-merge
+HOURLY_WORKFLOW_SHARDS='{"e2e-full":["1/4","2/4","3/4","4/4"]}'
 ```
 
+Use absolute paths because systemd `EnvironmentFile=` does not expand `%h` or `$HOME`.
 `HOURLY_WORKFLOW_SHARDS` is optional (default `{}`). List only workflows that use a Woodpecker
 `SHARD` matrix; every listed workflow must match those exact `environ.SHARD` values, and every
-other workflow must appear once. Invalid values fail before state or API access.
+other workflow must appear once. Invalid values fail before state or API access. Issue
+deduplication filters by `creator=<owner>` derived from `HOURLY_GITHUB_REPO`, and if a product uses
+a separate Woodpecker server, `woodpecker-api.sh` sends `WOODPECKER_CI_TOKEN` to
+`HOURLY_WOODPECKER_URL`.
 
 Install the script and template units, create the disabled `hourly` cron for `<repo-id>`, and
 start the product's timer:
@@ -653,8 +657,9 @@ pushed. Setup:
    push release tags.
 
 For `spy4x/seed` (or a product using the hourly scheduler), install the hourly scheduler above
-and follow the [annotated tag instructions](releases.md). Products with non-default settings pass
-the same `HOURLY_*` variables to the release guard. Allow the guard outbound access to
+and follow the [annotated tag instructions](releases.md). Products enabling the release guard also
+pass the same `HOURLY_*` variables and update `spy4x/seed` in `.woodpecker/release.yml` (separate
+follow-up). Allow the guard outbound access to
 Alpine packages, the configured Woodpecker host (`ci.antonshubin.com` by default) and
 `api.github.com`. It installs Bash, curl and jq
 and reads the public runs without a token. A missing or incomplete pass stops publication.
