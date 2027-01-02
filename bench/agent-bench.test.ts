@@ -107,11 +107,11 @@ describe(`stopRun`, () => {
     expect(value).toBe(`ready\n`)
     return child
   }
-  const stillRuns = (child: Deno.ChildProcess) =>
-    Promise.race([
-      child.status.then(() => false),
-      new Promise<boolean>((resolve) => setTimeout(() => resolve(true), 300)),
-    ])
+  /** Ends `child` with `SIGINT`, which is how it ends only if nothing stopped it before. */
+  const stillRuns = async (child: Deno.ChildProcess) => {
+    child.kill(`SIGINT`)
+    return (await child.status).signal === `SIGINT`
+  }
   const goneWithin = (child: Deno.ChildProcess, ms: number) =>
     Promise.race([
       child.status.then(() => true),
