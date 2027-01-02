@@ -150,6 +150,7 @@ export function createPasswordOperations(own: SignInParts): PasswordOperations {
             // and every other device's go.
             await tx.pushTokens.moveToSession(user.id, current.id, session.session.id)
             await tx.pushTokens.removeAllBut(user.id, session.session.id)
+            await tx.viewAs.endOfOperator(user.id)
           } else {
             await passwords.changePassword({ ...change, keepSessions: true })
           }

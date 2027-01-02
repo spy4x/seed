@@ -280,6 +280,7 @@ export class Realtime {
   readonly #options: RealtimeOptions
   readonly #clock: Clock
   readonly #live = new Map<string, LiveSocket>()
+  readonly #viewAsByOperator = new Map<number, Set<string>>()
   readonly #notifier: AggregateNotifier
   readonly #inboxes: RecoveryQueue
   readonly #groups: RecoveryQueue
@@ -310,7 +311,15 @@ export class Realtime {
       userIdOf: (actor) => actor.userId,
       mapError: toRequestError,
     }))
-    this.registry.onClose((handle) => this.#live.delete(handle.id))
+    this.registry.onClose((handle) => {
+      const live = this.#live.get(handle.id)
+      this.#live.delete(handle.id)
+      if (live?.viewAs) {
+        const ids = this.#viewAsByOperator.get(live.viewAs.operatorId)
+        ids?.delete(handle.id)
+        if (ids?.size === 0) this.#viewAsByOperator.delete(live.viewAs.operatorId)
+      }
+    })
     // The client's handshake carries its cursors. The pull, not this answer, brings it up to date;
     // the acknowledgement only tells it the server heard.
     this.registry.onFrame(({ socketId, message }) => {
@@ -351,6 +360,14 @@ export class Realtime {
       socket,
       viewAs: auth.viewAs,
     })
+    if (auth.viewAs) {
+      let ids = this.#viewAsByOperator.get(auth.viewAs.operatorId)
+      if (!ids) {
+        ids = new Set()
+        this.#viewAsByOperator.set(auth.viewAs.operatorId, ids)
+      }
+      ids.add(handle.id)
+    }
     return true
   }
 
@@ -367,7 +384,14 @@ export class Realtime {
   async revalidate(userId?: number): Promise<number> {
     let closed = 0
     const checked = new Map<number, Promise<AppAuthState | null>>()
-    for (const live of this.#socketsOf(userId)) {
+    const targets = new Set(this.#socketsOf(userId))
+    if (userId !== undefined) {
+      for (const id of this.#viewAsByOperator.get(userId) ?? []) {
+        const live = this.#live.get(id)
+        if (live) targets.add(live)
+      }
+    }
+    for (const live of targets) {
       let entitled = checked.get(live.sessionId)
       if (!entitled) {
         entitled = this.#options.entitledSession(live.sessionId)

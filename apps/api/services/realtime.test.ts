@@ -389,6 +389,59 @@ describe("realtime socket revocation", () => {
     expect(h.logged.length).toBe(1)
     h.realtime.shutdown()
   })
+
+  it("revalidates an operator's view-as sockets without closing the viewed person's or the operator's active sockets", async () => {
+    const h = harness()
+    const operatorSocket = connect(h, 7, 70)
+    const viewedSocket = connect(h, 42, 420)
+    const viewAuth = {
+      ...buildAuthData({ user: { id: 42 }, session: { id: 421, userId: 42 } }),
+      viewAs: { operatorId: 7 },
+    }
+    h.sessions.set(421, viewAuth)
+    const viewSocket = new FakeSocket("wss://app.example.com/api/ws")
+    viewSocket.openFromPeer()
+    expect(h.realtime.attach(viewSocket, viewAuth)).toBe(true)
+
+    // The view session is no longer valid, while both users' own sessions stay entitled.
+    h.sessions.delete(421)
+    const closed = await h.realtime.revalidate(7)
+
+    expect(closed).toBe(1)
+    expect(policyCloses(viewSocket)).toEqual([{
+      code: POLICY_CLOSE_CODE,
+      reason: "session is no longer valid",
+    }])
+    expect(operatorSocket.closeCalls).toEqual([])
+    expect(viewedSocket.closeCalls).toEqual([])
+    h.realtime.shutdown()
+  })
+
+  it("stops tracking a view-as socket after it closes", async () => {
+    const read: number[] = []
+    const h = harness({
+      entitledSession: (sessionId) => {
+        read.push(sessionId)
+        return Promise.resolve(h.sessions.get(sessionId) ?? null)
+      },
+    })
+    const operatorSocket = connect(h, 7, 70)
+    const viewAuth = {
+      ...buildAuthData({ user: { id: 42 }, session: { id: 421, userId: 42 } }),
+      viewAs: { operatorId: 7 },
+    }
+    h.sessions.set(421, viewAuth)
+    const viewSocket = new FakeSocket("wss://app.example.com/api/ws")
+    viewSocket.openFromPeer()
+    expect(h.realtime.attach(viewSocket, viewAuth)).toBe(true)
+
+    viewSocket.dropFromPeer(1000, "done")
+    await h.realtime.revalidate(7)
+
+    expect(read).toEqual([70])
+    expect(operatorSocket.closeCalls).toEqual([])
+    h.realtime.shutdown()
+  })
 })
 
 describe("realtime group hints", () => {

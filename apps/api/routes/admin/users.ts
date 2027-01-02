@@ -9,6 +9,7 @@ import {
   type DataExportView,
   parseAdminUserFilter,
   USER_ROLE_NAMES,
+  UserRole,
 } from "@domain/identity"
 import { UserProfileUpdatedEvent, UserSignedOutEvent } from "@api/cqrs/events.ts"
 import {
@@ -209,7 +210,11 @@ export function createAdminUsersRoutes(
         status: refusal.status,
       })
     }
-    if (CLOSES_SOCKETS.has(action)) {
+    if (
+      CLOSES_SOCKETS.has(action) ||
+      (action === AdminActionKind.ChangeRole && input?.role !== undefined &&
+        input.role < UserRole.OPERATOR)
+    ) {
       // Closes the person's sockets: their sessions are gone, and a blocked person has no right.
       emit(
         new UserSignedOutEvent({

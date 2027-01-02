@@ -237,6 +237,20 @@ describe("the people actions of the operator area", () => {
     expect(emitted).toEqual([])
   })
 
+  it("emits UserSignedOutEvent when demoting a person below operator", async () => {
+    const { app, calls, emitted } = buildApp()
+    const response = await send(app, {
+      method: "POST",
+      path: "/admin/users/42/role",
+      body: { role: UserRole.VIEWER },
+    })
+
+    expect(response.status).toBe(200)
+    expect(calls).toEqual([["act", 7, 42, AdminActionKind.ChangeRole, { role: UserRole.VIEWER }]])
+    expect(emitted.map((event) => event instanceof UserSignedOutEvent && event.data.userId))
+      .toEqual([42])
+  })
+
   it("refuses a role that is no role's number with 400, before the service", async () => {
     const { app, calls } = buildApp()
     for (const body of [{ role: 5 }, { role: "operator" }, { role: "2" }, {}, { role: 0 }]) {

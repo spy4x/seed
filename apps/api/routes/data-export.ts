@@ -6,7 +6,7 @@ import type { DataExportFile, DataExportRequestResult } from "@server/auth/data-
 import type { APIContext } from "../_types.ts"
 import type { MutationGuards } from "../middlewares/mutation-guards.ts"
 import type { SignIn } from "@api/services/sign-in.ts"
-import { errorResponse } from "../services/error-response.ts"
+import { errorResponse, viewOnlyResponse } from "../services/error-response.ts"
 
 /** What the data export routes call. `index.ts` passes the app's singletons; tests pass fakes. */
 export interface DataExportRouteDependencies {
@@ -70,6 +70,7 @@ export function createDataExportRoute(dependencies: DataExportRouteDependencies)
       return c.json({ export: result.output }, 201)
     })
     .get(`/download`, async (c) => {
+      if (c.get(`auth`)?.viewAs) return viewOnlyResponse(c)
       // A GET the mutation guards let through: another site must not start the person's download.
       if (c.req.header(`sec-fetch-site`) !== `same-origin`) {
         return errorResponse(c, `forbidden`, { message: `Download must come from the app` })

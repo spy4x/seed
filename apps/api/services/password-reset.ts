@@ -307,6 +307,7 @@ export function createPasswordResetOperations(own: SignInParts): PasswordResetOp
         // The mailbox owner is back in control: an address change someone else asked for goes.
         await tx.emailChange.remove(user.id)
         await sessionsOver(tx.sessionStore).signOutUser(user.id)
+        await tx.viewAs.endOfOperator(user.id)
         // A reset is account recovery: a token minted with a stolen session goes too, as
         // it does on a password change.
         await tx.apiTokens.revoke({ userId: user.id }, "password-reset")

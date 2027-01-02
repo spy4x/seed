@@ -220,6 +220,7 @@ export function createAdmin(
             if (target.blocked) return AdminActOutcome.Unchanged
             await tx.admin.setBlocked(targetId, now())
             await tx.sessionStore.signOutUser(targetId, null)
+            await tx.viewAs.endOfOperator(targetId)
             // Its devices stop getting the account's notifications too.
             await tx.pushTokens.removeAllOf(targetId)
             await tx.telegram.dropPending(targetId)
@@ -245,6 +246,7 @@ export function createAdmin(
               })
             }
             await tx.sessionStore.signOutUser(targetId, null)
+            await tx.viewAs.endOfOperator(targetId)
             // Its devices stop getting the account's notifications too.
             await tx.pushTokens.removeAllOf(targetId)
             // A "Link" press prepared with an ended session must not link Telegram later.
@@ -282,6 +284,7 @@ export function createAdmin(
             const role = input.role!
             if (target.role === role) return AdminActOutcome.Unchanged
             await tx.admin.setRole(targetId, role)
+            if (role < UserRole.OPERATOR) await tx.viewAs.endOfOperator(targetId)
             await tx.authAudit.insert(
               auditRow(
                 c,

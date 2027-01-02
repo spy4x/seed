@@ -33,6 +33,7 @@ async function setup({
   refusal,
   failure,
   marked = true,
+  active = true,
   adminAppUrl = admin,
 }: {
   auth?: typeof operator | null
@@ -41,9 +42,11 @@ async function setup({
   refusal?: ViewAsRefusal
   failure?: "set" | "take" | "start"
   marked?: boolean
+  active?: boolean
   adminAppUrl?: string
 } = {}) {
   const starts: number[][] = []
+  const endedSessions: number[] = []
   const lines: string[] = []
   const held = new Map<string, string>()
   const writes: [string, number][] = []
@@ -59,7 +62,16 @@ async function setup({
   const db = {
     sessionStore: sessionStore as AppDbBase["sessionStore"],
     viewAs: {
-      operatorOf: (id: number) => Promise.resolve(marked && sessions.has(id) ? 7 : null),
+      firstKeyOf: () => Promise.resolve(null),
+      insert: () => Promise.resolve(),
+      stateOf: (id: number) =>
+        Promise.resolve(marked && sessions.has(id) ? { operatorId: 7, active } : null),
+      endSession: (id: number) => {
+        endedSessions.push(id)
+        sessions.delete(id)
+        return Promise.resolve()
+      },
+      endOfOperator: () => Promise.resolve(),
     } as AppDbBase["viewAs"],
   } as AppDbBase
   const pepper = "test-only-session-pepper-0123456789abcdef"
@@ -137,7 +149,7 @@ async function setup({
     })
   const open = (url: string, requestHeaders: HeadersInit = navigation, method = "GET") =>
     app.request(url, { headers: requestHeaders, method })
-  return { start, open, starts, lines, held, writes }
+  return { start, open, starts, endedSessions, lines, held, writes }
 }
 
 describe("view as across hosts", () => {
@@ -299,5 +311,14 @@ describe("view as across hosts", () => {
       expect(response.status).toBe(400)
       expect(response.headers.getSetCookie()).toEqual([])
     }
+  })
+
+  it("ends the view and sets no cookies when opening a view whose operator is no longer active", async () => {
+    const { start, open, endedSessions } = await setup({ active: false })
+    const { url } = await (await start()).json()
+    const response = await open(url)
+    expect(response.status).toBe(400)
+    expect(response.headers.getSetCookie()).toEqual([])
+    expect(endedSessions).toEqual([1])
   })
 })

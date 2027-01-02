@@ -297,6 +297,7 @@ export function createSignIn(options: SignInOptions): SignIn {
   const signOutOthers = async (tx: AppDbBase, userId: number, keep: number) => {
     await sessionsOver(tx.sessionStore).signOutUser(userId, { except: keep })
     await tx.pushTokens.removeAllBut(userId, keep)
+    await tx.viewAs.endOfOperator(userId)
   }
   /**
    * Ends `previous`, the session this browser held before it signed in as `next`, inside the
@@ -393,10 +394,15 @@ export function createSignIn(options: SignInOptions): SignIn {
   ) =>
     await packageAuth.parseAuth(c, async () => {
       const state = c.get("auth")
-      const operatorId = state && await db.viewAs.operatorOf(state.session.id)
-      if (state && operatorId) {
-        // A "view as" session: marked once here, and the operator's reading is not the person's use.
-        c.set("auth", { ...state, viewAs: { operatorId } })
+      const view = state && await db.viewAs.stateOf(state.session.id)
+      if (state && view) {
+        if (view.active) {
+          // A "view as" session: marked once here, and the operator's reading is not the person's use.
+          c.set("auth", { ...state, viewAs: { operatorId: view.operatorId } })
+        } else {
+          await db.viewAs.endSession(state.session.id)
+          c.set("auth", null)
+        }
       } else if (state) {
         touchSession(state.session.id, state.session.userId)
         // A guest's session is the only way back in, so a day of use renews it to a year.
@@ -746,6 +752,7 @@ export function createSignIn(options: SignInOptions): SignIn {
             await tx.pushTokens.removeOfSession(state.user.id, state.session.id)
             // A view's end row comes from its trigger; the person did not sign out.
             if (!state.viewAs) {
+              await tx.viewAs.endOfOperator(state.user.id)
               await tx.authAudit.insert(auditRow(c, state.user.id, AuthAuditEventType.SIGNED_OUT))
             }
           }
