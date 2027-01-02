@@ -23,9 +23,11 @@ const format = createFormatters({ locale: "en-US", timeZone: "Asia/Tokyo" })
 const PRO: GroupBilling = {
   enabled: true,
   planId: PRO_PLAN_ID,
+  ownerPlanId: null,
   status: BillingStatus.Active,
   currentPeriodEnd: new Date("2026-11-04T00:00:00Z"),
   cancelAtPeriodEnd: false,
+  cancelAt: null,
   trialEnd: null,
   notice: null,
   owned: false,

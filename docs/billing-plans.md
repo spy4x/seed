@@ -54,11 +54,13 @@ end date when known. Deletion can proceed once the provider reports the plan as 
 Do not sell a plan a person pays for yet. The API takes the payment and stores the plan, but these
 parts are missing:
 
-- Groups still use only their own plans. The
-  [owner lookup](https://github.com/spy4x/seed/issues/3084),
-  [API checks](https://github.com/spy4x/seed/issues/3085),
-  [jobs](https://github.com/spy4x/seed/issues/3086)
-  and [billing view](https://github.com/spy4x/seed/issues/3087) still need wiring.
+- API checks (commands, invitations, attachments and admin file caps) and background writes
+  (imports and starter data) read the group's own plan and its current owner's live personal plan
+  through `groupPlans`, and the group billing read, usage counts, warnings and the invitation role
+  picker combine both through `toGroupBilling` and `livePersonalPlanId`, while group payment
+  identity (Free group caps, stored Free import caps, restoring a Free group and per-member billing)
+  keeps using only the group's own plan. The billing read returns `ownerPlanId` only when the
+  owner's live personal plan raises at least one allowance, and exposes no personal payment details.
 - No screen offers it or shows it ([#2247](https://github.com/spy4x/seed/issues/2247)).
 - The person gets no mail about their trial, a failed payment or a cancellation
   ([#3117](https://github.com/spy4x/seed/issues/3117)).
@@ -69,7 +71,7 @@ the family with `maxMembers`, such as 6. It needs no `subject`.
 ## Replace the catalog in a product
 
 A product sells its own plans: edit `PLANS` and its price variables, as above, and Seed's tests keep
-passing. They do not read `PLANS`:
+passing. Most of them use a fixed catalog instead of `PLANS`:
 
 - Unit and integration tests run on a fixed catalog of their own, `TEST_PLANS` in
   `libs/domain/billing/test-plans.ts`, a copy of Seed's Free and Pro. A function that reads the
@@ -177,9 +179,10 @@ list instead, unless the app sells nothing or the owner is a guest. `maxMembers`
 step to invite someone, and `maxAttachments` or `storageBytes` 0 drops Attach files, Retry on a
 failed upload and the palette's Attach; files already on a note stay listed and removable
 (`planRefusalsOf`, `usePlanRefusals`). The group's billing is read only when the catalog has such a
-cap; until it is read, or when the read fails, every action shows and the server still refuses. The
-overview decides on its own: it leaves New note out of an empty group only for an owner who has yet
-to choose a first plan (`needsFirstPlan`).
+cap; until it is read, or when the read fails, every action shows and the server still refuses. A
+lifting `ownerPlanId` removes the corresponding refusal. The overview decides on its own: it leaves
+New note out of an empty group only for an owner who has yet to choose a first plan
+(`needsFirstPlan`, which is also `false` when `ownerPlanId` is set).
 
 **A free plan that allows nothing.** When every cap of the free plan is 0, a product's own caps
 included, except `maxMembers`, which may be 1 (`freePlanAllowsNothing`), a person's own group is of
@@ -192,18 +195,20 @@ invitation is refused; with `SIGN_UP=invite` a refused invitation makes no accou
 An import from a file always makes a new group on Free, so there the caps would refuse every file,
 a paying owner's own export included. Instead the import skips the plan's caps on the file's rows
 (`importLimitsOf` in `libs/domain/billing/plans.ts`), and the group arrives like one that stopped
-paying: it can be read, edited and exported, and adding anything asks for the plan. The caps on
+paying: it can be read, edited and exported, and adding anything asks for the plan. Unlike a
+lapsed group, it never had a subscription, so `needsFirstPlan` holds for its owner. The caps on
 uploaded files (`maxAttachments`, `storageBytes`) still hold, as do the file's size limit
 and the limits on free groups and stored imports per person. A free plan with any cap above 0
 refuses a file over its caps, and the import page names the cap.
 
 The file's size limit is `GROUP_IMPORT_MAX_BYTES` (5 MiB) where large imports are off. They are on
-when `LARGE_IMPORTS=true`, off when `false`, and by default on only with billing and the demo off.
-A large file arrives in 1 MiB parts (`/api/groups/import/uploads`). Postgres keeps the parts until
+when `LARGE_IMPORTS=true`, off when `false`, and by default on only with billing and the demo off. A
+large file arrives in 1 MiB parts (`/api/groups/import/uploads`). Postgres keeps the parts until
 import and saves the preview and result for retries. Nightly cleanup removes uploads and results
 after a day of inactivity. The server reads the file as a stream. One value, such as a note, takes
-at most 5 MiB.
-One person stages one file, and each API process reads one at a time.
+at most 5 MiB. One person stages one file, and each API process reads one at a time. The same
+setting lets an import into a group take a file in parts
+([imports.md](imports.md#staging-files-in-parts)).
 
 **Billing off.** With `BILLING_PROVIDER=off` nobody can pay to lift a cap, so every group gets every
 feature with no cap (`UNLIMITED`). The settings page still shows the group as Free.
@@ -252,16 +257,18 @@ SPA, `PlanRefusalNotice` gives the owner a link to the Billing tab and tells any
 owner. At a cap of 0 it says the group's plan does not include the thing, never that the group has
 no paid plan, since a paid plan may set that cap too.
 
-The billing read includes `membersUsed` for every member when the effective plan caps members.
-It counts the owner and excludes pending invitations. With no cap or billing off it is `null`.
+The billing read includes `membersUsed` for every member when the combined plan (the group's own
+plan and any lifting `ownerPlanId`) caps members. It counts the owner and excludes pending
+invitations. With no cap or billing off it is `null`.
 
 **A full note cap shows before typing.** The New note dialog and `/notes/new` show the same notice
-as they open, once the group holds as many notes as its plan allows. The billing read of a group on
-a plan with a note cap carries `notesUsed`, its note count (`null` with no cap or with billing off),
-and `noteCapRefusalOf` makes the refusal of it. The SPA reads it at each opening, never from the
-device's copy (`useNoteCapRefusal`). The notice takes no focus and the form stays usable, because
-only the server decides: another member may delete a note meanwhile, and the person can pick another
-group. When the read fails, no notice shows and the server still refuses.
+as they open, once the group holds as many notes as its combined plan allows. The billing read of a
+group whose combined plan caps notes carries `notesUsed`, its note count (`null` with no cap or with
+billing off), and `noteCapRefusalOf` makes the refusal of it using `ownerPlanId`. The SPA reads it
+at each opening, never from the device's copy (`useNoteCapRefusal`). The notice takes no focus and
+the form stays usable, because only the server decides: another member may delete a note meanwhile,
+and the person can pick another group. When the read fails, no notice shows and the server still
+refuses.
 
 ## Add a limit or a feature
 
@@ -273,8 +280,8 @@ group. When the read fails, no notice shows and the server still refuses.
 3. List each command that needs it in `ENTITLEMENT_NEEDS` (`apps/api/cqrs/entitlement-needs.ts`),
    with `needsFeature` or `needsRoom`.
 4. For a limit, add a usage count to `LIMIT_USAGE` in `libs/server/billing/limit-usage.ts`. The
-   gate refuses to start without one, and so do the imports when a kind counts against the limit
-   (`planLimits`, [Imports](imports.md#plan-limits)).
+   gate refuses to start without one, and so does the API's import setup when a kind counts
+   against the limit (`planLimits`, [Imports](imports.md#plan-limits)).
 5. For a limit, count again inside the write's transaction, as the note repository does.
 6. For a limit on an aggregate that "move all of a group's data" moves, its `MovableAggregate`
    counts what it moves against `context.allowances.<key>`, every cap of the target's plan, which

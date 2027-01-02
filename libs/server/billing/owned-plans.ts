@@ -116,7 +116,12 @@ export async function queueOwnedPlanCancel(
 /** A condition on `subscriptions` rows: the job may cancel it once the group owns its plan. */
 function stillRenews(sql: postgres.Sql): postgres.PendingQuery<postgres.Row[]> {
   return sql`status <> ${BillingStatus.Canceled}
-    AND NOT cancel_at_period_end
+    AND NOT (
+      cancel_at_period_end OR (
+        cancel_at IS NOT NULL
+        AND (current_period_end IS NULL OR cancel_at <= current_period_end)
+      )
+    )
     AND ${notHandedOver(sql)}`
 }
 

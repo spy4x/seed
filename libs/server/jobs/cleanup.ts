@@ -19,6 +19,7 @@ import { hardDeleteDueAccounts } from "../auth/account-deletion.ts"
 import { cleanUpGuests } from "../auth/guests.ts"
 import { removeStaleEmailCodeRequests } from "./email-code-mail.ts"
 import { removeExpiredAuthChallenges } from "./auth-challenges.ts"
+import { removeEndedSessions } from "./ended-sessions.ts"
 import { removeExpiredSignUps } from "./sign-up-code-mail.ts"
 import { removeStaleSignInCodeRequests } from "./sign-in-code-mail.ts"
 import { removeStalePasswordResetRequests } from "./password-reset-mail.ts"
@@ -90,6 +91,10 @@ export function cleanupSteps(
       const codes = await removeExpiredAuthChallenges(sql)
       if (codes > 0) log(`Removed ${codes} expired code(s)`)
     }],
+    ["remove old ended sessions", async () => {
+      const sessions = await removeEndedSessions(sql)
+      if (sessions > 0) log(`Removed ${sessions} old ended session(s)`)
+    }],
     ["remove unsent subscription requests", async () => {
       const staleSubs = await removeStaleSubscriptionRequests(sql)
       if (staleSubs > 0) log(`Removed ${staleSubs} unsent subscription request(s)`)
@@ -109,7 +114,6 @@ export function cleanupSteps(
     }],
     // After the purges above, so the files of notes and groups they removed go tonight.
     ["clean up attachments", async () => {
-      if (!files) return
       const done = await cleanUpAttachments(sql, files)
       if (done.uploads + done.staging + done.deleted > 0) {
         log(

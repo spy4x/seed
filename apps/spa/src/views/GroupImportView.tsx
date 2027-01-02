@@ -17,7 +17,8 @@ const network = createOnlineStatus()
 /**
  * Opens a group the import created: the groups are read again so the new one is in the list, the
  * address turns into its page in place of `/groups/import`, so Back does not reopen the emptied
- * page, the group becomes the current one, and a toast says what came in.
+ * page, the group becomes the current one, and a toast says what came in, or that the group is now
+ * current when the result has no parts.
  */
 export async function openImported(
   result: GroupImportResult,

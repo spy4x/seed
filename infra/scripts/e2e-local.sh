@@ -12,8 +12,8 @@
 #                                                `CI_PIPELINE_FILES`, a JSON array of changed files
 #
 # What it starts, each on a spare loopback port, and removes again when it ends or is stopped:
-#   - Postgres and Valkey containers named `template-e2e-…`, with `CONTAINER_PROVIDER` (`podman`
-#     by default here; `deno task compose` runs Docker by default), their data in memory;
+#   - Postgres and Valkey containers named `template-e2e-…`, with Podman or Docker (prefers
+#     Podman when both are installed; `CONTAINER_PROVIDER` overrides it), their data in memory;
 #   - the API, the worker and the Vite dev server of this checkout (`E2E_SPA=built` puts the
 #     built SPA there instead, see below);
 #   - a file store in memory for the API (`e2e-local-files.ts`), so a spec can upload a file;
@@ -69,8 +69,9 @@
 #
 # `deno task e2e:switched` runs each spec that needs `NOTES`, `SPA_NOTES` or `E2E_SITE` with them.
 #
-# CI runs this script too (.woodpecker/ci-browser.yml and e2e-switched.yml), in a container that is thrown away
-# afterwards and has no container tool. Two variables stand in for the containers there:
+# CI runs this script too (ci-browser.yml, e2e-shards.yml and e2e-switched.yml in .woodpecker/, and
+# .github/workflows/browser.yml), in a container that is thrown away afterwards and has no
+# container tool. Two variables stand in for the containers there:
 #   - `E2E_SERVICES=environment`: Postgres and Valkey are already running and named by `DB_HOST`,
 #     `DB_PORT`, `DB_USER`, `DB_PASS`, `DB_NAME`, `KV_HOSTNAME`, `KV_PORT` and `KV_PASSWORD`. The
 #     script waits for both, connects to `DB_NAME`, creates its own database
@@ -80,8 +81,10 @@
 #   - `E2E_BUILT=nginx`: the built SPA is served by the nginx installed on this machine instead
 #     of the image, on port 8080, as `e2e/spa/run.sh` does with `SPA_SERVER=nginx`. It builds the
 #     SPA here and copies it and nginx's configuration under /etc and /usr/share, so it needs root
-#     and an installed nginx, and it does not prove the `COPY` lines of the Dockerfile. The
-#     default, `container`, builds and runs the image.
+#     and an installed nginx, and it does not prove the `COPY` lines of the Dockerfile. Every spec
+#     then runs against it in one pass, unless `E2E_SPA` says otherwise: the dev server sends about
+#     620 modules for each page, which costs CI minutes. The default, `container`, builds and runs
+#     the image.
 #
 # Needs: Deno, a container tool, `curl`, `openssl`, and the Chromium of the pinned Playwright
 # (`deno task e2e:browser`). `E2E_CHROMIUM` names another Chromium
@@ -102,9 +105,10 @@ set -euo pipefail
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 cd "$ROOT"
 source infra/scripts/close-fds.sh
+source infra/scripts/container-provider.sh
 source infra/scripts/e2e-local-reclaim.sh
 
-CONTAINER=${CONTAINER_PROVIDER:-podman}
+CONTAINER=""
 SERVICES=${E2E_SERVICES:-containers}
 BUILT_SERVER=${E2E_BUILT:-container}
 case "$SERVICES" in containers | environment) ;; *)
@@ -117,6 +121,7 @@ case "$BUILT_SERVER" in container | nginx) ;; *)
   exit 1
   ;;
 esac
+[ "$BUILT_SERVER" = container ] || E2E_SPA=${E2E_SPA:-built}
 command -v deno >/dev/null || { echo "e2e:local needs deno"; exit 1; }
 # The passes of this run: what serves the SPA, which specs it may see, and its arguments.
 PASS_SERVER=()
@@ -151,19 +156,31 @@ COPY_DIR="$ROOT/e2e/results/.local-$RUN_ID"
 # The container tool runs Postgres and Valkey, and the image of the built SPA.
 TOOLS=(deno curl openssl)
 if [ "$SERVICES" = containers ]; then
+  CONTAINER=$(resolve_container_provider)
   TOOLS+=("$CONTAINER")
 elif [[ " ${PASS_SERVER[*]} " == *" built "* ]]; then
-  [ "$BUILT_SERVER" = nginx ] && TOOLS+=(nginx) || TOOLS+=("$CONTAINER")
+  if [ "$BUILT_SERVER" = nginx ]; then
+    TOOLS+=(nginx)
+  else
+    CONTAINER=$(resolve_container_provider)
+    TOOLS+=("$CONTAINER")
+  fi
 fi
 for tool in "${TOOLS[@]}"; do
   command -v "$tool" >/dev/null || { echo "e2e:local needs $tool"; exit 1; }
 done
 
+# Chromium resolves *.localhost itself; Playwright's own requests ask the system resolver.
+if ! getent hosts app.localhost >/dev/null 2>&1; then
+  echo "e2e:local: app.localhost does not resolve; add this line to /etc/hosts:" >&2
+  echo "127.0.0.1 app.localhost" >&2
+  exit 1
+fi
+
 log() { echo "[e2e:local] $*"; }
 
 # Before this run starts anything: what killed runs left. The engine only if this run uses it.
-ENGINE=""
-[[ " ${TOOLS[*]} " != *" $CONTAINER "* ]] || ENGINE=$CONTAINER
+ENGINE=$CONTAINER
 e2e_local_reclaim "$ENGINE" "$ROOT/e2e/results" ||
   log "$CONTAINER did not answer, so what finished runs left there stays; going on"
 
@@ -351,6 +368,7 @@ export S3_SECRET_ACCESS_KEY
 # The SPA takes its files switch from the API's, as compose sets it: `FILES=false` alone hides the
 # upload controls in whichever server below writes `/config.json`.
 export SPA_FILES="${FILES:-}"
+export SPA_SEARCH_INSIGHTS="${SEARCH_INSIGHTS:-}"
 export RATE_LIMITER_WINDOW_MS=60000
 export RATE_LIMITER_STRICT_LIMIT=1000
 export RATE_LIMITER_LIMIT=5000
@@ -429,16 +447,18 @@ start_spa() { # <dev|built>
   if [ "$1" = built ] && [ "$BUILT_SERVER" = nginx ]; then
     # What apps/spa/dockerfile.prod does, by hand, as `e2e/spa/run.sh` does: keep the three in
     # step.
+    # Into this run's scratch folder, so a build in the app's own folder never meets this one.
     log "building the SPA"
-    VITE_ENV=prod timeout 600 deno task spa:build >"$SCRATCH/spa-build.log" 2>&1 ||
+    VITE_ENV=prod timeout 600 deno task spa:build --outDir "$SCRATCH/spa/dist" --emptyOutDir \
+      >"$SCRATCH/spa-build.log" 2>&1 ||
       { log "the SPA did not build"; tail -n 40 "$SCRATCH/spa-build.log"; exit 1; }
     local html=/usr/share/nginx/html
-    cp -r apps/spa/dist/. "$html/"
+    cp -r "$SCRATCH/spa/dist/." "$html/"
     # The distribution's own site would answer too; this configuration is the only one.
     find /etc/nginx/sites-enabled/default -delete 2>/dev/null || true
     mkdir -p /etc/nginx/conf.d /etc/nginx/spa /etc/spa
     cp apps/spa/nginx.conf /etc/nginx/conf.d/default.conf
-    cp apps/spa/security-headers.conf /etc/nginx/spa/security-headers.conf
+    cp "$SCRATCH/spa/security-headers.conf" /etc/nginx/spa/security-headers.conf
     cp apps/spa/public-env.allow /etc/spa/public-env.allow
     ln -sf /tmp/config.json "$html/config.json"
     # The two scripts nginx's entrypoint runs in the image before nginx starts.
@@ -526,10 +546,6 @@ if [ "${E2E_SITE:-}" = 1 ]; then
   wait_for site "${PIDS[-1]}" 60 answers "http://127.0.0.1:$SITE_PORT/health"
 fi
 
-# Chromium resolves *.localhost itself; Playwright's own requests ask the system resolver.
-getent hosts app.localhost >/dev/null 2>&1 ||
-  log "warning: app.localhost does not resolve here; requests the specs make outside the browser will fail"
-
 # The copy of the fixtures, and a config that points at it. Each pass adds its specs, with the port
 # named. It lives inside the checkout so `@playwright/test` resolves through this node_modules.
 mkdir -p "$COPY_DIR"
@@ -551,8 +567,8 @@ export default defineConfig({
     baseURL: "http://app.localhost:$FRONT_PORT",
     ci: !!Deno.env.get("CI"),
     chromium: devices["Desktop Chrome"],
-    // No trace in CI: it costs seconds per page load, since the dev server sends about 620 modules,
-    // and CI throws the file away with the container. A local run keeps the base config's trace.
+    // No trace in CI: it slows every page load, and CI throws the file away with the container. A
+    // local run keeps the base config's trace.
     use: {
       actionTimeout: 30_000,
       // The admin app's first load on a cold dev server is slow on a busy host.

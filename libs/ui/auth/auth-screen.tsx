@@ -8,7 +8,17 @@ import {
 } from "@spy4x/preact-system/auth-form"
 import { IconChevronDown } from "@spy4x/preact-icons"
 import { Button } from "@spy4x/preact-ui/button"
-import { AuthCard } from "./auth-card.tsx"
+import {
+  AuthCard,
+  isApprovalPath,
+  isInvitationPath,
+  type Navigate,
+  SCREEN_PATHS,
+  ScreenForm,
+  useAppText,
+  useHoneypot,
+  withNext,
+} from "../shell/+lib.ts"
 import { Field } from "@spy4x/preact-ui/field"
 import { Input } from "@spy4x/preact-ui/input"
 import { Stack } from "@spy4x/preact-ui/layout"
@@ -16,17 +26,7 @@ import { Link } from "@spy4x/preact-ui/link"
 import { Notice } from "@spy4x/preact-ui/notice"
 import { Turnstile, type TurnstileProps } from "@spy4x/preact-ui/turnstile"
 import { OAUTH_PROVIDER_NAMES, type OAuthProviderId, type SignInMethod } from "@domain/identity"
-import {
-  isApprovalPath,
-  isInvitationPath,
-  type Navigate,
-  SCREEN_PATHS,
-  ScreenForm,
-  withNext,
-} from "../shell/progressive.tsx"
 import { Rich } from "@spy4x/preact-ui/i18n"
-import { useAppText } from "../shell/i18n.ts"
-import { useHoneypot } from "../shell/honeypot.tsx"
 import {
   NewTabLink,
   NoAccountYet,
@@ -142,7 +142,7 @@ export interface AuthScreenProps {
   busy: boolean
   error: string | AuthFormError | null
   onSignIn?: (credentials: AuthCredentials) => void
-  /** Called with the honeypot field's value too, which the sign-up carries (`../shell/honeypot.tsx`). */
+  /** Called with the honeypot field's value too, which the sign-up carries (`../shell/+lib.ts`). */
   onSignUp?: (credentials: AuthCredentials, honeypot: string) => void
   recovery?: boolean
   recoveryRejected?: boolean
@@ -639,7 +639,8 @@ export function AuthScreen(
       </div>
       {
         // Beside the form, not in its footer: the footer's box would add a gap under the submit.
-        // Sign-up and "Email me a code" send its value; a sign-in by password ignores it.
+        // Sign-up and a code sent directly from here send its value. A sign-in by password and
+        // opening the code form ignore it.
         screen !== "one-time-code" && honeypot.field
       }
       {screen !== "one-time-code" && (providers.length > 0 || passkeyButton || linkButton) && (

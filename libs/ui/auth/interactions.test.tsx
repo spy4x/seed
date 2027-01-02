@@ -13,8 +13,7 @@ import { render, type VNode } from "preact"
 import { act } from "preact/test-utils"
 import { AuthScreen, type AuthScreenProps } from "./auth-screen.tsx"
 import { KeepScreen, type KeepScreenProps } from "./guest-keep-screens.tsx"
-import { FORM_ACTIONS } from "../shell/progressive.tsx"
-import { siteEnglishText } from "../newsletter/site-text.ts"
+import { FORM_ACTIONS } from "../shell/+lib.ts"
 import {
   ForgotPasswordScreen,
   type ForgotPasswordScreenProps,
@@ -22,6 +21,7 @@ import {
   type ResetPasswordScreenProps,
 } from "./password-reset-screen.tsx"
 import {
+  siteEnglishText,
   SUBSCRIBE_FAILURES,
   SubscribeForm,
   type SubscribeFormProps,
@@ -29,7 +29,7 @@ import {
   type SubscriptionConfirmScreenProps,
   UnsubscribeScreen,
   type UnsubscribeScreenProps,
-} from "../newsletter/subscribe-screen.tsx"
+} from "../newsletter/+lib.ts"
 
 const window = new Window({ url: "http://app.localhost/" })
 const own = {

@@ -28,8 +28,24 @@ import { FeedbackError } from "@domain/feedback"
 import { IdempotencyError } from "@spy4x/server/idempotency"
 import { FilesOffError } from "@server/files/files.ts"
 import { PushRegistrationLimitError } from "@server/push/push-token-store.ts"
-import { actorFromAuth, type Connection, rememberConnection } from "../cqrs/actor.ts"
+import {
+  actorFromAuth,
+  type Connection,
+  rememberClient,
+  rememberConnection,
+} from "../cqrs/actor.ts"
+import { ATTACHMENT_ERROR_DEFINITIONS } from "../features/attachments/errors.ts"
+import { FEEDBACK_ERROR_DEFINITIONS } from "../features/feedback/errors.ts"
+import { GROUP_ERROR_DEFINITIONS } from "../features/groups/errors.ts"
+import { NOTE_ERROR_DEFINITIONS } from "../features/notes/errors.ts"
+import { PICTURE_ERROR_DEFINITIONS } from "../features/profile/errors.ts"
+import { TAG_ERROR_DEFINITIONS } from "../features/tags/errors.ts"
 import type { OperationCaller } from "../middlewares/operation-rate-limits.ts"
+import {
+  codeForStatus,
+  IDEMPOTENCY_ERROR_DEFINITIONS,
+  idempotencyReason,
+} from "./error-response.ts"
 import type { AppAuthState } from "./sign-in.ts"
 
 /** WebSocket close code "policy violation": the session may no longer use the connection. */
@@ -83,44 +99,74 @@ export function toRequestError(error: unknown): RealtimeRequestError | null {
   if (error instanceof RealtimeRequestError) return error
   if (error instanceof GroupBusyError) return new RealtimeRequestError(`timeout`, error.message)
   if (error instanceof GroupError) {
-    return new RealtimeRequestError(GROUP_ERROR_CODES[error.code], error.message, {
-      code: error.code,
-    }, { reason: error.code, fields: error.fields })
+    return new RealtimeRequestError(
+      codeForStatus(GROUP_ERROR_DEFINITIONS[error.code].status),
+      error.message,
+      {
+        code: error.code,
+      },
+      { reason: error.code, fields: error.fields },
+    )
   }
   if (error instanceof NoteError) {
     // A version conflict names the version the note is at now, so the client can reread it.
     const details = error instanceof NoteVersionConflictError
       ? { code: error.code, currentVersion: error.currentVersion }
       : { code: error.code }
-    return new RealtimeRequestError(NOTE_ERROR_CODES[error.code], error.message, details, {
-      reason: error.code,
-      fields: error.fields,
-    })
+    return new RealtimeRequestError(
+      codeForStatus(NOTE_ERROR_DEFINITIONS[error.code].status),
+      error.message,
+      details,
+      {
+        reason: error.code,
+        fields: error.fields,
+      },
+    )
   }
   if (error instanceof TagError) {
     const details = error instanceof TagVersionConflictError
       ? { code: error.code, currentVersion: error.currentVersion }
       : { code: error.code }
-    return new RealtimeRequestError(TAG_ERROR_CODES[error.code], error.message, details, {
-      reason: error.code,
-      fields: error.fields,
-    })
+    return new RealtimeRequestError(
+      codeForStatus(TAG_ERROR_DEFINITIONS[error.code].status),
+      error.message,
+      details,
+      {
+        reason: error.code,
+        fields: error.fields,
+      },
+    )
   }
   if (error instanceof AttachmentError) {
-    return new RealtimeRequestError(ATTACHMENT_ERROR_CODES[error.code], error.message, {
-      code: error.code,
-      limit: error.limit,
-    }, { reason: error.code })
+    return new RealtimeRequestError(
+      codeForStatus(ATTACHMENT_ERROR_DEFINITIONS[error.code].status),
+      error.message,
+      {
+        code: error.code,
+        limit: error.limit,
+      },
+      { reason: error.code },
+    )
   }
   if (error instanceof PictureError) {
-    return new RealtimeRequestError(PICTURE_ERROR_CODES[error.code], error.message, {
-      code: error.code,
-    }, { reason: error.code, fields: error.fields })
+    return new RealtimeRequestError(
+      codeForStatus(PICTURE_ERROR_DEFINITIONS[error.code].status),
+      error.message,
+      {
+        code: error.code,
+      },
+      { reason: error.code, fields: error.fields },
+    )
   }
   if (error instanceof FeedbackError) {
-    return new RealtimeRequestError(FEEDBACK_ERROR_CODES[error.code], error.message, {
-      code: error.code,
-    }, { reason: error.code, fields: error.fields })
+    return new RealtimeRequestError(
+      codeForStatus(FEEDBACK_ERROR_DEFINITIONS[error.code].status),
+      error.message,
+      {
+        code: error.code,
+      },
+      { reason: error.code, fields: error.fields },
+    )
   }
   if (error instanceof FilesOffError) {
     // Not `internal`: a client retries that, and asking again will not turn the files on.
@@ -150,120 +196,16 @@ export function toRequestError(error: unknown): RealtimeRequestError | null {
   }
   if (error instanceof IdempotencyError) {
     // A command class name over the limit is a server bug, so it is answered as an unexpected error.
-    if (error.code === "INVALID_COMMAND") return null
-    const code = error.code === "INVALID_KEY" ? "bad_request" : "conflict"
-    return new RealtimeRequestError(code, error.message, { code: error.code }, {
-      reason: IDEMPOTENCY_REASONS[error.code],
-    })
+    const reason = idempotencyReason(error)
+    if (!reason) return null
+    return new RealtimeRequestError(
+      codeForStatus(IDEMPOTENCY_ERROR_DEFINITIONS[reason].status),
+      error.message,
+      { code: error.code },
+      { reason },
+    )
   }
   return null
-}
-
-/** The REST routes' names for the idempotency refusals, so both transports give one reason. */
-const IDEMPOTENCY_REASONS = {
-  INVALID_KEY: "IDEMPOTENCY_KEY_INVALID",
-  KEY_REUSED: "IDEMPOTENCY_KEY_REUSED",
-  IN_PROGRESS: "IDEMPOTENCY_IN_PROGRESS",
-} as const
-
-const GROUP_ERROR_CODES: Record<
-  GroupError["code"],
-  "bad_request" | "unauthorized" | "forbidden" | "not_found" | "conflict"
-> = {
-  // Plan refusals, so `forbidden` as a `PlanError` is.
-  FREE_GROUP_LIMIT_REACHED: "forbidden",
-  FREE_IMPORT_LIMIT_REACHED: "forbidden",
-  GROUP_NOT_FOUND: "not_found",
-  GROUP_SUBSCRIBED: "conflict",
-  ID_ALREADY_EXISTS: "conflict",
-  IMPORT_BUSY: "conflict",
-  IMPORT_UPLOAD_FINISHED: "conflict",
-  IMPORT_UPLOAD_INCOMPLETE: "conflict",
-  INVALID_CURSOR: "bad_request",
-  INVALID_REQUEST: "bad_request",
-  LAST_GROUP: "conflict",
-  LAST_OWNER: "conflict",
-  MEMBER_NOT_FOUND: "not_found",
-  NAME_MISMATCH: "bad_request",
-  NOTHING_TO_MOVE: "conflict",
-  PASSWORD_INVALID: "bad_request",
-  PROVIDER_PROOF_REQUIRED: "bad_request",
-  ROLE_INSUFFICIENT: "forbidden",
-  SAME_GROUP: "bad_request",
-  UPLOAD_NOT_FOUND: "not_found",
-  USER_NOT_ACTIVE: "unauthorized",
-}
-
-const NOTE_ERROR_CODES: Record<
-  NoteError["code"],
-  "bad_request" | "forbidden" | "not_found" | "conflict" | "rate_limited"
-> = {
-  GROUP_NOT_FOUND: "not_found",
-  ID_ALREADY_EXISTS: "conflict",
-  INVALID_CURSOR: "bad_request",
-  INVALID_REQUEST: "bad_request",
-  NOTE_NOT_FOUND: "not_found",
-  ROLE_INSUFFICIENT: "forbidden",
-  SAME_GROUP: "bad_request",
-  SEARCH_RATE_LIMITED: "rate_limited",
-  SEARCH_TOO_SLOW: "bad_request",
-  VERSION_CONFLICT: "conflict",
-}
-
-const ATTACHMENT_ERROR_CODES: Record<
-  AttachmentError["code"],
-  "bad_request" | "not_found" | "conflict" | "rate_limited"
-> = {
-  ATTACHMENT_NOT_FOUND: "not_found",
-  FILE_CONTENT: "bad_request",
-  FILE_MISSING: "bad_request",
-  FILE_TOO_LARGE: "bad_request",
-  FILE_TYPE: "bad_request",
-  INVALID_REQUEST: "bad_request",
-  RECORD_FULL: "conflict",
-  UPLOADS_PENDING: "conflict",
-  UPLOAD_BUDGET: "rate_limited",
-  UPLOAD_NOT_FOUND: "not_found",
-}
-
-const FEEDBACK_ERROR_CODES: Record<
-  FeedbackError["code"],
-  "bad_request" | "not_found" | "conflict" | "rate_limited"
-> = {
-  INVALID_REQUEST: "bad_request",
-  FEEDBACK_NOT_FOUND: "not_found",
-  FEEDBACK_RATE_LIMITED: "rate_limited",
-  FEEDBACK_NO_ADDRESS: "conflict",
-  FEEDBACK_REPLY_ID_TAKEN: "conflict",
-}
-
-const PICTURE_ERROR_CODES: Record<
-  PictureError["code"],
-  "bad_request" | "not_found" | "conflict" | "rate_limited"
-> = {
-  FILE_CONTENT: "bad_request",
-  FILE_MISSING: "bad_request",
-  FILE_TOO_LARGE: "bad_request",
-  FILE_TYPE: "bad_request",
-  INVALID_REQUEST: "bad_request",
-  PICTURE_NOT_FOUND: "not_found",
-  UPLOADS_PENDING: "conflict",
-  UPLOAD_BUDGET: "rate_limited",
-  UPLOAD_NOT_FOUND: "not_found",
-}
-
-const TAG_ERROR_CODES: Record<
-  TagError["code"],
-  "bad_request" | "forbidden" | "not_found" | "conflict"
-> = {
-  GROUP_NOT_FOUND: "not_found",
-  ID_ALREADY_EXISTS: "conflict",
-  INVALID_REQUEST: "bad_request",
-  ROLE_INSUFFICIENT: "forbidden",
-  TAG_LIMIT_REACHED: "conflict",
-  TAG_NAME_TAKEN: "conflict",
-  TAG_NOT_FOUND: "not_found",
-  VERSION_CONFLICT: "conflict",
 }
 
 /**
@@ -542,7 +484,7 @@ export class Realtime {
     return sockets
   }
 
-  /** Closes every socket and stops the registry's timers. */
+  /** Closes every socket, cancels pending inbox hints and stops the registry's timers. */
   shutdown(): void {
     this.#inboxes.cancel()
     this.#groups.cancel()
@@ -567,6 +509,8 @@ export class Realtime {
     if (live.client === undefined) return actor
     const guest = Boolean(auth.user.guestSince)
     const caller = { guest, client: live.client, socket: live.socket }
-    return this.#options.identify?.(actor, caller) ?? actor
+    const identified = this.#options.identify?.(actor, caller) ?? actor
+    rememberClient(identified, live.client)
+    return identified
   }
 }

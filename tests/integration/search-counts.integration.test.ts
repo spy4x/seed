@@ -2,6 +2,7 @@
 import { expect } from "@std/expect"
 import type postgres from "postgres"
 import { cleanupSteps } from "@server/jobs/cleanup.ts"
+import { readSearchInsights } from "@server/search-insights/admin-search.ts"
 import { purgeSearchCounts, recordSearch } from "@server/search-insights/search-counts.ts"
 import { withSchema } from "./group-team.ts"
 
@@ -73,5 +74,98 @@ Deno.test("search counts: the nightly cleanup deletes a row 91 days old and keep
     await step![1]()
     expect((await sql`SELECT query FROM search_counts`).map((row) => row.query).sort())
       .toEqual([`age 0`, `age 89`, `age 90`])
+  })
+})
+
+Deno.test("search insights: empty table returns zeros and empty lists", async () => {
+  await withSchema(async (sql) => {
+    const report = await readSearchInsights(sql, 30)
+    expect(report).toEqual({
+      days: 30,
+      totalSessions: 0,
+      totalEmpty: 0,
+      totalPicked: 0,
+      foundNothing: [],
+      foundNothingTotal: 0,
+      topSearches: [],
+      topSearchesTotal: 0,
+      pickedPositions: { first: 0, second: 0, third: 0, fourthPlus: 0 },
+    })
+  })
+})
+
+Deno.test("search insights: filters inclusive UTC day windows and orders rows deterministically", async () => {
+  await withSchema(async (sql) => {
+    const [{ today, yesterday, sixDaysAgo }] = await sql<
+      { today: string; yesterday: string; sixDaysAgo: string }[]
+    >`
+      SELECT
+        to_char(current_date, 'YYYY-MM-DD') AS today,
+        to_char(current_date - 1, 'YYYY-MM-DD') AS yesterday,
+        to_char(current_date - 6, 'YYYY-MM-DD') AS six_days_ago
+    `
+    await sql`
+      INSERT INTO search_counts (day, query, sessions, empty, picked, picked_1, picked_2, picked_3, picked_4_plus)
+      VALUES
+        (current_date, 'picked-only', 3, 0, 2, 2, 0, 0, 0),
+        (current_date, 'zebra', 3, 2, 1, 1, 0, 0, 0),
+        (current_date, 'alpha', 3, 2, 1, 0, 1, 0, 0),
+        (current_date - 1, 'middle', 5, 2, 2, 1, 0, 1, 0),
+        (current_date - 6, 'edge7', 4, 4, 0, 0, 0, 0, 0),
+        (current_date - 7, 'only30', 10, 10, 5, 0, 0, 0, 5),
+        (current_date - 30, 'only90', 20, 20, 0, 0, 0, 0, 0)
+    `
+
+    const r7 = await readSearchInsights(sql, 7)
+    expect(r7.totalSessions).toBe(18)
+    expect(r7.totalEmpty).toBe(10)
+    expect(r7.totalPicked).toBe(6)
+    expect(r7.pickedPositions).toEqual({ first: 4, second: 1, third: 1, fourthPlus: 0 })
+    // Found nothing: empty DESC, lastDay DESC, query ASC (picked-only has empty=0 so it stays out)
+    expect(r7.foundNothing).toEqual([
+      { query: `edge7`, count: 4, lastDay: sixDaysAgo },
+      { query: `alpha`, count: 2, lastDay: today },
+      { query: `zebra`, count: 2, lastDay: today },
+      { query: `middle`, count: 2, lastDay: yesterday },
+    ])
+    expect(r7.foundNothingTotal).toBe(4)
+    // Top searches: sessions DESC, query ASC
+    expect(r7.topSearches).toEqual([
+      { query: `middle`, count: 5, picked: 2 },
+      { query: `edge7`, count: 4, picked: 0 },
+      { query: `alpha`, count: 3, picked: 1 },
+      { query: `picked-only`, count: 3, picked: 2 },
+      { query: `zebra`, count: 3, picked: 1 },
+    ])
+    expect(r7.topSearchesTotal).toBe(5)
+
+    const r30 = await readSearchInsights(sql, 30)
+    expect(r30.totalSessions).toBe(28)
+    expect(r30.pickedPositions.fourthPlus).toBe(5)
+    expect(r30.foundNothingTotal).toBe(5)
+
+    const r90 = await readSearchInsights(sql, 90)
+    expect(r90.totalSessions).toBe(48)
+    expect(r90.foundNothingTotal).toBe(6)
+  })
+})
+
+Deno.test("search insights: caps both lists at 25 rows while returning total distinct counts", async () => {
+  await withSchema(async (sql) => {
+    for (let i = 1; i <= 28; i++) {
+      const name = `term-${String(i).padStart(2, `0`)}`
+      await sql`
+        INSERT INTO search_counts (day, query, sessions, empty, picked)
+        VALUES (current_date, ${name}, ${i}, ${i}, 0)
+      `
+    }
+
+    const report = await readSearchInsights(sql, 30)
+    expect(report.foundNothing).toHaveLength(25)
+    expect(report.foundNothingTotal).toBe(28)
+    expect(report.foundNothing[0].query).toBe(`term-28`)
+    expect(report.topSearches).toHaveLength(25)
+    expect(report.topSearchesTotal).toBe(28)
+    expect(report.topSearches[0].query).toBe(`term-28`)
   })
 })

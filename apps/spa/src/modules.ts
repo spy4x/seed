@@ -1,4 +1,5 @@
 import { effect, untracked } from "@preact/signals"
+import { DEFAULT_OFFLINE_WINDOW } from "@domain/groups"
 import { isGuest } from "@domain/identity"
 import { ConnectionLostError, type GapReport } from "@spy4x/realtime"
 import { type CallPort, type RetryOptions, sendCommand, sendQuery } from "@spy4x/realtime/calls"
@@ -84,8 +85,14 @@ export let referralsOn = false
  */
 let files = true
 
+/**
+ * Whether the server counts palette searches (`SPA_SEARCH_INSIGHTS`, from the API's
+ * `SEARCH_INSIGHTS`). Off, the palette omits `onSearched` and sends no events.
+ */
+let searchInsights = true
+
 /** How many of a group's newest notes the device keeps (`SPA_OFFLINE_WINDOW`); `0` is all. */
-let offlineWindow = 0
+let offlineWindow = DEFAULT_OFFLINE_WINDOW
 
 /**
  * Reads the switches from the runtime configuration. Called once, before the first render. A
@@ -94,7 +101,7 @@ let offlineWindow = 0
 export function configureModules(
   config: Pick<
     RuntimeConfig,
-    "realtime" | "offline" | "notes" | "files" | "offlineWindow" | "referrals"
+    "realtime" | "offline" | "notes" | "files" | "searchInsights" | "offlineWindow" | "referrals"
   >,
 ): void {
   switches.realtime = config.realtime !== false
@@ -102,7 +109,8 @@ export function configureModules(
   notes = config.notes !== false
   referralsOn = config.referrals === true
   files = config.files !== false
-  offlineWindow = config.offlineWindow ?? 0
+  searchInsights = config.searchInsights !== false
+  offlineWindow = config.offlineWindow ?? DEFAULT_OFFLINE_WINDOW
 }
 
 /** Whether the notes example is on: the one read of `SPA_NOTES` for the views. */
@@ -113,6 +121,11 @@ export function notesOn(): boolean {
 /** Whether files are on: the one read of `SPA_FILES` for the views. */
 export function filesOn(): boolean {
   return files
+}
+
+/** Whether search insights are on: the one read of `SPA_SEARCH_INSIGHTS` for the views. */
+export function searchInsightsOn(): boolean {
+  return searchInsights
 }
 
 /** The switches as they are now. */
@@ -135,6 +148,11 @@ interface Session {
    * runs and its socket is open.
    */
   port: CallPort
+  /**
+   * The same user's calls over HTTP alone, for {@link callQueryOverHttp} and
+   * {@link callCommandOverHttp}.
+   */
+  httpPort: CallPort
   /** The timer and page events that trigger the pull while no socket is open. */
   runner: SyncRunner
   /** Whether the runner is started: it is while no socket is open. */
@@ -180,6 +198,24 @@ export async function callCommand<T>(
   return result
 }
 
+/**
+ * Like {@link callCommand}, but over HTTP alone: it never waits for the socket or sends a frame
+ * over it. Use it for slow or paid commands that must not be resent over HTTP after a socket drop
+ * mid-call. Every try still goes as the user who started it, and while no socket is open the page
+ * checks for changes after the write.
+ */
+export async function callCommandOverHttp<T>(
+  name: string,
+  payload: unknown,
+  options?: RetryOptions,
+): Promise<T> {
+  const started = sessionOrThrow()
+  const result = await sendCommand<T>(started.httpPort, name, payload, options)
+  // A stopped runner (the socket is open, or the session ended) does nothing.
+  void started.runner.kick()
+  return result
+}
+
 /** Whether a read can use the socket now without waiting for its first open. */
 export const socketAvailable = socketCalls.isAvailable
 
@@ -190,6 +226,19 @@ export async function callQuery<T>(
   options?: RetryOptions,
 ): Promise<T> {
   return await sendQuery<T>(sessionOrThrow().port, name, payload, options)
+}
+
+/**
+ * Like {@link callQuery}, but over HTTP alone: it never waits for the socket or sends a frame over
+ * it. Use it for slow or paid queries that must not be resent over HTTP after a socket drop
+ * mid-call.
+ */
+export async function callQueryOverHttp<T>(
+  name: string,
+  payload?: unknown,
+  options?: RetryOptions,
+): Promise<T> {
+  return await sendQuery<T>(sessionOrThrow().httpPort, name, payload, options)
 }
 
 /** Whether a call made now reaches the server as the signed-in user. */
@@ -265,6 +314,7 @@ export function startModules(userId: number, reads: ChangeReads, options: StartO
   const port = createAppCallPort(
     switches.realtime ? { userId, socket: socketCalls, socketFirstOpen } : { userId },
   )
+  const httpPort = createAppCallPort({ userId })
   // The start-up pull waits for the socket's first handshake outcome, so it reads after the server
   // adopted the socket and the transport's pulls of held cursors are skipped. It reports whether
   // it read, so a failed read runs those pulls instead: the runner stops once the socket opens.
@@ -294,6 +344,7 @@ export function startModules(userId: number, reads: ChangeReads, options: StartO
     userId,
     operatorId,
     port,
+    httpPort,
     runner,
     polling: false,
     full: true,

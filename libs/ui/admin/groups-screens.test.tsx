@@ -12,7 +12,7 @@ import { act } from "preact/test-utils"
 import { FormatContext } from "@spy4x/preact-ui/format"
 import { createFormatters } from "@spy4x/time/format"
 import { seedAutomaticLocale } from "@platform/automatic-locale.ts"
-import { ReferralStatus } from "@domain/billing"
+import { cancellationEndsAt, ReferralStatus } from "@domain/billing"
 import {
   ADMIN_GROUP_NO_FILTER,
   ADMIN_GROUP_SEARCH_MAX_LENGTH,
@@ -757,6 +757,7 @@ describe(`one group in the admin app`, () => {
         status: 2,
         currentPeriodEnd: `2026-11-04T00:00:00.000Z`,
         cancelAtPeriodEnd: false,
+        cancelAt: null,
       },
     }
     await mount(<AdminGroupScreen {...groupProps([], { detail: paying })} />)
@@ -774,7 +775,9 @@ describe(`one group in the admin app`, () => {
         .find((each) => /^(Renews|Ends|Subscription ends)$/.test(each.textContent ?? ``))
       expect(term?.textContent ?? null).toBe(groupLabel)
       if (groupLabel) {
-        const end = billing.currentPeriodEnd
+        const end = groupLabel === `Renews`
+          ? billing.currentPeriodEnd
+          : cancellationEndsAt(billing) ?? billing.currentPeriodEnd
         const value = end ? FORMAT.date(end) : `No subscription`
         expect(term?.nextElementSibling?.textContent).toBe(value)
       }

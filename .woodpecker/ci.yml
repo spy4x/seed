@@ -1,15 +1,21 @@
 # Continuous integration: runs on every pull request, every push to main, every release tag
 # `v<digit>*` (release.yml waits for it) and the nightly and hourly crons on main
 # (docs/woodpecker-ci-setup.md, "The nightly run").
-# A push to main runs only `install`, `audit`, `check`, `secrets`, the images (but `image-backup`
-# and `image-db`) and `android`: its pull request already ran the rest. The browser steps
-# (`browser`, `lighthouse`, `e2e-smoke`) are in ci-browser.yml, a workflow of its own that runs at
-# the same time as this one, in its own checkout with its own services, on every event here but a
-# push to main (https://github.com/spy4x/ringmaster-prototype/issues/297). The scheduled browser
-# suites are in e2e-full.yml and e2e-switched.yml.
+# A push to main runs only `install`, `audit`, `check` (in spy4x/seed, on GitHub) and `secrets`:
+# its pull request already ran the rest. The nine images and `android` are built by the nightly run
+# and a tag. The browser steps (`browser`, `lighthouse`, `e2e-smoke`) are in ci-browser.yml, a
+# workflow of its own that runs at the same time as this one, in its own checkout with its own
+# services, on every event here but a push to main
+# (https://github.com/spy4x/ringmaster-prototype/issues/297). The scheduled browser suites are in
+# e2e-shards.yml and e2e-switched.yml.
+#
+# spy4x/seed's own pull requests run nothing on Woodpecker: this workflow, ci-browser.yml and wip.yml
+# leave them out, so no status of theirs is reported, and GitHub checks them
+# (.github/workflows/browser.yml). What follows about pull requests is about a product built on
+# Seed (docs/products.md).
 #
 # A pull request whose title starts with `[WIP]` runs wip.yml instead (`install`, `check` and
-# `secrets` only, #1058; in spy4x/seed `secrets` only), and neither this workflow nor ci-browser.yml. Woodpecker sets
+# `secrets` only, #1058), and neither this workflow nor ci-browser.yml. Woodpecker sets
 # `CI_COMMIT_MESSAGE` to the pull request's title on `pull_request` and
 # `pull_request_metadata`. Removing `[WIP]` from the title is a `pull_request_metadata` event with
 # the reason `edited`, so it starts this workflow and ci-browser.yml without a push; every step
@@ -17,8 +23,8 @@
 # or a title edit would report `ci/woodpecker/pr/ci` or `ci/woodpecker/pr/ci-browser` green after
 # a short run. An edit also fires for a body change. Skip it when the preceding pipeline already
 # covers this PR, target and commit with a live or successful full run. A commit pushed while the
-# title starts with `[WIP]` gets neither status, which branch protection requires, so it cannot
-# merge. Putting `[WIP]` back without a push runs nothing and keeps the head's earlier statuses,
+# title starts with `[WIP]` gets neither status, which the product's branch protection requires, so
+# it cannot merge. Putting `[WIP]` back without a push runs nothing and keeps the head's earlier statuses,
 # so it does not block a merge.
 #
 # Woodpecker reads every `*.yml` in this folder as its own workflow. A product turns on deploys on
@@ -40,21 +46,22 @@
 # stage they would hold back `check` for as long as they run.
 # `image-base` is in the second stage too; `image-api`, `image-spa`, `image-mpa` and `image-admin`
 # start from the base it pushes to the `registry` service, so they form the third stage. A release
-# tag runs none of the images: release.yml builds the ones it publishes, and publishes no backup
-# image.
-# In spy4x/seed itself, a pull request's `check`, `integration` and `runtimes` run on GitHub instead
-# (.github/workflows/browser.yml, which reads the last two's `path` lists here). Tags, the nightly
-# run and every product built on Seed run them here, and `check` runs on a push to `main` too.
+# tag runs all nine, so release.yml publishes nothing while one of them does not build.
+# In spy4x/seed itself, tags and the nightly run run `check`, `integration` and `runtimes` here, and
+# a push to `main` runs `check` on GitHub (.github/workflows/main.yml); a product's runs it here.
 # `android` builds in a temporary copy alongside `check` so its installs never touch the checkout.
 # Steps of one stage share the checkout, so no two of them may write the same file, and none may
 # write a file that `check`'s format, lint, type check or tests read.
 
 when:
+  # Seed's own pull requests run nothing here: GitHub checks them (.github/workflows/browser.yml).
+  # A product built on Seed runs this on its pull requests (docs/products.md).
   - event: pull_request
-    evaluate: 'not (CI_COMMIT_MESSAGE startsWith "[WIP]")'
+    evaluate: 'CI_REPO != "spy4x/seed" && not (CI_COMMIT_MESSAGE startsWith "[WIP]")'
   # `CI_PIPELINE_EVENT_REASON` joins the reasons with commas; GitHub sends one per event.
   - event: pull_request_metadata
     evaluate: >-
+      CI_REPO != "spy4x/seed" &&
       CI_PIPELINE_EVENT_REASON contains "edited" && not (CI_COMMIT_MESSAGE startsWith "[WIP]") &&
       not (CI_PREV_COMMIT_SHA == CI_COMMIT_SHA && CI_PREV_COMMIT_REF == CI_COMMIT_REF &&
       CI_PREV_COMMIT_REFSPEC == CI_COMMIT_REFSPEC &&
@@ -79,11 +86,14 @@ matrix:
     - { SELECT: "<<", ROUTE: "*route_" }
 
 variables:
-  # The agent lane of each event. A push to main, a release tag and `now/<slug>` pull requests take
-  # the reserved `now/` lane. Each event needs an anchor, those `when` leaves out too.
+  # The agent lane of each event. A push to main, a release tag and every pull request run take
+  # the reserved `now/` lane; general agents advertise `lane=*` and accept it too. A product that
+  # runs its pull request's tests here sets "${CI_COMMIT_SOURCE_BRANCH:0:4}" on the two pull request
+  # rows: the `now/` lane is for short runs.
+  # Each event needs an anchor, those `when` leaves out too.
   - &route_push { lane: "now/" }
-  - &route_pull_request { lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}" }
-  - &route_pull_request_metadata { lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}" }
+  - &route_pull_request { lane: "now/" }
+  - &route_pull_request_metadata { lane: "now/" }
   - &route_pull_request_closed { lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}" }
   - &route_tag { lane: "now/" }
   - &route_cron { lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}" }
@@ -121,7 +131,7 @@ variables:
     - event: cron
     - event: tag
   # When `image-backup` and `image-db` run. A pull request that changes these folders builds both
-  # images. No source file from outside them enters either, so a push to `main` need not build them
+  # images. No source file from outside them enters either, so the nightly run need not build them
   # again.
   - &data_image_when
     - event: pull_request
@@ -135,8 +145,7 @@ variables:
   - &image_when
     - event: pull_request
       # What decides whether an image builds: the Dockerfiles, .dockerignore, the manifest, the
-      # lockfile and this file. A source change is built on `main` (see image-node). A release tag
-      # builds none: release.yml builds the images then.
+      # lockfile and this file. A source change is built by the nightly run (see image-node).
       path: &image_paths
         - Dockerfile.base
         - apps/api/dockerfile
@@ -154,8 +163,8 @@ variables:
         - .woodpecker/ci.yml
     - event: pull_request_metadata
       path: *image_paths
-    - event: push
-      branch: main
+    - &nightly { event: cron, cron: nightly }
+    - event: tag
 
 # No secret reaches these steps, so any agent may take them, including one on a machine shared with
 # other people, which takes only workflows with this label. A label no agent reports would leave the
@@ -210,10 +219,11 @@ steps:
     # only after every first-stage step ends, `secrets` included.
     # This container starts with an empty Deno cache. The modules `deno task check` needs are
     # downloaded first and retried twice, so one dropped download does not fail the run.
-    # Seed's own pull requests run it on GitHub (.github/workflows/browser.yml).
+    # Seed's own pull requests run it on GitHub (.github/workflows/browser.yml), and so do its
+    # pushes to `main` (.github/workflows/main.yml).
     when:
-      - event: [push, tag, cron]
-      - event: [pull_request, pull_request_metadata]
+      - event: [tag, cron]
+      - event: [push, pull_request, pull_request_metadata]
         evaluate: *not_on_github
     depends_on:
       - name: install
@@ -444,10 +454,11 @@ steps:
     # A pull request builds them only when it changes what decides whether an image builds: the
     # Dockerfiles, .dockerignore, the manifest, the lockfile and this file. Building them on
     # every source change cost about a minute of CPU each on a shared host, so a source change
-    # that breaks a bundle is caught by the push to `main` after the merge
-    # (https://github.com/spy4x/ringmaster-prototype/issues/296). A push to `main` always builds
-    # them; a tag builds none, because release.yml builds the images then (#2138), and the
-    # nightly run builds none, since the push it runs on built them.
+    # that breaks a bundle is caught by the nightly run
+    # (https://github.com/spy4x/ringmaster-prototype/issues/296). A push to `main` builds none:
+    # nine builds after every merge kept the reserved agents busy (#3944). The hourly run builds
+    # none either. A tag builds them before release.yml, which waits for this workflow, publishes
+    # the first image.
     image: woodpeckerci/plugin-kaniko:2.3.3@sha256:d6ecc0f37561503eeacd8f2189068c5a13c531f5629cf2ce2de0ac144824c9f4
     when: *image_when
     commands:
@@ -572,7 +583,8 @@ steps:
     # The step lives here, not in a workflow of its own, so the `[WIP]` rule and the
     # `pull_request_metadata` twins at the top hold for it without a copy, and a red build blocks
     # the merge through `ci/woodpecker/pr/ci`. A pull request builds it only when it changes the
-    # app, the task (deno.jsonc) or this file; a push to `main` always does. Unlike the task, the
+    # app, the task (deno.jsonc) or this file; the nightly run and a tag always do, and a push to
+    # `main` and the hourly run never. Unlike the task, the
     # install and the Gradle distribution download are tried three times, five minutes each, so one
     # dropped download does not fail the run; the build runs once, so a failed build is not retried.
     image: ghcr.io/cirruslabs/android-sdk:36@sha256:f9b3ea9ed2b5fc9522adae82c7b4622ab7aa54207ef532c8e615a347dca08f31
@@ -584,8 +596,8 @@ steps:
           - .woodpecker/ci.yml
       - event: pull_request_metadata
         path: *android_paths
-      - event: push
-        branch: main
+      - *nightly
+      - event: tag
     commands:
       - |
           set -eu
@@ -634,15 +646,17 @@ steps:
     depends_on: [install]
 
   translations:
-    # A release tag requires every translation to be current (i18n/TRANSLATING.md). Pull requests
-    # and main allow English-only edits so parallel agents do not collide on translated catalogs.
-    image: denoland/deno:2.9.7@sha256:fa335acdf6b72106eda2cb6a8cb5f4187e7630e357467489db4b2e7352d5e432
+    # A release tag requires every translation to be current (i18n/TRANSLATING.md), unless an
+    # urgent security or data-loss release carries a `skip-translations: <reason>` tag line. Pull
+    # requests and main allow English-only edits so parallel agents do not collide on translated
+    # catalogs. Uses the browser image because reading tag annotations requires Git.
+    image: antonshubin/template-ci:3@sha256:c4d20a24d925f57ef3c28a407722321310e63ce98c64a116014375ab66016250
     when:
       - event: tag
     depends_on: [install]
     commands:
       - timeout 300 deno cache --frozen i18n/pending.ts || { sleep 10; timeout 300 deno cache --frozen i18n/pending.ts; } || { sleep 30; timeout 300 deno cache --frozen i18n/pending.ts; }
-      - deno task i18n:pending --strict
+      - bash infra/scripts/release-translations.sh
 
 services:
   # The registry that `image-base` pushes the base image to and the app image steps after it pull it

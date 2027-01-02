@@ -8,10 +8,24 @@ export { list }
 
 /**
  * The repository whose pull requests run `check`, `lighthouse`, `browser`, `e2e-smoke`,
- * `integration` and `runtimes` on GitHub (`.github/workflows/browser.yml`) instead of Woodpecker.
+ * `integration` and `runtimes` on GitHub (`.github/workflows/browser.yml`) instead of Woodpecker,
+ * as does the `check` of its pushes to `main` (`.github/workflows/main.yml`).
  */
 export const GITHUB_BROWSER_REPO = `spy4x/seed`
 const PRODUCT_REPO = `owner/product`
+
+/** The steps of ci.yml that build the nine images a deploy or a release uses. */
+export const IMAGES = [
+  `image-node`,
+  `image-bun`,
+  `image-mpa-node`,
+  `image-mpa-bun`,
+  `image-base`,
+  `image-api`,
+  `image-spa`,
+  `image-mpa`,
+  `image-admin`,
+]
 
 /** One condition of a Woodpecker `when`. */
 interface Condition {
@@ -42,8 +56,9 @@ export interface Step {
  * every branch, and on a `tag` event whatever its `branch` (Woodpecker 3.20.1 skips the branch
  * check there). Branch patterns are compared as plain names: this pipeline uses no glob. As in
  * Woodpecker, `path` counts on a pull request (with its title edits) and a push only, never on a
- * tag or a cron run. Of `evaluate`, only `CI_REPO != "<owner>/<name>"` is read: tests compare
- * other expressions as text.
+ * tag or a cron run. `cron:<name>` is the run of one schedule; plain `cron` holds for a condition on
+ * any schedule. Of `evaluate`, only a leading `CI_REPO != "<owner>/<name>"`, alone or before `&&`,
+ * is read: tests compare other expressions as text.
  */
 export function runsFor(
   step: Step,
@@ -54,14 +69,16 @@ export function runsFor(
 ): boolean {
   const conditions = list(step.when)
   if (conditions.length === 0) return true
+  const [name, schedule] = event.split(`:`)
   return conditions.some((condition) => {
     const events = list(condition.event)
     const branches = list(condition.branch)
     const pathCounts = [`pull_request`, `pull_request_metadata`, `push`].includes(event)
-    return (events.length === 0 || events.includes(event)) &&
+    return (events.length === 0 || events.includes(name)) &&
+      (!schedule || !condition.cron || condition.cron === schedule) &&
       (event === `tag` || branches.length === 0 || branches.includes(branch)) &&
       (!pathCounts || pathHolds(condition.path, changed)) &&
-      condition.evaluate?.match(/^CI_REPO != "([^"]+)"$/)?.[1] !== repo
+      condition.evaluate?.match(/^CI_REPO != "([^"]+)"(?: && |$)/)?.[1] !== repo
   })
 }
 
@@ -88,7 +105,7 @@ export function blockingSteps(
 
 /**
  * The stages Woodpecker runs for `event` on `branch` when `changed` files changed, as lists of step
- * names. A step's stage is one past the latest stage of the steps it depends on, and a stage starts
+ * names: none when the workflow's own `when` does not hold. A step's stage is one past the latest stage of the steps it depends on, and a stage starts
  * only when the one before it has ended (the top of `.woodpecker/ci.yml`). As in Woodpecker 3, a
  * dependency on a step that does not run is dropped when it is optional, and fails the whole
  * pipeline otherwise: this throws then.
@@ -100,6 +117,7 @@ export function stages(
   changed: string[] = [],
   repo = PRODUCT_REPO,
 ): string[][] {
+  if (!runsFor(workflow, event, branch, changed, repo)) return []
   const steps = Object.entries(workflow.steps ?? {}).filter(([, step]) =>
     runsFor(step, event, branch, changed, repo)
   )

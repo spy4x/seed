@@ -21,19 +21,23 @@ import {
 import { GroupMark } from "./group-appearance.tsx"
 import { type GroupRow, roleName } from "./groups-screen.tsx"
 import type { Translator } from "@spy4x/platform/universal/i18n"
-import { useAppText } from "../shell/i18n.ts"
-import { type Message, messageText } from "../shell/message.ts"
-import { useSelling } from "../billing/selling.ts"
-import { SCROLLING_TABS } from "../shell/tab-row.ts"
+import {
+  GROUP_PATHS,
+  type Message,
+  messageText,
+  type Navigate,
+  SCREEN_PATHS,
+  SCROLLING_TABS,
+  useAppText,
+} from "../shell/+lib.ts"
+import { useSelling } from "../billing/+lib.ts"
 import { type GroupMemberRow, GroupMembersSection, type MemberError } from "./group-members.tsx"
 import { useSucceeded } from "@spy4x/preact-ui/use-succeeded"
 import { useFreshError } from "@spy4x/preact-ui/use-fresh-error"
 import { PageAction, PageHeader } from "@spy4x/preact-ui/page-header"
 import type { PersonTrial, PlanRefusal } from "@domain/billing"
 import type { MoveAllResult } from "./group-move-all.tsx"
-import { type MoveTarget, useWaited } from "../notes/notes-screen.tsx"
-import { GROUP_PATHS, type Navigate, SCREEN_PATHS } from "../shell/progressive.tsx"
-import { FORM_WIDTH } from "../notes/tag-editor-screen.tsx"
+import { FORM_WIDTH, type MoveTarget, useWaited } from "../notes/+lib.ts"
 import {
   EMPTY_GROUP_DRAFT,
   GroupDetailsText,

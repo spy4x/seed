@@ -142,7 +142,8 @@ export default {
   "GroupBillingPanel.unitMemberMonth": "لكل عضو شهريًا",
   "GroupBillingPanel.unitMemberYear": "لكل عضو سنويًا",
   "FoundingPrice.offer": "السعر التأسيسي: الأماكن المتبقية {count} من {places}.",
-  "FoundingPrice.offerKept": "يبقى لك ما دمت على فترة الفوترة هذه.",
+  "FoundingPrice.offerKept":
+    "يبقى لك ما دمت مشتركًا على فترة الفوترة هذه. إذا ألغيت الاشتراك وانتهت خطتك، أو غيّرت فترة الفوترة، فستفقد هذا السعر نهائيًا.",
   "FoundingPrice.regular": "السعر العادي",
   "FoundingPrice.month": "{price} شهريًا",
   "FoundingPrice.year": "{price} سنويًا",
@@ -197,6 +198,15 @@ export default {
     "many": "مجانًا لمدة {count} يومًا، ثم {amount} كل سنة حتى تُلغي الاشتراك.",
     "other": "مجانًا لمدة {count} يوم، ثم {amount} كل سنة حتى تُلغي الاشتراك.",
   },
+  "GroupBillingPanel.renewsMonth": "{amount} اليوم، ثم {amount} كل شهر حتى تُلغي الاشتراك.",
+  "GroupBillingPanel.renewsMonthTrial": {
+    "zero": "مجانًا لمدة {count} يوم، ثم {amount} كل شهر حتى تُلغي الاشتراك.",
+    "one": "مجانًا ليوم واحد، ثم {amount} كل شهر حتى تُلغي الاشتراك.",
+    "two": "مجانًا ليومين، ثم {amount} كل شهر حتى تُلغي الاشتراك.",
+    "few": "مجانًا لمدة {count} أيام، ثم {amount} كل شهر حتى تُلغي الاشتراك.",
+    "many": "مجانًا لمدة {count} يومًا، ثم {amount} كل شهر حتى تُلغي الاشتراك.",
+    "other": "مجانًا لمدة {count} يوم، ثم {amount} كل شهر حتى تُلغي الاشتراك.",
+  },
   "GroupBillingPanel.joinInstead":
     "تريد الانضمام إلى مجموعة شخص آخر؟ اطلب من مالكها رابط دعوة بدلًا من الدفع.",
   "ReferralLink.title": "ادعُ صديقًا",
@@ -248,7 +258,9 @@ export default {
   "OwnedPlan.ending": "ينتهي اشتراكك في {date} ولن يُخصم منك مرة أخرى.",
   "OwnedPlan.pastDue":
     "ينتهي اشتراكك في {date} ولا يتجدد. وحتى ذلك الحين قد تحاول Stripe تحصيل الدفعة التي فشلت.",
-  "OwnedPlan.cancel": "لقد اشتريت {plan} بالفعل، فلن تخسر شيئًا بالإلغاء.",
+  "OwnedPlan.cancelTitle": "إلغاء اشتراكك",
+  "OwnedPlan.cancelButton": "إلغاء الاشتراك",
+  "OwnedPlan.cancelKeepsPlan": "لدى هذه المجموعة خطة {plan} بالفعل، فلن تخسر شيئًا بالإلغاء.",
   "PurchaseList.quantity": "الكمية: {count}",
   "PurchaseList.limit": {
     "zero": "لا تظهر أي عمليات شراء.",

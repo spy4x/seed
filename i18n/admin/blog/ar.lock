@@ -133,7 +133,6 @@ AdminBlogEditor.counter	8a464f95ef5bd2fc
 AdminBlogEditor.coverAlt	8ddb41a4fb9f028f
 AdminBlogEditor.coverAltHint	a7699f79170f40e6
 AdminBlogEditor.coverBroken	fb051056ab45a894
-AdminBlogEditor.coverOf	0d4229231d2571cd
 AdminBlogEditor.coverPrivacy	fd6c960f0c0fb740
 AdminBlogEditor.coverUrl	6aeec91b65e7a8be
 AdminBlogEditor.coverUrlHint	4fc1217e873112f7
@@ -231,7 +230,7 @@ AdminBlogEditor.topic	7e61847d61d65d9e
 AdminBlogEditor.topicHint	1f67ad44798baf89
 AdminBlogEditor.translationNone	e2e584ba5f8f2429
 AdminBlogEditor.translationOf	2ebdebd300ac461d
-AdminBlogEditor.translationOfHint	fc154c80596d26ee
+AdminBlogEditor.translationOfHint	a650701a25b402e3
 AdminBlogEditor.unknownCount	b23a6a8439c0dde5
 AdminBlogEditor.unpublish	2e60b500b6301e1c
 AdminBlogEditor.unsaved	35c5fe43950d9ac1

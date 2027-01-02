@@ -6,7 +6,12 @@ import { render, type VNode } from "preact"
 import { act } from "preact/test-utils"
 import { createFormatters } from "@spy4x/time/format"
 import { I18nContext } from "@spy4x/preact-ui/i18n"
-import { type AdminReferrals, ReferralStatus } from "@domain/billing"
+import {
+  type AdminReferrals,
+  ReferralCreditState,
+  ReferralSide,
+  ReferralStatus,
+} from "@domain/billing"
 import { ADMIN_ENGLISH, ADMIN_PSEUDO, englishLeft } from "../shell/i18n-testing.ts"
 import { AdminReferralsSection } from "./referrals.tsx"
 
@@ -141,6 +146,27 @@ describe(`AdminReferralsSection`, () => {
     })
 
     expect(went).toEqual([`/groups/${FIRST}`])
+  })
+
+  it(`shows a settled zero-amount credit cleanly`, async () => {
+    await mount(
+      <AdminReferralsSection
+        referrals={{
+          referredBy: null,
+          referrals: [{
+            ...referred.referrals[1],
+            credits: [{
+              side: ReferralSide.Friend,
+              amount: 0,
+              currency: `EUR`,
+              state: ReferralCreditState.Granted,
+            }],
+          }],
+        }}
+      />,
+    )
+
+    expect(texts(`[data-e2e=admin-referral-credit]`)).toEqual([`\u2068€0.00\u2069 given`])
   })
 
   it(`translates every word`, async () => {

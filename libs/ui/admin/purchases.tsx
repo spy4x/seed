@@ -14,18 +14,22 @@ import {
   type Product,
   PRODUCTS,
 } from "@domain/billing"
-import { useAdminText } from "../shell/i18n.ts"
-import { PurchaseList } from "../billing/purchase-list.tsx"
+import { useAdminText } from "../shell/+lib.ts"
+import { PurchaseList } from "../billing/+lib.ts"
 
-/** The group's purchases, marking later unrefunded purchases of a plan already owned. */
+/**
+ * The group's purchases, marking later unrefunded purchases of a plan already owned. Nothing when
+ * the catalog has no product and the group has no purchase.
+ */
 export function AdminPurchasesSection(
   { purchases, products = PRODUCTS, plans = PLANS }: {
     purchases: readonly GroupPurchase[]
     products?: readonly Product[]
     plans?: readonly Plan[]
   },
-): JSX.Element {
+): JSX.Element | null {
   const t = useAdminText()
+  if (products.length === 0 && purchases.length === 0) return null
   const marked = duplicatePlanPurchaseIds(purchases, plans, products)
   for (const purchase of purchases) {
     if (purchase.refundedAt === null && purchase.boughtTwice === true) marked.add(purchase.id)

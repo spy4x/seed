@@ -3,7 +3,7 @@ import { useLocation } from "wouter-preact"
 import { useAppText } from "@ui/shell/i18n.ts"
 import { createOnlineStatus } from "@spy4x/preact-signals/online"
 import { UnsavedGuard } from "@spy4x/preact-ui/unsaved-guard"
-import { entitlementsOf } from "@domain/billing"
+import { entitlementsOf, type Plan, PLANS } from "@domain/billing"
 import { canManageInvitations, type InvitationErrorCode } from "@domain/groups"
 import { SeatPriceConfirm, SeatPriceNotInApp } from "@ui/billing/billing-screen.tsx"
 import { EMPTY_INVITATION_DRAFT } from "@ui/groups/group-invitations.tsx"
@@ -29,7 +29,9 @@ const network = createOnlineStatus()
  * first: with the form changed, "Discard your changes?"; with the link on screen, "Leave without
  * copying?".
  */
-export function InvitationNewView({ groupId }: { groupId: string }) {
+export function InvitationNewView(
+  { groupId, plans = PLANS }: { groupId: string; plans?: readonly Plan[] },
+) {
   const [, navigate] = useLocation()
   const t = useAppText()
   const invites = invitationsStore
@@ -55,7 +57,8 @@ export function InvitationNewView({ groupId }: { groupId: string }) {
   const createFailure = invites.createError.value
   const current = billingStore.current.value
   const billing = current?.groupId === groupId ? current.billing : null
-  const entitlements = billing && entitlementsOf(billing.planId, billing.enabled)
+  const entitlements = billing &&
+    entitlementsOf(billing.planId, billing.enabled, plans, billing.ownerPlanId)
   const limit = entitlements?.limits.maxMembers ?? null
   const selling = sellingOn()
   const seatPrice = billing?.seatPrice ?? null

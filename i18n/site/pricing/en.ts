@@ -35,8 +35,8 @@ export default {
     "It is the starting price of a typical MVP: sign-up, payments, an API, an admin panel and deployment. Your quote depends on your features and is fixed before work starts.",
   "PricingFaq.mvpLink": "How an MVP build works",
   "PricingFaq.referralQuestion": "Do I get anything for inviting a friend?",
-  "PricingFaq.referralAnswer":
-    "Yes, on a paid plan in the app: share your referral link, and both groups get a free month once your friend's group pays. Seed itself stays free.",
+  "PricingFaq.referralCreditAnswer":
+    "Yes, on a paid plan in the app: share your referral link. Once your friend pays, each group gets one member's monthly price on its plan in credit, capped at its first payment. Seed itself stays free.",
   "PricingHero.eyebrow": "Pricing",
   "PricingHero.title": "Seed is free. Here is what it costs to run.",
   "PricingHero.lead":

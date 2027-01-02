@@ -38,6 +38,7 @@ import {
   FilesOffError,
   type FileStore,
 } from "@server/files/files.ts"
+import { operationClient } from "../../cqrs/actor.ts"
 import type { OperationBuses } from "../operation-buses.ts"
 import type { adminGroupRows } from "@server/groups/admin-groups.ts"
 
@@ -138,15 +139,20 @@ export function createAttachmentSignHandler(
     // Refused past the person's waiting uploads or hourly budget. The plan caps what a group keeps;
     // the budget caps how fast one person writes to the store, with billing on or off, so nobody
     // fills the server's disk with uploads (the public demo included).
-    await repository.createUpload({
-      id,
-      recordId: data.recordId,
-      userId: data.actor.userId,
-      stagingKey: upload.output.stagingKey,
-      name: data.name,
-      contentType: data.contentType,
-      size: data.size,
-    }, budget)
+    const client = operationClient(data.actor)
+    await repository.createUpload(
+      {
+        id,
+        recordId: data.recordId,
+        userId: data.actor.userId,
+        stagingKey: upload.output.stagingKey,
+        name: data.name,
+        contentType: data.contentType,
+        size: data.size,
+      },
+      budget,
+      client !== undefined ? { client } : undefined,
+    )
     return { id, url: upload.output.url, headers: upload.output.headers }
   }
 }
@@ -197,13 +203,17 @@ export function createAttachmentConfirmHandler(
     const key = attachmentObjectKey(upload.id)
     const queue = (objectKey: string) => repository.queueDeletion(objectKey)
     let confirmed: FileResult<FileFacts>
+    await repository.forgetDeletion(key)
     try {
       confirmed = await files.confirmUpload(upload.stagingKey, key, {
         contentType: upload.contentType,
         size: upload.size,
       })
     } catch (error) {
-      if (!(error instanceof FilesOffError)) await deleteOrQueue(files, key, queue)
+      if (!(error instanceof FilesOffError)) {
+        await deleteOrQueue(files, key, queue)
+        await repository.unclaimUpload(data.groupId, upload.id, data.actor.userId).catch(() => {})
+      }
       throw error
     }
     if (!confirmed.success) throw refusalError(confirmed.error, rules)

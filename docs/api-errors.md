@@ -83,7 +83,7 @@ over REST or the socket, is refused with that reason.
 | A feature's own check | Its own, such as `unsafeCharacters`, `hexColor`, `slug` and `range`      |
 
 A schema's errors come from `fieldErrors` in `@spy4x/validation`, never from arktype's `.summary`.
-The `errors` catalog (`i18n/errors/en.ts`, `Field.*`) has a sentence for each code.
+The `errors` catalog (`i18n/errors/base/en.ts`, `Field.*`) has a sentence for each code.
 
 `values` holds the rule:
 

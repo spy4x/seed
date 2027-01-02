@@ -17,12 +17,19 @@ import {
   entitlementsOf,
   FREE_PLAN_ID,
   type GroupBilling,
+  type Plan,
   PRO_PLAN_ID,
   toGroupBilling,
 } from "@domain/billing"
 import { GroupRole } from "@domain/groups"
 import type { User } from "@domain/identity"
 import appEn from "@i18n/app/en.ts"
+import {
+  TEST_FREE_PLAN,
+  TEST_PRO_PLAN,
+  TEST_USER_PLAN,
+  testLimits,
+} from "../../../../libs/domain/billing/test-plans.ts"
 import { billingStore } from "../state/billing.ts"
 import { groupsStore } from "../state/groups.ts"
 import { leaveGuard } from "../state/leave.ts"
@@ -44,17 +51,17 @@ const strangerId = "7b6d8d6c-1af5-4f04-8ae4-b1ee5d111999"
 const memberCap = entitlementsOf(FREE_PLAN_ID, true).limits.maxMembers!
 
 /** The page on the server for `groupId`: the router needs a path, because there is no `location`. */
-const render = (groupId: string) =>
+const render = (groupId: string, plans?: readonly Plan[]) =>
   renderToString(
     <Router ssrPath={`/groups/${groupId}/invitations/new`}>
-      <InvitationNewView groupId={groupId} />
+      <InvitationNewView groupId={groupId} plans={plans} />
     </Router>,
   )
 
 /** The page for the group `known`, held with `role`. */
-const renderInvite = (role = GroupRole.ADMIN) => {
+const renderInvite = (role = GroupRole.ADMIN, plans?: readonly Plan[]) => {
   groupsStore.groups.value = [{ ...known, role }]
-  return render(known.id)
+  return render(known.id, plans)
 }
 
 describe("InvitationNewView", () => {
@@ -162,9 +169,11 @@ describe("InvitationNewView", () => {
     const plan = (planId: string): GroupBilling => ({
       enabled: true,
       planId,
+      ownerPlanId: null,
       status: null,
       currentPeriodEnd: null,
       cancelAtPeriodEnd: false,
+      cancelAt: null,
       canManage: false,
       subscribed: false,
       hasCustomer: false,
@@ -193,6 +202,44 @@ describe("InvitationNewView", () => {
     expect(renderInvite()).not.toContain(hint)
   })
 
+  it("offers roles and uses member limits from the owner's lifting personal plan", () => {
+    const ownerPlan: Plan = {
+      ...TEST_USER_PLAN,
+      entitlements: {
+        features: { memberRoles: true },
+        limits: testLimits(null, { maxMembers: 10 }),
+      },
+    }
+    const catalog = [TEST_FREE_PLAN, TEST_PRO_PLAN, ownerPlan]
+    const hint = appEn["GroupInvitations.viewersOnly"]
+    const notice = 'data-e2e="plan-refusal"'
+    const base = toGroupBilling(null, GroupRole.OWNER, true, false, new Date(0), 0, 3)
+
+    billingStore.current.value = { groupId: known.id, billing: base }
+    const unlifted = renderInvite(GroupRole.OWNER, catalog)
+    expect(unlifted).toContain(hint)
+    expect(unlifted).toContain(notice)
+
+    billingStore.current.value = {
+      groupId: known.id,
+      billing: { ...base, ownerPlanId: ownerPlan.id },
+    }
+    const lifted = renderInvite(GroupRole.OWNER, catalog)
+    expect(lifted).not.toContain(hint)
+    expect(lifted).not.toContain(notice)
+    expect(lifted).toContain(`value="${GroupRole.EDITOR}">Editor</option>`)
+    expect(lifted).toContain(`value="${GroupRole.ADMIN}">Admin</option>`)
+
+    billingStore.current.value = {
+      groupId: known.id,
+      billing: { ...base, ownerPlanId: ownerPlan.id, membersUsed: 10 },
+    }
+    const liftedFull = renderInvite(GroupRole.OWNER, catalog)
+    expect(liftedFull).not.toContain(hint)
+    expect(liftedFull).toContain(notice)
+    expect(liftedFull).toContain("10 members")
+  })
+
   it("shows a create refused for the price at the price box, and any other refusal under the form", () => {
     groupsStore.groups.value = [{ ...known, role: GroupRole.OWNER }]
     billingStore.current.value = {
@@ -200,9 +247,11 @@ describe("InvitationNewView", () => {
       billing: {
         enabled: true,
         planId: PRO_PLAN_ID,
+        ownerPlanId: null,
         status: 2,
         currentPeriodEnd: null,
         cancelAtPeriodEnd: false,
+        cancelAt: null,
         canManage: true,
         subscribed: true,
         hasCustomer: true,
@@ -324,9 +373,11 @@ describe("InvitationNewView", () => {
         billing: {
           enabled: true,
           planId: PRO_PLAN_ID,
+          ownerPlanId: null,
           status: 2,
           currentPeriodEnd: null,
           cancelAtPeriodEnd: false,
+          cancelAt: null,
           canManage: true,
           subscribed: true,
           hasCustomer: true,
@@ -579,9 +630,11 @@ describe("InvitationNewView in the browser", () => {
       billing: {
         enabled: true,
         planId: PRO_PLAN_ID,
+        ownerPlanId: null,
         status: null,
         currentPeriodEnd: null,
         cancelAtPeriodEnd: false,
+        cancelAt: null,
         canManage: true,
         subscribed: false,
         hasCustomer: false,

@@ -22,6 +22,7 @@ import {
   noChargeUntil,
   parseAdminBillingFilter,
   type Plan,
+  planEndsIfCancelledAt,
   PRO_PLAN_ID,
   readBillingAuditIdentifier,
 } from "./+lib.ts"
@@ -41,6 +42,7 @@ function customer(overrides: Partial<AdminBillingCustomer> = {}): AdminBillingCu
     quantity: 1,
     currentPeriodEnd: `2026-11-12T00:00:00.000Z`,
     cancelAtPeriodEnd: false,
+    cancelAt: null,
     trialEnd: null,
     pastDueSince: null,
     everActive: true,
@@ -182,6 +184,33 @@ describe(`status word and key date`, () => {
       kind: `plan_kept_until`,
       at: `2026-11-12T00:00:00.000Z`,
     })
+  })
+
+  it(`gives no grace on status date or cancel date when everActive is true but hasPaid is false`, () => {
+    const pastDueSince = `2026-10-15T00:00:00.000Z`
+    const unpaid = customer({
+      status: BillingStatus.PastDue,
+      pastDueSince,
+      everActive: true,
+      hasPaid: false,
+    })
+    const paid = customer({
+      status: BillingStatus.PastDue,
+      pastDueSince,
+      everActive: true,
+      hasPaid: true,
+    })
+
+    expect(adminBillingStatus(unpaid, NOW, 7)).toEqual({
+      state: AdminBillingState.PastDue,
+      date: { kind: `on_free_since`, at: pastDueSince },
+    })
+    expect(planEndsIfCancelledAt(unpaid, 7)?.toISOString()).toBe(pastDueSince)
+    expect(adminBillingStatus(paid, NOW, 7)).toEqual({
+      state: AdminBillingState.PastDue,
+      date: { kind: `plan_kept_until`, at: `2026-10-22T00:00:00.000Z` },
+    })
+    expect(planEndsIfCancelledAt(paid, 7)?.toISOString()).toBe(`2026-10-22T00:00:00.000Z`)
   })
 
   it(`shows a trial's end date`, () => {

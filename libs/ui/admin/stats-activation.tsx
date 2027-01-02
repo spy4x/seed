@@ -6,7 +6,7 @@ import { Card, CardBody } from "@spy4x/preact-ui/card"
 import { Notice } from "@spy4x/preact-ui/notice"
 import { useFormat } from "@spy4x/preact-ui/format"
 import type { ActivationStatsResponse, AdminStatsResponse } from "@domain/identity"
-import { useAdminText } from "../shell/i18n.ts"
+import { useAdminText } from "../shell/+lib.ts"
 import { ExternalButton, listOf, percent, StaleNotice } from "./stats-shared.tsx"
 
 /** Where sending the app's events to Umami is described, for the card's off state. */
@@ -19,6 +19,7 @@ const STEP_NAME = {
   "signed-up": `AdminStats.activationSignedUp`,
   "first-note": `AdminStats.activationFirstNote`,
   "invited-member": `AdminStats.activationInvited`,
+  "trial-started": `AdminStats.activationTrialStarted`,
   upgraded: `AdminStats.activationUpgraded`,
 } as const
 
@@ -31,7 +32,7 @@ export interface StatsActivationProps {
 }
 
 /**
- * "From sign-up to upgrade": the app's four steps, each with its count and its share of sign-ups.
+ * "From sign-up to upgrade": the app's five steps, each with its count and its share of sign-ups.
  * Without numbers it says why in one paragraph, with at most one button.
  */
 export function StatsActivation(props: StatsActivationProps): JSX.Element {
@@ -96,7 +97,7 @@ function ActivationNumbers(
               values: [share],
             }))}
           />
-          <p class="mt-3 text-sm text-muted">{t.t(`AdminStats.activationHint`)}</p>
+          <p class="mt-3 text-sm text-muted">{t.t(`AdminStats.activationEventsHint`)}</p>
         </CardBody>
       </Card>
     </>

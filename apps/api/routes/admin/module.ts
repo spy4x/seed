@@ -14,7 +14,7 @@ import type {
   UserSignedOutEvent,
   WeeklyDigestUpdatedEvent,
 } from "@api/cqrs/events.ts"
-import type { AppDbBase } from "@api/services/db-base.ts"
+import type { AppDbBase } from "@server/db/db-base.ts"
 import type { SubscribersSetup } from "@server/subscribers/subscribers.ts"
 import type { AdminIntegrationSettings, SignUpMode } from "@domain/identity"
 import type { BlogChannelKind } from "@domain/blog"
@@ -110,6 +110,8 @@ export interface AdminModuleContext {
   files: Pick<ServerFiles, `put` | `read` | `readRange` | `delete`>
   /** Stats' Umami settings, or which are missing, and the website's item address. */
   websiteStats: WebsiteStatsContext
+  /** Whether search insights collection is on (`SEARCH_INSIGHTS`); left out, it is. */
+  searchInsights?: boolean
 }
 
 /**

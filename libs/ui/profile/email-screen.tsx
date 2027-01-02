@@ -11,12 +11,11 @@ import { Modal } from "@spy4x/preact-ui/modal"
 import { Notice } from "@spy4x/preact-ui/notice"
 import { type EmailStatus, emailToVerify } from "@domain/identity"
 import { TOUCH_TARGET } from "@spy4x/preact-ui/page-header"
-import { type Navigate, SCREEN_PATHS, ScreenForm } from "../shell/progressive.tsx"
+import { type Navigate, SCREEN_PATHS, ScreenForm, useAppText } from "../shell/+lib.ts"
 import { useFocusOnError } from "@spy4x/preact-ui/use-focus-on-error"
 import { useSucceeded } from "@spy4x/preact-ui/use-succeeded"
-import { proofMethods, type ProviderProof, ProviderProofNotice } from "../auth/provider-proof.tsx"
+import { proofMethods, type ProviderProof, ProviderProofNotice } from "../auth/+lib.ts"
 import { Rich } from "@spy4x/preact-ui/i18n"
-import { useAppText } from "../shell/i18n.ts"
 
 /** The messages shown when an action failed without a message of its own. */
 export const EMAIL_FAILURES = {

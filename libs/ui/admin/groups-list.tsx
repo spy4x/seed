@@ -23,15 +23,14 @@ import {
   type AdminGroupStatusFilter,
   GroupRole,
 } from "@domain/groups"
-import { GroupRowMark } from "../groups/group-appearance.tsx"
+import { GroupRowMark } from "../groups/+lib.ts"
 import { nextSort } from "./users-screen.tsx"
-import type { Navigate } from "../shell/progressive.tsx"
+import { type Navigate, useAdminText } from "../shell/+lib.ts"
 import { ADMIN_SEARCH_DELAY } from "./frame.tsx"
 import { OnDay, useFormat, When } from "@spy4x/preact-ui/format"
 import type { Formatters } from "@spy4x/time/format"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import type { Translator } from "@spy4x/platform/universal/i18n"
-import { useAdminText } from "../shell/i18n.ts"
 
 /** The groups module's pages in the admin app. */
 export const ADMIN_GROUP_PATHS = {

@@ -19,13 +19,14 @@ export * from "./comments.ts"
 export * from "./figures.ts"
 export * from "./images.ts"
 export * from "./newsletter.ts"
+export * from "./originals.ts"
 export * from "./share-jobs.ts"
 export * from "./sharing.ts"
 export * from "./video-changes.ts"
 export * from "./video-edit-list.ts"
+export * from "./video-public.ts"
 export * from "./video-review.ts"
 export * from "./videos.ts"
-
 /**
  * The blog: posts an operator writes in the admin app and the public website shows once
  * they are published. A post is a draft, scheduled for a time, or published. `docs/blog.md` walks
@@ -272,6 +273,7 @@ export interface PublicBlogPost extends PublicBlogPostSummary {
    * translates and that post's other translations. Empty when it has none.
    */
   translations: BlogTranslation[]
+  video: import("./video-public.ts").PublicBlogPostVideo | null
 }
 
 /** A live language version of a post, as its page links it. */

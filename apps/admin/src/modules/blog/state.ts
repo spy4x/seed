@@ -35,6 +35,7 @@ import {
   emptyBlogDraft,
   followTitle,
   sameBlogDraft,
+  translationPatch,
 } from "@ui/admin/blog-editor.tsx"
 import {
   type BlogImageDialogState,
@@ -44,6 +45,7 @@ import {
   NO_BLOG_IMAGE_DIALOG,
 } from "@ui/admin/blog-image.tsx"
 import type { Formatters } from "@spy4x/time/format"
+import type { Language } from "@domain/identity"
 import {
   type AdminApiResult,
   type AdminFetch,
@@ -53,6 +55,7 @@ import {
 } from "../../state.ts"
 import { adminText } from "../../i18n.ts"
 import type { FigurePreview } from "./figure-preview.tsx"
+import { createOriginalsState } from "./originals-state.ts"
 
 const API = `/api/admin/blog`
 
@@ -223,8 +226,8 @@ export function createBlogState(
   /** Whether the operator is the public demo's admin, whom the API refuses uploads; `null` until known. */
   const demo = signal<boolean | null>(null)
   const topics = signal<readonly string[]>([])
-  /** Every post of its own, which a post may translate; the editor leaves out the open one. */
-  const originals = signal<readonly BlogOriginal[]>([])
+  /** Original posts matching the picker's query; the editor leaves out the open one. */
+  const originalsState = createOriginalsState(request)
   const newsletter = signal<BlogNewsletterResponse | null>(null)
   let loadingFigures: Promise<FigurePreview> | undefined
   const loadFigures = () => {
@@ -278,6 +281,13 @@ export function createBlogState(
     } else history.value = { ...history.value, selectedError: result.error.message }
   }
 
+  /** Resolves `selectedOriginal` for `translationOf`, fetching by id when absent from the list. */
+  const resolveSelectedOriginal = (id: string, translationOf: string | null) =>
+    originalsState.resolve(
+      translationOf,
+      () => current(id) && editor.value.value.translationOf === translationOf,
+    )
+
   /** Writes omit delivery results. Keep the detail read only for the same mailing. */
   const showWrite = (saved: BlogPost) => {
     const prior = editor.value.post
@@ -325,7 +335,11 @@ export function createBlogState(
     preview,
     history,
     topics,
-    originals,
+    originals: originalsState.list,
+    selectedOriginal: originalsState.selected,
+    originalsQuery: originalsState.query,
+    originalsPending: originalsState.pending,
+    originalsError: originalsState.error,
     newsletter,
     figureExample: ports.figureExample,
     image,
@@ -339,6 +353,7 @@ export function createBlogState(
     /** Opens the create page: an empty draft with a new id. */
     openNew(): void {
       editor.value = freshEditor(ports.newId())
+      originalsState.reset()
       dialog.value = NO_DIALOG
       preview.value = NO_PREVIEW
       history.value = NO_BLOG_HISTORY
@@ -348,6 +363,7 @@ export function createBlogState(
     /** Opens the post `id` and reads it. */
     async openPost(id: string): Promise<void> {
       editor.value = { ...freshEditor(id), loading: true, saveStatus: `saved` }
+      originalsState.reset()
       dialog.value = NO_DIALOG
       preview.value = NO_PREVIEW
       history.value = NO_BLOG_HISTORY
@@ -361,34 +377,55 @@ export function createBlogState(
       editor.value = { ...editor.value, loading: true, loadError: null }
       const result = await request<{ post: BlogPost }>(`${API}/posts/${id}`)
       if (!current(id)) return
-      if (result.ok) editor.value = savedEditor(result.data.post)
-      else if (result.status === 404) editor.value = { ...freshEditor(id), notFound: true }
-      else editor.value = { ...editor.value, loading: false, loadError: result.error.message }
+      if (result.ok) {
+        editor.value = savedEditor(result.data.post)
+        void resolveSelectedOriginal(id, result.data.post.translationOf)
+      } else if (result.status === 404) {
+        editor.value = { ...freshEditor(id), notFound: true }
+        originalsState.clearSelected()
+      } else editor.value = { ...editor.value, loading: false, loadError: result.error.message }
     },
 
-    /**
-     * Reads the topics in use, the posts a post may translate and whether a post can be emailed,
-     * for the fields and dialog.
-     */
+    /** Reads topics, initial originals and newsletter settings for the fields and dialog. */
     async loadExtras(): Promise<void> {
-      const [topicsResult, postsResult, newsletterResult] = await Promise.all([
+      const [topicsResult, , newsletterResult] = await Promise.all([
         request<{ topics: BlogTopic[] }>(`${API}/topics`),
-        request<AdminBlogListResponse>(`${API}/posts`),
+        originalsState.loadInitial({
+          excludeId: editor.value.id,
+          excludeLanguage: editor.value.value.language,
+        }),
         request<BlogNewsletterResponse>(`${API}/newsletter`),
       ])
       if (topicsResult.ok) topics.value = topicsResult.data.topics.map((entry) => entry.topic)
-      if (postsResult.ok) {
-        originals.value = postsResult.data.posts
-          .filter((post) => post.translationOf === null)
-          .map(({ id, title, language, coverUrl, coverAlt }) => ({
-            id,
-            title,
-            language,
-            coverUrl,
-            coverAlt,
-          }))
-      }
       if (newsletterResult.ok) newsletter.value = newsletterResult.data
+    },
+
+    /** Searches original posts by title or slug, dropping stale out-of-order responses. */
+    searchOriginals(
+      nextQuery: string,
+      opts?: { excludeId?: string | null; excludeLanguage?: Language | null },
+    ): Promise<void> {
+      return originalsState.search(nextQuery, {
+        excludeId: opts?.excludeId !== undefined ? opts.excludeId : editor.value.id,
+        excludeLanguage: opts?.excludeLanguage !== undefined
+          ? opts.excludeLanguage
+          : editor.value.value.language,
+      })
+    },
+
+    /** Retries the current originals search immediately. */
+    retryOriginals(): Promise<void> {
+      return state.searchOriginals(originalsState.query.value)
+    },
+
+    /** Links or clears the post's original while keeping its object reference stable. */
+    selectOriginal(original: BlogOriginal | null): void {
+      originalsState.selected.value = original
+      if (original !== null) originalsState.query.value = ``
+      state.edit({
+        ...editor.value.value,
+        ...translationPatch(original?.id ?? ``, original ? [original] : []),
+      })
     },
 
     /** Takes what the fields show now; the slug follows the title while it may. */
@@ -612,6 +649,7 @@ export function createBlogState(
         errors: {},
         saveStatus: sameBlogDraft(value, saved) ? `saved` : `unsaved`,
       }
+      void resolveSelectedOriginal(open.id, revision.translationOf)
       dialog.value = NO_DIALOG
       history.value = NO_BLOG_HISTORY
       toasts.info({

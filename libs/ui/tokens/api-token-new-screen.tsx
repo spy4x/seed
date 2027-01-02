@@ -15,11 +15,8 @@ import { RadioChips } from "@spy4x/preact-ui/radio-chips"
 import { API_TOKEN_EXPIRY_DAYS, type ApiToken, ApiTokenAccess } from "@domain/api-tokens"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import { API_TOKEN_MESSAGES, ApiDocsLink, tokenMessage } from "./api-tokens.tsx"
-import type { Message } from "../shell/message.ts"
-import { useAppText } from "../shell/i18n.ts"
-import { type Navigate, profilePath, ScreenForm } from "../shell/progressive.tsx"
-import { useWaited } from "../notes/notes-screen.tsx"
-import { FORM_WIDTH } from "../notes/tag-editor-screen.tsx"
+import { type Message, type Navigate, profilePath, ScreenForm, useAppText } from "../shell/+lib.ts"
+import { FORM_WIDTH, useWaited } from "../notes/+lib.ts"
 
 /**
  * The create form's fields. `expiresInDays` is `null` for a token that never expires; `password`

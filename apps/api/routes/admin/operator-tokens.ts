@@ -10,7 +10,7 @@ import {
 import type { APIContext } from "../../_types.ts"
 import type { OperatorTokens } from "../../services/operator-tokens.ts"
 import { readFeatureJson } from "../../services/json-body.ts"
-import { PasswordLockedError, passwordLockedMessage } from "../../services/password-locked.ts"
+import { PasswordLockedError, passwordLockedMessage } from "@server/auth/password-locked.ts"
 import {
   codeForStatus,
   errorResponse,

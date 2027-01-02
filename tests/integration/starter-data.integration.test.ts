@@ -1,11 +1,18 @@
 /// <reference lib="deno.ns" />
 import { expect } from "@std/expect"
 import postgres from "postgres"
+import { PostgresBillingRepository } from "@server/billing/postgres-billing-repository.ts"
 import { PostgresGroupRepository } from "@server/groups/postgres-group-repository.ts"
 import { createOutboxProcessor } from "@server/jobs/wiring.ts"
 import { type JobDeps, JOBS } from "@server/jobs/registry.ts"
 import { scheduleStarterData, STARTER_DATA_JOB, starterDataJob } from "@server/jobs/starter-data.ts"
-import { freePlanAllowsNothing } from "@domain/billing"
+import {
+  BillingEventType,
+  BillingPeriod,
+  type SubscriptionEvent,
+  SubscriptionStatus,
+} from "@spy4x/billing"
+import { freePlanAllowsNothing, personalReference, type Plan } from "@domain/billing"
 import { GroupRole } from "@domain/groups"
 import { JOB_AGGREGATE } from "@server/jobs/jobs.ts"
 import type { OutboxEvent } from "@spy4x/server/outbox"
@@ -14,8 +21,14 @@ import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { expectVersion7Ids } from "./ids.ts"
-import { TEST_FREE_PLAN, TEST_PLANS, testLimits } from "../../libs/domain/billing/test-plans.ts"
-import { AppDbBase } from "../../apps/api/services/db-base.ts"
+import {
+  TEST_FREE_PLAN,
+  TEST_PLANS,
+  TEST_PRO_PLAN,
+  TEST_USER_PLAN,
+  testLimits,
+} from "../../libs/domain/billing/test-plans.ts"
+import { AppDbBase } from "@server/db/db-base.ts"
 import { NOTES_OFF, NOTES_ON } from "@server/notes/setup.ts"
 import { translatorFor } from "@server/mail/mail.ts"
 import { type Language, LANGUAGES } from "@domain/identity"
@@ -505,5 +518,198 @@ Deno.test("with the notes on by default, sign-up's queue writes the request and 
       .toHaveLength(1)
     expect(await sql`SELECT 1 FROM outbox_events WHERE aggregate_type = ${JOB_AGGREGATE}`)
       .toHaveLength(1)
+  })
+})
+
+Deno.test("the welcome note combines the group's plan and its current owner's personal plan", async (t) => {
+  const DAY = 24 * 60 * 60 * 1000
+  const catalog: readonly Plan[] = [
+    {
+      ...TEST_FREE_PLAN,
+      entitlements: {
+        ...TEST_FREE_PLAN.entitlements,
+        limits: testLimits(0, { maxMembers: 1 }),
+      },
+    },
+    {
+      ...TEST_PRO_PLAN,
+      entitlements: {
+        ...TEST_PRO_PLAN.entitlements,
+        limits: testLimits(null, { maxNotes: 2 }),
+      },
+    },
+    {
+      ...TEST_USER_PLAN,
+      entitlements: {
+        ...TEST_USER_PLAN.entitlements,
+        limits: testLimits(null, { maxNotes: 1 }),
+      },
+    },
+  ]
+  const plan = { billingEnabled: true, plans: catalog }
+
+  await withSchema(async (sql) => {
+    const billing = new PostgresBillingRepository(sql, catalog)
+    const groups = new PostgresGroupRepository(sql)
+    let events = 0
+    const base = Date.now() - 60_000
+    const pay = (
+      reference: string,
+      planId: string,
+      subscription: Partial<SubscriptionEvent["subscription"]> = {},
+    ) =>
+      billing.applyEvent({
+        id: uuidV7(),
+        type: BillingEventType.SubscriptionUpdated,
+        occurredAt: new Date(base + events++ * 1000),
+        subscription: {
+          id: `sub_${reference}`,
+          customerId: `cus_${reference}`,
+          status: SubscriptionStatus.Active,
+          planId,
+          priceId: "price_1",
+          period: BillingPeriod.Monthly,
+          currentPeriodEnd: new Date(Date.now() + 30 * DAY),
+          cancelAtPeriodEnd: false,
+          trialEnd: null,
+          quantity: 1,
+          reference,
+          ...subscription,
+        },
+      })
+    const payPersonal = (
+      userId: number,
+      subscription: Partial<SubscriptionEvent["subscription"]> = {},
+    ) => pay(personalReference(userId), TEST_USER_PLAN.id, subscription)
+    const addAdmin = (groupId: string, userId: number, addedBy: number) =>
+      sql`INSERT INTO group_members (group_id, user_id, role, added_by_user_id)
+        VALUES (${groupId}, ${userId}, ${GroupRole.ADMIN}, ${addedBy})`
+    const fill = async (groupId: string, userId: number, count: number) => {
+      for (let index = 0; index < count; index++) {
+        await sql`
+          INSERT INTO notes (id, group_id, title, body, change_sequence, created_by_user_id,
+            updated_by_user_id)
+          VALUES (${uuidV7()}, ${groupId}, ${`Note ${index}`}, '', 1, ${userId}, ${userId})`
+      }
+    }
+    const closed = async (requestId: string) => {
+      const [row] = await sql<{ doneAt: Date | null }[]>`
+        SELECT done_at FROM starter_data_requests WHERE id = ${requestId}`
+      return row.doneAt !== null
+    }
+
+    await t.step(
+      "free plan allowing nothing plus owner live personal plan writes the welcome note",
+      async () => {
+        const { userId, groupId } = await signedUpPerson(sql)
+        await payPersonal(userId)
+        const requestId = await requestFor(sql, userId)
+        await starterDataJob(sql, plan)(eventOf(requestId))
+        expect((await notesOf(sql, groupId)).map((note) => note.title)).toEqual(["Welcome"])
+        expect(await closed(requestId)).toBe(true)
+      },
+    )
+
+    await t.step(
+      "paid group plus lower owner personal plan keeps the higher group cap",
+      async () => {
+        const { userId, groupId } = await signedUpPerson(sql)
+        await pay(groupId, TEST_PRO_PLAN.id)
+        await payPersonal(userId)
+        await fill(groupId, userId, 1)
+        const requestId = await requestFor(sql, userId)
+        await starterDataJob(sql, plan)(eventOf(requestId))
+        expect(await notesOf(sql, groupId)).toHaveLength(2)
+        expect(await closed(requestId)).toBe(true)
+      },
+    )
+
+    await t.step("non-owner member personal plan is ignored", async () => {
+      const owner = await signedUpPerson(sql)
+      const member = await signedUpPerson(sql)
+      await addAdmin(owner.groupId, member.userId, owner.userId)
+      await payPersonal(member.userId)
+      const requestId = await requestFor(sql, owner.userId)
+      await starterDataJob(sql, plan)(eventOf(requestId))
+      expect(await notesOf(sql, owner.groupId)).toEqual([])
+      expect(await closed(requestId)).toBe(true)
+    })
+
+    await t.step("canceled and expired personal plans are ignored", async () => {
+      const canceled = await signedUpPerson(sql)
+      await payPersonal(canceled.userId, { status: SubscriptionStatus.Canceled })
+      const canceledReq = await requestFor(sql, canceled.userId)
+      await starterDataJob(sql, plan)(eventOf(canceledReq))
+      expect(await notesOf(sql, canceled.groupId)).toEqual([])
+      expect(await closed(canceledReq)).toBe(true)
+
+      const expired = await signedUpPerson(sql)
+      await payPersonal(expired.userId, {
+        status: SubscriptionStatus.Active,
+        cancelAtPeriodEnd: true,
+        currentPeriodEnd: new Date(Date.now() - DAY),
+      })
+      const expiredReq = await requestFor(sql, expired.userId)
+      await starterDataJob(sql, plan)(eventOf(expiredReq))
+      expect(await notesOf(sql, expired.groupId)).toEqual([])
+      expect(await closed(expiredReq)).toBe(true)
+    })
+
+    await t.step(
+      "ownership transferred away before the job runs writes no note to the transferred group",
+      async () => {
+        const newcomer = await signedUpPerson(sql)
+        const nextOwner = await signedUpPerson(sql)
+        await addAdmin(newcomer.groupId, nextOwner.userId, newcomer.userId)
+        await payPersonal(newcomer.userId)
+        const requestId = await requestFor(sql, newcomer.userId)
+        expect(await groups.transferOwnership(newcomer.groupId, nextOwner.userId, newcomer.userId))
+          .toBe(true)
+        await starterDataJob(sql, plan)(eventOf(requestId))
+        expect(await notesOf(sql, newcomer.groupId)).toEqual([])
+        expect(await closed(requestId)).toBe(true)
+      },
+    )
+
+    await t.step(
+      "ownership transferred to the new user uses the current owner's personal plan",
+      async () => {
+        const payingPrev = await signedUpPerson(sql)
+        const unpaidNew = await signedUpPerson(sql)
+        await sql`UPDATE groups SET deleted_at = now() WHERE id = ${unpaidNew.groupId}`
+        await addAdmin(payingPrev.groupId, unpaidNew.userId, payingPrev.userId)
+        await payPersonal(payingPrev.userId)
+        expect(
+          await groups.transferOwnership(payingPrev.groupId, unpaidNew.userId, payingPrev.userId),
+        ).toBe(true)
+        const unpaidReq = await requestFor(sql, unpaidNew.userId)
+        await starterDataJob(sql, plan)(eventOf(unpaidReq))
+        expect(await notesOf(sql, payingPrev.groupId)).toEqual([])
+        expect(await closed(unpaidReq)).toBe(true)
+
+        const unpaidPrev = await signedUpPerson(sql)
+        const payingNew = await signedUpPerson(sql)
+        await sql`UPDATE groups SET deleted_at = now() WHERE id = ${payingNew.groupId}`
+        await addAdmin(unpaidPrev.groupId, payingNew.userId, unpaidPrev.userId)
+        await payPersonal(payingNew.userId)
+        expect(
+          await groups.transferOwnership(unpaidPrev.groupId, payingNew.userId, unpaidPrev.userId),
+        ).toBe(true)
+        const payingReq = await requestFor(sql, payingNew.userId)
+        await starterDataJob(sql, plan)(eventOf(payingReq))
+        expect((await notesOf(sql, unpaidPrev.groupId)).map((note) => note.title)).toEqual([
+          "Welcome",
+        ])
+        expect(await closed(payingReq)).toBe(true)
+      },
+    )
+
+    await t.step("billing off writes the welcome note even when free allows nothing", async () => {
+      const { userId, groupId } = await signedUpPerson(sql)
+      const requestId = await requestFor(sql, userId)
+      await starterDataJob(sql, { billingEnabled: false, plans: catalog })(eventOf(requestId))
+      expect((await notesOf(sql, groupId)).map((note) => note.title)).toEqual(["Welcome"])
+      expect(await closed(requestId)).toBe(true)
+    })
   })
 })

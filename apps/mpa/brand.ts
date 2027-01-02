@@ -12,7 +12,7 @@ export const SITE_ICON = (props: IconProps) => h(IconSprout, props)
 /**
  * Where the source lives: the "View on GitHub" links and the footer point here.
  */
-export const REPOSITORY_URL = `https://github.com/spy4x/seed`
+export { REPOSITORY_URL } from "../../libs/domain/brand.ts"
 
 /**
  * The website's way into the app: every "try" button opens the app's `/try`, which starts

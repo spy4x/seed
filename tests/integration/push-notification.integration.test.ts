@@ -21,7 +21,7 @@ import { createPushTokenStore, removeAllPushTokensOf } from "@server/push/push-t
 import { createWebPushService } from "@server/push/web-push-service.ts"
 import { browserKeys, fakePushService } from "@server/push/testing.ts"
 import { sha256Hex } from "@spy4x/platform/tokens"
-import { SecondFactorStatus } from "@spy4x/server/sign-in"
+import { SecondFactorStatus, SessionStatus } from "@spy4x/server/sign-in"
 import { GroupRole, GroupTransferCommand } from "@domain/groups"
 import { UserMFAStatus, UserRole } from "@domain/identity"
 import { handOverBinnedGroups } from "@server/auth/account-deletion.ts"
@@ -521,5 +521,86 @@ Deno.test(`group push: neither removal path queues a push`, async () => {
       AdminGroupActOutcome.Done,
     )
     expect(await queuedPushJobs(sql)).toHaveLength(0)
+  })
+})
+
+Deno.test(`push notification: only expired, non-active, missing, or other users' session tokens queue nothing`, async () => {
+  await withSchema(async (sql) => {
+    const ada = await insertUser(sql)
+    const bob = await insertUser(sql)
+    const makeSession = async (userId: number, status: SessionStatus, expiresInterval: string) => {
+      const [key] = await sql<{ id: number }[]>`
+        INSERT INTO auth_keys (user_id, method, subject)
+        VALUES (${userId}, 'password', ${uuidV7()}) RETURNING id
+      `
+      const [session] = await sql<{ id: number }[]>`
+        INSERT INTO auth_sessions (user_id, key_id, token_hash, status, second_factor, expires_at)
+        VALUES (${userId}, ${key.id}, ${uuidV7()}, ${status}, ${SecondFactorStatus.NotRequired},
+          now() + ${expiresInterval}::interval)
+        RETURNING id
+      `
+      return session.id
+    }
+    const deadSessions = [
+      await makeSession(ada, SessionStatus.Active, `-1 minute`),
+      await makeSession(ada, SessionStatus.Expired, `1 hour`),
+      await makeSession(ada, SessionStatus.SignedOut, `1 hour`),
+      999999,
+      await makeSession(bob, SessionStatus.Active, `1 hour`),
+    ]
+    for (const sessionId of deadSessions) {
+      await sql`
+        INSERT INTO user_push_tokens (user_id, device_id, endpoint, auth, p256dh, session_id)
+        VALUES (${ada}, ${uuidV7()}, ${`https://push.example/${uuidV7()}`}, ${KEYS.auth},
+          ${KEYS.p256dh}, ${sessionId})
+      `
+    }
+    await notify(sql, ada, { push: true })
+    expect(await pushRows(sql)).toHaveLength(0)
+    expect(await queuedPushJobs(sql)).toHaveLength(0)
+  })
+})
+
+Deno.test(`push notification: a mix of expired and active session tokens queues once and delivers only to the active session`, async () => {
+  await withSchema(async (sql) => {
+    const ada = await insertUser(sql)
+    const [key] = await sql<{ id: number }[]>`
+      INSERT INTO auth_keys (user_id, method, subject)
+      VALUES (${ada}, 'password', ${uuidV7()}) RETURNING id
+    `
+    const makeSession = async (status: SessionStatus, expiresInterval: string) =>
+      (await sql<{ id: number }[]>`
+        INSERT INTO auth_sessions (user_id, key_id, token_hash, status, second_factor, expires_at)
+        VALUES (${ada}, ${key.id}, ${uuidV7()}, ${status}, ${SecondFactorStatus.NotRequired},
+          now() + ${expiresInterval}::interval)
+        RETURNING id
+      `)[0].id
+    const activeId = await makeSession(SessionStatus.Active, `1 hour`)
+    const expiredId = await makeSession(SessionStatus.Expired, `1 hour`)
+    const activeEndpoint = `https://push.example/${uuidV7()}`
+    await sql`
+      INSERT INTO user_push_tokens (user_id, device_id, endpoint, auth, p256dh, session_id)
+      VALUES
+        (${ada}, ${uuidV7()}, ${activeEndpoint}, ${KEYS.auth}, ${KEYS.p256dh}, ${activeId}),
+        (${ada}, ${uuidV7()}, ${`https://push.example/${uuidV7()}`}, ${KEYS.auth},
+          ${KEYS.p256dh}, ${expiredId})
+    `
+    await notify(sql, ada, { push: true })
+    expect(await queuedPushJobs(sql)).toHaveLength(1)
+    const { push, requests } = await pushVia(sql)
+    await runJobs(sql, pushNotificationJob({ sql, push, log: () => {} }))
+    expect(requests.map((request) => request.endpoint)).toEqual([activeEndpoint])
+  })
+})
+
+Deno.test(`push notification: a session-less token alone still queues and delivers`, async () => {
+  await withSchema(async (sql) => {
+    const ada = await insertUser(sql)
+    const endpoint = await addDevice(sql, ada)
+    await notify(sql, ada, { push: true })
+    expect(await queuedPushJobs(sql)).toHaveLength(1)
+    const { push, requests } = await pushVia(sql)
+    await runJobs(sql, pushNotificationJob({ sql, push, log: () => {} }))
+    expect(requests.map((request) => request.endpoint)).toEqual([endpoint])
   })
 })

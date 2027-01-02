@@ -38,7 +38,8 @@ zero amount. Failed attempts create no receipt. The event guard and receipt comm
 Several event ids can describe one invoice, so count receipts by invoice id.
 
 The operator's paying groups, revenue and "Never paid" list, and the dashboard's paying numbers,
-read these receipts ([billing-operator.md](billing-operator.md)). A subscription with no receipt
+read these receipts ([billing-operator.md](billing-operator.md)), and so do the daily report's
+[billing measures](self-improving.md#billing-measures). A subscription with no receipt
 from its first day has an unknown history and counts as paid if it was ever active.
 
 Customer and subscription references stay inside billing and can be absent. A receipt alone
@@ -50,7 +51,9 @@ The webhook keeps these rules:
 - A repeated event id changes nothing, so Stripe's retries are safe.
 - A subscription event reads the current subscription from Stripe. A failed read gets 500, so
   Stripe retries. After a missed event the plan can stay stale until another event for that
-  subscription arrives or [an operator resends the event](billing-operator.md#rejected-signatures).
+  subscription arrives, the nightly refresh job (`billing.subscription-refresh`,
+  [billing-operator.md](billing-operator.md#nightly-subscription-refresh)) runs, or
+  [an operator resends the event](billing-operator.md#rejected-signatures).
 - Events of one subscription are ordered by Stripe's `created` second, then by kind (created,
   updated, deleted). An older event cannot roll that subscription back.
 - When the held subscription no longer pays, a new trial or active subscription on a known price
@@ -58,8 +61,9 @@ The webhook keeps these rules:
   Other subscriptions can replace a cancelled one only with a newer or equally ranked event,
   and a cancellation never replaces another id.
   When a group or person replaces a cancelled subscription, the webhook records its Stripe id in
-  `billing_replaced_subscriptions`. A late payment for that id stays stale and queues no refund
-  even after the replacement ends. An earlier
+  `billing_replaced_subscriptions`, with the dates it first became active and was cancelled, so the
+  dashboard's new paying and cancelled groups still count it. A late payment for that id stays stale
+  and queues no refund even after the replacement ends. An earlier
   payment time alone cannot rule out a second checkout. The history starts at deployment because
   previous replacements left no subscription id in `billing_events`.
 - A new subscription that pays while the held one pays too is a duplicate, such as two checkouts
@@ -86,8 +90,8 @@ The webhook keeps these rules:
 - A bad signature gets 400. An event the app does not handle gets 200, so Stripe stops sending it.
   A failure while storing gets 500, so Stripe retries.
 
-`invoice.paid` and `invoice.payment_failed` are stored, so repeats are skipped, but change nothing
-yet.
+`invoice.paid` records receipts in `billing_invoices` for reporting and past-due grace
+eligibility; `invoice.payment_failed` is stored to skip repeats.
 
 ## Trials
 
@@ -142,11 +146,42 @@ first past-due event. After that it gets the Free plan's limits. Nothing is dele
   old price an operator replaced: the past-due event starts the grace period, the group keeps the
   plan it had until the grace ends, and a payment that makes the subscription active again keeps
   that plan.
-- **Only a subscription that has paid gets the grace period.** A trial whose first charge fails goes
-  straight to past due, so the group is on Free from the trial's end. The grace keeps a paying
-  customer whose card expired; it does not lengthen a free trial. A late active event still
-  establishes eligibility for grace on that subscription. Reading an active status on a trial
-  event does not.
+- **Only a subscription that has paid gets the grace period.** Stripe moves a trialing subscription
+  to `active` before attempting the first charge, so grace reads payment receipts in
+  `billing_invoices` for that subscription (`hasPaid`), not `ever_active` alone. A trial whose first
+  charge fails has only its `$0` creation invoice and gets no grace, so the group is on Free from
+  the failure. A subscription with no receipt covering its start (within 24 hours of
+  `active_since`) falls back to `ever_active`. Reading an active status on a trial event does not
+  grant grace.
+
+Verified on 2027-01-02 with a Stripe test clock (`Stripe-Version: 2026-09-30.endive`,
+`billing_mode: flexible`, 14-day trial):
+
+- **Failed first trial charge** (`pm_card_chargeCustomerFail`):
+  - Invoices: `subscription_create` (`status: "paid"`, `amount_due: 0`, `amount_paid: 0`,
+    `attempt_count: 0`); `subscription_cycle` (`status: "open"`, `amount_due: 1000`,
+    `amount_paid: 0`, `attempt_count: 1`).
+  - Observed order: `invoice.paid` and `invoice.payment_succeeded` (`subscription_create`, 0/0,
+    `paid: true`), `customer.subscription.created` (`trialing`),
+    `customer.subscription.trial_will_end` (`trialing`), `invoice.created` (`draft`,
+    `subscription_cycle`, 1000/0), `customer.subscription.updated` (`active` from `trialing`,
+    before the charge attempt), `charge.failed` (`amount: 1000`, `paid: false`,
+    `failure_code: "card_declined"`), `payment_intent.payment_failed` (`amount: 1000`),
+    `customer.subscription.updated` (`past_due` from `active`), `invoice.payment_failed` (`open`,
+    `subscription_cycle`, 1000/0, `attempt_count: 1`).
+  - Final subscription status: `past_due`.
+- **Paid trial conversion, then failed renewal** (`pm_card_visa`, switched to
+  `pm_card_chargeCustomerFail` after conversion):
+  - Invoices: `subscription_create` (`paid`, 0/0, `attempt_count: 0`); first `subscription_cycle`
+    (`paid`, 1000/1000, `attempt_count: 1`); renewal `subscription_cycle` (`open`, 1000/0,
+    `attempt_count: 1`).
+  - Observed order: `invoice.paid` (`subscription_create`, 0/0), `customer.subscription.created`
+    (`trialing`); at trial end `customer.subscription.updated` (`active` from `trialing`),
+    `charge.succeeded` (1000), `payment_intent.succeeded`, `invoice.paid` (`subscription_cycle`,
+    1000/1000, `paid: true`); at renewal `customer.subscription.updated` (`active`),
+    `charge.failed` (1000, `card_declined`), `payment_intent.payment_failed`,
+    `customer.subscription.updated` (`past_due` from `active`), `invoice.payment_failed` (1000/0).
+  - Final subscription status: `past_due`.
 
 Stripe's retry window, up to about two months, is a separate clock. The grace period bounds free
 use however long Stripe retries. When the retries end, the setting from step 9 of
@@ -162,15 +197,41 @@ out again.
 
 The portal must allow both ([setup step 8](billing.md#set-up-stripe-in-test-mode)).
 
+What the portal sends depends on the subscription's billing mode:
+
+| Billing mode | `cancel_at_period_end` | `cancel_at`                |
+| ------------ | ---------------------- | -------------------------- |
+| Flexible     | stays `false`          | the end of the paid period |
+| Classic      | `true`                 | the end of the paid period |
+
+[Flexible is the default](https://docs.stripe.com/billing/subscriptions/billing-mode) from Stripe's
+API version `2025-09-30.clover`. Verified on 2027-01-01 in Stripe test mode
+(`Stripe-Version: 2026-09-30.endive`, matching `@spy4x/billing@1.186.0`): a subscription created
+with default parameters received `billing_mode.type = "flexible"`
+(`proration_discounts: "included"`), `status: "active"`, `cancel_at_period_end: false`,
+`cancel_at: null`, and `item_current_period_end: 1801521071` (2027-02-02). Cancelling it in Stripe's
+hosted Customer Portal (`features[subscription_cancel][mode]=at_period_end`) left
+`cancel_at_period_end: false` and set `cancel_at` to `1801521071`, matching the period end. Calling
+`POST /v1/subscriptions/{id}` with `cancel_at_period_end=false` afterward cleared `cancel_at` to
+`null`. The Classic row comes from Stripe's documentation
+([cancellations in the portal](https://docs.stripe.com/billing/subscriptions/billing-mode/compare)).
+The app stores both fields and reads them as one rule: a subscription ends when either is set, on
+the earlier of the two dates. A later event without them clears them. Seed's admin panel still
+refuses to undo a date-only cancellation with 409.
+
+An operator can also set `cancel_at` to a custom date in Stripe. A date after the current period
+still renews, and charges, before the plan ends. The Billing tab shows that date as the end, but a
+transfer of ownership treats the subscription as renewing.
+
 ## Notices
 
 The owner gets three mails. Other members get none.
 
-| Notice         | Sent                                            |
-| -------------- | ----------------------------------------------- |
-| Trial ending   | 3 days before the trial ends                    |
-| Payment failed | On the first past-due event                     |
-| Plan ending    | When a cancellation at the period's end arrives |
+| Notice         | Sent                                                          |
+| -------------- | ------------------------------------------------------------- |
+| Trial ending   | 3 days before the trial ends, unless the plan is set to end   |
+| Payment failed | On the first past-due event                                   |
+| Plan ending    | Once, when a cancellation arrives, whichever field carries it |
 
 While a payment has failed, the Billing tab also shows the owner a warning with the grace period's
 end. A failed trial has no grace, so its warning and mail say the group is already on Free and that

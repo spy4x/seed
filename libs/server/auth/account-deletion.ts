@@ -16,10 +16,11 @@
  *   admin to that admin ({@link handOverBinnedGroups}), so its members keep it. Then removes the
  *   person's other owned groups (their rows, members, billing and invitations go with them), their
  *   outbox rows, then the auth user. Rows they wrote in a remaining group, in any table of
- *   `authored-tables.ts`, lose the author and take a new change sequence, so devices pull them.
- *   Everything else that pointed at the person either goes with the auth user (keys, sessions,
- *   profile, settings, push devices, audit rows) or is emptied (authors, who added a member, who
- *   acted in a group's audit log), so content in shared groups stays, by "Deleted user".
+ *   `authored-tables.ts`, lose the author, and those with a `change_sequence` take a new one, so
+ *   devices pull them; rows of a `deletedWithUser` table go with the person. Everything else that
+ *   pointed at the person either goes with the auth user (keys, sessions, profile, settings, push
+ *   devices, audit rows) or is emptied (authors, who added a member, who acted in a group's audit
+ *   log), so content in shared groups stays, by "Deleted user".
  *   The dashboard's sign-up weeks keep counting the removed groups, as numbers without an id.
  *   Surviving groups keep the windows when one or two deleted people were active, without ids.
  * - **Lock order.** Every path that meets account deletion takes its row locks in one order:
@@ -49,6 +50,7 @@ import { GroupRole } from "@domain/groups"
 import { INVITATION_EVENTS } from "../groups/invitation-revocation.ts"
 import { writeAuditEvent } from "../groups/audit.ts"
 import { recordAccessChange } from "../groups/group-change-log.ts"
+import { LARGE_ROWS_PER_SEQUENCE } from "../groups/group-changes.ts"
 import { notifyOwnershipReceived } from "../groups/group-notifications.ts"
 import { OWNERSHIP_TRANSFERRED_EVENT } from "../groups/postgres-group-repository.ts"
 import { handOverBilling } from "../billing/handover.ts"
@@ -84,8 +86,8 @@ export enum HardDeleteOutcome {
  * A live group counts while another member is active or waiting to be deleted, since a sign-in may
  * still restore that one; any group they own, deleted ones included, counts while
  * its subscription is not cancelled, since the delete for good would remove that group too, even one
- * cancelled at the end of its period: that one names the day it ends. A group with both reasons is
- * listed once, for its members: handing it over takes its billing along.
+ * cancelled at the end of its period or on a date: that one names the day it ends. A group with both
+ * reasons is listed once, for its members: handing it over takes its billing along.
  */
 export async function accountDeletionBlockers(
   sql: postgres.Sql | postgres.TransactionSql,
@@ -113,11 +115,17 @@ export async function accountDeletionBlockers(
           SELECT 1 FROM subscriptions
           WHERE subscriptions.group_id = groups.id
             AND subscriptions.status <> ${BillingStatus.Canceled}
+            AND subscriptions.cancel_at IS NULL
             AND NOT (subscriptions.cancel_at_period_end
               AND subscriptions.current_period_end IS NOT NULL)
         ) AS renewing,
         (
-          SELECT max(subscriptions.current_period_end) FROM subscriptions
+          -- As in cancellationEndsAt: the earlier of the two ends.
+          SELECT max(LEAST(
+            CASE WHEN subscriptions.cancel_at_period_end
+              THEN subscriptions.current_period_end END,
+            subscriptions.cancel_at
+          )) FROM subscriptions
           WHERE subscriptions.group_id = groups.id
             AND subscriptions.status <> ${BillingStatus.Canceled}
         ) AS ends_at
@@ -125,7 +133,11 @@ export async function accountDeletionBlockers(
       WHERE groups.owner_user_id = ${userId}
       UNION ALL
       SELECT NULL, NULL, false, status <> ${BillingStatus.Canceled},
-        NOT (cancel_at_period_end AND current_period_end IS NOT NULL), current_period_end
+        cancel_at IS NULL AND NOT (cancel_at_period_end AND current_period_end IS NOT NULL),
+        LEAST(
+          CASE WHEN cancel_at_period_end THEN current_period_end END,
+          cancel_at
+        )
       FROM user_subscriptions
       WHERE user_id = ${userId}
     )
@@ -283,7 +295,7 @@ export async function hardDeleteAccount(
 }
 
 /** The rows of `table` that name `userId` in one of its author columns. */
-function authoredBy(
+export function authoredBy(
   tx: postgres.TransactionSql,
   { table, authorColumns }: AuthoredTable,
   userId: number,
@@ -292,6 +304,22 @@ function authoredBy(
     (any, column) => tx`${any} OR ${tx(`${table}.${column}`)} = ${userId}`,
     tx`FALSE`,
   )
+}
+
+/** The assignments that put `heirId` in the author columns of a row of `table` naming `userId`. */
+export function authorsReplaced(
+  tx: postgres.TransactionSql,
+  { table, authorColumns: [first, ...others] }: AuthoredTable,
+  userId: number,
+  heirId: number | null,
+) {
+  const replaced = (column: string) => {
+    const author = tx(`${table}.${column}`)
+    return tx`${
+      tx(column)
+    } = CASE WHEN ${author} = ${userId} THEN ${heirId}::int ELSE ${author} END`
+  }
+  return others.reduce((set, column) => tx`${set}, ${replaced(column)}`, replaced(first))
 }
 
 /** The ids of the groups holding a row of `tables` that `userId` wrote, as a subquery. */
@@ -331,8 +359,10 @@ export async function lockOwnedAndAuthoredGroups(
 
 /**
  * Empties `userId` as author of every listed row in the remaining groups and gives each row with a
- * `change_sequence` its group's next one, one per group, so devices pull it. No outbox row, which
- * would need a live actor: devices see the higher sequence in the groups list at their next check.
+ * `change_sequence` a new one of its group, so devices pull it: each `LARGE_ROWS_PER_SEQUENCE` rows
+ * of a table, in the order of their old sequence, share one, and the newest take the group's last.
+ * No outbox row, which would need a live actor: devices see the higher sequence in the groups list
+ * at their next check.
  * Rows that go with their user are left to their foreign key.
  *
  * The author columns, `groups.created_by_user_id` included, are emptied here and not left to
@@ -347,33 +377,50 @@ export async function stampAuthoredRows(
 ): Promise<void> {
   const kept = tables.filter((entry) => !entry.deletedWithUser)
   const sequenced = kept.filter((entry) => entry.hasChangeSequence)
+  // The sequences each group's rows take: as many as its table with the most rows needs.
+  const taken = sequenced.reduce(
+    (counts, entry) =>
+      tx`${counts} UNION ALL
+        SELECT group_id, ceil(count(*) / ${LARGE_ROWS_PER_SEQUENCE}::numeric)::int
+        FROM ${tx(entry.table)} WHERE ${authoredBy(tx, entry, userId)} GROUP BY group_id`,
+    tx`SELECT NULL::uuid AS group_id, 0 AS sequences WHERE FALSE`,
+  )
   await tx`
     UPDATE groups g SET
-      next_change_sequence = g.next_change_sequence + (s.group_id IS NOT NULL)::int,
+      next_change_sequence = g.next_change_sequence + COALESCE(s.sequences, 0),
       created_by_user_id = NULLIF(g.created_by_user_id, ${userId}),
       deleted_actor_active = g.deleted_actor_active + COALESCE(a.windows, '{}'),
       deleted_actors_together = g.deleted_actors_together +
         (g.deleted_actor_active * COALESCE(a.windows, '{}'))
-    FROM (${authoredGroupIds(tx, sequenced, userId)}) s(group_id)
+    FROM (
+      SELECT group_id, max(sequences) AS sequences FROM (${taken}) AS counts GROUP BY group_id
+    ) s
     FULL JOIN (${deletedActorActivity(tx, userId)}) a USING (group_id)
     WHERE g.id = COALESCE(s.group_id, a.group_id)
   `
   for (const entry of kept) {
-    const { table, authorColumns: [first, ...others], hasChangeSequence } = entry
-    const cleared = (column: string) =>
-      tx`${tx(column)} = NULLIF(${tx(`${table}.${column}`)}, ${userId})`
-    const emptied = others.reduce(
-      (set, column) => tx`${set}, ${cleared(column)}`,
-      cleared(first),
-    )
+    const { table, hasChangeSequence } = entry
+    const emptied = authorsReplaced(tx, entry, userId, null)
+    const own = authoredBy(tx, entry, userId)
+    if (!hasChangeSequence) {
+      await tx`UPDATE ${tx(table)} SET ${emptied} WHERE ${own}`
+      continue
+    }
+    // Counted back from the group's last sequence, so a table with fewer rows ends there too.
     await tx`
-      UPDATE ${tx(table)} SET ${emptied}
-      ${
-      hasChangeSequence
-        ? tx`, change_sequence = groups.next_change_sequence - 1 FROM groups
-            WHERE groups.id = ${tx(`${table}.group_id`)} AND`
-        : tx`WHERE`
-    } (${authoredBy(tx, entry, userId)})
+      UPDATE ${tx(table)} SET ${emptied}, change_sequence = stamped.sequence
+      FROM (
+        SELECT ${tx(`${table}.id`)}, groups.next_change_sequence - 1 - (
+          row_number() OVER (
+            PARTITION BY groups.id
+            ORDER BY ${tx(`${table}.change_sequence`)} DESC, ${tx(`${table}.id`)} DESC
+          ) - 1
+        ) / ${LARGE_ROWS_PER_SEQUENCE}::int AS sequence
+        FROM ${tx(table)}
+        INNER JOIN groups ON groups.id = ${tx(`${table}.group_id`)}
+        WHERE ${own}
+      ) AS stamped
+      WHERE ${tx(`${table}.id`)} = stamped.id
     `
   }
 }

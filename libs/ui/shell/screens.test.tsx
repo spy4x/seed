@@ -2,18 +2,19 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import type { VNode } from "preact"
 import { renderToString } from "preact-render-to-string"
-import { authFailureKey, AuthScreen, type AuthScreenProps } from "../auth/auth-screen.tsx"
+import {
+  authFailureKey,
+  AuthScreen,
+  type AuthScreenProps,
+  ForgotPasswordScreen,
+  ResetPasswordScreen,
+  SignInCodeScreen,
+} from "../auth/+lib.ts"
 import appEn from "@i18n/app/en.ts"
 import { FORM_ACTIONS, SCREEN_PATHS } from "./progressive.tsx"
-import { ForgotPasswordScreen, ResetPasswordScreen } from "../auth/password-reset-screen.tsx"
 import { subscribeSchema, subscriptionConfirmSchema, unsubscribeSchema } from "@domain/subscribers"
 import { BOT_CHECK_FIELD } from "@domain/identity"
-import {
-  SubscribeForm,
-  SubscriptionConfirmScreen,
-  UnsubscribeScreen,
-} from "../newsletter/subscribe-screen.tsx"
-import { SignInCodeScreen } from "../auth/sign-in-code-screen.tsx"
+import { SubscribeForm, SubscriptionConfirmScreen, UnsubscribeScreen } from "../newsletter/+lib.ts"
 
 /** One `<form>` in rendered HTML: its attributes and the names of the fields it submits. */
 interface RenderedForm {

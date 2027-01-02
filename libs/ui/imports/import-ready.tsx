@@ -21,10 +21,8 @@ import type {
   ImportRowReview,
   ImportSummary,
 } from "@domain/imports"
-import { useAppText } from "../shell/i18n.ts"
+import { type Message, messageText, type Navigate, ScreenForm, useAppText } from "../shell/+lib.ts"
 import type { ImportKindView, ImportKindWords } from "./import-kinds.ts"
-import { type Message, messageText } from "../shell/message.ts"
-import { type Navigate, ScreenForm } from "../shell/progressive.tsx"
 import { ImportSaveRefusal } from "./import-plan.tsx"
 
 /** The mapper's root id: a field's select is `import-mapper-<key>`, which the main button focuses. */
@@ -380,15 +378,21 @@ function ReviewRows(
                       <span aria-hidden="true" class="sm:hidden">{`${t.t(`Import.line`)} `}</span>
                       {line}
                     </th>
-                    {columns.map((field) => (
-                      <td
-                        key={field.key}
-                        class={`max-sm:flex max-sm:justify-between max-sm:gap-4 ${nowrap(field)}`}
-                      >
-                        <TableCellLabel>{label(field)}</TableCellLabel>
-                        <bdi class="max-sm:text-end">{cell(review, field) || empty()}</bdi>
-                      </td>
-                    ))}
+                    {columns.map((field) => {
+                      const text = cell(review, field)
+                      return (
+                        <td
+                          key={field.key}
+                          class={`max-sm:flex max-sm:justify-between max-sm:gap-4 ${nowrap(field)}`}
+                        >
+                          <TableCellLabel>{label(field)}</TableCellLabel>
+                          <bdi class="max-sm:text-end">
+                            {kind.review?.cell?.(field.key, { row: review, text }) ??
+                              (text || empty())}
+                          </bdi>
+                        </td>
+                      )
+                    })}
                     <td>
                       <div class="flex flex-col gap-2">
                         <div class="max-sm:flex max-sm:justify-between max-sm:gap-4">

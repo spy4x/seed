@@ -53,9 +53,23 @@ an annotated stable patch tag (starting at `v0.0.1`) and deploys the same detach
 demo. Publication continues asynchronously. Check `journalctl --user -u seed-ship.service` and the
 GitHub Release workflow. A newer tag waits for the previous stable release to succeed.
 
-Tag CI also runs `deno task i18n:pending --strict`, so manual release tags require complete
-translations as well. Reinstall `seed-ship.sh` with the `install -Dm700` command above after
+Tag CI runs `infra/scripts/release-translations.sh`, which enforces
+`deno task i18n:pending --strict` unless the annotated tag includes a single-line
+`skip-translations: <reason>` line. Use that only for an urgent security or data-loss release
+that cannot wait for translations; never for routine releases. Because Seed is public, reference
+the fix (for example, an issue or PR) instead of explaining the vulnerability. Broken translations
+still fail `check`. Reinstall `seed-ship.sh` with the `install -Dm700` command above after
 updating it.
+
+For an urgent Seed release while translations are pending, run:
+
+```sh
+$HOME/.local/lib/seed-ship.sh --skip-translations "fix #123"
+```
+
+This adds `skip-translations: <reason>` as the second line of the annotated tag. The nightly timer
+passes no arguments and still blocks on pending translations. Tag CI prints the skip reason
+alongside the list of pending translations.
 
 Retry with the hotfix command. A rejected push leaves no local tag. A pushed tag with
 an unfinished demo deploy is reused if still selected. A completed commit is skipped.
@@ -72,6 +86,50 @@ systemctl --user status seed-ship.service
 Resume manual releases and demo deployments after checking the last workflow. To undo a
 shipped change, revert it on main and ship the tested revert. Never move an existing tag.
 
+### Daily translation batch timer
+
+Only for `spy4x/seed` by default; products built on Seed can use the template units
+`infra/ci/seed-translations@.service` and `infra/ci/seed-translations@.timer` with
+`~/.config/seed-translations/<product>.env`.
+
+Install from reviewed main. Repeat after script or unit updates.
+
+```sh
+install -Dm700 infra/scripts/seed-translations.sh ~/.local/lib/seed-translations.sh
+install -Dm644 -t ~/.config/systemd/user infra/ci/seed-translations.service infra/ci/seed-translations.timer
+systemctl --user daemon-reload
+systemctl --user enable --now seed-translations.timer
+systemctl --user list-timers seed-translations.timer
+```
+
+The timer runs at 18:00 local time and catches up after downtime. To run it once manually:
+
+```sh
+$HOME/.local/lib/seed-translations.sh
+```
+
+When translations are pending, it opens or updates one `p1-tooling` issue without touching its
+labels. When none are pending, it exits 0 without touching GitHub.
+
+To disable the timer:
+
+```sh
+systemctl --user disable --now seed-translations.timer
+```
+
+For a product built on Seed, install the template units, create
+`~/.config/seed-translations/<product>.env` with `TRANSLATIONS_GITHUB_REPO`,
+`TRANSLATIONS_REPO_DIR`, `TRANSLATIONS_STATE_DIR`, and optionally `TRANSLATIONS_BRANCH` and
+`TRANSLATIONS_REMOTE`, and use absolute paths because systemd `EnvironmentFile=` does not expand
+`%h` or `$HOME`:
+
+```sh
+install -Dm644 -t ~/.config/systemd/user infra/ci/seed-translations@.service infra/ci/seed-translations@.timer
+systemctl --user daemon-reload
+systemctl --user enable --now seed-translations@<product>.timer
+systemctl --user disable --now seed-translations@<product>.timer
+```
+
 ## Releases
 
 1. Switch to `main` and pull. The tag must point at a commit on `main`:
@@ -84,6 +142,14 @@ shipped change, revert it on main and ship the tested revert. Never move an exis
 
    ```sh
    git tag v1.2.3
+   ```
+
+   To bypass pending translations for an urgent security or data-loss release on a product, push
+   an annotated tag with a single-line `skip-translations: <reason>` line (broken translations
+   still fail `check`):
+
+   ```sh
+   git tag -a v1.2.3 -m "skip-translations: fix #123"
    ```
 
    For `spy4x/seed` itself, use the workstation running the
@@ -138,8 +204,9 @@ The guard checks both public APIs again before building. Both full suites must h
 passed on the tagged commit within 24 hours of dispatch. After an outage or rate limit,
 restart the same tag pipeline while the evidence is fresh, then re-run the GitHub job. This reuses
 the image tags and replaces the two downloads. Avoid retrying an older release after a newer one
-has shipped because it can move `latest`. For expired or incorrect evidence, wait for a fresh pass
-and use a new version. Never move a published tag.
+has shipped because it can move `latest`. For expired or incorrect evidence, wait for a newly
+tested main commit and use a new version. The timer does not redispatch an unchanged commit. Never
+move a published tag.
 
 To roll back the guard, pause releases and revert its change on main through review.
 Resume tagging only with manual verification of both full suites until the guard is restored.

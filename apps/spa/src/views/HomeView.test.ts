@@ -30,6 +30,7 @@ const paying = toGroupBilling(
     status: BillingStatus.Active,
     currentPeriodEnd: new Date("2026-12-04T10:00:00Z"),
     cancelAtPeriodEnd: false,
+    cancelAt: null,
     pastDueSince: null,
     trialEnd: null,
     quantity: 1,

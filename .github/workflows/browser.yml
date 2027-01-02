@@ -1,13 +1,13 @@
-# `check`, `lighthouse`, `browser`, `e2e-smoke`, `integration` and `runtimes` of a pull request in
-# spy4x/seed, on GitHub's machines. They are the steps of those names in
-# .woodpecker/ci-browser.yml (`lighthouse`, `browser`, `e2e-smoke`) and .woodpecker/ci.yml, which
-# skip them there and run them for tags and for every product. The nightly run there has each of
-# them, and for `e2e-smoke` the whole browser suite (docs/woodpecker-ci-setup.md, "Pull request
-# steps on GitHub"). tests/github-browser-workflow.test.ts keeps the two in step. Two jobs have no
-# Woodpecker step: `shell-tests` and `file-store`. `check` and `shell-tests` always run;
+# Everything a pull request of spy4x/seed is checked by, on GitHub's machines: Woodpecker runs
+# nothing for it. The jobs hold the steps a product built on Seed runs there (.woodpecker/), which
+# tags and the nightly run use too (docs/woodpecker-ci-setup.md, "Pull request steps on GitHub").
+# tests/github-browser-workflow.test.ts keeps the two in step. Two jobs have no Woodpecker step:
+# `shell-tests` and `file-store`. `check`, `scan` and `shell-tests` always run;
 # infra/scripts/browser-plan.ts picks the other jobs from the changed files, and names the changed
 # specs `e2e-smoke` runs beside the smoke set. `browser` is the one check that stands for them all,
-# and keeps that name because branch protection requires it.
+# and keeps that name because branch protection requires it. It runs on a `[WIP]` pull request too,
+# so a `[WIP]` title does not keep the check from reporting: the reviewer gate is what keeps such a
+# pull request from merging.
 #
 # A newer run of this workflow on the same commit replaces the older one in the merge tools, so only
 # a push may start one: add no `types`, or a title or body edit would start a run too.
@@ -35,6 +35,12 @@ jobs:
       integration: ${{ steps.plan.outputs.integration }}
       runtimes: ${{ steps.plan.outputs.runtimes }}
       files: ${{ steps.plan.outputs.files }}
+      restore: ${{ steps.plan.outputs.restore }}
+      alerts: ${{ steps.plan.outputs.alerts }}
+      images: ${{ steps.plan.outputs.images }}
+      data: ${{ steps.plan.outputs.data }}
+      android: ${{ steps.plan.outputs.android }}
+      video: ${{ steps.plan.outputs.video }}
       specs: ${{ steps.plan.outputs.specs }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -148,6 +154,7 @@ jobs:
             *) e2e/mpa/run.sh ;;
           esac
       - run: SPA_SERVER=nginx e2e/spa/run.sh
+      - run: deno task admin:build
 
   e2e-smoke:
     needs: changes
@@ -288,6 +295,186 @@ jobs:
       - run: git config --global --add safe.directory "$PWD"
       - run: tests/runtimes/smoke.sh
 
+  # What every pull request runs beside `check`: the secret scan, the dependency audit and the
+  # linked libraries' check. Each is a step of its own, so the log names the one that failed.
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The secret scan reads every commit of the pull request.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: v2.9.7
+      # GitHub checks out a merge of the pull request's head (HEAD^2) into its base (HEAD^1). The
+      # range is Woodpecker's: from their merge base to the head. gitleaks reports no leak, and
+      # passes, when git cannot read the range or the repository, so git reads it first.
+      - name: gitleaks
+        run: |
+          docker run --rm --network none -v "$PWD:/repo:ro" -w /repo --entrypoint sh \
+            ghcr.io/gitleaks/gitleaks:v8.30.0@sha256:691af3c7c5a48b16f187ce3446d5f194838f91238f27270ed36eef6359a574d9 \
+            -euc '
+              git config --global --add safe.directory /repo
+              head=$(git rev-parse --verify "HEAD^2^{commit}")
+              base=$(git merge-base HEAD^1 "$head")
+              git log -p "$base..$head" >/dev/null
+              echo "Scanning $base..$head"
+              gitleaks git --redact --verbose --no-banner --log-opts="$base..$head" .
+            '
+      - run: if [ -f linked.txt ]; then sh infra/scripts/linked.sh fetch; fi
+      - run: deno audit || { sleep 10; deno audit; } || { sleep 30; deno audit; }
+      # A library linked for development must be on its library's main before Seed's main takes it.
+      - run: |
+          if [ -f linked.txt ] || grep -Eq '(^|[^[:alnum:]_-])(links|patch)([^[:alnum:]_-]|$)|\\u' deno.jsonc; then
+            sh infra/scripts/linked.sh merge
+          fi
+
+  backup-restore:
+    needs: changes
+    if: needs.changes.outputs.restore == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container:
+      image: postgres:19.0@sha256:f8f9045d6c44914ba11f543c384de341695e210d2af440c6b82a409de20a80c6
+      # A job container's first process reaps no orphan, so the backup the test kills would leave
+      # its restic a zombie, and `restic unlock` would keep its lock.
+      options: --init
+    env:
+      PGHOST: postgres
+      PGUSER: tester
+      PGPASSWORD: ci-throwaway
+    services:
+      postgres:
+        image: postgres:19.0-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8
+        env:
+          POSTGRES_USER: tester
+          POSTGRES_PASSWORD: ci-throwaway
+          POSTGRES_DB: template_test
+        options: >-
+          --health-cmd "pg_isready -U tester -d template_test" --health-interval 2s
+          --health-retries 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: apt-get update -qq && apt-get install -y -qq --no-install-recommends restic
+      - run: infra/backup/restore.test.sh
+
+  alert-rules:
+    needs: changes
+    if: needs.changes.outputs.alerts == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    container:
+      image: victoriametrics/vmalert-tool:v1.146.0@sha256:4360dc66ac7e758d15a9704a3ab2348f8f3f47bbc0798642985d7945973a34ff
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: /vmalert-tool-prod unittest --files=infra/configs/alerts.test.yml
+
+  # The images Woodpecker builds with kaniko for a product, built here and never pushed.
+  images:
+    needs: changes
+    if: needs.changes.outputs.images == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: v2.9.7
+      - run: if [ -f linked.txt ]; then sh infra/scripts/linked.sh fetch; fi
+      - run: docker build -f Dockerfile.base -t seed-base:ci .
+      - run: docker build -f apps/api/dockerfile --build-arg BASE_IMAGE=seed-base:ci .
+      - run: docker build -f apps/spa/dockerfile.prod --build-arg BASE_IMAGE=seed-base:ci .
+      - run: docker build -f apps/mpa/dockerfile.prod --build-arg BASE_IMAGE=seed-base:ci .
+      - run: docker build -f apps/admin/dockerfile.prod --build-arg BASE_IMAGE=seed-base:ci .
+
+  # The Node and Bun images, which start from no image of this repository's.
+  runtime-images:
+    needs: changes
+    if: needs.changes.outputs.images == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: v2.9.7
+      - run: if [ -f linked.txt ]; then sh infra/scripts/linked.sh fetch; fi
+      - run: docker build -f apps/api/dockerfile.node .
+      - run: docker build -f apps/api/dockerfile.bun .
+      - run: docker build -f apps/mpa/dockerfile.node .
+      - run: docker build -f apps/mpa/dockerfile.bun .
+
+  data-images:
+    needs: changes
+    if: needs.changes.outputs.data == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build -f infra/backup/Dockerfile infra/backup
+      - run: docker build -f infra/postgres/Dockerfile infra/postgres
+
+  android:
+    needs: changes
+    if: needs.changes.outputs.android == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container:
+      image: ghcr.io/cirruslabs/android-sdk:36@sha256:f9b3ea9ed2b5fc9522adae82c7b4622ab7aa54207ef532c8e615a347dca08f31
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          set -eu
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 -o /tmp/deno.zip https://github.com/denoland/deno/releases/download/v2.9.7/deno-x86_64-unknown-linux-gnu.zip
+          echo "c6527f24f4b16031d3ae4fa9f658d5f11534c8d84ce7dc8502420280919c3490  /tmp/deno.zip" | sha256sum -c -
+          (cd /usr/local/bin && jar xf /tmp/deno.zip && chmod +x deno)
+      - run: |
+          set -eu
+          build=$(mktemp -d /tmp/android.XXXXXXXX)
+          trap 'find "$build" -delete' EXIT
+          mkdir "$build/apps"
+          cp -R apps/android "$build/apps/"
+          cd "$build"
+          links=$(find apps -type l -print -quit)
+          test -z "$links"
+          cd apps/android
+          timeout 300 deno install --frozen || { sleep 10; timeout 300 deno install --frozen; } || { sleep 30; timeout 300 deno install --frozen; }
+          deno run -A npm:@capacitor/cli@8.6.3 sync android
+          cd android
+          timeout 300 ./gradlew --version --no-daemon || { sleep 10; timeout 300 ./gradlew --version --no-daemon; } || { sleep 30; timeout 300 ./gradlew --version --no-daemon; }
+          ./gradlew assembleDebug --no-daemon
+          echo 'APK: apps/android/android/app/build/outputs/apk/debug/app-debug.apk'
+
+  video:
+    needs: changes
+    if: needs.changes.outputs.video == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container:
+      image: denoland/deno:2.9.7@sha256:fa335acdf6b72106eda2cb6a8cb5f4187e7630e357467489db4b2e7352d5e432
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: *install
+      - run: apt-get update -qq && apt-get install -y -qq --no-install-recommends ffmpeg fonts-dejavu-core
+      - run: deno task video:test
+
   # The tests of Seed's own merge scripts, which need jq, and of the deploy's copies, which need
   # rsync and Deno: GitHub's machine has jq and rsync, and the CI image does not.
   shell-tests:
@@ -339,6 +526,14 @@ jobs:
       e2e-smoke,
       integration,
       runtimes,
+      scan,
+      backup-restore,
+      alert-rules,
+      images,
+      runtime-images,
+      data-images,
+      android,
+      video,
       shell-tests,
       file-store,
     ]
@@ -362,11 +557,34 @@ jobs:
           NEED_RUNTIMES: ${{ needs.changes.outputs.runtimes }}
           FILE_STORE: ${{ needs.file-store.result }}
           NEED_FILES: ${{ needs.changes.outputs.files }}
+          SCAN: ${{ needs.scan.result }}
+          BACKUP_RESTORE: ${{ needs.backup-restore.result }}
+          ALERT_RULES: ${{ needs.alert-rules.result }}
+          IMAGES: ${{ needs.images.result }}
+          RUNTIME_IMAGES: ${{ needs.runtime-images.result }}
+          DATA_IMAGES: ${{ needs.data-images.result }}
+          ANDROID: ${{ needs.android.result }}
+          VIDEO: ${{ needs.video.result }}
+          NEED_RESTORE: ${{ needs.changes.outputs.restore }}
+          NEED_ALERTS: ${{ needs.changes.outputs.alerts }}
+          NEED_IMAGES: ${{ needs.changes.outputs.images }}
+          NEED_DATA: ${{ needs.changes.outputs.data }}
+          NEED_ANDROID: ${{ needs.changes.outputs.android }}
+          NEED_VIDEO: ${{ needs.changes.outputs.video }}
         run: |
           echo "changes: $CHANGES, check: $CHECK, lighthouse: $LIGHTHOUSE, browser-pages: $PAGES, e2e-smoke: $SMOKE, integration: $INTEGRATION, runtimes: $RUNTIMES, shell-tests: $SHELL_TESTS, file-store: $FILE_STORE"
+          echo "scan: $SCAN, backup-restore: $BACKUP_RESTORE, alert-rules: $ALERT_RULES, images: $IMAGES, runtime-images: $RUNTIME_IMAGES, data-images: $DATA_IMAGES, android: $ANDROID, video: $VIDEO"
           [ "$CHANGES" = success ] || exit 1
           [ "$CHECK" = success ] || exit 1
           [ "$SHELL_TESTS" = success ] || exit 1
+          [ "$SCAN" = success ] || exit 1
+          [ "$BACKUP_RESTORE" = success ] || { [ "$BACKUP_RESTORE" = skipped ] && [ "$NEED_RESTORE" = false ]; } || exit 1
+          [ "$ALERT_RULES" = success ] || { [ "$ALERT_RULES" = skipped ] && [ "$NEED_ALERTS" = false ]; } || exit 1
+          [ "$IMAGES" = success ] || { [ "$IMAGES" = skipped ] && [ "$NEED_IMAGES" = false ]; } || exit 1
+          [ "$RUNTIME_IMAGES" = success ] || { [ "$RUNTIME_IMAGES" = skipped ] && [ "$NEED_IMAGES" = false ]; } || exit 1
+          [ "$DATA_IMAGES" = success ] || { [ "$DATA_IMAGES" = skipped ] && [ "$NEED_DATA" = false ]; } || exit 1
+          [ "$ANDROID" = success ] || { [ "$ANDROID" = skipped ] && [ "$NEED_ANDROID" = false ]; } || exit 1
+          [ "$VIDEO" = success ] || { [ "$VIDEO" = skipped ] && [ "$NEED_VIDEO" = false ]; } || exit 1
           [ "$LIGHTHOUSE" = success ] || { [ "$LIGHTHOUSE" = skipped ] && [ "$NEED_LIGHTHOUSE" = false ]; } || exit 1
           [ "$PAGES" = success ] || { [ "$PAGES" = skipped ] && [ "$NEED_PAGES" = false ]; } || exit 1
           [ "$SMOKE" = success ] || { [ "$SMOKE" = skipped ] && [ "$NEED_SMOKE" = false ]; } || exit 1

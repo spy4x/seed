@@ -26,7 +26,7 @@ import {
   groupsAdminModule,
   noteAdminReaders,
 } from "./groups.ts"
-import type { AppDbBase } from "@api/services/db-base.ts"
+import type { AppDbBase } from "@server/db/db-base.ts"
 import { apiError } from "../../_testing/api-error.ts"
 
 const GROUP_ID = `0199c3a0-0000-7000-8000-000000000001`

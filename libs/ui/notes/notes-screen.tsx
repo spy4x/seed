@@ -13,20 +13,21 @@ import { NOTE_IMPORT_KIND, NOTE_RESTORE_DAYS } from "@domain/notes"
 import { PageAction, PageHeader } from "@spy4x/preact-ui/page-header"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import { isolate } from "@spy4x/preact-ui/bdi"
-import { PlanRefusalNotice } from "../billing/plan-refusal.tsx"
-import { useAppText } from "../shell/i18n.ts"
-import { type Message, messageText } from "../shell/message.ts"
-import type { TagRow } from "./tag-parts.tsx"
-import { NotesList } from "./notes-list.tsx"
-import type { VirtualListHandle } from "@spy4x/preact-ui/virtual-list"
+import { PlanRefusalNotice } from "../billing/+lib.ts"
 import {
   IMPORT_PATHS,
+  type Message,
+  messageText,
   type Navigate,
   NOTE_PATHS,
   SCREEN_PATHS,
   ScreenForm,
   TAG_PATHS,
-} from "../shell/progressive.tsx"
+  useAppText,
+} from "../shell/+lib.ts"
+import type { TagRow } from "./tag-parts.tsx"
+import { NotesList } from "./notes-list.tsx"
+import type { VirtualListHandle } from "@spy4x/preact-ui/virtual-list"
 import {
   filterNotes,
   NO_NOTE_FILTERS,

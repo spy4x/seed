@@ -16,7 +16,7 @@ import {
 import { GUEST_STARTS_PER_HOUR } from "@domain/identity"
 import type { APIContext } from "../_types.ts"
 import type { AppAuthState } from "../services/sign-in.ts"
-import { requestClientIp, userThenVisitor } from "../services/client-ip.ts"
+import { requestClientIp, userThenVisitor } from "@server/http/client-ip.ts"
 
 /**
  * Password reset mails one client, as {@link signUpClient} counts it, may have sent to one address

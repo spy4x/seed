@@ -2,18 +2,20 @@
 # `deno task test:backup`: runs restore.test.sh inside the backup image, against a Postgres server
 # of its own. It builds the image from this checkout, starts the server from the image the `backup`
 # service is built on, and removes the containers, the network and the image when it ends or is
-# stopped. Needs Docker, or Podman with CONTAINER_PROVIDER=podman. Besides its own, it touches only
+# stopped. Uses Podman or Docker automatically (prefers Podman when both are installed;
+# CONTAINER_PROVIDER overrides it). Besides its own, it touches only
 # what a killed run of a script that sources e2e-local-reclaim.sh left.
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
-ENGINE=${CONTAINER_PROVIDER:-docker}
+source infra/scripts/close-fds.sh
+source infra/scripts/container-provider.sh
+source infra/scripts/e2e-local-reclaim.sh
+ENGINE=$(resolve_container_provider)
 # The first match: the db and the backup services each name the image (the same one).
 POSTGRES_IMAGE=$(sed -n '/^ *- POSTGRES_IMAGE=/{s///p;q;}' infra/compose/compose.shared.yml)
 [ -n "$POSTGRES_IMAGE" ] || { echo "FAILED: compose.shared.yml names no POSTGRES_IMAGE"; exit 1; }
 
-source infra/scripts/close-fds.sh
-source infra/scripts/e2e-local-reclaim.sh
 RUN_ID="$$-$RANDOM"
 LABELS=(--label "$E2E_RUN_LABEL=$RUN_ID" --label "$E2E_OWNER_LABEL=$E2E_OWNER")
 # What killed runs left.

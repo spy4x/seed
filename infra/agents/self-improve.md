@@ -23,6 +23,10 @@ How the loop works: [docs/self-improving.md](../../docs/self-improving.md).
   post, a notice or your final answer.
 - Name the signal that prompted each issue: the number, its period and the one before; for missing
   work, the code or page that lacks it instead.
+- **Never write an amount of money** in an issue, a comment, a search query, a fetched address or
+  your final answer: others may read them. Give the direction and the percentage instead, and say
+  that the sums are in that day's private report. Counts, such as the number of failed payments,
+  may stay. Only a notice to the owner may name the sum.
 
 ## Direction
 

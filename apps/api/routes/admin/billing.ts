@@ -73,7 +73,7 @@ import { readAdminReferrals } from "@server/billing/referrals.ts"
 import { readFeatureJson } from "@api/services/json-body.ts"
 import type { APIContext } from "../../_types.ts"
 import type { AdminApiModule, AdminModuleContext } from "./module.ts"
-import { visitorRequestInfo } from "../../services/client-ip.ts"
+import { visitorRequestInfo } from "@server/http/client-ip.ts"
 import { errorResponse, validationResponse } from "../../services/error-response.ts"
 
 /** The answer to every customer route while billing is off. */

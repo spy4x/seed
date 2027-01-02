@@ -13,9 +13,9 @@ import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { removeOldGroupImportUploads } from "@server/groups/purge-import-uploads.ts"
 import { PostgresGroupPorter } from "@server/groups/postgres-group-porter.ts"
 import { PostgresGroupUploads } from "@server/groups/postgres-group-uploads.ts"
-import { PostgresJobUploads } from "@server/imports/postgres-import-parts.ts"
+import { jobParts, PostgresJobUploads } from "@server/imports/postgres-import-parts.ts"
 import type { PortableAggregate } from "@server/groups/portable.ts"
-import { PORTABLE_AGGREGATES } from "../../apps/api/services/db-base.ts"
+import { PORTABLE_AGGREGATES } from "@server/db/db-base.ts"
 import { insertUser, withSchema } from "./group-team.ts"
 
 /**
@@ -76,6 +76,19 @@ const NOTHING = { groups: 0, notes: 0, tags: 0, links: 0, results: 0 }
 
 const run = (uploads: PostgresGroupUploads, userId: number, uploadId: string) =>
   uploads.importUpload({ uploadId, name: null }, userId, NO_CAP)
+
+/** Reads a job upload in the transaction that claims it, as an import does. */
+const readJob = (
+  sql: postgres.Sql,
+  jobs: PostgresJobUploads,
+  userId: number,
+  uploadId: string,
+  consume: (parts: AsyncGenerator<Uint8Array>) => Promise<void>,
+) =>
+  sql.begin(async (tx) => {
+    const byteSize = await jobs.claim(tx, userId, uploadId)
+    await consume(jobParts(tx, userId, uploadId, byteSize))
+  })
 
 const reasonOf = (promise: Promise<unknown>) =>
   promise.then(() => "done", (error) => (error as GroupError).code)
@@ -168,13 +181,15 @@ Deno.test("job parts replay over 5 MiB twice in order, one query per requested p
     const { id, partBytes } = await jobs.start(owner, 5 * GROUP_IMPORT_PART_BYTES + 1)
     await jobs.putPart(owner, id, 5, Uint8Array.of(99))
     await jobs.putPart(owner, id, 5, Uint8Array.of(5))
-    expect(await reasonOf(jobs.read(owner, id, async () => {}))).toBe("IMPORT_UPLOAD_INCOMPLETE")
+    expect(await reasonOf(readJob(sql, jobs, owner, id, async () => {}))).toBe(
+      "IMPORT_UPLOAD_INCOMPLETE",
+    )
     for (let index = 4; index >= 0; index--) {
       await jobs.putPart(owner, id, index, new Uint8Array(partBytes).fill(index))
     }
     for (let pass = 0; pass < 2; pass++) {
       const start = queries.length
-      await jobs.read(owner, id, async (parts) => {
+      await readJob(sql, jobs, owner, id, async (parts) => {
         let index = 0
         for await (const part of parts) {
           expect(queries.slice(start).filter((q) => q.includes("SELECT parts.data")).length)
@@ -201,7 +216,7 @@ Deno.test("job parts and group uploads coexist and reject other owners and purpo
     const { id } = await jobs.start(owner, file.length)
     await jobs.putPart(owner, id, 0, file)
     for (const [user, key] of [[stranger, id], [owner, groupId]] as const) {
-      expect(await reasonOf(jobs.read(user, key, async () => {}))).toBe("UPLOAD_NOT_FOUND")
+      expect(await reasonOf(readJob(sql, jobs, user, key, async () => {}))).toBe("UPLOAD_NOT_FOUND")
       expect(await reasonOf(jobs.putPart(user, key, 0, file))).toBe("UPLOAD_NOT_FOUND")
       await jobs.remove(user, key)
     }
@@ -212,7 +227,7 @@ Deno.test("job parts and group uploads coexist and reject other owners and purpo
     await groups.remove(owner, id)
     await groups.check(owner, groupId, NO_CAP)
     await groups.start(owner, 1)
-    await jobs.read(owner, id, async (parts) => {
+    await readJob(sql, jobs, owner, id, async (parts) => {
       expect(new Uint8Array((await parts.next()).value)).toEqual(file)
     })
     expect(await written(sql)).toEqual(NOTHING)
@@ -226,14 +241,14 @@ Deno.test("job parts stay locked during reads and survive a failed reader until 
     const { id } = await jobs.start(owner, 1)
     await jobs.putPart(owner, id, 0, Uint8Array.of(7))
     await sql`UPDATE group_import_uploads SET updated_at = now() - interval '25 hours'`
-    await expect(jobs.read(owner, id, async (parts) => {
+    await expect(readJob(sql, jobs, owner, id, async (parts) => {
       expect(await reasonOf(jobs.start(owner, 1))).toBe("IMPORT_BUSY")
       expect(await reasonOf(jobs.putPart(owner, id, 0, Uint8Array.of(8)))).toBe("IMPORT_BUSY")
       expect(await removeOldGroupImportUploads(sql)).toBe(0)
       expect((await parts.next()).value[0]).toBe(7)
       throw new Error("reader failed")
     })).rejects.toThrow("reader failed")
-    await jobs.read(owner, id, async (parts) => {
+    await readJob(sql, jobs, owner, id, async (parts) => {
       expect((await parts.next()).value[0]).toBe(7)
     })
     expect(await removeOldGroupImportUploads(sql)).toBe(1)
@@ -248,7 +263,7 @@ Deno.test("cancelling a job upload removes its parts", async () => {
     const { id } = await jobs.start(owner, 1)
     await jobs.putPart(owner, id, 0, Uint8Array.of(1))
     await jobs.remove(owner, id)
-    expect(await reasonOf(jobs.read(owner, id, async () => {}))).toBe("UPLOAD_NOT_FOUND")
+    expect(await reasonOf(readJob(sql, jobs, owner, id, async () => {}))).toBe("UPLOAD_NOT_FOUND")
     expect(await sql`SELECT part FROM group_import_upload_parts`).toHaveLength(0)
   })
 })

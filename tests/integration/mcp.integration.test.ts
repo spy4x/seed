@@ -18,7 +18,7 @@ import { PostgresNoteRepository } from "@server/notes/postgres-note-repository.t
 import { createNoteListCursor } from "@server/notes/note-list-cursor.ts"
 import { createActivityCursor } from "@server/groups/activity-cursor.ts"
 import { NOTES_OFF, NOTES_ON, type NotesSetup } from "@server/notes/setup.ts"
-import { AppDbBase } from "../../apps/api/services/db-base.ts"
+import { AppDbBase } from "@server/db/db-base.ts"
 import { type AppAuthState, createSignIn } from "../../apps/api/services/sign-in.ts"
 import { createApiTokens } from "../../apps/api/services/api-tokens.ts"
 import { createMcpGrants } from "../../apps/api/services/mcp-grants.ts"

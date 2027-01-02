@@ -26,8 +26,8 @@ import {
   TryItNow,
   TryScreen,
 } from "./guest-screens.tsx"
-import { GuestAccountDelete, GuestRefusalDialog } from "../profile/guest-profile.tsx"
-import { onboardingSteps } from "../overview/onboarding-card.tsx"
+import { GuestAccountDelete, GuestRefusalDialog } from "../profile/+lib.ts"
+import { onboardingSteps } from "../overview/+lib.ts"
 import { ENGLISH } from "../shell/i18n-testing.ts"
 
 /** The product's English, as a screen without a provider reads it. */
@@ -585,6 +585,19 @@ describe("GuestRefusalDialog", () => {
     )
     expect(document.body.textContent).toContain("Inviting needs a sign-in method")
     expect(find("[data-e2e=guest-refusal-keep]").getAttribute("href")).toBe("/keep")
+  })
+
+  it("says why profile pictures need a sign-in method", async () => {
+    await mount(
+      <GuestRefusalDialog
+        action="picture"
+        onClose={() => {}}
+        signUpUrl="https://app.example.com/sign-up"
+      />,
+    )
+    const dialog = find("[data-e2e=guest-refusal]")
+    expect(dialog.textContent).toContain("Profile pictures need a sign-in method")
+    expect(dialog.textContent).toContain("Add one to your account first, then upload a picture.")
   })
 })
 

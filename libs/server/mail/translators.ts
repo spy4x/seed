@@ -1,4 +1,9 @@
-import { type Catalog, createTranslator, type Translator } from "@spy4x/platform/universal/i18n"
+import {
+  type Catalog,
+  createTranslator,
+  createTranslatorCache,
+  type Translator,
+} from "@spy4x/platform/universal/i18n"
 import type { Language } from "@domain/identity"
 import appEn from "@i18n/app/en.ts"
 import appRu from "@i18n/app/ru.ts"
@@ -44,14 +49,11 @@ const CATALOGS: Record<Language, { app?: Catalog; errors?: Catalog; mail?: Catal
   ja: { app: appJa, errors: errorsJa, mail: mailJa },
   "zh-CN": { app: appZhCN, errors: errorsZhCN, mail: mailZhCN },
 }
-const translators = new Map<Language, Translator<string>>()
-
 /** The words of a mail or a page the API draws in `language`, made on first use. */
-export function translatorFor(language: Language): Translator<string> {
-  let translator = translators.get(language)
-  if (!translator) {
+export const translatorFor: (language: Language) => Translator<string> = createTranslatorCache(
+  (language: Language) => {
     const { app, errors, mail } = CATALOGS[language] ?? CATALOGS.en
-    translator = createTranslator({
+    return createTranslator({
       language: CATALOGS[language] ? language : `en`,
       catalogs: [
         { source: appEn, translation: app },
@@ -59,7 +61,5 @@ export function translatorFor(language: Language): Translator<string> {
         { source: mailEn, translation: mail },
       ],
     })
-    translators.set(language, translator)
-  }
-  return translator
-}
+  },
+)

@@ -73,20 +73,9 @@ Each sync is one branch and one pull request in your product. Run the whole bloc
 ```sh
 (
   set -o pipefail
-  git fetch https://github.com/spy4x/seed +main:refs/seed/main || exit 1
-  base=$(cat .seed/commit) &&
-    [ "${#base}" = 40 ] && printf '%s\n' "$base" | grep -Eq '^[0-9a-f]{40}$' &&
-    [ "$(git cat-file -t "$base")" = commit ] &&
-    git merge-base --is-ancestor "$base" refs/seed/main || {
-      echo "Restore the full Seed commit last taken in .seed/commit before syncing." >&2
-      exit 1
-    }
-  tip=$base
-  for commit in $(git rev-list --first-parent "$base..refs/seed/main"); do
-    linked=$(git ls-tree --full-tree "$commit" -- linked.txt) || exit 1
-    [ -n "$linked" ] || { tip=$commit; break; }
-  done
-  [ "$tip" != "$base" ] || { echo "Seed has nothing newer to take yet." >&2; exit 1; }
+  tip=$(deno task seed:sync --tip) || exit 1
+  base=$(cat .seed/commit) || exit 1
+  [ "$tip" != "$base" ] || { echo "Seed has nothing newer that passed its tests yet." >&2; exit 1; }
   git update-ref refs/seed/tip "$tip" || exit 1
   paths=$(printf '.\n'; sed '/^$/d; s/^/:!/' .seed/skip) || exit 1
   printf '%s\n' "$paths" | tr '\n' '\0' |
@@ -95,11 +84,13 @@ Each sync is one branch and one pull request in your product. Run the whole bloc
 )
 ```
 
-It fetches Seed's `main` into its own ref. It stops if the fetch fails, or if `.seed/commit` is not
-a full commit from Seed's history. It takes the newest commit without a `linked.txt`, a file that
-means Seed is using a library change before its release. Then it makes a diff to that commit, leaving
-out every path in `.seed/skip`, and applies it with a three-way merge, so a file you changed gets
-conflict markers instead of a refusal.
+The first line needs Python and a signed-in GitHub CLI. It fetches Seed's `main` into its own ref
+and prints the newest commit that passed Seed's full tests and has no `linked.txt`, a file that
+means Seed is using a library change before its release. It stops if the fetch fails, or if
+`.seed/commit` is not a full commit from Seed's history. If your copy of Seed is older and refuses
+`--tip`, use the block in its own `docs/products.md` once. Then the block makes a diff to that
+commit, leaving out every path in `.seed/skip`, and applies it with a three-way merge, so a file you
+changed gets conflict markers instead of a refusal.
 
 It records the new Seed commit only when the patch applies, and the next sync starts from there.
 

@@ -80,7 +80,7 @@ export function FeatureSection(
             : title}
         </h3>
         <p class="text-muted text-pretty">{lead}</p>
-        {facts && (
+        {facts && facts.length > 0 && (
           <>
             <p class="font-mono text-sm font-medium text-muted">
               {t.t(`FeatureSection.forDevelopers`)}

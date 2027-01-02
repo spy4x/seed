@@ -190,7 +190,7 @@ Deno.test("no proxy rule touches CF-Connecting-IP, which the API reads behind Cl
     for (const [name, service] of Object.entries(await services(file))) {
       expect(
         service.labels?.filter((entry) => /cf-connecting-ip|strip-cf/i.test(entry)) ?? [],
-        `compose.${file}.yml's ${name} must pass CF-Connecting-IP on; remove the label (apps/api/services/client-ip.ts decides when it counts)`,
+        `compose.${file}.yml's ${name} must pass CF-Connecting-IP on; remove the label (libs/server/http/client-ip.ts decides when it counts)`,
       ).toEqual([])
     }
   }
@@ -469,4 +469,59 @@ Deno.test("Garage logs warnings only and listens for RPC on loopback only", asyn
 Deno.test("the proxy logs at info unless the env file asks for another level", async () => {
   const { traefik } = await services("proxy")
   expect(traefik?.command).toContain("--log.level=${PROXY_LOG_LEVEL:-info}")
+})
+
+Deno.test("compose.shared.yml guards only PUT requests on the file store through forwardAuth", async () => {
+  const { garage } = await services("shared")
+  const readRouter = "traefik.http.routers.files-${PROJECT}"
+  const putRouter = "traefik.http.routers.files-put-${PROJECT}"
+  const authMiddleware = "files-upload-auth-${PROJECT}"
+  const headersMiddleware = "files-headers-${PROJECT}"
+
+  expect(label(garage, `${readRouter}.rule`)).toBe(
+    "Host(`${DOMAIN}`) && PathPrefix(`/${S3_BUCKET:-${PROJECT}-files}/`)",
+  )
+  expect(label(garage, `${readRouter}.middlewares`)).toBe(headersMiddleware)
+  const readPriority = Number(label(garage, `${readRouter}.priority`))
+  const putPriority = Number(label(garage, `${putRouter}.priority`))
+
+  expect(label(garage, `${putRouter}.rule`)).toBe(
+    "Host(`${DOMAIN}`) && PathPrefix(`/${S3_BUCKET:-${PROJECT}-files}/`) && Method(`PUT`)",
+  )
+  expect(putPriority).toBeGreaterThan(readPriority)
+  expect(label(garage, `${putRouter}.entrypoints`)).toBe("web")
+  expect(label(garage, `${putRouter}.service`)).toBe("files-${PROJECT}")
+  expect(label(garage, `${putRouter}.middlewares`)).toBe(`${authMiddleware},${headersMiddleware}`)
+  expect(label(garage, `traefik.http.middlewares.${authMiddleware}.forwardauth.address`)).toBe(
+    "http://${PROJECT}-api:${API_PORT:-8000}/_internal/upload-auth",
+  )
+})
+
+Deno.test("compose.prod.yml serves files-put over TLS matching the files router", async () => {
+  const { garage } = await services("prod")
+
+  for (const setting of ["entrypoints", "tls", "tls.certresolver"]) {
+    const readValue = label(garage, `traefik.http.routers.files-\${PROJECT}.${setting}`)
+    const putValue = label(garage, `traefik.http.routers.files-put-\${PROJECT}.${setting}`)
+    expect(putValue, setting).toBeDefined()
+    expect(putValue, setting).toBe(readValue)
+  }
+})
+
+Deno.test("no compose file routes /_internal publicly or defines a second files-put router", async () => {
+  for (const name of ["shared", "dev", "prod", "proxy", "images"]) {
+    for (const [serviceName, service] of Object.entries(await services(name))) {
+      const labels = service.labels ?? []
+      expect(
+        labels.filter((entry) => /\.rule=.*\/_internal/.test(entry)),
+        `compose.${name}.yml service ${serviceName} must not expose /_internal`,
+      ).toEqual([])
+      if (name !== "shared" && name !== "prod") {
+        expect(
+          labels.filter((entry) => entry.includes("files-put-${PROJECT}")),
+          `compose.${name}.yml service ${serviceName} must not redefine files-put`,
+        ).toEqual([])
+      }
+    }
+  }
 })

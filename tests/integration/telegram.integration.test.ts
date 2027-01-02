@@ -8,7 +8,7 @@ import { NotificationKind } from "@domain/notifications"
 import { createNotification } from "@server/notifications/create-notification.ts"
 import { telegramNotificationJob } from "@server/jobs/telegram-notification.ts"
 import { createOutboxProcessor } from "@server/jobs/wiring.ts"
-import { AppDbBase } from "../../apps/api/services/db-base.ts"
+import { AppDbBase } from "@server/db/db-base.ts"
 import { AdminActionKind, AdminActOutcome, createAdmin } from "../../apps/api/services/admin.ts"
 import type { AppAuthState } from "../../apps/api/services/sign-in.ts"
 import {

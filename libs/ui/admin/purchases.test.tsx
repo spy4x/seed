@@ -99,6 +99,18 @@ describe(`AdminPurchasesSection`, () => {
     expect(page.textContent).not.toContain(`Refund`)
   })
 
+  it(`draws nothing for a product that sells nothing once and a group that bought nothing`, async () => {
+    const page = await mount([], ADMIN_ENGLISH, { products: [] })
+
+    expect(page.innerHTML).toBe(``)
+  })
+
+  it(`keeps a purchase on the page after the catalog stops selling anything once`, async () => {
+    const page = await mount(bought(1), ADMIN_ENGLISH, { products: [] })
+
+    expect(page.querySelectorAll(`[data-e2e=purchase]`).length).toBe(1)
+  })
+
   it(`marks only the later of two unrefunded purchases of a plan`, async () => {
     const page = await mount(
       [purchase(2, `pro-once`), purchase(1, `pro-once`)],

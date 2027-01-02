@@ -9,9 +9,8 @@ import { useLayoutEffect, useMemo, useRef } from "preact/hooks"
 import { useFormat } from "@spy4x/preact-ui/format"
 import type { PlanRefusal } from "@domain/billing"
 import type { ImportSummary } from "@domain/imports"
-import { PlanRefusalNotice } from "../billing/plan-refusal.tsx"
-import { useAppText } from "../shell/i18n.ts"
-import type { Navigate } from "../shell/progressive.tsx"
+import { PlanRefusalNotice } from "../billing/+lib.ts"
+import { type Navigate, useAppText } from "../shell/+lib.ts"
 
 /** The controls a person can move focus to: where a file chosen too early sends it, too. */
 export const FOCUSABLE = [

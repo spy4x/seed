@@ -14,7 +14,7 @@ import { SAMPLE_CATALOG_ITEMS, seedSampleCatalog } from "@server/catalog/sample-
 import { seedCatalogPhotos } from "../../apps/worker/demo/catalog-photos.ts"
 import { createListCrypto } from "@server/subscribers/subscribers.ts"
 import { createPostgresSubscriberStore } from "@spy4x/server/subscribers/postgres"
-import { AppDbBase } from "../../apps/api/services/db-base.ts"
+import { AppDbBase } from "@server/db/db-base.ts"
 import { FAKE_COUNTS } from "../../apps/worker/demo/fake-data.ts"
 import { createAdmin, seedDemo } from "../../apps/worker/demo/seed.ts"
 import { KEPT_TABLES, wipeDatabase } from "../../apps/worker/demo/wipe.ts"
@@ -49,6 +49,9 @@ Deno.test("the wipe empties every table but the kept ones, keeps the blog, its o
   await withSchema(async (sql) => {
     await seedDemo(sql, OPTIONS)
     await sql`INSERT INTO backup_status (target, succeeded_at) VALUES ('database', now())`
+    await sql`
+      INSERT INTO site_indexnow_pages (url, lastmod) VALUES ('https://www.example.com/', '2027-01-01')
+    `
     const [{ before }] = await sql<{ before: number }[]>`SELECT max(id) AS before FROM users`
     // The website's real posts, loaded from their files.
     const seedPosts = await readSeedPosts(denoFileSystem)
@@ -83,6 +86,15 @@ Deno.test("the wipe empties every table but the kept ones, keeps the blog, its o
     // Where the posts were shared, seeded twice: the second run adds nothing.
     await seedSampleSharing(sql)
     await seedSampleSharing(sql)
+    const delayedChannelId = uuidV7()
+    await sql`
+      INSERT INTO blog_channels
+        (id, name, kind, address, utm_source, add_utm, languages, auto_post, copy_delay_days)
+      VALUES (
+        ${delayedChannelId}, 'Dev.to delayed', 'devto', 'https://dev.to/seed', 'devto-delayed',
+        true, ${[`en`]}, false, 3
+      )
+    `
     // Where that video was sent: the website's too.
     await sql`
       INSERT INTO post_video_sends (id, video_id, channel_id, cut_version, status)
@@ -101,6 +113,18 @@ Deno.test("the wipe empties every table but the kept ones, keeps the blog, its o
     // A visitor's sample groups, whose files' objects the wipe queues for deletion.
     await signUpVisitor(sql, "wiped@example.net")
     await drainJobs(sql)
+    // Scheduled seed posts leave pending website publish jobs that the wipe keeps.
+    const [{ scheduledPosts }] = await sql<{ scheduledPosts: number }[]>`
+      SELECT COUNT(*)::int AS scheduled_posts FROM blog_posts WHERE status = 'scheduled'
+    `
+    const scheduledJobs = await sql<{ id: string }[]>`
+      SELECT id FROM outbox_events
+      WHERE aggregate_type = 'job' AND group_id IS NULL
+        AND processed_at IS NULL AND cancelled_at IS NULL
+        AND event_kind = ${BLOG_PUBLISH_JOB}
+      ORDER BY id
+    `
+    expect(scheduledJobs).toHaveLength(scheduledPosts)
     await sql`
       INSERT INTO subscriber_issue_content (id, list_id, issue_id, subject, html, text)
       VALUES (${uuidV7()}, 'news', 'past', 'Past issue', '<p>Past</p>', 'Past')
@@ -155,6 +179,9 @@ Deno.test("the wipe empties every table but the kept ones, keeps the blog, its o
       if (KEPT_TABLES.includes(name)) {
         expect({ name, kept: rows > 0 }).toEqual({ name, kept: true })
         expect(wiped).not.toContain(name)
+      } else if (name === `outbox_events`) {
+        expect(await sql<{ id: string }[]>`SELECT id FROM outbox_events ORDER BY id`)
+          .toEqual(scheduledJobs)
       } else {
         expect({ name, rows }).toEqual({ name, rows: 0 })
       }
@@ -183,7 +210,11 @@ Deno.test("the wipe empties every table but the kept ones, keeps the blog, its o
         (SELECT COUNT(*)::int FROM blog_post_shares) AS shares,
         (SELECT COUNT(*)::int FROM blog_share_results) AS results
     `
-    expect(shared).toEqual({ channels: SAMPLE_CHANNELS.length, shares: 2, results: 1 })
+    expect(shared).toEqual({ channels: SAMPLE_CHANNELS.length + 1, shares: 2, results: 1 })
+    const [keptDelay] = await sql<{ copyDelayDays: number }[]>`
+      SELECT copy_delay_days FROM blog_channels WHERE id = ${delayedChannelId}
+    `
+    expect(keptDelay?.copyDelayDays).toBe(3)
     const images = await sql<{ id: string }[]>`SELECT id FROM images`
     expect(images.map((row) => row.id)).toEqual([blogImage])
 

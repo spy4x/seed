@@ -24,11 +24,10 @@ import {
   type OverviewWidgetLoad,
 } from "./overview-screen.tsx"
 import { OVERVIEW_VIEWS, OVERVIEW_WIDGETS } from "./overview-widgets.ts"
-import { AdminGroupOverview, type AdminOverviewWidget } from "../admin/group-overview.tsx"
+import { AdminGroupOverview, type AdminOverviewWidget } from "../admin/+lib.ts"
 import { I18nContext } from "@spy4x/preact-ui/i18n"
-import type { WidgetView } from "../notes/note-widgets.tsx"
+import { countAxis, type WidgetView } from "../notes/+lib.ts"
 import { englishLeft, PSEUDO } from "../shell/i18n-testing.ts"
-import { countAxis } from "../notes/note-widgets.tsx"
 
 const window = new Window({ url: "http://app.localhost/" })
 const own = {

@@ -29,7 +29,7 @@ import {
 import { queueFileDeletion } from "@server/files/upload-ledger.ts"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import type postgres from "postgres"
-import type { AppDbBase } from "./db-base.ts"
+import type { AppDbBase } from "@server/db/db-base.ts"
 import type { PostVideoAssetFile } from "./blog-video-approval.ts"
 
 /** Options for {@link createBlogVideos}. */
@@ -154,7 +154,8 @@ export function createBlogVideos(
 ): BlogVideos {
   /**
    * Stores `file` under a new key, runs `write` with it and keeps the object only when the answer
-   * is a cut; every other answer, and a throw, deletes it (or queues it when the store is down).
+   * is a cut; a refusal, a `BlogVideoError` or a foreign-key violation deletes it (or queues it
+   * when the store is down). Ambiguous database errors leave the object alone.
    */
   async function storeAsset<T extends object>(
     target: BlogVideoTarget,
@@ -164,14 +165,18 @@ export function createBlogVideos(
     if (!(await db.postVideos.postExists(target.postId))) throw postNotFound()
     const key = `blog/videos/${target.postId}/${uuidV7()}.${ASSET_EXTENSIONS[file.contentType]}`
     await assets.put(key, file.bytes)
-    let kept = false
+    const forget = () =>
+      deleteOrQueue(assets, key, (objectKey) => queueFileDeletion(sql, objectKey))
+    let written: T | null
     try {
-      const written = await write(key)
-      kept = written !== null && !(`cutChanged` in written) && !(`notDraft` in written)
-      return written
-    } finally {
-      if (!kept) await deleteOrQueue(assets, key, (objectKey) => queueFileDeletion(sql, objectKey))
+      written = await write(key)
+    } catch (error) {
+      if (error instanceof BlogVideoError || isForeignKeyViolation(error)) await forget()
+      throw error
     }
+    const kept = written !== null && !(`cutChanged` in written) && !(`notDraft` in written)
+    if (!kept) await forget()
+    return written
   }
 
   /** The open upload `uploadId` of the target, when the target's token started it. */
@@ -262,14 +267,24 @@ export function createBlogVideos(
         await abortQuietly(key, uploadId)
         throw error
       }
-      let kept = false
+      const forget = () =>
+        deleteOrQueue(files, key, (objectKey) => queueFileDeletion(sql, objectKey))
+      let checked: Awaited<ReturnType<FileStore[`checkStored`]>>
       try {
-        const checked = await files.checkStored(key, {
+        checked = await files.checkStored(key, {
           contentType: taken.contentType,
           size: taken.size,
         })
-        if (!checked.success) throw REFUSALS[checked.error]()
-        const result = await db.begin(async (tx) => {
+      } catch (error) {
+        await forget()
+        throw error
+      }
+      if (!checked.success) {
+        await forget()
+        throw REFUSALS[checked.error]()
+      }
+      try {
+        return await db.begin(async (tx) => {
           const video = await tx.postVideos.upsertCompleted({
             postId: target.postId,
             kind: target.kind,
@@ -285,14 +300,13 @@ export function createBlogVideos(
           )
           return { video }
         })
-        kept = true
-        return result
       } catch (error) {
-        if (isForeignKeyViolation(error)) throw postNotFound()
+        // The post vanished before commit: no row can point at the joined object.
+        if (isForeignKeyViolation(error)) {
+          await forget()
+          throw postNotFound()
+        }
         throw error
-      } finally {
-        // No row points at the object, so delete it or queue it for the worker.
-        if (!kept) await deleteOrQueue(files, key, (objectKey) => queueFileDeletion(sql, objectKey))
       }
     },
 

@@ -26,7 +26,6 @@ const because = (path: string) => `pre-push: ${path} changed, so the full check 
 
 for (
   const path of [
-    `libs/server/db/migrations/x.sql`,
     `libs/server/db/schema.sql`,
     `package.json`,
     `infra/scripts/test.ts`,
@@ -41,9 +40,17 @@ for (
     }))
 }
 
-Deno.test(`a deleted migration runs the full check`, () =>
+Deno.test(`a migration edit does not trigger the full check`, () =>
   withRepo(async (repo) => {
-    const path = `libs/server/db/migrations/x.sql`
+    const path = `libs/server/db/migrations/2027_01_01_180000_probe.sql`
+    const push = await pushFiles(repo, [path])
+    expect(push.output).not.toContain(because(path))
+    expect(await repo.calls()).not.toEqual(FULL_CHECK)
+  }))
+
+Deno.test(`a deleted file in RUN_ALL runs the full check`, () =>
+  withRepo(async (repo) => {
+    const path = `libs/server/db/schema.sql`
     await onMain(repo, [path])
     await repo.git([`switch`, `-qc`, `feature`])
     await repo.git([`rm`, `-q`, path])
@@ -53,9 +60,9 @@ Deno.test(`a deleted migration runs the full check`, () =>
     expect(await repo.calls()).toEqual(FULL_CHECK)
   }))
 
-Deno.test(`one pushed branch with a migration runs the full check for the whole push`, () =>
+Deno.test(`one pushed branch with a RUN_ALL file runs the full check for the whole push`, () =>
   withRepo(async (repo) => {
-    const path = `libs/server/db/migrations/x.sql`
+    const path = `libs/server/db/schema.sql`
     await repo.git([`switch`, `-qc`, `data`])
     await commitFiles(repo, [path])
     await repo.git([`switch`, `-qc`, `code`, `main`])
@@ -173,7 +180,7 @@ Deno.test(`a previous full pass cannot hide an early failure after a fetch`, () 
     expect(await repo.calls()).toEqual(FULL_CHECK)
   }))
 
-Deno.test(`the real early check refuses a push and prints the migration move and guide line`, () =>
+Deno.test(`the real early check refuses a legacy migration name and a long guide line`, () =>
   withRepo(async (repo) => {
     for (const name of [`early-guards.ts`, `git-at.ts`]) {
       const path = `infra/scripts/${name}`
@@ -187,7 +194,7 @@ Deno.test(`the real early check refuses a push and prints the migration move and
     const push = await repo.git([`push`, `origin`, `feature`])
     expect(push.code).not.toBe(0)
     expect(push.output).toContain(
-      `mv ${migrations}/2026_10_27_0001_new.sql ${migrations}/2026_10_28_0002_new.sql`,
+      `2026_10_27_0001_new.sql is not named YYYY_MM_DD_HHMMSS_words_in_snake_case.sql or .no_transaction.sql.`,
     )
     expect(push.output).toContain(`docs/sub/guide.md:2`)
     expect(await repo.installs()).toEqual([])

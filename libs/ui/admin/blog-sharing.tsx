@@ -31,9 +31,8 @@ import {
   SkipDialog,
 } from "./blog-sharing-dialogs.tsx"
 import { type CopyPort, ShareRow } from "./blog-sharing-row.tsx"
-import { useAdminText } from "../shell/i18n.ts"
-import { ListEmpty } from "../notes/notes-screen.tsx"
-import type { Navigate } from "../shell/progressive.tsx"
+import { type Navigate, useAdminText } from "../shell/+lib.ts"
+import { ListEmpty } from "../notes/+lib.ts"
 
 /** One change to one or more rows, as `POST /blog/posts/:id/shares` takes it. */
 export interface BlogShareChange {

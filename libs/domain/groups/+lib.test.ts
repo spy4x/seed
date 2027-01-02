@@ -18,6 +18,7 @@ import {
   canTransfer,
   canWrite,
   CHANGES_WINDOW_MAX,
+  DEFAULT_OFFLINE_WINDOW,
   GROUP_EMOJI_MAX,
   GroupError,
   GroupRole,
@@ -614,6 +615,7 @@ describe("a group request's shape and limits", () => {
 
   it("reads `window` as an optional integer from 1 to the cap", () => {
     expect(CHANGES_WINDOW_MAX).toBe(100_000)
+    expect(DEFAULT_OFFLINE_WINDOW).toBe(10_000)
     expect(parseGroupChangesRequest({ groupId, after: 0 })).toEqual({ groupId, after: 0 })
     for (const window of [1, CHANGES_WINDOW_MAX]) {
       expect(parseGroupChangesRequest({ groupId, after: 0, window })).toEqual({

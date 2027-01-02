@@ -23,15 +23,14 @@ import {
   type AdminGroupStoredFile,
 } from "@server/groups/admin-groups.ts"
 import { downloadDisposition } from "@server/files/files.ts"
-import type { AppDbBase } from "@api/services/db-base.ts"
+import type { AppDbBase } from "@server/db/db-base.ts"
 import { readFeatureJson } from "@api/services/json-body.ts"
 import type { APIContext } from "../../_types.ts"
 import { type AdminApiModule, type AdminModuleContext, servedAttachmentKinds } from "./module.ts"
 import { NOTE_WIDGETS, NoteError, noteWidgetPeriods, parseNoteWidgetRequest } from "@domain/notes"
 import { readApiCallSeries } from "@server/api-tokens/api-call-counts.ts"
 import { NOTES_ON, type NotesSetup } from "@server/notes/setup.ts"
-import { entitlementsOf } from "@domain/billing"
-import { createPlanOf } from "../../features/billing/config.ts"
+import { createAdminFileCaps } from "../../features/billing/config.ts"
 import { NOTE_WIDGET_READERS, type NoteWidgetRequest } from "../../features/notes/widgets.ts"
 import { codeForStatus, errorResponse, validationResponse } from "../../services/error-response.ts"
 
@@ -487,11 +486,7 @@ export const groupsAdminModule: AdminApiModule = {
   routes: (context) => {
     const { db, limit, thumbnailLimit, billing, readFile, notes } = context
     // Read on the first call: the routes are built before any database is reached.
-    const fileCaps: AdminFileCaps = async (groupId) => {
-      const plan = await createPlanOf(db.billing, billing)(groupId)
-      const { limits } = entitlementsOf(plan, billing.provider !== null)
-      return { maxFiles: limits.maxAttachments, maxBytes: limits.storageBytes }
-    }
+    const fileCaps: AdminFileCaps = (groupId) => createAdminFileCaps(db.billing, billing)(groupId)
     return createAdminGroupsRoutes({
       limit,
       thumbnailLimit,

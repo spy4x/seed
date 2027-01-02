@@ -103,7 +103,7 @@ import {
   type User,
 } from "@domain/identity"
 import { safeRedirectPath } from "@spy4x/net/redirect-path"
-import type { AppDbBase } from "./db-base.ts"
+import type { AppDbBase } from "@server/db/db-base.ts"
 import type { AppAuthState, SignedIn } from "./sign-in.ts"
 import type { SignInParts } from "./sign-in-parts.ts"
 import type { StartInGroup } from "./sign-up-gate.ts"

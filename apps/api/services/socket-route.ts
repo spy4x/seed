@@ -9,7 +9,7 @@ import type { APIContext } from "../_types.ts"
 import type { Realtime } from "./realtime.ts"
 import type { AppAuthState, SignIn } from "./sign-in.ts"
 import { errorResponse } from "./error-response.ts"
-import { visitorRequestInfo } from "./client-ip.ts"
+import { visitorRequestInfo } from "@server/http/client-ip.ts"
 import { signUpClient } from "../middlewares/auth-rate-limits.ts"
 
 /** The `user.<id>` subprotocol the handshake offered, or `null` when it offered none. */

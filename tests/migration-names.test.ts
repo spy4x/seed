@@ -1,23 +1,22 @@
 /// <reference lib="deno.ns" />
 /**
  * Holds migration file names to the rule in docs/aggregates.md ("Naming a migration"): a new
- * migration sorts after every migration already on `main`, and one on `main` is never renamed or
- * deleted.
+ * migration uses a valid UTC timestamp (`YYYY_MM_DD_HHMMSS_words_in_snake_case.sql` or
+ * `.no_transaction.sql`), is not more than 1 hour in the future, sorts after the newest migration
+ * at the branch's fork point, and shares no recorded stem with another file. Existing migrations on
+ * `main` (including legacy counter names) are grandfathered and are never renamed or deleted.
  *
- * The runner applies files in name order and skips the ones a database has recorded. A new file
- * that sorts before an applied one therefore runs late on a developer's database and early on an
- * empty one, where the tables it changes do not exist yet (spy4x/template#351). The date in a name
- * is a counter, not the calendar: the names already run ahead of it.
- *
- * What is on `main` comes from git, so run `git fetch origin main` first. A branch is compared with
- * `origin/main` (new names) and with the commit it left main at (missing names), so being behind
- * main fails nothing. When HEAD is already on main, the last commit is also compared with its first
- * parent, which catches a pull request that landed out of order.
+ * What is on `main` comes from git, so run `git fetch origin main` first. When HEAD is already on
+ * `main`, the last commit is compared with its first parent for deletions, renames, format, clock
+ * bound and duplicate stems, without failing when parallel squash-merged PRs land in reverse UTC
+ * timestamp order.
  */
 
 import { expect } from "@std/expect"
 import { fromFileUrl, join } from "@std/path"
+import { compareMigrationFiles as serverCompare } from "@spy4x/server/db"
 import {
+  compareMigrationFiles,
   earlyProblems,
   FOLDER,
   MAIN,
@@ -26,122 +25,140 @@ import {
 } from "../infra/scripts/early-guards.ts"
 
 const ROOT = fromFileUrl(new URL("..", import.meta.url))
-Deno.test("no migration on main is renamed or deleted, and a new one sorts after them all", async () => {
+const NOW = new Date("2027-01-01T18:00:00Z")
+
+Deno.test("no migration on main is renamed or deleted, and new ones follow UTC rules", async () => {
   expect(
     await migrationProblems(ROOT),
-    `A new migration sorts after every migration on main (docs/aggregates.md, "Naming a migration"); fix each problem below as it says.`,
+    `Fix each migration naming problem below (docs/aggregates.md, "Naming a migration").`,
   ).toEqual([])
 })
 
-const A = "2026_10_27_0001_tags.sql"
-const B = "2026_10_28_0001_api_tokens_purged_audit.sql"
-
-/** The sentence for `name`, too early against `newest`, with the name it should take. */
-const tooEarly = (name: string, next: string, newest = B) =>
-  `${name} sorts before ${newest}, the newest migration on main. Run: mv libs/server/db/migrations/${name} libs/server/db/migrations/${next}`
+const LEGACY_A = "2026_10_27_0001_tags.sql"
+const LEGACY_B = "2027_02_11_0005_file_upload_attempts.sql"
+const T_ERA = "t_2027_01_01_120000_mid.sql"
+const UTC_FIRST = "2027_01_01_120000_first.sql"
+const UTC_SECOND = "2027_01_01_120100_second.sql"
+const UTC_NOW = "2027_01_01_180000_probe.sql"
+const UTC_PLUS_1H = "2027_01_01_190000_edge.no_transaction.sql"
+const UTC_OVER_1H = "2027_01_01_190001_future.sql"
 
 const gone = (name: string) =>
   `${name} is on main but has no file: a migration is never renamed or deleted.`
 
-const overtaken = (name: string, previous: string, next: string) =>
-  `${name} would sort before the suggested ${previous}. Run: mv ${FOLDER}/${name} ${FOLDER}/${next}`
+const badName = (name: string) =>
+  `${name} is not named YYYY_MM_DD_HHMMSS_words_in_snake_case.sql or .no_transaction.sql.`
 
-Deno.test("a product sync keeps the imports table before both changes to it", () => {
-  const product = "2026_12_16_0004_product.sql"
-  const create = "2026_12_16_0003_imports.sql"
-  const choices = "2026_12_16_0005_import_options_review_choices.sql"
-  const keep = "2026_12_16_0006_import_keep.sql"
-  const later = "2026_12_16_0008_later.sql"
-  const tree = [keep, product, later, choices, create]
-  expect(nameProblems(tree, [product], [product])).toEqual([
-    tooEarly(create, "2026_12_16_0005_imports.sql", product),
-    overtaken(
-      choices,
-      "2026_12_16_0005_imports.sql",
-      "2026_12_16_0006_import_options_review_choices.sql",
-    ),
-    overtaken(
-      keep,
-      "2026_12_16_0006_import_options_review_choices.sql",
-      "2026_12_16_0007_import_keep.sql",
-    ),
-  ])
+const badDate = (name: string) => `${name} does not have a valid UTC calendar date and time.`
+
+const tooFarFuture = (name: string) => `${name} is more than 1 hour in the future (UTC).`
+
+const tooEarly = (name: string, newest: string) =>
+  `${name} sorts before ${newest}, the newest migration at the fork point.`
+
+Deno.test("local compareMigrationFiles matches @spy4x/server/db across all three eras", () => {
+  const names = [
+    LEGACY_A,
+    LEGACY_B,
+    T_ERA,
+    "t_2027_01_01_120001_mid.sql",
+    UTC_FIRST,
+    UTC_SECOND,
+    UTC_NOW,
+  ]
+  for (const a of names) {
+    for (const b of names) {
+      expect(Math.sign(compareMigrationFiles(a, b))).toBe(Math.sign(serverCompare(a, b)))
+    }
+  }
+  expect([...names].reverse().sort(compareMigrationFiles)).toEqual(names)
 })
 
-Deno.test("an exhausted counter gives no partial batch of rename commands", () => {
-  const product = "2026_12_16_9998_product.sql"
-  expect(nameProblems([product, A, B], [product], [product])).toEqual([
-    `Rename the new migrations in order after ${product} using the next date and starting at 0001.`,
-  ])
+Deno.test("valid UTC migrations (.sql and .no_transaction.sql) pass after legacy counters", () => {
+  expect(
+    nameProblems([LEGACY_A, LEGACY_B, UTC_NOW, UTC_PLUS_1H], [LEGACY_A, LEGACY_B], [
+      LEGACY_A,
+      LEGACY_B,
+    ], NOW),
+  ).toEqual([])
 })
 
-Deno.test("a new migration that sorts before the newest one on main gets the command that renames it", () => {
-  // Today's date, while the names on main already run ahead of the calendar.
-  const early = "2026_10_12_0003_probe.sql"
-  expect(nameProblems([A, B, early], [B, A], [A, B])).toEqual([
-    tooEarly(early, "2026_10_28_0002_probe.sql"),
-  ])
-  // Two of them keep their order, and each keeps its words and ending.
-  const index = "2026_10_27_0002_index.no_transaction.sql"
-  expect(nameProblems([A, B, early, index], [A, B], [A, B])).toEqual([
-    tooEarly(early, "2026_10_28_0002_probe.sql"),
-    tooEarly(index, "2026_10_28_0003_index.no_transaction.sql"),
-  ])
-  // A name already taken by another new file is skipped: `mv` would overwrite that file.
-  expect(nameProblems([A, B, early, "2026_10_28_0002_probe.sql"], [A, B], [A, B])).toEqual([
-    tooEarly(early, "2026_10_28_0003_probe.sql"),
-    overtaken(
-      "2026_10_28_0002_probe.sql",
-      "2026_10_28_0003_probe.sql",
-      "2026_10_28_0004_probe.sql",
-    ),
-  ])
-  // The runner records both of these names as `2026_10_28_0002_probe`.
-  const twin = "2026_10_28_0002_probe.no_transaction.sql"
-  expect(nameProblems([A, B, early, twin], [A, B], [A, B])).toEqual([
-    tooEarly(early, "2026_10_28_0003_probe.sql"),
-    overtaken(twin, "2026_10_28_0003_probe.sql", "2026_10_28_0004_probe.no_transaction.sql"),
-  ])
-})
-
-Deno.test("a new migration that sorts after the newest one on main passes", () => {
-  const next = "2026_10_30_0001_api_token_hardening.sql"
-  const sameDay = "2026_10_28_0002_probe.no_transaction.sql"
-  expect(nameProblems([A, B, next, sameDay], [A, B], [A, B])).toEqual([])
-})
-
-Deno.test("a branch behind main fails only for a new file that sorts before main's newer one", () => {
-  const later = "2026_10_30_0001_later.sql"
-  const mine = "2026_10_29_0001_mine.sql"
-  expect(nameProblems([A, B], [A, B, later], [A, B])).toEqual([])
-  expect(nameProblems([A, B, mine], [A, B, later], [A, B])).toEqual([
-    tooEarly(mine, "2026_10_30_0002_mine.sql", later),
-  ])
-})
-
-Deno.test("a migration of the base commit that is renamed or deleted is refused", () => {
-  expect(nameProblems([B], [A, B], [A, B])).toEqual([gone(A)])
-  const renamed = "2026_10_29_0001_tags.sql"
-  expect(nameProblems([B, renamed], [A, B], [A, B])).toEqual([gone(A)])
-})
-
-Deno.test("a name outside the pattern is refused, also one already on main", () => {
-  for (
-    const name of [
-      "2026_10_29_1_probe.sql",
-      "2026-10-29-0001-probe.sql",
-      "2026_10_29_0001_Probe.sql",
-    ]
-  ) {
-    const problem =
-      `${name} is not named YYYY_MM_DD_NNNN_words_in_snake_case.sql or .no_transaction.sql.`
-    expect(nameProblems([A, name], [A], [A])).toEqual([problem])
-    expect(nameProblems([A, name], [A, name], [A])).toEqual([problem])
+Deno.test("legacy counter names and t_* names are rejected for new migrations", () => {
+  for (const name of ["2027_02_11_0006_legacy_new.sql", T_ERA]) {
+    expect(nameProblems([LEGACY_A, name], [LEGACY_A], [LEGACY_A], NOW)).toEqual([badName(name)])
   }
 })
 
+Deno.test("names outside the UTC pattern are rejected when new, grandfathered on main", () => {
+  for (
+    const name of [
+      "2027_01_01_12000_short.sql",
+      "2027-01-01-120000-dashes.sql",
+      "2027_01_01_120000_Probe.sql",
+      "2027_01_01_120000_bad__word.sql",
+    ]
+  ) {
+    expect(nameProblems([LEGACY_A, name], [LEGACY_A], [LEGACY_A], NOW)).toEqual([badName(name)])
+    expect(nameProblems([LEGACY_A, name], [LEGACY_A, name], [LEGACY_A, name], NOW)).toEqual([])
+  }
+})
+
+Deno.test("invalid UTC calendar dates and times are rejected", () => {
+  for (
+    const name of [
+      "2027_13_01_120000_month.sql",
+      "2027_02_30_120000_feb.sql",
+      "2027_01_01_240000_hour.sql",
+      "2027_01_01_126000_min.sql",
+      "2027_01_01_120060_sec.sql",
+    ]
+  ) {
+    expect(nameProblems([LEGACY_A, name], [LEGACY_A], [LEGACY_A], NOW)).toEqual([badDate(name)])
+  }
+})
+
+Deno.test("a UTC timestamp more than 1 hour ahead of now is rejected; +1h is accepted", () => {
+  expect(nameProblems([LEGACY_A, UTC_PLUS_1H], [LEGACY_A], [LEGACY_A], NOW)).toEqual([])
+  expect(nameProblems([LEGACY_A, UTC_OVER_1H], [LEGACY_A], [LEGACY_A], NOW)).toEqual([
+    tooFarFuture(UTC_OVER_1H),
+  ])
+})
+
+Deno.test("a new UTC migration older than the fork point is rejected", () => {
+  expect(
+    nameProblems(
+      [LEGACY_A, UTC_SECOND, UTC_FIRST],
+      [LEGACY_A, UTC_SECOND],
+      [LEGACY_A, UTC_SECOND],
+      NOW,
+    ),
+  ).toEqual([tooEarly(UTC_FIRST, UTC_SECOND)])
+})
+
+Deno.test("a branch behind main ignores newer migrations added on main after its fork point", () => {
+  expect(nameProblems([LEGACY_A, UTC_FIRST], [LEGACY_A, UTC_SECOND], [LEGACY_A], NOW)).toEqual([])
+})
+
+Deno.test("a migration of the base commit that is renamed or deleted is refused", () => {
+  expect(nameProblems([LEGACY_B], [LEGACY_A, LEGACY_B], [LEGACY_A, LEGACY_B], NOW)).toEqual([
+    gone(LEGACY_A),
+  ])
+  expect(nameProblems([LEGACY_B, UTC_NOW], [LEGACY_A, LEGACY_B], [LEGACY_A, LEGACY_B], NOW))
+    .toEqual(
+      [gone(LEGACY_A)],
+    )
+})
+
+Deno.test("two files sharing a recorded stem are refused", () => {
+  const plain = "2027_01_01_180000_twin.sql"
+  const noTx = "2027_01_01_180000_twin.no_transaction.sql"
+  expect(nameProblems([LEGACY_A, plain, noTx], [LEGACY_A], [LEGACY_A], NOW)).toEqual([
+    `${plain} shares the recorded name 2027_01_01_180000_twin with ${noTx}.`,
+  ])
+})
+
 Deno.test("a main without migrations is a failure, not a pass", () => {
-  expect(nameProblems([A], [], [])).toEqual([
+  expect(nameProblems([LEGACY_A], [], [], NOW)).toEqual([
     "main has no migration, so there is nothing to compare with.",
   ])
 })
@@ -168,27 +185,24 @@ async function add(repo: string, name: string): Promise<void> {
 /** Records `commit` as what was last fetched from origin's main. */
 const fetched = (repo: string, commit = "main") => run(repo, "update-ref", MAIN, commit)
 
-/** A throwaway repository with migration `A` on main. Deleted after `body`, also when it fails. */
+/** A throwaway repository with legacy migration `LEGACY_A` on main. */
 async function withRepo(body: (repo: string, scratch: string) => Promise<void>): Promise<void> {
   const scratch = await Deno.makeTempDir({ dir: join(ROOT, "tests"), prefix: ".scratch-" })
   try {
     const repo = join(scratch, "repo")
     await Deno.mkdir(join(repo, FOLDER), { recursive: true })
     await run(repo, "init", "-q", "-b", "main")
-    await add(repo, A)
+    await add(repo, LEGACY_A)
     await body(repo, scratch)
   } finally {
     await Deno.remove(scratch, { recursive: true })
   }
 }
 
-const FIRST = "2026_10_28_0001_first.sql"
-const SECOND = "2026_10_29_0001_second.sql"
-
-/** Branches `first` and `second` off main, each adding the migration of that name. */
+/** Branches `first` and `second` off main, each adding the UTC migration of that name. */
 async function twoBranches(repo: string): Promise<void> {
   await fetched(repo)
-  for (const [branch, name] of [["first", FIRST], ["second", SECOND]]) {
+  for (const [branch, name] of [["first", UTC_FIRST], ["second", UTC_SECOND]]) {
     await run(repo, "switch", "-q", "-c", branch, "main")
     await add(repo, name)
   }
@@ -197,51 +211,49 @@ async function twoBranches(repo: string): Promise<void> {
 
 const merge = (repo: string, branch: string) => run(repo, "merge", "-q", "--no-ff", branch)
 
-Deno.test("two branches that each add a migration merge without a conflict and pass in order", () =>
+Deno.test("parallel branches pass before and after merging main, in either merge order", () =>
   withRepo(async (repo) => {
     await twoBranches(repo)
-    await merge(repo, "first")
+    // Merge second first so main is ahead with a newer timestamp.
+    await merge(repo, "second")
     await fetched(repo)
-    expect(await migrationProblems(repo)).toEqual([])
-    // Behind main: main's newer file is not on this branch, and that is fine.
-    await run(repo, "switch", "-q", "second")
-    expect(await migrationProblems(repo)).toEqual([])
+    expect(await migrationProblems(repo, NOW)).toEqual([])
+    // `first` forked before `second` merged, so it passes before and after merging `main`.
+    await run(repo, "switch", "-q", "first")
+    expect(await migrationProblems(repo, NOW)).toEqual([])
     await merge(repo, "main")
-    expect(await migrationProblems(repo)).toEqual([])
+    expect(await migrationProblems(repo, NOW)).toEqual([])
+    // Merging `first` onto `main` after `second` also passes on `main`.
     await run(repo, "switch", "-q", "main")
-    await merge(repo, "second")
-    await fetched(repo)
-    expect(await migrationProblems(repo)).toEqual([])
-  }))
-
-Deno.test("a last commit on main that landed out of order is refused", () =>
-  withRepo(async (repo) => {
-    await twoBranches(repo)
-    await merge(repo, "second")
     await merge(repo, "first")
     await fetched(repo)
-    expect(await migrationProblems(repo)).toEqual([
-      tooEarly(FIRST, "2026_10_29_0002_first.sql", SECOND),
-    ])
+    expect(await migrationProblems(repo, NOW)).toEqual([])
   }))
 
-Deno.test("an uncommitted new migration is checked", () =>
+Deno.test("a branch forked after a newer UTC migration refuses a backdated file", () =>
   withRepo(async (repo) => {
-    await add(repo, B)
+    await add(repo, UTC_SECOND)
     await fetched(repo)
-    const early = "2026_10_27_0002_probe.sql"
-    await Deno.writeTextFile(join(repo, FOLDER, early), "")
-    expect(await migrationProblems(repo)).toEqual([
-      tooEarly(early, "2026_10_28_0002_probe.sql"),
-    ])
+    await run(repo, "switch", "-q", "-c", "backdated", "main")
+    await add(repo, UTC_FIRST)
+    expect(await migrationProblems(repo, NOW)).toEqual([tooEarly(UTC_FIRST, UTC_SECOND)])
+  }))
+
+Deno.test("an uncommitted new migration is checked against the branch fork point", () =>
+  withRepo(async (repo) => {
+    await add(repo, UTC_SECOND)
+    await fetched(repo)
+    await run(repo, "switch", "-q", "-c", "feature", "main")
+    await Deno.writeTextFile(join(repo, FOLDER, UTC_FIRST), "")
+    expect(await migrationProblems(repo, NOW)).toEqual([tooEarly(UTC_FIRST, UTC_SECOND)])
   }))
 
 Deno.test("a directory with a migration's name does not stand in for the file", () =>
   withRepo(async (repo) => {
     await fetched(repo)
-    await Deno.remove(join(repo, FOLDER, A))
-    await Deno.mkdir(join(repo, FOLDER, A))
-    expect(await migrationProblems(repo)).toEqual([gone(A)])
+    await Deno.remove(join(repo, FOLDER, LEGACY_A))
+    await Deno.mkdir(join(repo, FOLDER, LEGACY_A))
+    expect(await migrationProblems(repo, NOW)).toEqual([gone(LEGACY_A)])
   }))
 
 Deno.test("a directory committed among the migrations is ignored before and after it merges", () =>
@@ -249,57 +261,34 @@ Deno.test("a directory committed among the migrations is ignored before and afte
     await fetched(repo)
     await Deno.mkdir(join(repo, FOLDER, "notes"))
     await add(repo, "notes/readme.sql")
-    expect(await migrationProblems(repo)).toEqual([])
+    expect(await migrationProblems(repo, NOW)).toEqual([])
     await fetched(repo)
-    expect(await migrationProblems(repo)).toEqual([])
-  }))
-
-Deno.test("a suggested name avoids a directory, which the command would move the file into", () =>
-  withRepo(async (repo) => {
-    await add(repo, B)
-    await fetched(repo)
-    const early = "2026_10_27_0002_probe.sql"
-    await Deno.writeTextFile(join(repo, FOLDER, early), "")
-    await Deno.mkdir(join(repo, FOLDER, "2026_10_28_0002_probe.sql"))
-    expect(await migrationProblems(repo)).toEqual([
-      tooEarly(early, "2026_10_28_0003_probe.sql"),
-    ])
+    expect(await migrationProblems(repo, NOW)).toEqual([])
   }))
 
 Deno.test("a repository without origin/main, or with no history shared with it, fails", () =>
   withRepo(async (repo) => {
     const fix = "git fetch origin +refs/heads/main:refs/remotes/origin/main"
-    await expect(migrationProblems(repo)).rejects.toThrow(fix)
+    await expect(migrationProblems(repo, NOW)).rejects.toThrow(fix)
     await fetched(repo)
     await run(repo, "switch", "-q", "--orphan", "apart")
     await Deno.mkdir(join(repo, FOLDER), { recursive: true })
-    await add(repo, B)
-    await expect(migrationProblems(repo)).rejects.toThrow(fix)
+    await add(repo, UTC_NOW)
+    await expect(migrationProblems(repo, NOW)).rejects.toThrow(fix)
   }))
 
 Deno.test("a root commit on main has no parent to compare with and passes", () =>
   withRepo(async (repo) => {
     await fetched(repo)
-    expect(await migrationProblems(repo)).toEqual([])
+    expect(await migrationProblems(repo, NOW)).toEqual([])
   }))
 
 Deno.test("a shallow clone that lacks HEAD's parent fails", () =>
   withRepo(async (repo, scratch) => {
-    await add(repo, B)
+    await add(repo, UTC_NOW)
     const clone = join(scratch, "clone")
     await run(scratch, "clone", "-q", "--depth=1", `file://${repo}`, clone)
-    await expect(migrationProblems(clone)).rejects.toThrow("git fetch --unshallow origin")
-  }))
-
-Deno.test("the early check sees a newer origin/main on the same branch and suggests a move", () =>
-  withRepo(async (repo) => {
-    await twoBranches(repo)
-    await run(repo, "switch", "-q", "first")
-    expect(await earlyProblems(repo)).toEqual([])
-    await fetched(repo, "second")
-    expect(await earlyProblems(repo)).toEqual([
-      tooEarly(FIRST, "2026_10_29_0002_first.sql", SECOND),
-    ])
+    await expect(migrationProblems(clone, NOW)).rejects.toThrow("git fetch --unshallow origin")
   }))
 
 Deno.test("the early check reports changed and new nested guide lines and keeps prose exceptions", () =>
@@ -310,7 +299,7 @@ Deno.test("the early check reports changed and new nested guide lines and keeps 
     const write = (name: string, text: string) => Deno.writeTextFile(join(dir, name), text)
     await write("old.md", prose)
     await write("edited.md", "short")
-    await add(repo, B)
+    await add(repo, UTC_NOW)
     await fetched(repo)
     await write("edited.md", prose)
     await run(repo, "commit", "-qam", "edit")
@@ -330,7 +319,7 @@ Deno.test("the early check reports changed and new nested guide lines and keeps 
         "- " + "a".repeat(110),
       ].join("\n"),
     )
-    expect(await earlyProblems(repo)).toEqual([
+    expect(await earlyProblems(repo, NOW)).toEqual([
       "docs/nested/edited.md:1: wrap prose at 100 columns.",
       "docs/nested/new guide.md:2: wrap prose at 100 columns.",
     ])

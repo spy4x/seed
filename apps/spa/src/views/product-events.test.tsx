@@ -12,6 +12,7 @@ import { FREE_PLAN_ID } from "@domain/billing"
 import { configureAnalytics } from "../analytics.ts"
 import { billingStore } from "../state/billing.ts"
 import { sessionState, type SessionUser } from "../state/session.ts"
+import { clearSessionToasts, toasts } from "../state/toasts.ts"
 import { GroupBillingView } from "./BillingViews.tsx"
 import { KeepView } from "./GuestViews.tsx"
 
@@ -40,9 +41,11 @@ const GROUP = "0199f1a2-0000-7000-8000-00000000e2e0"
 const PRO: GroupBilling = {
   enabled: true,
   planId: PRO_PLAN_ID,
+  ownerPlanId: null,
   status: BillingStatus.Active,
   currentPeriodEnd: new Date("2026-11-04T00:00:00Z"),
   cancelAtPeriodEnd: false,
+  cancelAt: null,
   trialEnd: null,
   notice: null,
   owned: false,
@@ -61,6 +64,11 @@ const PRO: GroupBilling = {
   membersUsed: null,
 }
 const FREE: GroupBilling = { ...PRO, planId: FREE_PLAN_ID, status: null, subscribed: false }
+const TRIAL: GroupBilling = {
+  ...PRO,
+  status: BillingStatus.Trialing,
+  trialEnd: new Date("2026-11-18T00:00:00Z"),
+}
 
 let root: HTMLElement | null = null
 const sentEvents: string[] = []
@@ -90,6 +98,7 @@ afterEach(async () => {
   sentEvents.length = 0
   served = FREE
   billingStore.reset()
+  clearSessionToasts()
 })
 
 afterAll(() => {
@@ -126,6 +135,67 @@ describe("the Billing tab after the provider's checkout", () => {
     await act(() => billingStore.load(GROUP))
     await settle()
     expect(sentEvents).toEqual(["upgraded"])
+  })
+
+  it("sends trial-started once for a trial checkout, keeps the trial toast, and ignores reload", async () => {
+    const history = await mount(`/groups/${GROUP}/billing?checkout=done`, billing())
+    expect(sentEvents).toEqual([])
+
+    served = TRIAL
+    await act(() => billingStore.load(GROUP))
+    await settle()
+    expect(sentEvents).toEqual(["trial-started"])
+    expect(toasts.list.value.map((toast) => ({
+      dataE2E: toast.dataE2E,
+      title: toast.title,
+    }))).toEqual([{
+      dataE2E: "billing-upgraded",
+      title: "Your 14-day Pro trial has started",
+    }])
+
+    await act(() => billingStore.load(GROUP))
+    await settle()
+    expect(sentEvents).toEqual(["trial-started"])
+
+    // A reload opens the stripped address left by replace navigation.
+    await act(() => render(null, root!))
+    root!.remove()
+    await mount(history.at(-1)!, billing())
+    expect(sentEvents).toEqual(["trial-started"])
+  })
+
+  it("sends nothing when checkout returns while the group is still free", async () => {
+    await mount(`/groups/${GROUP}/billing?checkout=done`, billing())
+    await act(() => billingStore.load(GROUP))
+    await settle()
+
+    expect(sentEvents).toEqual([])
+    expect(toasts.list.value).toEqual([])
+  })
+
+  it("sends neither upgraded nor trial-started for a one-time purchase return", async () => {
+    const before = "0199f1a2-0000-7000-8000-000000000001"
+    const after = "0199f1a2-0000-7000-8000-000000000002"
+    await mount(`/groups/${GROUP}/billing?purchase=done&after=${before}`, billing())
+    expect(sentEvents).toEqual([])
+
+    served = {
+      ...FREE,
+      purchases: [{
+        id: after,
+        productId: "lifetime",
+        quantity: 1,
+        amount: 20000,
+        currency: "EUR",
+        purchasedAt: "2026-11-04T00:00:00Z",
+        refundedAt: null,
+      }],
+    }
+    await act(() => billingStore.load(GROUP))
+    await settle()
+
+    expect(toasts.list.value.map((toast) => toast.dataE2E)).toEqual(["purchase-confirmed"])
+    expect(sentEvents).toEqual([])
   })
 
   it("sends nothing on a plain visit to a paid group's tab", async () => {

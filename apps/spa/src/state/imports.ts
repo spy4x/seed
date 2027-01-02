@@ -163,6 +163,7 @@ function mappingOf(summary: ImportSummary): ColumnMap {
  * Answers the page no longer waits for (another import opened, the mapping changed while a check
  * ran) are dropped. One check runs at a time; a change meanwhile sends one more after it.
  * A save or undo that got no answer keeps its idempotency key, so pressing again cannot act twice.
+ * `refresh` rejects when the open import was not read from the server, so the pull reads it again.
  */
 export function createImportsStore(
   transport: ImportsTransport = importsHttp,
@@ -196,8 +197,8 @@ export function createImportsStore(
   let recentReads = 0
   /** Bumped by every open and close, so a late answer for another import is dropped. */
   let opened = 0
-  /** The `opened` of the read in flight or waiting, or `null`; one import has one read at a time. */
-  let readRunning: number | null = null
+  /** The read in flight or waiting, with its `opened`; one import has one read at a time. */
+  let readRunning: { opened: number; done: Promise<void> } | null = null
   /** Whether a read was asked for while that one ran, so one more follows its answer. */
   let readAgain = false
   let checks = 0
@@ -240,7 +241,8 @@ export function createImportsStore(
   function refused(result: Extract<ImportsResult<unknown>, { ok: false }>): void {
     if (result.status === 409) {
       // Someone changed it first, in another tab or a job: read it again and show that.
-      void read()
+      // A failed read leaves the page as it is.
+      void read().catch(() => {})
       return
     }
     if (result.status === 404) {
@@ -258,27 +260,45 @@ export function createImportsStore(
       : { text: result.error }
   }
 
-  async function read(): Promise<void> {
+  /**
+   * Reads the open import, or joins the read already running for it. Rejects when the server did
+   * not answer it; a 404 or a 403 is an answer, and so is the page having left the import.
+   */
+  function read(): Promise<void> {
     const group = groupId.value
     const id = openId
-    if (group === null || id === null) return
-    if (readRunning === opened) {
+    if (group === null || id === null) return Promise.resolve()
+    if (readRunning?.opened === opened) {
       readAgain = true
-      return
+      return readRunning.done
     }
+    const done = readUntilCurrent(group, id)
+    readRunning = { opened, done }
+    return done
+  }
+
+  async function readUntilCurrent(group: string, id: string): Promise<void> {
     const mine = opened
-    readRunning = mine
-    do {
-      const result = await patiently(() => {
-        readAgain = false
-        return transport.get(group, id)
-      })
-      if (mine !== opened) return
-      if (result?.ok) show(result.data)
-      // While a cancel waits for its answer, the import being gone is that cancel's doing.
-      else if (result?.status === 404 && !cancelling.value) gone.value = true
-    } while (readAgain)
-    readRunning = null
+    try {
+      let result: ImportsResult<ImportSummary> | null
+      do {
+        result = await patiently(() => {
+          readAgain = false
+          return transport.get(group, id)
+        })
+        if (mine !== opened) return
+        if (result?.ok) show(result.data)
+        // While a cancel waits for its answer, the import being gone is that cancel's doing.
+        else if (result?.status === 404 && !cancelling.value) gone.value = true
+      } while (readAgain)
+      if (!result?.ok && result?.status !== 404 && result?.status !== 403) {
+        throw new Error(`Import ${id} was not read from the server.`)
+      }
+    } catch (error) {
+      if (mine === opened) throw error
+    } finally {
+      if (readRunning?.opened === mine) readRunning = null
+    }
   }
 
   /**
@@ -447,7 +467,8 @@ export function createImportsStore(
       keys.answer = null
       keys.undo = null
       keys.cancel = null
-      await read()
+      // A failed read leaves the page as it is.
+      await read().catch(() => {})
     },
 
     /** Reads the open import again: a hint for its group arrived, or the page came back online. */

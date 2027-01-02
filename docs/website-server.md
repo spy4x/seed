@@ -27,7 +27,8 @@ on web standards (`Request`, `Response`, `URL`, Web Crypto) and Preact, and Vite
   `<title>`. A link to the current page gets `aria-current="page"`, and one to an ancestor
   `aria-current="true"`. `asset()` and every `<img>` or `<source>` on the site carry the build id
   (`?__v=`).
-- **Islands** (`@spy4x/preact-server/client`): every export of a file in `islands/` is an island.
+- **Islands** (`@spy4x/preact-server/client`): every export of a file in `apps/mpa/islands/` or
+  `libs/ui/blog/islands/` is an island.
   Its server HTML is marked with comments, its props go to the browser as JSON (a prop JSON cannot
   carry is refused), and the client script wakes it in place, loading that file's chunk only
   when the page has it. In production a page without an island loads no island script.
@@ -45,7 +46,8 @@ writes `dist/`:
 The build hands the server the client build's file list, stylesheets, script and build id. The
 build id is `DENO_DEPLOYMENT_ID`, `GITHUB_SHA` or `CI_COMMIT_SHA`, else one based on the build's
 time (`apps/mpa/font-version.ts`). A page with islands answers with a `Link: rel="modulepreload"`
-header for the client script and its islands' chunks, so the browser fetches them while it parses.
+header for the client script and the chunks of its islands under `apps/mpa/islands/`, so the
+browser fetches them while it parses. The shared blog figures load when the browser hydrates them.
 
 Static files (`@spy4x/preact-server`) get a weak `ETag` and `304` on a match. An address with this
 build's id, or a hashed file under `/assets/`, is cached for a year as `immutable`; an address

@@ -9,11 +9,8 @@ import { Stack } from "@spy4x/preact-ui/layout"
 import { TOUCH_TARGET } from "@spy4x/preact-ui/page-header"
 import { ToggleField } from "@spy4x/preact-ui/toggle-field"
 import type { WeeklyDigestSetting, WeeklyDigestState } from "@domain/notifications"
-import { useAppText } from "../shell/i18n.ts"
-import { type Message, messageText } from "../shell/message.ts"
+import { type Message, messageText, ScreenForm, TimeZonePicker, useAppText } from "../shell/+lib.ts"
 import { weekdayTitle } from "./preferences.tsx"
-import { ScreenForm } from "../shell/progressive.tsx"
-import { TimeZonePicker } from "../shell/time-zone-picker.tsx"
 
 /** What {@link WeeklyDigestSection} takes. */
 export interface WeeklyDigestSectionProps {

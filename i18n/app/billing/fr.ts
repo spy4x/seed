@@ -125,7 +125,8 @@ export default {
   "GroupBillingPanel.unitMemberMonth": "par membre et par mois",
   "GroupBillingPanel.unitMemberYear": "par membre et par an",
   "FoundingPrice.offer": "Tarif fondateur : places restantes, {count} sur {places}.",
-  "FoundingPrice.offerKept": "Conservé tant que vous gardez ce rythme de facturation.",
+  "FoundingPrice.offerKept":
+    "Conservé tant que vous restez abonné avec ce rythme de facturation. Si vous résiliez et que votre forfait prend fin, ou si vous changez de rythme de facturation, vous perdez ce tarif définitivement.",
   "FoundingPrice.regular": "prix normal",
   "FoundingPrice.month": "{price} par mois",
   "FoundingPrice.year": "{price} par an",
@@ -174,6 +175,16 @@ export default {
       "Gratuit pendant {count} jours, puis {amount} chaque année, jusqu’à ce que vous résiliiez.",
     "other":
       "Gratuit pendant {count} jours, puis {amount} chaque année, jusqu’à ce que vous résiliiez.",
+  },
+  "GroupBillingPanel.renewsMonth":
+    "{amount} aujourd’hui, puis {amount} chaque mois, jusqu’à ce que vous résiliiez.",
+  "GroupBillingPanel.renewsMonthTrial": {
+    "one":
+      "Gratuit pendant {count} jour, puis {amount} chaque mois, jusqu’à ce que vous résiliiez.",
+    "many":
+      "Gratuit pendant {count} jours, puis {amount} chaque mois, jusqu’à ce que vous résiliiez.",
+    "other":
+      "Gratuit pendant {count} jours, puis {amount} chaque mois, jusqu’à ce que vous résiliiez.",
   },
   "GroupBillingPanel.joinInstead":
     "Vous voulez rejoindre le groupe de quelqu’un d’autre ? Demandez à son propriétaire un lien d’invitation au lieu de payer.",
@@ -228,7 +239,10 @@ export default {
   "OwnedPlan.ending": "Votre abonnement prend fin le {date} et ne sera plus débité.",
   "OwnedPlan.pastDue":
     "Votre abonnement prend fin le {date} et n’est pas renouvelé. D’ici là, Stripe peut encore tenter d’encaisser le paiement qui a échoué.",
-  "OwnedPlan.cancel": "Vous avez déjà acheté {plan}, vous ne perdez donc rien en résiliant.",
+  "OwnedPlan.cancelTitle": "Résilier votre abonnement",
+  "OwnedPlan.cancelButton": "Résilier l’abonnement",
+  "OwnedPlan.cancelKeepsPlan":
+    "Ce groupe a déjà {plan}, la résiliation ne lui fait donc rien perdre.",
   "PurchaseList.quantity": "Quantité\u00a0: {count}",
   "PurchaseList.limit": {
     "one": "Seul {count} achat est affiché, le plus récent.",

@@ -13,11 +13,7 @@ import { render, type VNode } from "preact"
 import { act } from "preact/test-utils"
 import { Button } from "@spy4x/preact-ui/button"
 import { type PendingSignUp, type SignInMethod, UserMFAStatus } from "@domain/identity"
-import {
-  ProfileScreen,
-  type ProfileScreenProps,
-  providerOnlyNames,
-} from "../profile/profile-screen.tsx"
+import { ProfileScreen, type ProfileScreenProps, providerOnlyNames } from "../profile/+lib.ts"
 import { AuthScreen, type AuthScreenProps } from "./auth-screen.tsx"
 import { ConfirmSignUpScreen, type ConfirmSignUpScreenProps } from "./confirm-sign-up-screen.tsx"
 import {
@@ -26,7 +22,7 @@ import {
   SignInMethods,
   type SignInMethodsProps,
 } from "./sign-in-methods.tsx"
-import { SCREEN_PATHS } from "../shell/progressive.tsx"
+import { SCREEN_PATHS } from "../shell/+lib.ts"
 import { providerProofOf } from "./provider-proof.tsx"
 
 /** The product's English, as a screen without a provider reads it. */

@@ -16,6 +16,7 @@ import {
 } from "@domain/attachments"
 import { assertCanReadNotes, assertCanWriteNotes, NoteError } from "@domain/notes"
 import { FileRefusal, FILES_OFF_STORE, FilesOffError, type FileStore } from "@server/files/files.ts"
+import { rememberClient } from "../../cqrs/actor.ts"
 import {
   type AttachmentHandlerDependencies,
   createAttachmentConfirmHandler,
@@ -26,7 +27,7 @@ import {
   createAttachmentSignHandler,
 } from "./attachments.ts"
 import { attachmentKinds } from "@server/attachments/registry.ts"
-import { NOTES_OFF, NOTES_ON } from "@server/notes/setup.ts"
+import { NOTES_ON } from "@server/notes/setup.ts"
 import { TEST_FREE_PLAN } from "../../../../libs/domain/billing/test-plans.ts"
 
 const GROUP = `0190a000-0000-7000-8000-000000000001`
@@ -72,8 +73,12 @@ function memoryAttachments(
   const forgotten: string[] = []
   const added: string[] = []
   const budgets: Parameters<AttachmentRepository[`createUpload`]>[1][] = []
+  const clients: (string | undefined)[] = []
   let failAdd: Error | null = null
   let loseAnswer: Error | null = null
+  let failUnclaim: Error | null = null
+  const claimed = new Map<string, PendingAttachmentUpload & { kind: string }>()
+  const cancelled = new Set<string>()
   const own = () => [...stored.values()].filter((a) => a.kind === kind)
   const repository: AttachmentRepository = {
     hasLiveRecord: (groupId, recordId) => Promise.resolve(groupId === GROUP && recordId === record),
@@ -92,12 +97,17 @@ function memoryAttachments(
       Promise.resolve(own().filter((a) => a.recordId === recordId).length),
     // The record lives in GROUP, so an upload is released or claimed only from there.
     releaseUpload: (groupId, id, userId) => {
-      const upload = pending.get(id)
-      if (groupId === GROUP && upload?.userId === userId && upload.kind === kind) pending.delete(id)
+      const upload = pending.get(id) ?? claimed.get(id)
+      if (groupId === GROUP && upload?.userId === userId && upload.kind === kind) {
+        pending.delete(id)
+        claimed.delete(id)
+        cancelled.add(id)
+      }
       return Promise.resolve()
     },
-    createUpload: (upload, budget) => {
+    createUpload: (upload, budget, options) => {
       budgets.push(budget)
+      clients.push(options?.client)
       pending.set(upload.id, { ...upload, kind })
       return Promise.resolve()
     },
@@ -107,7 +117,20 @@ function memoryAttachments(
         return Promise.resolve(null)
       }
       pending.delete(id)
+      claimed.set(id, upload)
       return Promise.resolve(upload)
+    },
+    unclaimUpload: (groupId, id, userId) => {
+      if (failUnclaim) return Promise.reject(failUnclaim)
+      const upload = claimed.get(id)
+      if (
+        upload && !cancelled.has(id) && groupId === GROUP && upload.userId === userId &&
+        upload.kind === kind
+      ) {
+        claimed.delete(id)
+        pending.set(id, upload)
+      }
+      return Promise.resolve()
     },
     add: (groupId, upload, objectKey, _caps, actorId) => {
       if (failAdd) return Promise.reject(failAdd)
@@ -152,7 +175,9 @@ function memoryAttachments(
     forgotten,
     added,
     budgets,
+    clients,
     failNextAdd: (error: Error) => (failAdd = error),
+    failNextUnclaim: (error: Error) => (failUnclaim = error),
     /** The next add stores the row, then throws: the commit landed and its answer was lost. */
     loseNextAnswer: (error: Error) => (loseAnswer = error),
   }
@@ -161,7 +186,12 @@ function memoryAttachments(
 /** A file store that records its calls; `confirm` says what the stored bytes turn out to be. */
 function fakeFiles(
   confirm: FileRefusal | null = null,
-  options: { confirmError?: Error; failDelete?: boolean } = {},
+  options: {
+    confirmError?: Error
+    failConfirmOnce?: boolean
+    failDelete?: boolean
+    onConfirm?: () => void
+  } = {},
 ) {
   const calls: { method: string; args: unknown[] }[] = []
   const record = (method: string, ...args: unknown[]) => calls.push({ method, args })
@@ -190,7 +220,12 @@ function fakeFiles(
     },
     confirmUpload(stagingKey, key, signed) {
       record(`confirmUpload`, stagingKey, key, signed)
-      if (options.confirmError) return Promise.reject(options.confirmError)
+      if (options.onConfirm) options.onConfirm()
+      if (options.confirmError) {
+        const error = options.confirmError
+        if (options.failConfirmOnce) options.confirmError = undefined
+        return Promise.reject(error)
+      }
       return Promise.resolve(
         confirm === null ? { success: true, output: signed } : { success: false, error: confirm },
       )
@@ -213,7 +248,9 @@ function setUp(
   options: {
     confirm?: FileRefusal | null
     confirmError?: Error
+    failConfirmOnce?: boolean
     failDelete?: boolean
+    onConfirm?: (setup: { cancelAs: (userId: number, id: string) => Promise<unknown> }) => void
     limits?: Partial<Entitlements["limits"]>
     rules?: Partial<AttachmentRules>
     /** Files are off (`FILES=false`): the handlers get `FILES_OFF_STORE`. */
@@ -222,9 +259,15 @@ function setUp(
 ) {
   const memory = memoryAttachments(NOTE_KIND.name, NOTE)
   const tasks = memoryAttachments(TASK_KIND.name, TASK, memory.pending, memory.stored)
+  const onConfirmHook = () =>
+    options.onConfirm?.({
+      cancelAs: (userId, id) => memory.repository.releaseUpload(GROUP, id, userId),
+    })
   const store = fakeFiles(options.confirm ?? null, {
     confirmError: options.confirmError,
+    failConfirmOnce: options.failConfirmOnce,
     failDelete: options.failDelete,
+    onConfirm: onConfirmHook,
   })
   if (options.filesOff) store.files = FILES_OFF_STORE
   const roles = new Map([[EDITOR, GroupRole.EDITOR], [VIEWER, GroupRole.VIEWER], [
@@ -287,6 +330,27 @@ Deno.test("an editor's upload is signed to a staging key and waits for its confi
   expect(pending.get(signed.id)).toMatchObject({ userId: EDITOR, stagingKey: `uploads/tmp/1` })
   expect(calls[0].args[0]).toMatchObject({ maxBytes: 2 * MB })
   expect(budgets).toEqual([ATTACHMENT_UPLOAD_BUDGET])
+})
+
+Deno.test("the sign handler forwards the remembered client address to createUpload", async () => {
+  const { dependencies, actor, clients } = setUp()
+  const sign = createAttachmentSignHandler(dependencies)
+  const caller = actor(EDITOR)
+  rememberClient(caller, `203.0.113.7`)
+
+  await sign(
+    new AttachmentSignCommand({
+      kind: NOTE_KIND.name,
+      actor: caller,
+      groupId: GROUP,
+      recordId: NOTE,
+      name: `scan.pdf`,
+      contentType: `application/pdf`,
+      size: 1000,
+    }),
+  )
+
+  expect(clients).toEqual([`203.0.113.7`])
 })
 
 Deno.test("a viewer and a stranger are refused before anything is signed", async () => {
@@ -434,12 +498,15 @@ Deno.test("a kind whose missing record is a plain Error does not make every Erro
 })
 
 Deno.test("a store failure after the copy during attachment confirm deletes the copy or queues its deletion (#1602)", async () => {
-  const transient = setUp({ confirmError: new Error(`getRange failed`) })
+  const transient = setUp({ confirmError: new Error(`getRange failed`), failConfirmOnce: true })
   const first = await transient.signAs(EDITOR)
   await expect(transient.confirmAs(EDITOR, first.id)).rejects.toThrow(`getRange failed`)
   expect(transient.calls.at(-1)).toEqual({ method: `delete`, args: [`attachments/${first.id}`] })
   expect(transient.queued).toEqual([])
   expect(transient.stored.size).toBe(0)
+  // Transient error releases the claim so retrying succeeds and clears any queued deletion.
+  expect((await transient.confirmAs(EDITOR, first.id)).attachment.id).toBe(first.id)
+  expect(transient.forgotten).toContain(`attachments/${first.id}`)
 
   const down = setUp({ confirmError: new Error(`delete staging failed`), failDelete: true })
   const second = await down.signAs(EDITOR)
@@ -468,12 +535,46 @@ Deno.test("a store failure after the copy during attachment confirm deletes the 
   filesOff.pending.set(waiting.id, waiting)
   await expect(filesOff.confirmAs(EDITOR, waiting.id)).rejects.toBeInstanceOf(FilesOffError)
   expect(filesOff.queued).toEqual([])
+  await expect(filesOff.confirmAs(EDITOR, waiting.id)).rejects.toMatchObject({
+    code: `UPLOAD_NOT_FOUND`,
+  })
+})
+
+Deno.test("attachment confirm keeps the claim on refusal, add error, cancel, and surfaces store error if unclaim throws", async () => {
+  const refused = setUp({ confirm: FileRefusal.Content })
+  const ref = await refused.signAs(EDITOR)
+  await expect(refused.confirmAs(EDITOR, ref.id)).rejects.toMatchObject({ code: `FILE_CONTENT` })
+  await expect(refused.confirmAs(EDITOR, ref.id)).rejects.toMatchObject({
+    code: `UPLOAD_NOT_FOUND`,
+  })
+
+  const addErr = setUp()
+  const ae = await addErr.signAs(EDITOR)
+  addErr.failNextAdd(new Error(`db down`))
+  await expect(addErr.confirmAs(EDITOR, ae.id)).rejects.toThrow(`db down`)
+  await expect(addErr.confirmAs(EDITOR, ae.id)).rejects.toMatchObject({ code: `UPLOAD_NOT_FOUND` })
+
+  const racing = setUp({
+    confirmError: new Error(`s3 flake`),
+    failConfirmOnce: true,
+    onConfirm: ({ cancelAs }) => void cancelAs(EDITOR, rcId),
+  })
+  const rcId = (await racing.signAs(EDITOR)).id
+  await expect(racing.confirmAs(EDITOR, rcId)).rejects.toThrow(`s3 flake`)
+  await expect(racing.confirmAs(EDITOR, rcId)).rejects.toMatchObject({ code: `UPLOAD_NOT_FOUND` })
+
+  const unclaimErr = setUp({ confirmError: new Error(`s3 down`) })
+  const ue = await unclaimErr.signAs(EDITOR)
+  unclaimErr.failNextUnclaim(new Error(`unclaim db down`))
+  await expect(unclaimErr.confirmAs(EDITOR, ue.id)).rejects.toThrow(`s3 down`)
 })
 
 Deno.test("removing a file deletes its object and forgets the queued deletion", async () => {
   const setup = setUp()
   const { id } = await setup.signAs(EDITOR)
   await setup.confirmAs(EDITOR, id)
+  // Ignore confirm's pre-emptive forgetDeletion so the assertion checks remove's call alone.
+  setup.forgotten.length = 0
   const remove = createAttachmentRemoveHandler(setup.dependencies)
 
   await expect(
@@ -494,10 +595,15 @@ Deno.test("a view-as download records the operator, group, file and request befo
   const { signAs, confirmAs, dependencies, accesses } = setUp()
   const { id } = await signAs(EDITOR)
   await confirmAs(EDITOR, id)
-  const { operations } = recordingOperations(
-    attachmentKinds(NOTES_ON),
-    createAttachmentDownloadHandler(dependencies),
-  )
+  const unused = () => Promise.resolve(null as never)
+  const operations = createAttachmentOperations(attachmentKinds(NOTES_ON), {
+    sign: unused,
+    confirm: unused,
+    cancel: unused,
+    remove: unused,
+    list: unused,
+    download: createAttachmentDownloadHandler(dependencies),
+  })
   const context = {
     actor: { userId: VIEWER, viewAs: { operatorId: 42 } } as never,
     requestId: `req`,
@@ -689,73 +795,4 @@ Deno.test("a kind the API does not serve is refused before anything is signed", 
     code: `INVALID_REQUEST`,
   })
   expect(calls).toEqual([])
-})
-
-/** A second kind's operations, as a product would register them. */
-const TASK_OPERATIONS = { name: `task`, prefix: `taskFile`, recordField: `taskId` }
-
-/** Operations whose buses record the commands they get. */
-function recordingOperations(
-  kinds: Parameters<typeof createAttachmentOperations>[0],
-  download?: Parameters<typeof createAttachmentOperations>[1][`download`],
-) {
-  const sent: { kind: string; recordId?: string }[] = []
-  const take = (command: { data: { kind: string; recordId?: string } }) => {
-    sent.push({ kind: command.data.kind, recordId: command.data.recordId })
-    return Promise.resolve(null as never)
-  }
-  const operations = createAttachmentOperations(kinds, {
-    sign: take,
-    confirm: take,
-    cancel: take,
-    remove: take,
-    list: take,
-    download: download ?? take,
-  })
-  const run = (name: string, payload: unknown) =>
-    operations[name].handle({ actor: { userId: EDITOR }, payload } as never)
-  return { operations, sent, run }
-}
-
-Deno.test("with the notes off, attachment operations are unknown and another kind's stay", () => {
-  const on = Object.keys(recordingOperations(attachmentKinds(NOTES_ON)).operations)
-  expect(on).toEqual([
-    `attachment.sign`,
-    `attachment.confirm`,
-    `attachment.cancel`,
-    `attachment.remove`,
-    `attachment.list`,
-    `attachment.download`,
-  ])
-  const off = recordingOperations([...attachmentKinds(NOTES_OFF), TASK_OPERATIONS])
-  expect(Object.keys(off.operations).sort()).toEqual([
-    `taskFile.cancel`,
-    `taskFile.confirm`,
-    `taskFile.download`,
-    `taskFile.list`,
-    `taskFile.remove`,
-    `taskFile.sign`,
-  ])
-})
-
-Deno.test("an operation names its kind from its registration, and a payload naming one is refused", async () => {
-  const { run, sent } = recordingOperations([...attachmentKinds(NOTES_ON), TASK_OPERATIONS])
-  const file = { groupId: GROUP, name: `scan.pdf`, contentType: `application/pdf`, size: 10 }
-
-  await run(`attachment.sign`, { ...file, noteId: NOTE })
-  await run(`taskFile.list`, { groupId: GROUP, taskId: TASK })
-  expect(sent).toEqual([{ kind: `note`, recordId: NOTE }, { kind: `task`, recordId: TASK }])
-
-  for (
-    const payload of [
-      { ...file, noteId: NOTE, kind: `task` },
-      { ...file, recordId: NOTE },
-      { ...file, taskId: NOTE },
-    ]
-  ) {
-    await expect(run(`attachment.sign`, payload)).rejects.toMatchObject({
-      code: `INVALID_REQUEST`,
-    })
-  }
-  expect(sent).toHaveLength(2)
 })

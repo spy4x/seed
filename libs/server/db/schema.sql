@@ -622,6 +622,8 @@ CREATE TABLE subscriptions (
     founding BOOLEAN DEFAULT FALSE NOT NULL,
     -- A late failure can correct grace only after the last known non-overdue state.
     grace_after TIMESTAMPTZ,
+    -- The date the provider ends it on, with or without `cancel_at_period_end`; `NULL` without one.
+    cancel_at TIMESTAMPTZ,
     CONSTRAINT subscriptions_status_check CHECK (status BETWEEN 1 AND 6),
     CONSTRAINT subscriptions_provider_event_rank_check CHECK (provider_event_rank BETWEEN 1 AND 3),
     CONSTRAINT subscriptions_past_due_since_check
@@ -669,6 +671,7 @@ CREATE TABLE user_subscriptions (
     active_since TIMESTAMPTZ,
     canceled_at TIMESTAMPTZ,
     grace_after TIMESTAMPTZ,
+    cancel_at TIMESTAMPTZ,
     CONSTRAINT user_subscriptions_status_check CHECK (status BETWEEN 1 AND 6),
     CONSTRAINT user_subscriptions_provider_event_rank_check
         CHECK (provider_event_rank BETWEEN 1 AND 3),
@@ -1503,9 +1506,11 @@ CREATE TABLE file_uploads (
     record_kind VARCHAR(40),
     record_id UUID,
     cancelled_at TIMESTAMPTZ(3),
+    put_attempts INT2 NOT NULL DEFAULT 0,
     CONSTRAINT file_uploads_staging_key_unique UNIQUE (staging_key),
     CONSTRAINT file_uploads_size_check CHECK (size_bytes >= 1),
-    CONSTRAINT file_uploads_record_check CHECK ((record_kind IS NULL) = (record_id IS NULL))
+    CONSTRAINT file_uploads_record_check CHECK ((record_kind IS NULL) = (record_id IS NULL)),
+    CONSTRAINT file_uploads_put_attempts_check CHECK (put_attempts >= 0)
 );
 
 CREATE INDEX idx_file_uploads_record ON file_uploads (record_kind, record_id);
@@ -1863,12 +1868,27 @@ CREATE TABLE blog_share_results (
     reactions INT4,
     comments INT4,
     score INT4,
+    minutes_watched INT4,
+    average_view_duration_seconds INT4,
+    subscribers_gained INT4,
+    traffic_sources JSONB,
     CONSTRAINT blog_share_results_source_check CHECK (source IN ('job', 'hand')),
     CONSTRAINT blog_share_results_counts_check CHECK (
         (views IS NULL OR views >= 0) AND (reactions IS NULL OR reactions >= 0) AND
-        (comments IS NULL OR comments >= 0) AND (score IS NULL OR score >= 0)
+        (comments IS NULL OR comments >= 0) AND (score IS NULL OR score >= 0) AND
+        (minutes_watched IS NULL OR minutes_watched >= 0) AND
+        (average_view_duration_seconds IS NULL OR average_view_duration_seconds >= 0) AND
+        (subscribers_gained IS NULL OR subscribers_gained >= 0)
     ),
-    CONSTRAINT blog_share_results_any_check CHECK (num_nonnulls(views, reactions, comments, score) >= 1)
+    CONSTRAINT blog_share_results_traffic_sources_check CHECK (
+        traffic_sources IS NULL OR jsonb_typeof(traffic_sources) = 'array'
+    ),
+    CONSTRAINT blog_share_results_any_check CHECK (
+        num_nonnulls(
+            views, reactions, comments, score,
+            minutes_watched, average_view_duration_seconds, subscribers_gained
+        ) >= 1
+    )
 );
 
 CREATE INDEX idx_blog_share_results_share
@@ -1882,7 +1902,7 @@ CREATE TABLE imports (
     kind VARCHAR(64) NOT NULL,
     status INT2 NOT NULL,
     file_name VARCHAR(255) NOT NULL,
-    file_size INT4 NOT NULL,
+    file_size BIGINT NOT NULL,
     file BYTEA,
     columns JSONB,
     sample JSONB,
@@ -1904,6 +1924,7 @@ CREATE TABLE imports (
     input_reason VARCHAR(64),
     input_payload JSONB,
     refusal JSONB,
+    column_count INT4,
     CONSTRAINT imports_status_check CHECK (status BETWEEN 1 AND 7),
     CONSTRAINT imports_file_size_check CHECK (file_size >= 0),
     CONSTRAINT imports_failure_check CHECK ((failure IS NULL) = (failed_at IS NULL)),
@@ -2086,6 +2107,10 @@ CREATE TABLE post_video_sends (
     created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
     attempted_at TIMESTAMPTZ,
+    upload_url TEXT,
+    external_video_id VARCHAR(100),
+    captions_sent_at TIMESTAMPTZ,
+    thumbnail_sent_at TIMESTAMPTZ,
     CONSTRAINT post_video_sends_video_channel_cut_key UNIQUE (video_id, channel_id, cut_version),
     CONSTRAINT post_video_sends_cut_version_check CHECK (cut_version >= 1),
     CONSTRAINT post_video_sends_status_check CHECK (status IN (1, 2, 3, 4))
@@ -2186,8 +2211,8 @@ CREATE INDEX idx_referrals_referrer ON referrals (referrer_group_id, created_at)
 -- A referral's reward for one side: a credit on that customer's balance at the payment provider.
 -- `side` is `ReferralSide` in libs/domain/billing: 1 = friend, 2 = referrer. Written before the
 -- provider is called, with exactly what is sent. `credited_at` says the provider confirmed it,
--- `failed_at` that it never did in time, so an operator settles it. See migration
--- 2027_02_01_0003_referral_credits.sql.
+-- `failed_at` that it never did in time, so an operator settles it. See migrations
+-- 2027_02_01_0003_referral_credits.sql and 2027_02_11_0002_referral_credits_zero_amount.sql.
 CREATE TABLE referral_credits (
     referral_id UUID NOT NULL REFERENCES referrals(id) ON DELETE CASCADE,
     side SMALLINT NOT NULL,
@@ -2200,7 +2225,7 @@ CREATE TABLE referral_credits (
     provider_credit_id VARCHAR(255),
     PRIMARY KEY (referral_id, side),
     CONSTRAINT referral_credits_side_check CHECK (side IN (1, 2)),
-    CONSTRAINT referral_credits_amount_check CHECK (amount > 0)
+    CONSTRAINT referral_credits_amount_check CHECK (amount >= 0)
 );
 
 -- #625: comments under blog posts; a comment waits for an operator before the public sees it. See
@@ -2248,11 +2273,16 @@ CREATE TABLE billing_duplicate_subscriptions (
 CREATE INDEX idx_billing_duplicate_subscriptions_group_id ON billing_duplicate_subscriptions (group_id);
 CREATE INDEX idx_billing_duplicate_subscriptions_user_id ON billing_duplicate_subscriptions (user_id);
 
--- Canceled subscriptions replaced by another. A late payment for one must never queue a refund.
+-- Canceled subscriptions replaced by another. A late payment for one must never queue a refund, and
+-- the dashboard still counts its start and its cancellation. Both dates are NULL in a row from before
+-- migration 2027_02_10_0053_replaced_subscription_dates.sql.
 CREATE TABLE billing_replaced_subscriptions (
     group_id UUID REFERENCES groups(id) ON DELETE CASCADE,
     user_id INT4 REFERENCES users(id) ON DELETE CASCADE,
     provider_subscription_id VARCHAR(255) NOT NULL,
+    ever_active BOOLEAN NOT NULL DEFAULT FALSE,
+    active_since TIMESTAMPTZ,
+    canceled_at TIMESTAMPTZ,
     CHECK (num_nonnulls(group_id, user_id) = 1),
     UNIQUE (group_id, provider_subscription_id),
     UNIQUE (user_id, provider_subscription_id)
@@ -2478,7 +2508,7 @@ CREATE TABLE billing_founding_places (
 CREATE INDEX idx_billing_founding_places_group_id ON billing_founding_places (group_id);
 
 -- #2056: the parts of a large group import, its preview and its result. See migration
--- 2027_02_10_0018_group_import_uploads.sql.
+-- 2027_02_10_0018_group_import_uploads.sql. An import claims its upload through `import_id`.
 CREATE TABLE group_import_uploads (
     id UUID PRIMARY KEY,
     user_id INT4 NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -2487,6 +2517,7 @@ CREATE TABLE group_import_uploads (
     result JSONB,
     updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
     purpose TEXT DEFAULT 'group' NOT NULL,
+    import_id UUID UNIQUE REFERENCES imports(id) ON DELETE CASCADE,
     CONSTRAINT group_import_uploads_byte_size_check CHECK (byte_size > 0)
 );
 
@@ -2497,4 +2528,25 @@ CREATE TABLE group_import_upload_parts (
     part BIGINT NOT NULL,
     data BYTEA NOT NULL,
     PRIMARY KEY (upload_id, part)
+);
+
+-- #1379: each website address the hourly `site.indexnow` job knows, with its sitemap `lastmod`.
+-- See migration 2027_02_11_0007_site_indexnow_pages.sql.
+CREATE TABLE site_indexnow_pages (
+    url TEXT PRIMARY KEY,
+    lastmod TEXT NOT NULL
+);
+
+-- A database belongs to one product. Never store raw events or operator prose.
+CREATE TABLE strategy_reports (
+    cadence TEXT NOT NULL CHECK (cadence IN ('daily', 'weekly')),
+    first_day DATE NOT NULL,
+    sign_ups INTEGER NOT NULL CHECK (sign_ups >= 0),
+    started INTEGER CHECK (started >= 0),
+    ended INTEGER CHECK (ended >= 0),
+    CHECK ((started IS NULL) = (ended IS NULL)),
+    action TEXT NOT NULL CHECK (action IN ('lost', 'drop', 'stalled', 'none')),
+    issues INTEGER[] NOT NULL DEFAULT '{}' CHECK (cardinality(issues) <= 3 AND 0 < ALL(issues)),
+    PRIMARY KEY (cadence, first_day),
+    CHECK (cadence = 'daily' OR extract(isodow FROM first_day) = 1)
 );

@@ -2256,7 +2256,7 @@ describe("the public website", () => {
 
     // Every language of a page carries the English page's date: the translation says the same.
     for (const prefix of prefixes) {
-      expect(lastmods[`${prefix}/pricing`]).toBe("2026-12-26T00:00:00.000Z")
+      expect(lastmods[`${prefix}/pricing`]).toBe("2027-01-01T00:00:00.000Z")
       expect(lastmods[prefix || "/"]).toBe("2026-12-30T00:00:00.000Z")
     }
     expect(Object.values(lastmods)).not.toContain(undefined)
@@ -2289,7 +2289,7 @@ describe("the public website", () => {
       ...Object.fromEntries(DOC_SLUGS.map((slug) => [`/docs/${slug}`, "2026-11-01T00:00:00.000Z"])),
       "/changelog": "2026-11-01T00:00:00.000Z",
       "/compare": "2026-10-16T00:00:00.000Z",
-      "/pricing": "2026-12-26T00:00:00.000Z",
+      "/pricing": "2027-01-01T00:00:00.000Z",
       "/for-founders": "2026-12-02T00:00:00.000Z",
       "/app": "2026-12-07T00:00:00.000Z",
       "/built-with": "2026-12-07T00:00:00.000Z",
@@ -2370,11 +2370,30 @@ describe("the public website", () => {
     }
   })
 
+  it("says on every privacy page that a Telegram user ID is kept only if linked", async () => {
+    for (const language of SITE_LANGUAGES) {
+      const path = localePath(language, "/privacy")
+      const { html } = await page(path)
+      expect(html, path).toContain(
+        "Your Telegram user ID (a number, not your phone number), only if you link Telegram. " +
+          "Unlinking removes it.",
+      )
+    }
+  })
+
   it("says on the privacy page that a guest account's cookie lasts a year from its last use", async () => {
     const { html } = await page("/privacy")
 
     expect(html).toContain(`two months, or for a guest account one year`)
     expect(html).toContain(`A guest account that stays empty is deleted after 7 days`)
+  })
+
+  it("says on the privacy page that ended sessions are deleted 90 days after last use", async () => {
+    const { html } = await page("/privacy")
+
+    expect(html).toContain(
+      `Ended sessions (signed out or expired) are deleted 90 days after their last use.`,
+    )
   })
 
   it("shows on each legal page the same day its sitemap entry carries", async () => {
@@ -2585,6 +2604,9 @@ describe("the public website", () => {
     expect(html).toContain("It sets no cookies")
     expect(html).toContain("If your browser sends Do Not Track, nothing is counted.")
     expect(html).not.toContain("There are no advertising cookies, no analytics")
+    expect(html).not.toContain("The demo counts nothing.")
+    expect(html).toContain("Umami runs on this website only, not in the demo")
+    expect(html).toContain("no advertising cookies, no visitor analytics and no tracking.")
   })
 
   it("says on the privacy page that site searches are counted with nothing that identifies the visitor", async () => {
@@ -2594,13 +2616,54 @@ describe("the public website", () => {
       "It counts the searches made on this website too: the words searched for and how many " +
         "results they found, with nothing that identifies you.",
     )
+    const statistics = html.slice(
+      html.indexOf(`<h2 id="statistics">`),
+      html.indexOf(`<h2 id="stores">`),
+    )
+    const stores = html.slice(
+      html.indexOf(`<h2 id="stores">`),
+      html.indexOf(`<h2 id="cookies">`),
+    )
+    expect(statistics).toContain("Umami")
+    expect(statistics).toContain("searches made on this website")
+    expect(stores).toContain("Daily counts of searches in the app&#39;s search palette")
+    expect(stores).toContain("SEARCH_INSIGHTS=false")
   })
 
   it("says on the privacy page that no visits are counted while analytics is off", async () => {
     const { html } = await page("/privacy")
 
-    expect(html).toContain("This website keeps no visitor statistics, and neither does the demo.")
+    expect(html).toContain("Neither this website nor the demo keeps visitor statistics.")
+    expect(html).toContain("no advertising cookies, no visitor analytics and no tracking.")
     expect(html).not.toContain("Umami")
+  })
+
+  it("explains daily app search counts on the privacy page in every language even when website analytics is off", async () => {
+    for (const language of SITE_LANGUAGES) {
+      const path = localePath(language, "/privacy")
+      const { html } = await page(path)
+      const stores = html.slice(
+        html.indexOf(`<h2 id="stores">`),
+        html.indexOf(`<h2 id="cookies">`),
+      )
+      expect(html, path).not.toContain("Umami")
+      expect(stores, path).toContain("Daily counts of searches in the app&#39;s search palette")
+      expect(stores, path).toContain("lower case, without accents, whitespace collapsed")
+      expect(stores, path).toContain("64 characters")
+      expect(stores, path).toContain("how many sessions searched it")
+      expect(stores, path).toContain("how many found no results")
+      expect(stores, path).toContain("position 1, 2, 3, or 4 and beyond")
+      expect(stores, path).toContain("shorter than 3 characters")
+      expect(stores, path).toContain("e-mail address")
+      expect(stores, path).toContain("phone number")
+      expect(stores, path).toContain("6 digits in a row")
+      expect(stores, path).toContain("No user ID, group ID, IP address or other person identifier")
+      expect(stores, path).toContain("not part of a data export or account deletion")
+      expect(stores, path).toContain("90 days")
+      expect(stores, path).toContain("wiped every day in the public demo")
+      expect(stores, path).toContain("separate from website visitor statistics")
+      expect(stores, path).toContain("SEARCH_INSIGHTS=false")
+    }
   })
 })
 

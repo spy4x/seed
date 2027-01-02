@@ -35,10 +35,13 @@ import { createNotification } from "../notifications/create-notification.ts"
 import { AUTHORED_TABLES, type AuthoredTable } from "./authored-tables.ts"
 import { writeAuditEvent } from "../groups/audit.ts"
 import { recordAccessChange } from "../groups/group-change-log.ts"
+import { LARGE_ROWS_PER_SEQUENCE, passRowSequences } from "../groups/group-changes.ts"
 import { INVITATION_EVENTS } from "../groups/invitation-revocation.ts"
 import { OWNERSHIP_TRANSFERRED_EVENT } from "../groups/postgres-group-repository.ts"
 import {
   accountDeletionBlockers,
+  authoredBy,
+  authorsReplaced,
   lockOwnedAndAuthoredGroups,
   stampAuthoredRows,
 } from "./account-deletion.ts"
@@ -330,7 +333,7 @@ export async function moveGuestGroups(
         targetUserId: targetId,
       })
     }
-    // Devices pull by sequence, so every row whose author changes takes this change's one.
+    // Devices pull by sequence, so the rows whose author changes take new ones from this change's on.
     const { sequence } = await recordAccessChange(
       tx,
       id,
@@ -343,14 +346,27 @@ export async function moveGuestGroups(
       [guestId],
       { allowDeleted: true },
     )
-    for (const { table, authorColumns, hasChangeSequence } of tables) {
-      for (const column of authorColumns) {
-        await tx`
-          UPDATE ${tx(table)} SET ${tx(column)} = ${targetId}
-            ${hasChangeSequence ? tx`, change_sequence = ${sequence}::bigint` : tx``}
-          WHERE group_id = ${id} AND ${tx(column)} = ${guestId}
-        `
+    for (const entry of tables) {
+      const { table, hasChangeSequence } = entry
+      const authors = authorsReplaced(tx, entry, guestId, targetId)
+      const own = tx`${tx(`${table}.group_id`)} = ${id} AND (${authoredBy(tx, entry, guestId)})`
+      if (!hasChangeSequence) {
+        await tx`UPDATE ${tx(table)} SET ${authors} WHERE ${own}`
+        continue
       }
+      const moved = await tx`
+        UPDATE ${tx(table)}
+        SET ${authors}, change_sequence = ${sequence}::bigint + paged.batch
+        FROM (
+          SELECT id,
+            (row_number() OVER (ORDER BY change_sequence, id) - 1)
+              / ${LARGE_ROWS_PER_SEQUENCE}::int AS batch
+          FROM ${tx(table)}
+          WHERE ${own}
+        ) AS paged
+        WHERE ${tx(`${table}.id`)} = paged.id
+      `
+      await passRowSequences(tx, id, sequence, moved.count)
     }
     // Keep authors even for kinds currently switched off, before guest deletion clears them.
     for (const { table, records } of kinds) {
@@ -376,8 +392,9 @@ export async function moveGuestGroups(
  * Deletes guest `userId` with everything they own, in the caller's transaction, as the delete for
  * good of an account does: their group change rows, their groups (with everything in them) and
  * the auth user, which takes the `users` row, the keys, the sessions and the rest along. Rows the
- * guest wrote in another person's group lose the author and take a new change sequence
- * ({@link stampAuthoredRows}), so devices pull them. Only a guest: `false`, and nothing deleted,
+ * guest wrote in another person's group lose the author, and those with a `change_sequence` take
+ * a new one ({@link stampAuthoredRows}), so devices pull them; rows of a `deletedWithUser` table
+ * are deleted. Only a guest: `false`, and nothing deleted,
  * for an account that is no guest, or a guest whose group someone else belongs to (nothing lets
  * that happen today, but such a group is not theirs alone).
  */

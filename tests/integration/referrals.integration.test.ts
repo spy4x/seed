@@ -22,7 +22,7 @@ import {
 } from "@server/groups/postgres-invitation-repository.ts"
 import { recordReferral, referralCodeOf } from "@server/billing/referrals.ts"
 import { readAdminGroup } from "@server/groups/admin-groups.ts"
-import { AppDbBase } from "../../apps/api/services/db-base.ts"
+import { AppDbBase } from "@server/db/db-base.ts"
 import { createSignIn } from "../../apps/api/services/sign-in.ts"
 import { enabledOAuthProviders } from "../../apps/api/services/oauth-providers.ts"
 import { createOAuthRoute } from "../../apps/api/routes/auth-oauth.ts"
@@ -91,6 +91,7 @@ function fakeGoogle(request: Request): Promise<Response> {
       sub: "google-ada",
       email: "ada@example.com",
       email_verified: true,
+      hd: "example.com",
       name: "Ada Lovelace",
     }))
   }

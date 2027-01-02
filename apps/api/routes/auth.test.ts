@@ -20,7 +20,7 @@ import { createAuthRateLimits } from "../middlewares/auth-rate-limits.ts"
 import { createLockout } from "@spy4x/server/lockout"
 import { MemoryLockoutStore } from "@spy4x/server/lockout/memory-store"
 import { PASSWORD_LOCK_POLICY } from "../services/password-failures.ts"
-import { PasswordLockedError } from "../services/password-locked.ts"
+import { PasswordLockedError } from "@server/auth/password-locked.ts"
 import type { RateLimitStore } from "@spy4x/platform/rate-limit"
 import { createAuthRoute } from "./auth.ts"
 import { DEMO_ADMIN_ELSEWHERE } from "../middlewares/admin-host.ts"
@@ -701,6 +701,13 @@ describe("auth routes lock a sign-in name after repeated wrong passwords", () =>
     expect((await signIn(6, "alice@example.com", RIGHT)).status).toBe(429)
     expect((await signIn(7, "bob@example.com", RIGHT)).status).toBe(200)
   })
+
+  for (const [label, login] of [["empty", ""], ["320-char", "a".repeat(320)]] as const) {
+    it(`hashes a ${label} login into a valid lockout subject`, async () => {
+      const { signIn } = lockedApp()
+      expect((await signIn(0, login, "wrong-horse")).status).toBe(401)
+    })
+  }
 
   it("doubles the lock with each wrong password after it, up to 15 minutes", async () => {
     const { signIn, clock } = lockedApp()

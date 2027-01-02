@@ -14,7 +14,7 @@ import { NoteEditorScreen, type NoteEditorScreenProps } from "./note-editor-scre
 import { type NoteDraft, NotesScreen, type NotesScreenProps } from "./notes-screen.tsx"
 import { LIST_GLOBALS } from "../shell/list-testing.ts"
 import { NO_NOTE_FILTERS, type NoteFilters } from "./notes-filter.ts"
-import { NOTE_PATHS, TAG_PATHS } from "../shell/progressive.tsx"
+import { NOTE_PATHS, TAG_PATHS } from "../shell/+lib.ts"
 import { colorName, colorStyle, tagDeleteMessage } from "./tag-parts.tsx"
 import { TagEditorScreen, type TagEditorScreenProps } from "./tag-editor-screen.tsx"
 import { TagsScreen, type TagsScreenProps } from "./tags-screen.tsx"

@@ -118,22 +118,34 @@ kind and profile pictures count together, confirmed or not. More is refused with
 server's disk. The ledger behind it appears in
 [Files and identity reference](files-reference.md).
 
-| Variable                           | What it does                     | Default           |
-| ---------------------------------- | -------------------------------- | ----------------- |
-| `ATTACHMENT_UPLOAD_FILES_PER_HOUR` | Uploads one person signs an hour | 50                |
-| `ATTACHMENT_UPLOAD_BYTES_PER_HOUR` | Bytes one person signs an hour   | 52428800 (50 MiB) |
+| Variable                           | What it does                                                           | Default           |
+| ---------------------------------- | ---------------------------------------------------------------------- | ----------------- |
+| `ATTACHMENT_UPLOAD_FILES_PER_HOUR` | Uploads one person (or all guests of one client address) signs an hour | 50                |
+| `ATTACHMENT_UPLOAD_BYTES_PER_HOUR` | Bytes one person (or all guests of one client address) signs an hour   | 52428800 (50 MiB) |
 
-Both take whole numbers; leave them empty for the defaults. Each account has its own budget. One
-client address can start 5 guest accounts an hour, so a stranger can sign 250 uploads and 250 MiB
-in the first hour from one address, and more as the accounts pile up.
+Both take whole numbers; leave them empty for the defaults. Signed-up accounts each have their own
+hourly budget (at most 1,200 uploads and 1.2 GiB a day per account when billing is off). All guests
+from one client address share one hourly upload budget with the same limits (at most 1,200 uploads
+and 1.2 GiB a day per address across all guests), and each guest account also has a 20 MiB total
+cap across confirmed attachments and unsettled or cancelled uploads until clean-up removes their
+ledger rows. Keeping a guest account keeps its confirmed files and removes both guest limits.
 
 The plan's caps only limit what a group keeps ([attachments](attachments-and-pictures.md)).
+
+With the bundled Garage, Traefik checks every browser `PUT` against `/_internal/upload-auth` before
+it reaches the store. Each signed upload allows 3 `PUT` attempts so a dropped upload can retry, and
+stops once it is confirmed, cancelled, or spent. Blog video multipart part `PUT`s pass while their
+upload row stays open. Reads never pass through that check. With another S3 store (`S3_ENDPOINT`),
+browser `PUT`s go straight to that store and do not pass through Traefik's `forwardAuth` attempt
+check.
 
 ## How the bundled Garage runs
 
 - One node. Its data is in `.volumes/garage`, and `infra/configs/garage.toml` is its configuration.
 - Browsers reach it on the app's own host. Traefik sends `https://<DOMAIN>/<bucket>/…` to Garage
   and everything else to the SPA. So uploads are same-origin, and the bucket needs no CORS rules.
+  `PUT` requests pass through Traefik's `forwardAuth` check on the API first, while reads go
+  straight to Garage.
 - Every answer on that path carries `Content-Security-Policy: sandbox; default-src 'none'` and
   `X-Content-Type-Options: nosniff`. A browser then never runs a file as a page of the app.
 - The bucket is private: every request needs a signature, and only the API holds the key. Garage's

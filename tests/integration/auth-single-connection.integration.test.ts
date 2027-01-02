@@ -37,7 +37,7 @@ import { createAuthRateLimits } from "../../apps/api/middlewares/auth-rate-limit
 import { createMutationGuards } from "../../apps/api/middlewares/mutation-guards.ts"
 import { createOAuthRoute } from "../../apps/api/routes/auth-oauth.ts"
 import { createAuthRoute } from "../../apps/api/routes/auth.ts"
-import { AppDbBase } from "../../apps/api/services/db-base.ts"
+import { AppDbBase } from "@server/db/db-base.ts"
 import { apiPoolOptions } from "../../apps/api/services/db-pool.ts"
 import { enabledOAuthProviders } from "../../apps/api/services/oauth-providers.ts"
 import { createPasswordFailures } from "../../apps/api/services/password-failures.ts"
@@ -98,7 +98,7 @@ function fakeGoogle(request: Request): Promise<Response> {
     return Promise.resolve(Response.json({ access_token: "ada", token_type: "bearer" }))
   }
   if (url === GOOGLE_USERINFO_ENDPOINT) {
-    return Promise.resolve(Response.json({ ...ADA, email_verified: true }))
+    return Promise.resolve(Response.json({ ...ADA, email_verified: true, hd: "example.com" }))
   }
   throw new Error(`the test reached for the network: ${request.url}`)
 }

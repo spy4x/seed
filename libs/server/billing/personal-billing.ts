@@ -5,6 +5,7 @@ import {
   personalReferenceUserId,
   type StoredPersonalSubscription,
 } from "@domain/billing"
+import { hasPaid, joinReceipts } from "./payment-evidence.ts"
 import { type Refusal, storeSubscription } from "./subscription-store.ts"
 
 /**
@@ -14,23 +15,8 @@ import { type Refusal, storeSubscription } from "./subscription-store.ts"
 export class PostgresPersonalBillingRepository implements PersonalBillingRepository {
   constructor(private readonly sql: postgres.Sql) {}
 
-  async get(userId: number): Promise<StoredPersonalSubscription | null> {
-    const [row] = await this.sql<StoredPersonalSubscription[]>`
-      SELECT
-        provider_subscription_id,
-        plan_id,
-        status,
-        current_period_end,
-        cancel_at_period_end,
-        past_due_since,
-        trial_end,
-        quantity,
-        billing_period AS period,
-        ever_active
-      FROM user_subscriptions
-      WHERE user_id = ${userId}
-    `
-    return row ?? null
+  get(userId: number): Promise<StoredPersonalSubscription | null> {
+    return readPersonalSubscription(this.sql, this.sql`${userId}`)
   }
 
   async customerOf(userId: number): Promise<string | null> {
@@ -54,6 +40,40 @@ export class PostgresPersonalBillingRepository implements PersonalBillingReposit
     `
     return rows.length > 0
   }
+}
+
+/** The stored subscription of the person `userId` gives: a value or a subquery. */
+async function readPersonalSubscription(
+  sql: postgres.Sql,
+  userId: postgres.PendingQuery<postgres.Row[]>,
+): Promise<StoredPersonalSubscription | null> {
+  const [row] = await sql<StoredPersonalSubscription[]>`
+    SELECT
+      s.provider_subscription_id,
+      s.plan_id,
+      s.status,
+      s.current_period_end,
+      s.cancel_at_period_end,
+      s.cancel_at,
+      s.past_due_since,
+      s.trial_end,
+      s.quantity,
+      s.billing_period AS period,
+      s.ever_active,
+      ${hasPaid(sql)} AS has_paid
+    FROM user_subscriptions s
+    ${joinReceipts(sql)}
+    WHERE s.user_id = (${userId})
+  `
+  return row ?? null
+}
+
+/** The personal subscription of the group's owner at this moment: a member's own never counts. */
+export function ownerSubscriptionOf(
+  sql: postgres.Sql,
+  groupId: string,
+): Promise<StoredPersonalSubscription | null> {
+  return readPersonalSubscription(sql, sql`SELECT owner_user_id FROM groups WHERE id = ${groupId}`)
 }
 
 /**

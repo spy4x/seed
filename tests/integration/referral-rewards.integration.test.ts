@@ -271,7 +271,7 @@ Deno.test("with referrals off, or no provider, nothing is read or credited", asy
   })
 })
 
-Deno.test("each side gets one month of its own plan: per member, and monthly for a yearly payer", async () => {
+Deno.test("each side gets one month of its own plan: one member, and monthly for a yearly payer", async () => {
   await withRewards(async ({ sql, stripe, runAt }) => {
     const { friend, referrer } = await referral(sql, stripe)
     const yearly: Plan = {
@@ -282,6 +282,7 @@ Deno.test("each side gets one month of its own plan: per member, and monthly for
       currency: `USD`,
       perSeat: false,
     }
+    stripe.payments.set(`a-referrer`, payment({ amount: 15_000, currency: `USD` }))
     await sql`UPDATE subscriptions SET quantity = 3 WHERE group_id = ${friend}`
     await sql`
       UPDATE subscriptions
@@ -292,7 +293,69 @@ Deno.test("each side gets one month of its own plan: per member, and monthly for
     await runAt(HOUR_LATER, { plans })
     await runAt(DAY_31, { plans })
     expect(stripe.sent.map(({ customerId, amount, currency }) => [customerId, amount, currency]))
-      .toEqual([[`a-friend`, 2700, `EUR`], [`a-referrer`, 1500, `USD`]])
+      .toEqual([[`a-friend`, 900, `EUR`], [`a-referrer`, 1500, `USD`]])
+  })
+})
+
+const FOUNDING_PLAN: Plan = {
+  ...TEST_PRO_PLAN,
+  id: `launch`,
+  yearlyAmount: 9000,
+  founding: { places: 100, amount: 300, yearlyAmount: 3000 },
+}
+const FOUNDING_PLANS = [...TEST_PLANS, FOUNDING_PLAN]
+
+Deno.test("only a group on a founding rate its plan has gets a month at that rate, yearly payers too", async () => {
+  await withRewards(async ({ sql, stripe, runAt }) => {
+    const a = await referral(sql, stripe, `a`)
+    const b = await referral(sql, stripe, `b`)
+    const plans = [...FOUNDING_PLANS, { ...FOUNDING_PLAN, id: `flat`, perSeat: false }]
+    await sql`UPDATE subscriptions SET quantity = 3, founding = TRUE, plan_id = 'launch'`
+    await sql`UPDATE subscriptions SET plan_id = 'flat', billing_period = ${BillingPeriod.Yearly} WHERE group_id = ${a.referrer}`
+    await sql`UPDATE subscriptions SET founding = FALSE WHERE group_id = ${b.friend}`
+    await sql`UPDATE subscriptions SET plan_id = ${TEST_PRO_PLAN.id} WHERE group_id = ${b.referrer}`
+    for (const time of [HOUR_LATER, DAY_31]) await runAt(time, { plans })
+    expect(stripe.balances()).toEqual({
+      "a-friend": 300,
+      "a-referrer": 300,
+      "b-friend": 900,
+      "b-referrer": 900,
+    })
+  })
+})
+
+Deno.test("a founding rate lost or gained during the read is priced by the next run, once", async () => {
+  await withRewards(async ({ sql, stripe, runAt }) => {
+    const lost = await referral(sql, stripe, `lost`)
+    await referral(sql, stripe, `gained`)
+    await sql`UPDATE subscriptions SET plan_id = 'launch', founding = group_id = ${lost.friend}`
+    stripe.onRead(async () => {
+      stripe.onRead(() => {})
+      await sql`UPDATE subscriptions SET founding = NOT founding`
+    })
+    await runAt(HOUR_LATER, { plans: FOUNDING_PLANS })
+    expect(stripe.balances()).toEqual({})
+    for (const hours of [1, 2]) {
+      await runAt(new Date(HOUR_LATER.getTime() + hours * HOUR), { plans: FOUNDING_PLANS })
+      expect(stripe.balances()).toEqual({ "lost-friend": 900, "gained-friend": 300 })
+      expect(stripe.sent).toHaveLength(2)
+    }
+  })
+})
+
+Deno.test("a founding credit whose answer was lost is sent again unchanged after the rate ends", async () => {
+  await withRewards(async ({ sql, stripe, runAt }) => {
+    const { id } = await referral(sql, stripe)
+    await sql`UPDATE subscriptions SET plan_id = 'launch', founding = TRUE`
+    stripe.creditMode.set(`a-friend`, `lose-answer`)
+    await expect(runAt(HOUR_LATER, { plans: FOUNDING_PLANS })).rejects.toThrow(`the worker died`)
+    await sql`UPDATE subscriptions SET founding = FALSE`
+    stripe.creditMode.clear()
+    await runAt(new Date(HOUR_LATER.getTime() + HOUR), { plans: FOUNDING_PLANS })
+    expect(stripe.sent.map(({ amount }) => amount)).toEqual([300, 300])
+    expect(stripe.sent[1]).toEqual(stripe.sent[0])
+    expect(stripe.credited.size).toBe(1)
+    expect((await creditsOf(sql, id)).map(({ amount }) => amount)).toEqual([`300`])
   })
 })
 
@@ -551,23 +614,23 @@ Deno.test("a group deleted, or billed to another customer, during the read is no
   })
 })
 
-Deno.test("a plan or a member count that changes during the read is priced by the next run", async () => {
+Deno.test("a plan that changes during the read is priced by the next run", async () => {
   await withRewards(async ({ sql, stripe, runAt }) => {
     const unpriced = await referral(sql, stripe, `unpriced`)
-    const grown = await referral(sql, stripe, `grown`)
+    const switched = await referral(sql, stripe, `switched`)
     let done = false
     stripe.onRead(async () => {
       if (done) return
       done = true
       await sql`UPDATE subscriptions SET plan_id = NULL WHERE group_id = ${unpriced.friend}`
-      await sql`UPDATE subscriptions SET quantity = 3 WHERE group_id = ${grown.friend}`
+      await sql`UPDATE subscriptions SET plan_id = 'launch', founding = TRUE WHERE group_id = ${switched.friend}`
     })
-    await runAt(HOUR_LATER)
+    await runAt(HOUR_LATER, { plans: FOUNDING_PLANS })
     expect(done).toBe(true)
     expect(stripe.balances()).toEqual({})
     expect(await statusOf(sql, unpriced.id)).toEqual(PENDING)
-    await runAt(new Date(HOUR_LATER.getTime() + HOUR))
-    expect(Object.keys(stripe.balances())).toEqual([`grown-friend`])
+    await runAt(new Date(HOUR_LATER.getTime() + HOUR), { plans: FOUNDING_PLANS })
+    expect(stripe.balances()).toEqual({ "switched-friend": 300 })
   })
 })
 

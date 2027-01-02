@@ -13,7 +13,7 @@ import {
   parseBlogChannelFields,
 } from "@domain/blog"
 import { PostgresBlogRepository } from "@server/blog/postgres-blog-repository.ts"
-import { seedSampleSharing } from "@server/blog/sample-sharing.ts"
+import { SAMPLE_CHANNELS, seedSampleSharing } from "@server/blog/sample-sharing.ts"
 import {
   PostgresSharingRepository,
   type SharingActor,
@@ -412,6 +412,70 @@ Deno.test(`sharing: channel writes check names, source tags and versions, and a 
   })
 })
 
+Deno.test(`sharing: channel audit records copyDelayDays only for full-copy kinds`, async () => {
+  await withSchema(async (sql) => {
+    const maya = await operator(sql)
+    const sharing = new PostgresSharingRepository(sql)
+    const devtoId = uuidV7()
+    const hashnodeId = uuidV7()
+    const telegramId = uuidV7()
+    await sharing.createChannel(
+      devtoId,
+      channel(`devto-delayed`, {
+        kind: `devto`,
+        address: `https://dev.to/seed`,
+        copyDelayDays: 3,
+      }),
+      maya,
+    )
+    await sharing.updateChannel(
+      devtoId,
+      1,
+      channel(`devto-delayed`, {
+        kind: `devto`,
+        address: `https://dev.to/seed`,
+        copyDelayDays: 5,
+      }),
+      maya,
+    )
+    await sharing.createChannel(
+      hashnodeId,
+      channel(`hashnode-delayed`, {
+        kind: `hashnode`,
+        address: `https://hashnode.com/@seed`,
+        copyDelayDays: 0,
+      }),
+      maya,
+    )
+    await sharing.createChannel(
+      telegramId,
+      channel(`telegram-link`, {
+        kind: `telegram`,
+        address: `https://t.me/seed`,
+        copyDelayDays: 0,
+      }),
+      maya,
+    )
+    const rows = await sql<
+      { eventKind: string; entityId: string; details: Record<string, unknown> }[]
+    >`
+      SELECT event_kind, entity_id, details FROM audit_events
+      WHERE entity_type = 'blog_channel'
+      ORDER BY id
+    `
+    expect(rows.map((row) => [row.eventKind, row.entityId, row.details])).toEqual([
+      [`blog.channel_created`, devtoId, { name: `devto-delayed`, kind: `devto`, copyDelayDays: 3 }],
+      [`blog.channel_updated`, devtoId, { name: `devto-delayed`, kind: `devto`, copyDelayDays: 5 }],
+      [
+        `blog.channel_created`,
+        hashnodeId,
+        { name: `hashnode-delayed`, kind: `hashnode`, copyDelayDays: 0 },
+      ],
+      [`blog.channel_created`, telegramId, { name: `telegram-link`, kind: `telegram` }],
+    ])
+  })
+})
+
 Deno.test(`sharing: the database takes a YouTube channel, whose row is marked posted by hand, and still refuses an unknown kind`, async () => {
   await withSchema(async (sql) => {
     const maya = await operator(sql)
@@ -637,5 +701,88 @@ Deno.test(`sharing: numbers typed by hand are kept per share, the latest first`,
     const read = await sharing.postSharing(postId)
     const share = read!.own.get(hn.id)!
     expect(read!.results.get(share.id)).toMatchObject({ source: `hand`, score: 30, comments: 4 })
+  })
+})
+
+Deno.test(`sharing: postSharing returns shortUrls only for SENT Shorts`, async () => {
+  await withSchema(async (sql) => {
+    const maya = await operator(sql)
+    const sharing = new PostgresSharingRepository(sql)
+    const yt = await sharing.createChannel(
+      uuidV7(),
+      channel(`youtube`, { kind: `youtube`, address: `https://www.youtube.com/@seed` }),
+      maya,
+    )
+    const postId = await livePost(sql, maya, post(`short-link`))
+    const shortId = uuidV7()
+    await sql`
+      INSERT INTO post_videos
+        (id, post_id, kind, file_key, content_type, size, status, cut_version, approved_at)
+      VALUES (${shortId}, ${postId}, 2, 'blog/videos/s.mp4', 'video/mp4', 100, 2, 1,
+        CURRENT_TIMESTAMP)
+    `
+    const sendId = uuidV7()
+    await sql`
+      INSERT INTO post_video_sends (id, video_id, channel_id, cut_version, status, url)
+      VALUES (${sendId}, ${shortId}, ${yt.id}, 1, 1, NULL)
+    `
+    expect((await sharing.postSharing(postId))!.shortUrls.size).toBe(0)
+
+    const shortUrl = `https://www.youtube.com/watch?v=shortSent01`
+    await sql`
+      UPDATE post_video_sends SET status = 2, url = ${shortUrl} WHERE id = ${sendId}
+    `
+    expect((await sharing.postSharing(postId))!.shortUrls.get(yt.id)).toBe(shortUrl)
+
+    await sql`UPDATE post_video_sends SET status = 4 WHERE id = ${sendId}`
+    expect((await sharing.postSharing(postId))!.shortUrls.size).toBe(0)
+  })
+})
+
+Deno.test(`sharing: seedSampleSharing reruns idempotently after a newer English post`, async () => {
+  await withSchema(async (sql) => {
+    const maya = await operator(sql)
+    const sharing = new PostgresSharingRepository(sql)
+    const sampleIds = SAMPLE_CHANNELS.map((row) => row.id)
+    const counts = async () => ({
+      channels: (await sql`SELECT id FROM blog_channels WHERE id IN ${sql(sampleIds)}`).length,
+      shares: (await sql`SELECT id FROM blog_post_shares WHERE channel_id IN ${sql(sampleIds)}`)
+        .length,
+      results: (await sql`SELECT id FROM blog_share_results`).length,
+    })
+
+    // No published English posts: creates sample channels, no shares or results.
+    await seedSampleSharing(sql)
+    expect(await counts()).toEqual({ channels: 4, shares: 0, results: 0 })
+
+    // A non-sample channel share must not block the first sample seed.
+    const other = await sharing.createChannel(uuidV7(), channel(`own`), maya)
+    const first = await livePost(sql, maya, post(`first`), `2026-01-01T00:00:00Z`)
+    await sql`
+      INSERT INTO blog_post_shares (id, post_id, channel_id, status)
+      VALUES (${uuidV7()}, ${first}, ${other.id}, 'posted')
+    `
+    await seedSampleSharing(sql)
+    expect(await counts()).toEqual({ channels: 4, shares: 2, results: 1 })
+    const firstSampleShares = await sql<{ id: string }[]>`
+      SELECT id FROM blog_post_shares WHERE post_id = ${first} AND channel_id IN ${sql(sampleIds)}
+    `
+    expect(firstSampleShares.length).toBe(2)
+
+    // Repeat run with no new posts adds nothing.
+    await seedSampleSharing(sql)
+    expect(await counts()).toEqual({ channels: 4, shares: 2, results: 1 })
+
+    // Publishing a newer English post and rerunning adds no shares or results.
+    const newer = await livePost(sql, maya, post(`newer`), `2026-01-02T00:00:00Z`)
+    await seedSampleSharing(sql)
+    expect(await counts()).toEqual({ channels: 4, shares: 2, results: 1 })
+    expect((await sql`SELECT id FROM blog_post_shares WHERE post_id = ${newer}`).length).toBe(0)
+
+    // Even with only one sample channel share left, rerunning skips adding more.
+    const [, , hackerNews] = SAMPLE_CHANNELS
+    await sql`DELETE FROM blog_post_shares WHERE channel_id != ${hackerNews.id}`
+    await seedSampleSharing(sql)
+    expect(await counts()).toEqual({ channels: 4, shares: 1, results: 0 })
   })
 })

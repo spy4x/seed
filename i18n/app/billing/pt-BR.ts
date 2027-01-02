@@ -120,7 +120,8 @@ export default {
   "GroupBillingPanel.unitMemberMonth": "por membro por mês",
   "GroupBillingPanel.unitMemberYear": "por membro por ano",
   "FoundingPrice.offer": "Preço de fundador: restam {count} de {places} vagas.",
-  "FoundingPrice.offerKept": "Mantido enquanto você continuar neste período de cobrança.",
+  "FoundingPrice.offerKept":
+    "Mantido enquanto sua assinatura continuar neste período de cobrança. Se você cancelar e o plano terminar, ou se mudar o período de cobrança, perderá este preço para sempre.",
   "FoundingPrice.regular": "preço normal",
   "FoundingPrice.month": "{price} por mês",
   "FoundingPrice.year": "{price} por ano",
@@ -167,6 +168,12 @@ export default {
     "one": "Grátis por {count} dia e depois {amount} por ano até você cancelar.",
     "many": "Grátis por {count} de dias e depois {amount} por ano até você cancelar.",
     "other": "Grátis por {count} dias e depois {amount} por ano até você cancelar.",
+  },
+  "GroupBillingPanel.renewsMonth": "{amount} hoje e depois {amount} por mês até você cancelar.",
+  "GroupBillingPanel.renewsMonthTrial": {
+    "one": "Grátis por {count} dia e depois {amount} por mês até você cancelar.",
+    "many": "Grátis por {count} de dias e depois {amount} por mês até você cancelar.",
+    "other": "Grátis por {count} dias e depois {amount} por mês até você cancelar.",
   },
   "GroupBillingPanel.joinInstead":
     "Quer entrar no grupo de outra pessoa? Peça ao dono dele um link de convite em vez de pagar.",
@@ -221,7 +228,9 @@ export default {
   "OwnedPlan.ending": "Sua assinatura termina em {date} e não é cobrada de novo.",
   "OwnedPlan.pastDue":
     "Sua assinatura termina em {date} e não se renova. Até lá, a Stripe ainda pode tentar cobrar o pagamento que falhou.",
-  "OwnedPlan.cancel": "Você já comprou o {plan}, então não perde nada ao cancelar.",
+  "OwnedPlan.cancelTitle": "Cancelar sua assinatura",
+  "OwnedPlan.cancelButton": "Cancelar assinatura",
+  "OwnedPlan.cancelKeepsPlan": "Este grupo já tem o {plan}, então nada se perde ao cancelar.",
   "PurchaseList.quantity": "Quantidade: {count}",
   "PurchaseList.limit": {
     "one": "Só {count} compra aparece aqui, a mais recente.",

@@ -86,27 +86,50 @@ the proxies send those to the API, for apps that connect over OAuth
 
 ## The GitHub browser workflow
 
-Seed runs a pull request's `check`, `lighthouse`, `browser`, `e2e-smoke`, `integration` and
-`runtimes` on GitHub
-([how](woodpecker-ci-setup.md#pull-request-steps-on-github)). A product runs them on Woodpecker
-with nothing to change. Two more jobs of the workflow have no Woodpecker step: `shell-tests` runs
+Seed checks a pull request on GitHub alone
+([how](woodpecker-ci-setup.md#pull-request-steps-on-github)), and runs the full `check` of a push to
+`main` in `.github/workflows/main.yml`. A product runs it all on Woodpecker, and `main.yml` skips
+itself there. One thing does need a change: Seed's pull request workflows take the reserved `now/`
+lane, which a product's tests would fill. A product that runs its tests on Woodpecker sets
+`route_pull_request` and `route_pull_request_metadata` in `.woodpecker/ci.yml` and
+`.woodpecker/ci-browser.yml` to `{ lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}" }`, and the expected
+lane of those events in `tests/ci-lane.test.ts` to the branch's first four characters.
+
+Two more jobs of `browser.yml` have no Woodpecker step: `shell-tests` runs
 `infra/scripts/*.test.sh`, the tests of Seed's own merge and sync scripts, of the linked libraries
 and of the deploy's copies, and fails when there is none, and `file-store` runs the
-[file store suite](files.md#check-it-works) when a change needs it.
+[file store suite](files.md#check-it-works) for a high-risk change.
 Choose what happens to `.github/workflows/browser.yml`:
 
-- **Woodpecker only:** delete it, `infra/scripts/browser-plan.ts`,
+- **Woodpecker only:** delete it, `.github/workflows/main.yml`, `infra/scripts/browser-plan.ts`,
   `infra/scripts/browser-plan.test.ts`, `tests/github-browser-workflow.test.ts` and
-  `infra/scripts/shell-tests.sh`, and list the five in `.seed/skip`. In `infra/scripts/test.ts`,
-  delete the group that holds `browser-plan.test.ts` and the workflow's test, and the
-  `browser-plan.test.ts` line in the `ignore` list above it. Nothing then runs a
+  `infra/scripts/shell-tests.sh`, and list the six in `.seed/skip`. In `infra/scripts/test.ts`,
+  delete the group that holds `browser-plan.test.ts` and the workflow's test. Nothing then runs a
   `infra/scripts/*.test.sh`, though the test guard still accepts one, and the file store suite
-  runs only by hand. Left in place with GitHub Actions enabled, the workflow runs the other six
+  runs only by hand. Left in place with GitHub Actions enabled, the workflow runs the Woodpecker
   steps a second time, and a private repository pays for the minutes.
 - **GitHub too:** replace `spy4x/seed` with the product's `<owner>/<name>` in the `evaluate`
-  conditions of `.woodpecker/ci-browser.yml`, `.woodpecker/ci.yml` and `.woodpecker/wip.yml` and in
-  `GITHUB_BROWSER_REPO` (`tests/woodpecker-when.ts`), and require the `browser` check in branch
-  protection.
+  conditions of `.woodpecker/ci-browser.yml`, `.woodpecker/ci.yml` and `.woodpecker/wip.yml`,
+  in the `if` of `.github/workflows/main.yml` and in `GITHUB_BROWSER_REPO`
+  (`tests/woodpecker-when.ts`), and keep the `now/` lane above. That includes the `evaluate` of
+  each workflow's own `when`, which turns the whole workflow off for a pull request. In branch
+  protection, require `browser` and remove `ci/woodpecker/pr/ci` and `ci/woodpecker/pr/ci-browser`
+  before you merge that change: a pull request reports neither any more, so it could never merge
+  while they are required. From then on a `[WIP]` title does not keep the required check from
+  reporting, so what keeps such a pull request from merging is your review. A
+  product that deploys every push to `main` (it has `.woodpecker/deploy.yml`)
+  [deploys as soon as `ci` passes](woodpecker-ci-setup.md#deploy-on-every-push-to-main), so it keeps
+  that push's `check` on Woodpecker instead: give `check` in `.woodpecker/ci.yml` and
+  `.woodpecker/wip.yml` the `when` conditions `event: [push, tag, cron]`, with no repository
+  condition, and `event: [pull_request, pull_request_metadata]`, with `evaluate: *not_on_github`.
+  Then delete `.github/workflows/main.yml` and list it in `.seed/skip`.
+  `tests/github-browser-workflow.test.ts` expects this once `deploy.yml` exists, with no edit of its
+  own. `browser.yml` runs its slow jobs only for a
+  [high-risk change](woodpecker-ci-setup.md#pull-request-steps-on-github), because Seed tests `main`
+  after merges, on an hourly timer. A product can run the same
+  [hourly scheduler](woodpecker-ci-setup.md#products-built-on-seed) with its own environment file.
+  Without an hourly run, `needsFull` in `infra/scripts/browser-plan.ts`
+  returns `true`, so every pull request runs them.
 
 `.woodpecker/nightly-notice.yml` names `spy4x/seed` too, so in a product a red nightly run tells
 nobody until the product adds three secrets and puts its own name there:
@@ -117,12 +140,23 @@ nobody until the product adds three secrets and puts its own name there:
 ### Nightly sync
 
 Keep GitHub Actions enabled for the schedule and the default branch named `main`.
-After recording `.seed/commit` and `.seed/skip`, add one Actions repository secret under
-**Settings → Secrets and variables → Actions → New repository secret**. Name it `SEED_SYNC_TOKEN`.
+After recording `.seed/commit` and `.seed/skip`, create a GitHub Actions environment named
+`seed-sync` under **Settings → Environments → New environment**. Set **Deployment branches and
+tags** to **Selected branches** and allow only `main`. Add `SEED_SYNC_TOKEN` as an environment
+secret inside `seed-sync`.
 Use a fine-grained personal access token for this product alone. Give it read and write access to
 Contents, Workflows, Issues and Pull requests. Give it read access to Actions and Commit
 statuses. Use an account that can squash merge after the required checks pass. Renew the
 secret before the token expires.
+
+On a private repository, environments and deployment branch rules require GitHub Pro, Team, or
+Enterprise. Without a paid plan, a repository secret is available to workflows on any branch, so
+keep push rights limited to people trusted with `main`.
+
+An existing product that stores `SEED_SYNC_TOKEN` as a repository secret keeps working after
+this workflow update: GitHub creates the `seed-sync` environment automatically and falls back to
+the repository secret until you restrict `seed-sync` to `main`, add `SEED_SYNC_TOKEN` as an
+environment secret in `seed-sync`, and delete the repository secret.
 
 The built-in token cannot push new workflow files. Its pull request runs need approval.
 See [GitHub's token guide](https://docs.github.com/en/actions/concepts/security/github_token).
@@ -136,10 +170,12 @@ as the workflow does. Run `deno task seed:sync --preview` to see the paths needi
 without publishing.
 Both commands compare the two remote main branches, leaving local edits alone.
 
-- The sync takes Seed's newest commit without a
-  [linked library](development.md#trying-a-library-change-before-its-release). Seed's later
-  commits wait until that library is released and Seed uses the release. The output names the
-  commit taken and says when newer ones wait.
+- The sync takes Seed's newest commit that passed the full tests and has no
+  [linked library](development.md#trying-a-library-change-before-its-release). Passed means one
+  scheduled Woodpecker run of `ci`, `ci-browser`, `e2e-full` and `e2e-switched` and one
+  `hourly.yml` run on GitHub all succeeded for that commit. Later commits wait for their own
+  tests, or until the library is released and Seed uses the release. The output names the
+  commit taken and says when newer ones wait. With no such commit the product stays as it is.
 - It merges the changes outside `.seed/skip` in a temporary Git index. A product deletion
   against a Seed edit goes into the skip list unless Git detects a move, which needs review.
   Independent translation stamps merge by key.
@@ -151,34 +187,37 @@ Both commands compare the two remote main branches, leaving local edits alone.
   GitHub also reports a clean merge status, it squash merges that exact head. A red or slow
   run leaves the pull request open. The next run reuses the branch and pull request.
 - Conflicts or migration changes stop the sync before a push. It lists the paths and commit
-  range in one issue, updated on later nights. Take those changes manually below. The next
-  clean run closes the issue. A run with the same inputs makes no new commit.
+  range in one issue, filed with the `p1-tooling` label and updated on later nights. An update
+  keeps the labels people set. Take those changes manually below. The next clean run closes the
+  issue. A run with the same inputs makes no new commit.
+
+When untranslated texts arrive from Seed through the nightly sync, wait for Seed's next daily
+translation batch to arrive in a later sync. Translate them in the product only when a release
+cannot wait. For a product's own English changes, install `infra/ci/seed-translations@.service`
+and `infra/ci/seed-translations@.timer` with `~/.config/seed-translations/<product>.env` setting
+`TRANSLATIONS_GITHUB_REPO`, `TRANSLATIONS_REPO_DIR`, `TRANSLATIONS_REMOTE`,
+`TRANSLATIONS_STATE_DIR` and `TRANSLATIONS_BRANCH` (see
+[Daily translation batch timer](releases.md#daily-translation-batch-timer)).
+
+To undo a sync, disable the **Seed sync** workflow in Actions, then revert the sync's pull
+request. The revert also restores the earlier `.seed/commit`, so an enabled workflow would take
+the same commit again that night. Enable it once Seed has a tested fix.
 
 ### Manual sync
 
 Make one pull request on a branch of its own.
 
-1. Fetch Seed into its own ref so unrelated fetches cannot move it. Check that the recorded
-   commit belongs to Seed's history, then apply the patch and record the new commit. Run the
-   whole block in bash or zsh. If the fetch or the check fails, stop and correct it before retrying.
+1. Find the commit to take, apply the patch and record the new commit. Run the whole block in
+   bash or zsh, with the tools the nightly sync needs locally (above). `--tip` fetches Seed's main
+   into `refs/seed/main` and checks that the recorded commit belongs to its history. If it fails,
+   stop and correct the cause before retrying.
 
    ```sh
    (
      set -o pipefail
-     git fetch https://github.com/spy4x/seed +main:refs/seed/main || exit 1
-     base=$(cat .seed/commit) &&
-       [ "${#base}" = 40 ] && printf '%s\n' "$base" | grep -Eq '^[0-9a-f]{40}$' &&
-       [ "$(git cat-file -t "$base")" = commit ] &&
-       git merge-base --is-ancestor "$base" refs/seed/main || {
-         echo "Restore the full Seed commit last taken in .seed/commit before syncing." >&2
-         exit 1
-       }
-     tip=$base
-     for commit in $(git rev-list --first-parent "$base..refs/seed/main"); do
-       linked=$(git ls-tree --full-tree "$commit" -- linked.txt) || exit 1
-       [ -n "$linked" ] || { tip=$commit; break; }
-     done
-     [ "$tip" != "$base" ] || { echo "Seed has nothing newer to take yet." >&2; exit 1; }
+     tip=$(deno task seed:sync --tip) || exit 1
+     base=$(cat .seed/commit) || exit 1
+     [ "$tip" != "$base" ] || { echo "Seed has nothing newer that passed its tests yet." >&2; exit 1; }
      git update-ref refs/seed/tip "$tip" || exit 1
      paths=$(printf '.\n'; sed '/^$/d; s/^/:!/' .seed/skip) || exit 1
      printf '%s\n' "$paths" | tr '\n' '\0' |
@@ -187,8 +226,8 @@ Make one pull request on a branch of its own.
    )
    ```
 
-   `refs/seed/tip` is Seed's newest commit without a `linked.txt`. Commits after it use a library
-   that is not released yet, so they wait for a later sync.
+   `refs/seed/tip` is the commit the nightly sync would take: fully tested and without a
+   `linked.txt`. Commits after it wait for a later sync.
 
    The paths reach git through `xargs`, so the shell never expands a `*` or `[` in a `.seed/skip`
    entry or splits one at a space. If the patch fails, `.seed/commit` still names the old commit.
@@ -213,11 +252,15 @@ GitHub token with it again.
 
 ### Migrations
 
-Seed and the product share a counter. Never rename a migration already on the product's `main`.
+New Seed and product migrations use UTC timestamps (`YYYY_MM_DD_HHMMSS_words_in_snake_case.sql`).
+Existing legacy counter files (`YYYY_MM_DD_NNNN_*`) stay untouched and always run before UTC
+timestamp files under era-aware ordering (`compareMigrationFiles`). Never rename a migration
+already on the product's `main`.
+
 After the patch, run `git fetch origin main` and `deno task test tests/migration-names.test.ts`.
-Apply the suggested moves to the incoming files as one batch, in the order printed. Moving only
-the first file can put a table change before the file that creates the table. Update any tests
-that name the moved files and rerun the check.
+It checks that new migrations have a valid UTC timestamp no more than 1 hour in the future, share
+no recorded stem, and sort after the newest migration at the branch's fork point. Parallel
+migrations with distinct UTC timestamps do not need renumbering.
 
 An incoming migration may add a column or table that the product already added in a migration of its
 own. Applying both fails, so delete the incoming file and list it in `.seed/skip`. First copy
@@ -239,9 +282,12 @@ An event from 1000 up needs no migration. Add it to the enum and to `authAuditBa
 tag-only CI translation check; a product that deploys from `main` without a release tag shows
 English for pending messages and should run `deno task i18n:pending --strict` before such a deploy.
 
-If your product already uses a lower number, move it before Seed's next change to the list. Add a
-migration of your own that sorts before the incoming Seed migration, and change the number in the
-enum in the same release. This one moves event 58 to 1000:
+If your product already uses a lower number, move it in the branch that takes Seed's next change to
+the list. Add a migration of your own, and change the number in the enum in the same release. Give
+it a UTC timestamp ([Migrations](#migrations)) that makes it run after the newest migration on your
+`main` at your branch's fork point, and before the incoming Seed migration. If the naming check
+refuses the incoming file, rename that file to the current UTC time first. This one moves event 58
+to 1000:
 
 ```sql
 ALTER TABLE auth_audits DROP CONSTRAINT auth_audits_event_type_check;
@@ -295,6 +341,17 @@ Add a folder to `.seed/skip` only if the product owns all its text and has repla
 every page using it. Otherwise a later Seed page could ask for a key missing even in English.
 If you delete a folder, remove its import and spread from every `i18n/site/<language>.ts`.
 
+Every namespace (`app`, `admin`, `site`, `mail`, `errors`) has an `overrides/` folder that stays
+empty in Seed and is spread last in each `i18n/<namespace>/<language>.ts` joining file. Put
+product-specific replacements for Seed sentences there instead of editing Seed's feature catalogs
+(or `i18n/errors/base/` and `i18n/mail/base/`), and add the explicit folder paths
+`i18n/app/overrides/`, `i18n/admin/overrides/`, `i18n/site/overrides/`, `i18n/mail/overrides/`, and
+`i18n/errors/overrides/` to `.seed/skip` (Git pathspecs do not treat `i18n/*/overrides/` as a
+directory exclusion) so Seed syncs leave your wording untouched. Every key in `overrides/en.ts` must
+exist in the namespace's non-override English catalog; `i18n/i18n.test.ts` fails on unknown keys or
+if `overrides` is not spread last. To override a non-English sentence, add the same key in
+`overrides/en.ts` as well so placeholder, tag, plural, and unknown-key checks still run.
+
 Leave `refs/seed/tip` unchanged until you finish. Only after resolving and staging every
 conflict, or verifying that every change was skipped, record the commit yourself:
 
@@ -327,7 +384,7 @@ its own files and moves its own screens into feature folders.
 
 The sync that brings the visitor's address behind Cloudflare changes how the API must read it. A
 product's own API code that calls `requestInfoFromContext` or `userThenIp` switches to
-`visitorRequestInfo`, `userThenVisitor` or `requestClientIp` from `apps/api/services/client-ip.ts`;
+`visitorRequestInfo`, `userThenVisitor` or `requestClientIp` from `libs/server/http/client-ip.ts`;
 `git grep -nE "requestInfoFromContext|userThenIp" apps/api` lists them. A product that changed
 Traefik's labels removes its `strip-cf-ip` middleware from every router too.
 

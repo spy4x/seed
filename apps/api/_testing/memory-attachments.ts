@@ -13,6 +13,8 @@ import type { MemoryNoteRepository } from "./memory-notes.ts"
  */
 export function memoryNoteAttachments(notes: MemoryNoteRepository): AttachmentRepository {
   const pending = new Map<string, PendingAttachmentUpload>()
+  const claimed = new Map<string, PendingAttachmentUpload>()
+  const cancelled = new Set<string>()
   const signed: PendingAttachmentUpload[] = []
   const stored = new Map<string, Attachment & { groupId: string; objectKey: string }>()
   const inGroup = (groupId: string, recordId: string) =>
@@ -42,7 +44,14 @@ export function memoryNoteAttachments(notes: MemoryNoteRepository): AttachmentRe
     },
     countForRecord: (recordId) =>
       Promise.resolve([...stored.values()].filter((a) => a.recordId === recordId).length),
-    releaseUpload: (groupId, id, userId) => Promise.resolve(void take(groupId, id, userId)),
+    releaseUpload: (groupId, id, userId) => {
+      const upload = take(groupId, id, userId) ?? claimed.get(id)
+      if (upload && upload.userId === userId && inGroup(groupId, upload.recordId)) {
+        cancelled.add(id)
+        claimed.delete(id)
+      }
+      return Promise.resolve()
+    },
     createUpload: (upload, budget) => {
       const mine = signed.filter((one) => one.userId === upload.userId)
       const refusal = uploadLimitRefusal(
@@ -59,7 +68,22 @@ export function memoryNoteAttachments(notes: MemoryNoteRepository): AttachmentRe
       pending.set(upload.id, upload)
       return Promise.resolve()
     },
-    claimUpload: (groupId, id, userId) => Promise.resolve(take(groupId, id, userId)),
+    claimUpload: (groupId, id, userId) => {
+      const upload = take(groupId, id, userId)
+      if (upload) claimed.set(id, upload)
+      return Promise.resolve(upload)
+    },
+    unclaimUpload: (groupId, id, userId) => {
+      const upload = claimed.get(id)
+      if (
+        upload && !cancelled.has(id) && upload.userId === userId &&
+        inGroup(groupId, upload.recordId)
+      ) {
+        claimed.delete(id)
+        pending.set(id, upload)
+      }
+      return Promise.resolve()
+    },
     add: (groupId, upload, objectKey, _caps, actorId) => {
       const attachment: Attachment = {
         id: upload.id,

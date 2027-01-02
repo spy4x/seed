@@ -35,12 +35,11 @@ import type {
 } from "@domain/subscribers"
 import { changeTone, countAxisTop, statChange } from "./dashboard-screen.tsx"
 import { ADMIN_SEARCH_DELAY } from "./frame.tsx"
-import { ScreenForm } from "../shell/progressive.tsx"
+import { ScreenForm, useAdminText } from "../shell/+lib.ts"
 import { OnDay, useFormat, When } from "@spy4x/preact-ui/format"
 import type { Formatters } from "@spy4x/time/format"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import type { Translator } from "@spy4x/platform/universal/i18n"
-import { useAdminText } from "../shell/i18n.ts"
 
 /** Both tables keep the server's order: newest first. */
 const NO_SORT: never[] = []

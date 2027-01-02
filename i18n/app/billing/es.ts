@@ -120,7 +120,8 @@ export default {
   "GroupBillingPanel.unitMemberMonth": "por miembro al mes",
   "GroupBillingPanel.unitMemberYear": "por miembro al año",
   "FoundingPrice.offer": "Precio fundador: quedan {count} de {places} plazas.",
-  "FoundingPrice.offerKept": "Se mantiene mientras sigas con este periodo de facturación.",
+  "FoundingPrice.offerKept":
+    "Se mantiene mientras sigas suscrito con este periodo de facturación. Si cancelas y tu plan termina, o si cambias el periodo de facturación, pierdes este precio para siempre.",
   "FoundingPrice.regular": "precio normal",
   "FoundingPrice.month": "{price} al mes",
   "FoundingPrice.year": "{price} al año",
@@ -165,6 +166,12 @@ export default {
     "one": "Gratis durante {count} día y luego {amount} cada año hasta que canceles.",
     "many": "Gratis durante {count} días y luego {amount} cada año hasta que canceles.",
     "other": "Gratis durante {count} días y luego {amount} cada año hasta que canceles.",
+  },
+  "GroupBillingPanel.renewsMonth": "{amount} hoy y luego {amount} cada mes hasta que canceles.",
+  "GroupBillingPanel.renewsMonthTrial": {
+    "one": "Gratis durante {count} día y luego {amount} cada mes hasta que canceles.",
+    "many": "Gratis durante {count} días y luego {amount} cada mes hasta que canceles.",
+    "other": "Gratis durante {count} días y luego {amount} cada mes hasta que canceles.",
   },
   "GroupBillingPanel.joinInstead":
     "¿Quieres unirte al grupo de otra persona? Pídele a su propietario un enlace de invitación en lugar de pagar.",
@@ -219,7 +226,9 @@ export default {
   "OwnedPlan.ending": "Tu suscripción termina el {date} y no se te vuelve a cobrar.",
   "OwnedPlan.pastDue":
     "Tu suscripción termina el {date} y no se renueva. Hasta entonces, Stripe todavía puede intentar cobrar el pago que falló.",
-  "OwnedPlan.cancel": "Ya has comprado {plan}, así que no pierdes nada al cancelar.",
+  "OwnedPlan.cancelTitle": "Cancelar tu suscripción",
+  "OwnedPlan.cancelButton": "Cancelar suscripción",
+  "OwnedPlan.cancelKeepsPlan": "Este grupo ya tiene {plan}, así que no se pierde nada al cancelar.",
   "PurchaseList.quantity": "Cantidad: {count}",
   "PurchaseList.limit": {
     "one": "Solo se muestra la compra más reciente.",

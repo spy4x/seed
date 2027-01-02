@@ -137,7 +137,7 @@ test("a visitor without JavaScript subscribes, confirms and unsubscribes through
 
   await page.goto("/subscribe")
   await page.locator("[data-e2e=subscribe-email]").fill(email)
-  // The page says so, keeps the address and offers the form again.
+  // A refused ticket: the page says nothing was sent, keeps the address and offers the form again.
   await submitRefused(page)
   await expect(page.getByText("This form wasn't ready, so nothing was sent.")).toBeVisible()
   await expect(page.locator("[data-e2e=subscribe-email]")).toBeFocused()

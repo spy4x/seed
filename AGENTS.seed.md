@@ -9,12 +9,18 @@ deletes this file and the lines in `AGENTS.md` and `CLAUDE.md` that name it.
 After the Git Flow gates, merge from the reviewed worktree root with
 `timeout 120 bash infra/scripts/merge-seed.sh <PR number> --squash` (or `--rebase` for independent
 commits). Use the same workstation and account for every Seed merge. The script locks that
-account's merge directory while checking main and merging, so another merge cannot cancel the
-push checks. Other machines and direct merges bypass the lock. PR checks can run in parallel.
+account's merge directory from reading main until the merge, so two merges cannot overlap. Other
+machines and direct merges bypass the lock. PR checks can run in parallel.
 
-If busy or waiting for push CI, leave the PR open and retry once the push finishes. For a missing
-result, inspect the main pipeline and restart it if cancelled. After a failure or error, append
-`--fix-main` only for a reviewed repair of that failure.
+The script needs `browser` green on the reviewed commit, the one check branch protection requires. A
+Woodpecker pull request check that reported on that commit must be green too. The pull request's own
+workflow decides which tests a change needs. A `[WIP]` title does not keep `browser` from reporting,
+so the reviewer gate is what keeps such a pull request from merging. If a check is missing or
+failed, fix it and retry. If one is running, or the lock is busy, leave the PR open and retry later.
+
+A red or pending push, hourly or nightly run on main stops no merge. Still repair a red main, in a
+PR of its own. [Going back to waiting for main](docs/woodpecker-ci-setup.md#going-back-to-waiting-for-main)
+undoes this.
 
 If a merge command failed, retry that PR. To abandon it, first confirm on GitHub that it never
 merged and no request remains in flight. With merges paused, remove

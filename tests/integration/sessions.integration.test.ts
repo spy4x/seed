@@ -4,7 +4,7 @@ import { Hono } from "hono"
 import postgres from "postgres"
 import { AuthAuditEventType, UserRole } from "@domain/identity"
 import { SessionStatus } from "@spy4x/server/sign-in"
-import { AppDbBase } from "../../apps/api/services/db-base.ts"
+import { AppDbBase } from "@server/db/db-base.ts"
 import { createSignIn, type SignIn } from "../../apps/api/services/sign-in.ts"
 import { AdminActionKind, AdminActOutcome, createAdmin } from "../../apps/api/services/admin.ts"
 import type { APIContext } from "../../apps/api/_types.ts"
@@ -651,5 +651,119 @@ Deno.test("a failed last-used or last-seen write is only logged, and the request
     await response.body?.cancel()
     // An uncaught rejection would surface here and fail the test, as it would stop the API.
     await new Promise((resolve) => setTimeout(resolve, 200))
+  })
+})
+
+Deno.test("PushTokenStore.listByUser excludes expired, non-active, missing, and other users' sessions while keeping active and session-less rows", async () => {
+  await withSchema(async (sql) => {
+    const app = buildApp(sql)
+    const ada = await signUp(app, "ada@example.com", laptop)
+    const bob = await signUp(app, "bob@example.com", phone)
+    const [{ userId: adaId, keyId: adaKeyId }] = await sql<{ userId: number; keyId: number }[]>`
+      SELECT user_id, key_id FROM auth_sessions WHERE id = ${ada.id}
+    `
+    const makeSession = async (
+      status: SessionStatus,
+      expiresInterval: string,
+    ): Promise<number> => {
+      const [row] = await sql<{ id: number }[]>`
+        INSERT INTO auth_sessions (user_id, key_id, token_hash, status, second_factor, expires_at)
+        VALUES (${adaId}, ${adaKeyId}, ${uuidV7()}, ${status}, 1,
+          now() + ${expiresInterval}::interval)
+        RETURNING id
+      `
+      return row.id
+    }
+    const pastDueId = await makeSession(SessionStatus.Active, "-1 minute")
+    const expiredId = await makeSession(SessionStatus.Expired, "1 hour")
+    const signedOutId = await makeSession(SessionStatus.SignedOut, "1 hour")
+    const insertDevice = async (deviceId: string, sessionId: number | null) => {
+      await sql`
+        INSERT INTO user_push_tokens (user_id, device_id, endpoint, auth, p256dh, session_id)
+        VALUES (${adaId}, ${deviceId}, ${`https://push.example/${deviceId}`}, 'auth', 'p256dh',
+          ${sessionId})
+      `
+    }
+    await insertDevice("active", ada.id)
+    await insertDevice("past-due", pastDueId)
+    await insertDevice("expired", expiredId)
+    await insertDevice("signed-out", signedOutId)
+    await insertDevice("missing", 999999)
+    await insertDevice("other-user", bob.id)
+    await insertDevice("session-less", null)
+
+    const listed = await createPushTokenStore(sql).listByUser(adaId)
+    expect(listed.map((row) => row.deviceId).sort()).toEqual(["active", "session-less"])
+  })
+})
+
+Deno.test("expireSessions soft-deletes and scrubs push tokens of ended or missing sessions while keeping active and session-less rows across repeated sweeps", async () => {
+  await withSchema(async (sql) => {
+    const app = buildApp(sql)
+    const ada = await signUp(app, "ada@example.com", laptop)
+    const bob = await signUp(app, "bob@example.com", phone)
+    const [{ userId: adaId, keyId: adaKeyId }] = await sql<{ userId: number; keyId: number }[]>`
+      SELECT user_id, key_id FROM auth_sessions WHERE id = ${ada.id}
+    `
+    const makeSession = async (
+      status: SessionStatus,
+      expiresInterval: string,
+    ): Promise<number> => {
+      const [row] = await sql<{ id: number }[]>`
+        INSERT INTO auth_sessions (user_id, key_id, token_hash, status, second_factor, expires_at)
+        VALUES (${adaId}, ${adaKeyId}, ${uuidV7()}, ${status}, 1,
+          now() + ${expiresInterval}::interval)
+        RETURNING id
+      `
+      return row.id
+    }
+    const pastDueId = await makeSession(SessionStatus.Active, "-1 minute")
+    const expiredId = await makeSession(SessionStatus.Expired, "1 hour")
+    const signedOutId = await makeSession(SessionStatus.SignedOut, "1 hour")
+    const insertDevice = async (deviceId: string, sessionId: number | null) => {
+      await sql`
+        INSERT INTO user_push_tokens (user_id, device_id, endpoint, auth, p256dh, session_id)
+        VALUES (${adaId}, ${deviceId}, ${`https://push.example/${deviceId}`}, 'auth-val',
+          'p256dh-val', ${sessionId})
+      `
+    }
+    await insertDevice("active", ada.id)
+    await insertDevice("past-due", pastDueId)
+    await insertDevice("expired", expiredId)
+    await insertDevice("signed-out", signedOutId)
+    await insertDevice("missing", 999999)
+    await insertDevice("other-user", bob.id)
+    await insertDevice("session-less", null)
+
+    await app.signIn.expireSessions()
+    await app.signIn.expireSessions()
+
+    const rows = await sql<
+      { deviceId: string; deleted: boolean; endpoint: string; auth: string; p256dh: string }[]
+    >`
+      SELECT device_id, deleted_at IS NOT NULL AS deleted, endpoint, auth, p256dh
+      FROM user_push_tokens WHERE user_id = ${adaId} ORDER BY device_id
+    `
+    expect(rows).toEqual([
+      {
+        deviceId: "active",
+        deleted: false,
+        endpoint: "https://push.example/active",
+        auth: "auth-val",
+        p256dh: "p256dh-val",
+      },
+      { deviceId: "expired", deleted: true, endpoint: "", auth: "", p256dh: "" },
+      { deviceId: "missing", deleted: true, endpoint: "", auth: "", p256dh: "" },
+      { deviceId: "other-user", deleted: true, endpoint: "", auth: "", p256dh: "" },
+      { deviceId: "past-due", deleted: true, endpoint: "", auth: "", p256dh: "" },
+      {
+        deviceId: "session-less",
+        deleted: false,
+        endpoint: "https://push.example/session-less",
+        auth: "auth-val",
+        p256dh: "p256dh-val",
+      },
+      { deviceId: "signed-out", deleted: true, endpoint: "", auth: "", p256dh: "" },
+    ])
   })
 })

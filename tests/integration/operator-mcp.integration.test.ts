@@ -14,7 +14,7 @@ import { operatorMcpStores } from "../../apps/api/routes/admin/operator-mcp-tool
 import { OPERATOR_TOKEN_PREFIX } from "@domain/operator-tokens"
 import { mintApiToken } from "@server/api-tokens/api-tokens.ts"
 import { JOB_AGGREGATE } from "@server/jobs/jobs.ts"
-import { AppDbBase } from "../../apps/api/services/db-base.ts"
+import { AppDbBase } from "@server/db/db-base.ts"
 import { createOperatorTokens } from "../../apps/api/services/operator-tokens.ts"
 import { createTokenRateLimits } from "../../apps/api/middlewares/token-rate-limits.ts"
 import {

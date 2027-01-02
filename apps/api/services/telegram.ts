@@ -29,9 +29,14 @@ import {
   TelegramLinkOutcome,
 } from "@server/auth/telegram.ts"
 import { TelegramReceive, type TelegramSetup } from "@server/telegram/setup.ts"
-import type { AppDbBase } from "./db-base.ts"
+import type { AppDbBase } from "@server/db/db-base.ts"
 import { auditRow } from "./sign-in.ts"
-import { createSeedBot, menuCommands, type TelegramLinkService } from "../telegram/bot.ts"
+import {
+  createSeedBot,
+  failOpenStore,
+  menuCommands,
+  type TelegramLinkService,
+} from "../telegram/bot.ts"
 import type { TelegramProduct } from "../telegram/extension.ts"
 
 /** The `identifier` of a link's audit row: the Telegram account, never a name or a chat. */
@@ -170,17 +175,41 @@ export function createTelegramAccounts(
   }
 }
 
+/** Maximum number of update ids kept in memory for deduplication. */
+export const MAX_SEEN_UPDATES = 10_000
+const UPDATE_DEDUP_TTL_SEC = 86_400
+const UPDATE_DEDUP_PREFIX = `telegram:update:`
+const WEBHOOK_RETRY_INITIAL_MS = 1_000
+const WEBHOOK_RETRY_MAX_MS = 60_000
+
+function abortableSleep(ms: number, signal: AbortSignal): Promise<void> {
+  if (signal.aborted) return Promise.resolve()
+  return new Promise((resolve) => {
+    const onAbort = () => {
+      clearTimeout(timer)
+      resolve()
+    }
+    const timer = setTimeout(() => {
+      signal.removeEventListener(`abort`, onAbort)
+      resolve()
+    }, ms)
+    signal.addEventListener(`abort`, onAbort, { once: true })
+  })
+}
+
 /** What {@link createTelegramRuntime} takes. */
 export interface TelegramRuntimeDeps {
   setup: TelegramSetup
   db: AppDbBase
-  /** Valkey, where conversations live. */
+  /** Valkey, where conversations and seen update ids live. */
   store: TelegramConversationStore
   webAppUrl: string
   product: TelegramProduct
   log: (message: string, detail?: unknown) => void
   /** Tests pass a fake Telegram here. */
   clientOptions?: TelegramClientOptions
+  /** Tests replace the webhook retry sleep here. */
+  sleep?: (ms: number, signal: AbortSignal) => Promise<void>
 }
 
 /** The running bot: the webhook's handler, and the start-up the API runs once. */
@@ -198,7 +227,7 @@ export interface TelegramRuntime {
 
 /** The bot over the app's database and Valkey. */
 export function createTelegramRuntime(deps: TelegramRuntimeDeps): TelegramRuntime {
-  const { setup, log } = deps
+  const { setup, log, sleep = abortableSleep } = deps
   const client = new TelegramClient(
     { token: setup.token, apiBaseUrl: setup.apiBaseUrl },
     deps.clientOptions,
@@ -210,8 +239,23 @@ export function createTelegramRuntime(deps: TelegramRuntimeDeps): TelegramRuntim
     webAppUrl: deps.webAppUrl,
     links: createTelegramLinkService({ db: deps.db }),
     product: deps.product,
+    log,
   })
-  const onUpdate = (update: Parameters<typeof bot.handleUpdate>[0]) => bot.handleUpdate(update)
+  const safeStore = failOpenStore(deps.store, log)
+  const seen = new Set<number>()
+  const onUpdate = async (update: Parameters<typeof bot.handleUpdate>[0]) => {
+    const id = update.update_id
+    if (seen.has(id)) return
+    if (seen.size >= MAX_SEEN_UPDATES) {
+      const oldest = seen.values().next().value
+      if (oldest !== undefined) seen.delete(oldest)
+    }
+    seen.add(id)
+    const key = `${UPDATE_DEDUP_PREFIX}${id}`
+    if ((await safeStore.get(key)) !== null) return
+    await safeStore.set(key, `1`, UPDATE_DEDUP_TTL_SEC)
+    await bot.handleUpdate(update)
+  }
   const onError = (error: unknown) => log(`error: a Telegram update failed`, error)
   const webhook = setup.receive === TelegramReceive.Webhook && setup.webhookSecret
     ? createTelegramWebhookHandler({ secretToken: setup.webhookSecret, onUpdate, onError })
@@ -224,13 +268,25 @@ export function createTelegramRuntime(deps: TelegramRuntimeDeps): TelegramRuntim
       const commands = await client.setMyCommands({ commands: menuCommands(deps.product) })
       if (!commands.ok) log(`warn: the Telegram command menu was not set: ${commands.message}`)
       if (webhook) {
-        const set = await client.setWebhook({
-          url: new URL(`/api/webhooks/telegram`, deps.webAppUrl).href,
-          secret_token: setup.webhookSecret!,
-          allowed_updates: [`message`, `callback_query`],
-        })
-        if (!set.ok) log(`error: the Telegram webhook was not set: ${set.message}`)
-        return
+        const url = new URL(`/api/webhooks/telegram`, deps.webAppUrl).href
+        let delayMs = WEBHOOK_RETRY_INITIAL_MS
+        while (true) {
+          const set = await client.call<true>(
+            `setWebhook`,
+            {
+              url,
+              secret_token: setup.webhookSecret!,
+              allowed_updates: [`message`, `callback_query`],
+            },
+            { signal },
+          )
+          if (set.ok) return
+          log(`error: the Telegram webhook was not set: ${set.message}`)
+          if (signal.aborted || set.code === `aborted` || set.status === 401) return
+          await sleep(delayMs, signal)
+          if (signal.aborted) return
+          delayMs = Math.min(delayMs * 2, WEBHOOK_RETRY_MAX_MS)
+        }
       }
       const removed = await client.deleteWebhook()
       if (!removed.ok) log(`warn: the Telegram webhook was not removed: ${removed.message}`)

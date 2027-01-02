@@ -26,10 +26,15 @@ import {
   type ImportSummary,
 } from "@domain/imports"
 import type { PlanRefusal } from "@domain/billing"
-import { useAppText } from "../shell/i18n.ts"
-import { type Message, messageText } from "../shell/message.ts"
+import {
+  IMPORT_PATHS,
+  type Message,
+  messageText,
+  type Navigate,
+  ScreenForm,
+  useAppText,
+} from "../shell/+lib.ts"
 import type { ImportKindView, ImportKindWords, ImportOptions } from "./import-kinds.ts"
-import { IMPORT_PATHS, type Navigate, ScreenForm } from "../shell/progressive.tsx"
 import {
   CancelImport,
   IMPORT_MAPPER_ID,
@@ -98,7 +103,10 @@ export function ImportNewScreen(props: ImportNewScreenProps): JSX.Element {
   const options = kind.options
   const value = props.options ?? options?.initial ?? {}
   const ready = options ? options.ready(value) : true
-  const limits = t.t(`Import.fileHint`, { types, size, rows: format.number(kind.limits.maxRows) })
+  const hint = { types, size, rows: format.number(kind.limits.maxRows) }
+  const limits = kind.fixedColumns
+    ? t.t(`Import.fileHintNoHeader`, hint)
+    : t.t(`Import.fileHint`, hint)
   const form = useRef<HTMLDivElement>(null)
   // A file was chosen before the options were ready; the picker says so until they are.
   const [early, setEarly] = useState(false)

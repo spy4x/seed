@@ -11,6 +11,34 @@ import unittest
 from unittest.mock import patch
 
 sync = runpy.run_path(str(Path(__file__).with_name("seed-sync.py")))
+select_and_run = sync["run"]
+SEED_RUNS = ("repos/spy4x/seed/actions/workflows/hourly.yml/runs"
+             "?event=workflow_dispatch&branch=main&status=success&per_page=100")
+WORKFLOWS = ("ci", "ci-browser", "e2e-full", "e2e-switched")
+
+
+def statuses(pipeline, **states):
+    """One Woodpecker cron pipeline as GitHub lists it: newest first, each workflow once pending.
+
+    A workflow whose state is None never ran."""
+    url = f"https://ci.example.org/repos/15/pipeline/{pipeline}/"
+    rows = [(name, states.get(name.replace("-", "_"), "success")) for name in WORKFLOWS]
+    return [{"context": "ci/woodpecker/cron/" + name, "state": state, "target_url": url + str(n)}
+            for group in (rows, [(name, state and "pending") for name, state in rows])
+            for n, (name, state) in enumerate(group, 1) if state]
+
+
+def seed_passes(api):
+    """Answer that every Seed commit passed. The other tests are about what follows."""
+    def answer(path, *args, **payload):
+        if path == SEED_RUNS:
+            commits = git("--git-dir=upstream.git", "rev-list", "main").splitlines()
+            return {"workflow_runs": [{"head_sha": c} for c in commits]}
+        return statuses(1) if path.startswith("repos/spy4x/seed/") else api(path, *args, **payload)
+    return answer
+
+
+sync["run"] = lambda api, **options: select_and_run(seed_passes(api), **options)
 
 
 def git(*args):
@@ -341,6 +369,64 @@ class Product(unittest.TestCase):
             with self.assertRaisesRegex(SystemExit, "Restore .seed/commit"):
                 sync["run"](self.fail, wait=False)
 
+    def test_take_only_a_fully_tested_seed_commit(self):
+        passed = statuses(7)
+        split = (statuses(8, ci_browser=None, e2e_full=None, e2e_switched=None) +
+                 statuses(7, ci="failure"))
+        # Evidence for the two commits after the product's: GitHub jobs passed, Woodpecker statuses.
+        for name, older, newer, taken in [
+            ("both passed", (True, passed), (True, passed), 2),
+            ("newer has no run", (True, passed), (False, []), 1),
+            ("newer lacks the GitHub jobs", (True, passed), (False, passed), 1),
+            ("newer lacks Woodpecker", (True, passed), (True, []), 1),
+            ("newer still runs", (True, passed), (True, statuses(7, e2e_full="pending")), 1),
+            *[("newer failed " + w, (True, passed),
+               (True, statuses(7, **{w.replace("-", "_"): "failure"})), 1) for w in WORKFLOWS],
+            ("newer never started a workflow", (True, passed),
+             (True, statuses(7, e2e_full=None)), 1),
+            ("two partial pipelines are no full run", (True, passed), (True, split), 1),
+            ("a failed rerun keeps the earlier pass", (True, passed),
+             (True, statuses(8, ci="failure") + passed), 2),
+            ("only a push pipeline passed", (True, passed),
+             (True, [{**s, "context": s["context"].replace("cron", "push")} for s in passed]), 1),
+            ("none passed", (False, passed), (True, []), 0),
+        ]:
+            with self.subTest(name):
+                self.setUp()
+                commits = self.seed_main("unlinked", "unlinked", "unlinked")
+                evidence = dict(zip(commits[1:], (older, newer)))
+                pushed = []
+
+                def api(path, method="GET", **payload):
+                    if path == SEED_RUNS:
+                        return {"workflow_runs": [{"head_sha": c} for c, e in evidence.items() if e[0]]}
+                    if path.startswith("repos/spy4x/seed/"):
+                        found = [c for c in evidence if path ==
+                                 f"repos/spy4x/seed/commits/{c}/statuses?per_page=100"]
+                        return evidence[found[0]][1]
+                    if path == "user":
+                        return {"login": "owner"}
+                    if path.endswith("/pulls"):
+                        pushed.append(git("rev-parse", "automation/seed-sync"))
+                        return {"number": 5}
+                    if path.endswith("/pulls/5"):
+                        return {"state": "closed"}
+                    self.assertEqual(method, "GET")
+                    return []
+
+                with redirect_stdout(io.StringIO()) as output:
+                    select_and_run(api, wait=False)
+                    sync["print_tip"](api)
+                self.assertIn(f"Seed {commits[0]}..{commits[taken]}:", output.getvalue())
+                self.assertEqual("full tests" in output.getvalue(), taken != 2)
+                self.assertEqual(output.getvalue().splitlines()[-1], commits[taken])
+                if taken:
+                    self.assertEqual(git("show", pushed[0]+":.seed/commit"), commits[taken])
+                    self.assertEqual(git("show", pushed[0]+":a"), str(taken))
+                else:
+                    self.assertFalse(pushed)
+                    self.assertNotIn("automation/seed-sync", git("branch"))
+
     def test_one_issue_and_no_branch_on_conflict(self):
         self.histories({"a": "old"}, {"a": "new"}, {"a": "mine"})
         self.remote()
@@ -352,19 +438,24 @@ class Product(unittest.TestCase):
             if method == "GET":
                 return issues if "/issues" in path else []
             writes.append((method, path))
-            issues[:] = [dict(payload, number=3, user={"login": "owner"})]
+            # Like GitHub, a PATCH keeps every field it does not send.
+            kept = issues[0] if method == "PATCH" else {"number": 3, "user": {"login": "owner"}}
+            issues[:] = [{**kept, **payload}]
             return issues[0]
 
         for _ in range(2):
             sync["run"](api, wait=False)
         self.assertEqual(writes, [("POST", "repos/owner/app/issues")])
+        self.assertEqual(issues[0]["labels"], ["p1-tooling"])
+        issues[0]["labels"] = ["p2-high", "in-progress"]
         for value in (self.base, self.tip, "    a"):
             self.assertIn(value, issues[0]["body"])
         self.assertNotIn("automation/seed-sync", git("branch"))
         git("--git-dir=upstream.git", "update-ref", "refs/heads/main",
             git("--git-dir=upstream.git", "commit-tree", self.tip+"^{tree}", "-p", self.tip, "-m", "later"))
         sync["run"](api, wait=False)
-        self.assertEqual(writes[-1], ("PATCH", "repos/owner/app/issues/3"))
+        self.assertEqual(writes[1:], [("PATCH", "repos/owner/app/issues/3")])
+        self.assertEqual(issues[0]["labels"], ["p2-high", "in-progress"])
         git("--git-dir=upstream.git", "update-ref", "refs/heads/main", self.base)
         sync["run"](api, wait=False)
         self.assertEqual(issues[0]["state"], "closed")

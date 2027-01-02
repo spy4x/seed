@@ -4,7 +4,7 @@ import { ErrorSummary } from "@spy4x/preact-ui/error-summary"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import { Notice } from "@spy4x/preact-ui/notice"
 import type { BlogProblem } from "@domain/blog"
-import { useAdminText } from "../shell/i18n.ts"
+import { useAdminText } from "../shell/+lib.ts"
 
 /**
  * The blog editor's figure problems: the tags in a post's body that readers will not see,

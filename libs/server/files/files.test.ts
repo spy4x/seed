@@ -258,17 +258,18 @@ Deno.test("a store failure after the copy deletes the copied object instead of l
   const signed = { contentType: `image/png`, size: PNG.length }
 
   for (const failingStep of [`head-copy`, `getRange-copy`] as const) {
+    let fail = true
     const internal = fakeStore(new Map([[STAGED, { bytes: PNG, contentType: `image/png` }]]))
     const store: ObjectStore = {
       ...internal.store,
       head(bucket, key) {
-        if (failingStep === `head-copy` && key === `k`) {
+        if (fail && failingStep === `head-copy` && key === `k`) {
           return Promise.reject(new StorageError(`request_failed`, `head copy failed`))
         }
         return internal.store.head(bucket, key)
       },
       getRange(bucket, key, start, end) {
-        if (failingStep === `getRange-copy` && key === `k`) {
+        if (fail && failingStep === `getRange-copy` && key === `k`) {
           return Promise.reject(new StorageError(`request_failed`, `getRange copy failed`))
         }
         return internal.store.getRange(bucket, key, start, end)
@@ -278,6 +279,13 @@ Deno.test("a store failure after the copy deletes the copied object instead of l
 
     await expect(files.confirmUpload(STAGED, `k`, signed)).rejects.toThrow(/failed/)
     expect(internal.objects.has(`k`), failingStep).toBe(false)
+    expect(internal.objects.has(STAGED), failingStep).toBe(true)
+    fail = false
+    expect(await files.confirmUpload(STAGED, `k`, signed)).toEqual({
+      success: true,
+      output: signed,
+    })
+    expect(internal.objects.has(STAGED), failingStep).toBe(false)
   }
 
   const down = fakeStore(new Map([[STAGED, { bytes: PNG, contentType: `image/png` }]]))
@@ -712,6 +720,34 @@ Deno.test("without a transfer client every call goes to the one store", async ()
   await files.read(`a`)
 
   expect(log).toEqual([`main:upload`, `main:head`, `main:getRange`])
+})
+
+Deno.test("read passes the caller's signal to both store calls, and none without one", async () => {
+  const seen: (AbortSignal | undefined)[] = []
+  const store = {
+    head: (_bucket: string, _key: string, options?: { signal?: AbortSignal }) => {
+      seen.push(options?.signal)
+      return Promise.resolve({ size: 3 })
+    },
+    getRange: (
+      _bucket: string,
+      _key: string,
+      _start: number,
+      _end: number,
+      options?: { signal?: AbortSignal },
+    ) => {
+      seen.push(options?.signal)
+      return Promise.resolve(new Uint8Array([1, 2, 3]))
+    },
+  } as never
+  const files = createServerFiles(store, `app-files`)
+  const { signal } = new AbortController()
+
+  await files.read(`a`, { signal })
+  await files.read(`a`)
+
+  expect(seen.map((one) => one === signal)).toEqual([true, true, false, false])
+  expect(seen.slice(2)).toEqual([undefined, undefined])
 })
 
 Deno.test("s3ServerFiles gives a small call 30 seconds and a whole-file transfer ten minutes", async () => {

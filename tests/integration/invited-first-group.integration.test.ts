@@ -18,7 +18,7 @@ import {
   PostgresInvitationRepository,
 } from "@server/groups/postgres-invitation-repository.ts"
 import { referralCodeOf } from "@server/billing/referrals.ts"
-import { AppDbBase } from "../../apps/api/services/db-base.ts"
+import { AppDbBase } from "@server/db/db-base.ts"
 import { createSignIn } from "../../apps/api/services/sign-in.ts"
 import { enabledOAuthProviders } from "../../apps/api/services/oauth-providers.ts"
 import { createOAuthRoute } from "../../apps/api/routes/auth-oauth.ts"
@@ -63,7 +63,13 @@ function fakeGoogle(request: Request): Promise<Response> {
   }
   if (url === GOOGLE_USERINFO_ENDPOINT) {
     return Promise.resolve(
-      Response.json({ sub: "google-ada", email: ADA, email_verified: true, name: "Ada" }),
+      Response.json({
+        sub: "google-ada",
+        email: ADA,
+        email_verified: true,
+        hd: "example.com",
+        name: "Ada",
+      }),
     )
   }
   throw new Error(`the test reached for the network: ${request.url}`)

@@ -20,15 +20,12 @@ import {
 } from "@domain/identity"
 import { GroupRole } from "@domain/groups"
 import type { AccountDeleteProps } from "./account-delete.tsx"
-import { AuthScreen } from "../auth/auth-screen.tsx"
+import { AuthScreen, type ProviderProof, TwoFactorProof } from "../auth/+lib.ts"
 import { EmailBanner, type EmailChangeProps, showsEmailBanner } from "./email-screen.tsx"
 import { AccountSection } from "./profile-account.tsx"
-import type { ProviderProof } from "../auth/provider-proof.tsx"
 import { FormatContext } from "@spy4x/preact-ui/format"
 import { createFormatters } from "@spy4x/time/format"
-import { AppFrame, PublicFrame } from "../shell/frame.tsx"
-import { railFocusRing } from "@spy4x/preact-system/rail"
-import { ProfileScreen, type ProfileScreenProps } from "./profile-screen.tsx"
+import { AppFrame, PublicFrame } from "../shell/+app.ts"
 import {
   GROUP_PATHS,
   NOTE_PATHS,
@@ -36,11 +33,13 @@ import {
   PROFILE_SECTIONS,
   profilePath,
   SCREEN_PATHS,
+  SHORTCUT_GROUPS,
+  type ShortcutRow,
   TAG_PATHS,
-} from "../shell/progressive.tsx"
-import { SHORTCUT_GROUPS, type ShortcutRow } from "../shell/shortcuts.tsx"
-import { TwoFactorProof } from "../auth/two-factor.ts"
-import { SellingContext } from "../billing/selling.ts"
+} from "../shell/+lib.ts"
+import { railFocusRing } from "@spy4x/preact-system/rail"
+import { ProfileScreen, type ProfileScreenProps } from "./profile-screen.tsx"
+import { SellingContext } from "../billing/+lib.ts"
 
 const window = new Window({ url: "http://app.localhost/" })
 const own = {

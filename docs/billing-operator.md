@@ -39,6 +39,12 @@ A group's page shows its plan, seats, dates and last payment, and offers five ac
 | Cancel now           | Ends the subscription at once.                       | Supervisor and above |
 | Undo cancellation    | Takes back a cancellation that waits for period end. | Any operator         |
 
+A subscription counts as ending, in the figure and the filter, when it is cancelled at its period's
+end or has an end date in Stripe (`cancel_at`), which is what a cancellation in the portal
+[normally sets](billing-lifecycle.md#cancelling-and-undoing). **Undo cancellation** cannot remove
+such a date: the panel does not offer it, and a request gets 409. Remove the date in the Stripe
+dashboard, or let the owner renew in the portal.
+
 Access to the plan can end sooner if the trial or payment grace period expires first. If the group
 is already on Free, either cancellation leaves it there.
 
@@ -230,7 +236,9 @@ owner's customer, and never charges the old owner's card again without their say
    queues the worker's job `billing.handover-cancel` for every subscription that has not ended,
    which asks Stripe for the cancel and retries with backoff while Stripe fails; Stripe's webhook
    then records it. One the app has as ending already is asked for too, in case the owner turned its
-   renewal back on in the portal just before the transfer. If the worker gives up or logs an error
+   renewal back on in the portal just before the transfer. A subscription with an end date after its
+   current period still renews before that date, so the new owner can check out only once it is
+   cancelled at its period's end. If the worker gives up or logs an error
    saying the subscription was not cancelled, check the payer in Stripe. If the old owner still
    pays, cancel that subscription by hand at its period's end. The Jobs module refuses to cancel a
    waiting run of this job.
@@ -268,6 +276,27 @@ After correcting the configuration,
 Use the Stripe Dashboard for events up to 15 days old or the Stripe CLI for up to
 30 days. A repeated event id changes nothing. Confirm a 200 response and verify the customer's
 plan in the admin panel.
+
+## Nightly subscription refresh
+
+The worker runs `billing.subscription-refresh` every day at 04:15 UTC on the bulk lane
+([jobs.md](jobs.md#lanes)). It reads every stored group and personal subscription whose status is
+not cancelled from the provider in batches, without writing to `billing_events` or rewriting rows
+that already match the provider. Billing off, a provider without `readSubscription`, and cancelled
+rows cause no reads.
+
+- **What it recovers:** missed cancellations (putting the group or person back on Free and
+  unblocking checkout) and missed status, plan, period, seat-count, trial, customer or
+  cancellation-flag updates for stored subscriptions, including handed-over group subscriptions
+  running out their period. Changes run through the same transaction rules as a webhook, so
+  ordering, ownership checks, notices, `group.plan.changed` and duplicate protections still hold.
+  A read timestamp is taken before calling the provider, so a newer webhook arriving during the read
+  still wins. One failed read logs a warning with the subscription id, leaves that plan intact, and
+  continues with the rest.
+- **What it cannot recover:** a subscription whose initial creation event was never stored, or
+  non-subscription events such as invoice receipts (`billing_invoices`), one-time purchases and
+  disputes. [Resend those events](https://docs.stripe.com/webhooks#manual-retries) from Stripe as
+  described above.
 
 ## Fix it in the Stripe dashboard
 

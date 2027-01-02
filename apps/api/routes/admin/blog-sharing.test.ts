@@ -25,7 +25,12 @@ import {
 import { apiError } from "../../_testing/api-error.ts"
 import type { WebsitePathVisits } from "../../services/website-stats.ts"
 import { createAdminRoute } from "./+routes.ts"
-import { type AdminSharingService, createAdminSharingRoutes, sharingRows } from "./blog-sharing.ts"
+import {
+  type AdminSharingService,
+  createAdminSharingRoutes,
+  SHARING_BODY_MAX_BYTES,
+  sharingRows,
+} from "./blog-sharing.ts"
 import { type AdminBlogService, createAdminBlogRoutes } from "./blog.ts"
 
 const POST_ID = `01a1658a-5fe7-7ab6-8e4a-0ad1c6ed7100`
@@ -106,6 +111,8 @@ function sharing(fields: Partial<PostSharing> = {}): PostSharing {
     results: new Map(),
     posting: new Set(),
     reading: new Set(),
+    scheduled: new Map(),
+    shortUrls: new Map(),
     ...fields,
   }
 }
@@ -151,6 +158,10 @@ function buildApp(
       reactions: null,
       comments: null,
       score: null,
+      minutesWatched: null,
+      averageViewDurationSeconds: null,
+      subscribersGained: null,
+      trafficSources: null,
     }),
   }
   const route = createAdminRoute({
@@ -607,6 +618,13 @@ describe(`sharingRows`, () => {
     expect(sharingRows(read, SITE, OFF).rows.map((row) => row.posting)).toEqual([false, true])
   })
 
+  it(`reports scheduledAt only for the channel with a waiting delayed copy`, () => {
+    const at = `2026-11-04T10:00:00.000Z`
+    const read = sharing({ scheduled: new Map([[TELEGRAM_ID, at]]) })
+
+    expect(sharingRows(read, SITE, OFF).rows.map((row) => row.scheduledAt)).toEqual([null, at])
+  })
+
   it(`marks a translation covered by its original's post`, () => {
     const read = sharing({ original: new Map([[REDDIT_ID, share(REDDIT_ID)]]) })
     read.post = { ...read.post, language: `ru`, translationOf: ORIGINAL_ID }
@@ -676,5 +694,42 @@ describe(`operator area: the blog list's sharing summary`, () => {
     const body: AdminBlogListResponse = await response.json()
 
     expect(body.posts.map((post) => post.id)).toEqual([POST_ID])
+  })
+})
+
+describe(`operator area: sharing checklist shortUrl`, () => {
+  it(`includes shortUrl from postSharing on the matching channel row`, async () => {
+    const shortUrl = `https://www.youtube.com/watch?v=shortClip99`
+    const yt = channel(`0195f0b4-3c1e-7a00-8000-000000000077`, {
+      name: `YouTube`,
+      kind: `youtube`,
+      address: `https://www.youtube.com/@seed`,
+      utmSource: `youtube`,
+    })
+    const read = sharing({
+      channels: [yt],
+      shortUrls: new Map([[yt.id, shortUrl]]),
+    })
+    const { app } = buildApp(operator(), { read })
+    const body = await (await request(app, `GET`, `/posts/${POST_ID}/sharing`)).json()
+    expect(body.rows[0].shortUrl).toBe(shortUrl)
+  })
+})
+
+describe(`operator area: sharing body limit`, () => {
+  it(`answers 400 INVALID_REQUEST to a JSON body over SHARING_BODY_MAX_BYTES without calling the service`, async () => {
+    const { app, calls } = buildApp()
+    const response = await request(app, `POST`, `/channels`, {
+      id: REDDIT_ID,
+      ...FIELDS,
+      padding: `a`.repeat(SHARING_BODY_MAX_BYTES + 1),
+    })
+
+    expect(response.status).toBe(400)
+    expect(await apiError(response)).toMatchObject({
+      reason: `INVALID_REQUEST`,
+      message: `Request body must be JSON`,
+    })
+    expect(calls).toEqual([])
   })
 })

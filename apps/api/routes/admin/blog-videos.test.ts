@@ -20,7 +20,7 @@ import {
   testSessionGuards,
 } from "../../_testing/mutation-requests.ts"
 import { createAdminHostGate } from "../../middlewares/admin-host.ts"
-import type { AppDbBase } from "../../services/db-base.ts"
+import type { AppDbBase } from "@server/db/db-base.ts"
 import { createBlogUploadTokens } from "../../services/blog-upload-tokens.ts"
 import type { BlogVideoApproval } from "../../services/blog-video-approval.ts"
 import type { BlogVideos } from "../../services/blog-videos.ts"

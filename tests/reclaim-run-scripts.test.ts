@@ -14,6 +14,7 @@ const ROOT = new URL(`../`, import.meta.url)
 
 const COPIED = [
   `infra/scripts/close-fds.sh`,
+  `infra/scripts/container-provider.sh`,
   `infra/scripts/e2e-local-reclaim.sh`,
   `tests/integration/run-throwaway.sh`,
   `tests/files/run.sh`,
@@ -22,6 +23,7 @@ const COPIED = [
   `e2e/mpa/run.sh`,
   `.woodpecker/ci.yml`,
   `infra/compose/compose.shared.yml`,
+  `infra/compose/compose.proxy.yml`,
   `infra/backup/restore.test.sh`,
   `libs/server/db/schema.sql`,
 ]
@@ -346,8 +348,10 @@ for (const script of [THROWAWAY, FILES, SPA, SPA_NGINX, MPA]) {
       const started = (await calls(`deno`)).filter(([, , , args]) =>
         /(\+main|spa-shell|proxy)\.ts$|^serve |^nginx |^task .*e2e|^test |^final$/.test(args)
       )
-      // The servers and Playwright, or the one command.
-      expect(started).toHaveLength(script.env?.SERVERS ? Number(script.env.SERVERS) + 1 : 1)
+      // The servers and Playwright, the two file-store test runs, or the one command.
+      expect(started).toHaveLength(
+        script.env?.SERVERS ? Number(script.env.SERVERS) + 1 : script === FILES ? 2 : 1,
+      )
       for (const [leak, mark, apiHost, args] of started) {
         expect(
           [leak, mark.replace(/-\d+$/, ``)],

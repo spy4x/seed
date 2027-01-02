@@ -4,7 +4,9 @@ This page runs the Playwright specs in `e2e/` and says which of them CI runs, an
 
 You need:
 
-- A container tool: Podman, or Docker with `CONTAINER_PROVIDER=docker`.
+- A container tool: Podman or Docker (detected automatically, preferring Podman when both are
+  installed; `CONTAINER_PROVIDER` overrides it).
+- `app.localhost` resolving to `127.0.0.1` (for example `127.0.0.1 app.localhost` in `/etc/hosts`).
 - The Chromium of the pinned Playwright.
 
 ## Run them
@@ -97,6 +99,93 @@ A product adds its own state as one more entry of `WALK_STATES` in
 [`e2e/fixtures/walk-states.ts`](../e2e/fixtures/walk-states.ts): a description and a setup that
 answers the placeholders' values and the extra logins to delete.
 
+## Screens and specs
+
+These tables map each screen to the `e2e/*.e2e.ts` specs that test it directly (not incidental
+sign-in or setup visits). Website specs live under `e2e/mpa/*.mpa.ts` (`deno task e2e:mpa`), and
+nginx SPA specs live under `e2e/spa/*.spa.ts`. `tests/e2e-screen-map.test.ts` checks that every
+`e2e/*.e2e.ts` file appears in a table below and that no row names a missing spec.
+
+### SPA screens
+
+Routes come from `PAGES` in `apps/spa/src/app.tsx`.
+
+| Screen                                                                                               | Specs                                                                                                                                                                                                                                                                                                                                                                         |
+| ---------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`                                                                                                  | `e2e/onboarding.e2e.ts`                                                                                                                                                                                                                                                                                                                                                       |
+| `/sign-up`                                                                                           | `e2e/sign-up-code.e2e.ts`, `e2e/invite-only-sign-up.e2e.ts`, `e2e/layout-auth-inbox.e2e.ts`                                                                                                                                                                                                                                                                                   |
+| `/sign-up/confirm`                                                                                   | —                                                                                                                                                                                                                                                                                                                                                                             |
+| `/sign-up/code`                                                                                      | `e2e/sign-up-code.e2e.ts`, `e2e/email-verification.e2e.ts`                                                                                                                                                                                                                                                                                                                    |
+| `/sign-in`                                                                                           | `e2e/auth-profile-ws-push.e2e.ts`, `e2e/sign-in-next.e2e.ts`, `e2e/guest.e2e.ts`, `e2e/layout-auth-inbox.e2e.ts`                                                                                                                                                                                                                                                              |
+| `/sign-in/code`, `/sign-in/link` (redirect), `/sign-in/link/open` (redirect)                         | `e2e/sign-in-code.e2e.ts`                                                                                                                                                                                                                                                                                                                                                     |
+| `/app-sign-in`                                                                                       | `e2e/connect-app.e2e.ts`, `e2e/approval-layout.e2e.ts`, `e2e/sign-in-next.e2e.ts`                                                                                                                                                                                                                                                                                             |
+| `/try`, `/keep`, `/keep/taken`                                                                       | `e2e/guest.e2e.ts`                                                                                                                                                                                                                                                                                                                                                            |
+| `/totp`                                                                                              | `e2e/two-factor-sign-in.e2e.ts`                                                                                                                                                                                                                                                                                                                                               |
+| `/forgot-password`                                                                                   | `e2e/password-reset.e2e.ts`, `e2e/sign-in-review.e2e.ts`                                                                                                                                                                                                                                                                                                                      |
+| `/reset-password` (redirects to `/forgot-password`)                                                  | —                                                                                                                                                                                                                                                                                                                                                                             |
+| `/subscribe`, `/subscribe/confirm`, `/unsubscribe`                                                   | `e2e/subscribers.e2e.ts`                                                                                                                                                                                                                                                                                                                                                      |
+| `/digest/unsubscribe`                                                                                | `e2e/weekly-digest.e2e.ts`                                                                                                                                                                                                                                                                                                                                                    |
+| `/groups`, `/groups/new`                                                                             | `e2e/groups-pages.e2e.ts`, `e2e/groups-socket.e2e.ts`, `e2e/groups-layout.e2e.ts`                                                                                                                                                                                                                                                                                             |
+| `/groups/import`                                                                                     | `e2e/group-export-import.e2e.ts`                                                                                                                                                                                                                                                                                                                                              |
+| `/groups/:groupId/invitations/new`, `/invite/:token`                                                 | `e2e/groups-invitations.e2e.ts`, `e2e/invite-only-sign-up.e2e.ts`                                                                                                                                                                                                                                                                                                             |
+| `/groups/:groupId/:tab?`                                                                             | `e2e/groups-pages.e2e.ts`, `e2e/groups-details.e2e.ts`, `e2e/groups-members.e2e.ts`, `e2e/groups-activity.e2e.ts`, `e2e/groups-move-all.e2e.ts`, `e2e/groups-transfer.e2e.ts`, `e2e/group-export-import.e2e.ts`, `e2e/billing.e2e.ts`, `e2e/plan-limits.e2e.ts`                                                                                                               |
+| `/r/:code`                                                                                           | `e2e/referrals.e2e.ts`                                                                                                                                                                                                                                                                                                                                                        |
+| `/notifications`                                                                                     | `e2e/notifications.e2e.ts`, `e2e/layout-auth-inbox.e2e.ts`                                                                                                                                                                                                                                                                                                                    |
+| `/overview`, `/overview/:groupId`                                                                    | `e2e/overview.e2e.ts`                                                                                                                                                                                                                                                                                                                                                         |
+| `/tags`, `/tags/new`, `/tags/:tagId`                                                                 | `e2e/tags.e2e.ts`, `e2e/tags-offline.e2e.ts`, `e2e/tags-realtime-off.e2e.ts`                                                                                                                                                                                                                                                                                                  |
+| `/notes`, `/notes/new`, `/notes/:noteId`, `/groups/:groupId/notes`, `/groups/:groupId/notes/:noteId` | `e2e/notes.e2e.ts`, `e2e/note-title.e2e.ts`, `e2e/notes-focus.e2e.ts`, `e2e/notes-move.e2e.ts`, `e2e/notes-off.e2e.ts`, `e2e/notes-restore.e2e.ts`, `e2e/notes-restore-offline.e2e.ts`, `e2e/notes-upload-cancel.e2e.ts`, `e2e/notes-window.e2e.ts`, `e2e/group-picker.e2e.ts`, `e2e/search.e2e.ts`, `e2e/search-offline.e2e.ts`, `e2e/plan-limits.e2e.ts`                    |
+| `/blog/:slug/comment`                                                                                | `e2e/blog-comment-write.e2e.ts`                                                                                                                                                                                                                                                                                                                                               |
+| `/tokens/new`                                                                                        | `e2e/guest.e2e.ts`, `e2e/notes-off.e2e.ts`                                                                                                                                                                                                                                                                                                                                    |
+| `/apps/new`                                                                                          | `e2e/connect-app.e2e.ts`                                                                                                                                                                                                                                                                                                                                                      |
+| `/imports/new`, `/imports/:importId`                                                                 | `e2e/imports.e2e.ts`, `e2e/imports-plan.e2e.ts`                                                                                                                                                                                                                                                                                                                               |
+| `/benchmark`                                                                                         | `e2e/benchmark.e2e.ts`                                                                                                                                                                                                                                                                                                                                                        |
+| `/profile/:section?`                                                                                 | `e2e/auth-profile-ws-push.e2e.ts`, `e2e/account-delete.e2e.ts`, `e2e/connect-app.e2e.ts`, `e2e/data-export.e2e.ts`, `e2e/email-verification.e2e.ts`, `e2e/passkeys.e2e.ts`, `e2e/preferences.e2e.ts`, `e2e/profile-picture.e2e.ts`, `e2e/profile-two-tabs.e2e.ts`, `e2e/push-sign-out.e2e.ts`, `e2e/sessions.e2e.ts`, `e2e/sign-in-review.e2e.ts`, `e2e/weekly-digest.e2e.ts` |
+
+### Admin screens
+
+Routes come from `apps/admin/src/modules/*/module.tsx`, plus sign-in.
+
+| Screen                                                                                                                   | Specs                                                                                                  |
+| ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| `/sign-in`, `/one-time-code`, `/`                                                                                        | `e2e/admin.e2e.ts`                                                                                     |
+| `/users`, `/users/:id`                                                                                                   | `e2e/admin.e2e.ts`, `e2e/admin-users.e2e.ts`, `e2e/admin-api-tokens.e2e.ts`, `e2e/support-view.e2e.ts` |
+| `/groups`, `/groups/:id`                                                                                                 | `e2e/admin-groups.e2e.ts`                                                                              |
+| `/api-tokens`, `/api-tokens/apps`                                                                                        | `e2e/admin-api-tokens.e2e.ts`                                                                          |
+| `/api-tokens/upload`, `/api-tokens/upload/new`                                                                           | `e2e/admin-blog-upload-tokens.e2e.ts`                                                                  |
+| `/api-tokens/operator`, `/api-tokens/operator/new`                                                                       | `e2e/admin-operator-tokens.e2e.ts`                                                                     |
+| `/audit`                                                                                                                 | `e2e/admin-audit.e2e.ts`                                                                               |
+| `/billing`, `/billing/never-paid`, `/billing/:groupId`                                                                   | `e2e/admin-billing.e2e.ts`                                                                             |
+| `/blog`, `/blog/new`, `/blog/:id`, `/blog/channels`, `/blog/channels/:id`, `/blog/:id/sharing`                           | `e2e/admin-blog.e2e.ts`                                                                                |
+| `/blog/comments`                                                                                                         | `e2e/admin-blog-comments.e2e.ts`                                                                       |
+| `/blog/:id/video`                                                                                                        | `e2e/admin-blog-video.e2e.ts`                                                                          |
+| `/catalog`, `/catalog/categories`, `/catalog/categories/:id`, `/catalog/sources`, `/catalog/sources/:id`, `/catalog/:id` | `e2e/admin-catalog.e2e.ts`                                                                             |
+| `/contact-links`, `/contact-links/:id`                                                                                   | —                                                                                                      |
+| `/feedback`                                                                                                              | `e2e/admin-feedback.e2e.ts`                                                                            |
+| `/imports`                                                                                                               | `e2e/imports.e2e.ts`                                                                                   |
+| `/jobs`, `/jobs/:id`                                                                                                     | `e2e/admin-jobs.e2e.ts`                                                                                |
+| `/newsletter`                                                                                                            | `e2e/admin-newsletter.e2e.ts`                                                                          |
+| `/search`                                                                                                                | `e2e/admin-search.e2e.ts`                                                                              |
+| `/stats`                                                                                                                 | —                                                                                                      |
+| `/system`                                                                                                                | `e2e/admin-system.e2e.ts`                                                                              |
+
+### Cross-cutting and other specs
+
+| Area                                     | Specs                                                   |
+| ---------------------------------------- | ------------------------------------------------------- |
+| App shell parity (SPA and admin)         | `e2e/app-shell-parity.e2e.ts`                           |
+| Command palette                          | `e2e/palette-commands.e2e.ts`                           |
+| Interface language (i18n)                | `e2e/i18n.e2e.ts`                                       |
+| Keyboard shortcuts                       | `e2e/keyboard-shortcuts.e2e.ts`                         |
+| Local data and offline storage           | `e2e/local-data.e2e.ts`, `e2e/offline.e2e.ts`           |
+| Mail language                            | `e2e/mail-language.e2e.ts`                              |
+| Not-found / unknown route                | `e2e/not-found.e2e.ts`                                  |
+| PWA / installable app                    | `e2e/pwa.e2e.ts`                                        |
+| Realtime socket off / resume             | `e2e/realtime-off.e2e.ts`, `e2e/realtime-resume.e2e.ts` |
+| Right-to-left (RTL) layouts              | `e2e/right-to-left.e2e.ts`                              |
+| Screen walk helper (`deno task screens`) | `e2e/screen-walk.e2e.ts`                                |
+| Support view banner and read-only mode   | `e2e/support-view.e2e.ts`                               |
+| URL filter history (`useUrlFilters`)     | `e2e/url-filters.e2e.ts`                                |
+
 ## The two passes
 
 Five specs start the app with no network: `e2e/offline.e2e.ts`, `e2e/local-data.e2e.ts`,
@@ -111,7 +200,8 @@ A run that needs both makes two passes: the dev server first, then the built SPA
 - The traces of a pass's failed tests stay in `results/` of its report folder, whatever the
   reporter: open one with `deno run -A npm:playwright@1.57.0 show-trace <trace.zip>`. A run with
   `CI` set records none.
-- `E2E_SPA=dev` or `E2E_SPA=built` puts every spec on that one server.
+- `E2E_SPA=dev` or `E2E_SPA=built` puts every spec on that one server, in one pass. CI uses
+  the built SPA, so a spec must pass on both.
 
 ## What CI runs
 
@@ -119,9 +209,11 @@ A merge needs the pull-request check, so that check runs a smoke set when the pu
 a file the smoke set reads (`smoke_paths` in `.woodpecker/ci-browser.yml`), plus every
 `e2e/*.e2e.ts` the pull request itself changes (`--changed`, which reads `CI_PIPELINE_FILES`). Past
 500 changed files Woodpecker does not set that list, and the smoke set runs alone. The whole suite
-runs on `main` for the `nightly` and optional `hourly` schedules, in a workflow of its own
-(`.woodpecker/e2e-full.yml`) that starts after `ci-browser` has ended, also when that failed. So a
-full scheduled run takes longer from start to end.
+runs on `main` for the `nightly` and optional `hourly` schedules, in four parts that run at the same
+time (`.woodpecker/e2e-shards.yml`) and start after `ci-browser` has ended, also when that failed.
+
+CI serves every spec the built SPA behind nginx (`E2E_BUILT=nginx`), in one pass.
+The dev server sends about 620 modules for each page, which costs CI minutes.
 
 `notes-off`, `blog-comment-write` and `i18n` need a stack started with a switch for some tests, and
 skip those tests on any other. `deno task e2e:switched` runs each on a stack of its own with its
@@ -132,13 +224,14 @@ that table.
 
 Every step of the pipeline is in [the CI guide](woodpecker-ci-setup.md). In Seed's own
 repository, a pull request's `browser`, `lighthouse` and `e2e-smoke` run
-[on GitHub](woodpecker-ci-setup.md#pull-request-steps-on-github).
+[on GitHub](woodpecker-ci-setup.md#pull-request-steps-on-github), and only for a high-risk change:
+any other is tested by the hourly run after the merge, a changed spec too.
 
 | When                  | Step           | Specs                                                    |
 | --------------------- | -------------- | -------------------------------------------------------- |
 | Pull request          | `e2e-smoke`    | The smoke set below and the changed specs                |
 | A tag                 | `e2e-smoke`    | The smoke set below (`deno task e2e:local --smoke`)      |
-| `nightly` or `hourly` | `e2e-full`     | Every `e2e/*.e2e.ts` (`deno task e2e:local`)             |
+| `nightly` or `hourly` | `e2e-shards`   | Every `e2e/*.e2e.ts`, a quarter in each of four parts    |
 | `nightly` or `hourly` | `e2e-switched` | The specs that need a switch (`deno task e2e:switched`)  |
 | All                   | `browser`      | The website's `e2e/mpa/*.mpa.ts`                         |
 | All                   | `browser`      | `e2e/spa/*.spa.ts`, on the SPA behind nginx              |
@@ -166,12 +259,12 @@ The smoke set is `SMOKE_SPECS` in
 order. The two share one stack, so a smoke spec uses accounts and data no other one touches.
 
 A spec outside the smoke set runs on a pull request only when the pull request changes the spec
-file. Scheduled runs on `main` check changes to the screen it tests. A red `e2e-full` in the
+file. Scheduled runs on `main` check changes to the screen it tests. A red `e2e-shards` in the
 nightly run turns the README's badge red until the next push to `main` and sends
 [a notice](woodpecker-ci-setup.md#the-notice-of-a-red-night), but blocks no pull request.
 
-Both steps stop early: `e2e-smoke` after three failed tests, the whole suite after ten in a
-pass. A red step may list only some failures, so run the specs on your machine for the rest.
+Both steps stop early: `e2e-smoke` after three failed tests, each part of the whole suite after
+ten. A red step may list only some failures, so run the specs on your machine for the rest.
 
 ## Add a spec to the smoke set
 

@@ -40,12 +40,16 @@ import {
   profilePath,
   type ProfileSectionId,
   SCREEN_PATHS,
-} from "../shell/progressive.tsx"
-import { type ProviderProof, providerProofOf } from "../auth/provider-proof.tsx"
+  useAppText,
+} from "../shell/+lib.ts"
+import {
+  type ProviderProof,
+  providerProofOf,
+  signInMethodName,
+  type SignInMethodsProps,
+  type TwoFactorProof,
+} from "../auth/+lib.ts"
 import { SignedInDevices, type SignedInDevicesProps } from "./signed-in-devices.tsx"
-import { signInMethodName, type SignInMethodsProps } from "../auth/sign-in-methods.tsx"
-import type { TwoFactorProof } from "../auth/two-factor.ts"
-import { useAppText } from "../shell/i18n.ts"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 
 /** The messages shown when an action failed without one of its own, by their keys in `app`. */

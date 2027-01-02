@@ -1,5 +1,6 @@
 import type postgres from "postgres"
 import { BillingEventType, type SubscriptionEvent, SubscriptionStatus } from "@spy4x/billing"
+import { endsWithinPeriod } from "@domain/billing"
 import { recordDuplicateSubscription } from "./duplicate-subscriptions.ts"
 
 /** The verified status at occurredAt when a fresh read replaced the event's subscription. */
@@ -22,7 +23,11 @@ export interface HeldRow extends postgres.Row {
   status: number
   billingPeriod: number | null
   cancelAtPeriodEnd: boolean
+  cancelAt: Date | null
   trialEnd: Date | null
+  everActive: boolean
+  activeSince: Date | null
+  canceledAt: Date | null
   /** The held subscription's customer was handed over by a transfer of ownership. */
   handedOver: boolean
 }
@@ -69,9 +74,14 @@ interface StoredChange {
  */
 export async function refusalOf(
   sql: postgres.TransactionSql,
-  { id, status, cancelAtPeriodEnd }: SubscriptionEvent["subscription"],
+  { id, status, cancelAtPeriodEnd, cancelAt, currentPeriodEnd }: SubscriptionEvent["subscription"],
 ): Promise<Refusal> {
-  if (!PLAN_GRANTING_STATUSES.includes(status) || cancelAtPeriodEnd) return "stale"
+  if (
+    !PLAN_GRANTING_STATUSES.includes(status) ||
+    endsWithinPeriod({ cancelAtPeriodEnd, cancelAt: cancelAt ?? null, currentPeriodEnd })
+  ) {
+    return "stale"
+  }
   const recorded = await sql`
     SELECT 1 FROM billing_duplicate_subscriptions WHERE provider_subscription_id = ${id}
   `
@@ -109,7 +119,7 @@ export async function storeSubscription(
   const before = (
     await sql<HeldRow[]>`
       SELECT provider_subscription_id, plan_id, status, billing_period, cancel_at_period_end,
-        trial_end, EXISTS (
+        cancel_at, trial_end, ever_active, active_since, canceled_at, EXISTS (
           SELECT 1 FROM billing_handed_over_customers AS handed
           WHERE handed.provider_customer_id = held.provider_customer_id
         ) AS handed_over
@@ -161,6 +171,7 @@ export async function storeSubscription(
       status,
       current_period_end,
       cancel_at_period_end,
+      cancel_at,
       provider_event_at,
       provider_event_rank,
       past_due_since,
@@ -179,6 +190,7 @@ export async function storeSubscription(
       ${subscription.status},
       ${subscription.currentPeriodEnd},
       ${subscription.cancelAtPeriodEnd},
+      ${subscription.cancelAt ?? null},
       ${event.occurredAt},
       ${rank},
       ${overdue ? failure : null},
@@ -197,6 +209,7 @@ export async function storeSubscription(
       status = EXCLUDED.status,
       current_period_end = EXCLUDED.current_period_end,
       cancel_at_period_end = EXCLUDED.cancel_at_period_end,
+      cancel_at = EXCLUDED.cancel_at,
       provider_event_at = EXCLUDED.provider_event_at,
       provider_event_rank = EXCLUDED.provider_event_rank,
       past_due_since = CASE
@@ -276,8 +289,12 @@ export async function storeSubscription(
   }
   if (different && before.status === SubscriptionStatus.Canceled) {
     await sql`
-      INSERT INTO billing_replaced_subscriptions (${key}, provider_subscription_id)
-      VALUES (${holder.id}, ${before.providerSubscriptionId})
+      INSERT INTO billing_replaced_subscriptions (
+        ${key}, provider_subscription_id, ever_active, active_since, canceled_at
+      ) VALUES (
+        ${holder.id}, ${before.providerSubscriptionId}, ${before.everActive},
+        ${before.activeSince}, ${before.canceledAt}
+      )
       ON CONFLICT DO NOTHING
     `
   }

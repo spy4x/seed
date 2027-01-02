@@ -1,8 +1,7 @@
 import { type Context, Hono } from "hono"
 import type { MiddlewareHandler } from "hono"
-import { type } from "arktype"
 import { isUuid } from "@spy4x/platform/universal/uuid"
-import { JSON_BODY_WRONG_TYPE, readJsonBody } from "@spy4x/server/http/bounded-body"
+import { createAdminBodyReader } from "./read-body.ts"
 import {
   type AdminBlogChannelsResponse,
   type AdminBlogShareRow,
@@ -97,26 +96,7 @@ function invalid(message: string): BlogSharingError {
   return new BlogSharingError(`INVALID_REQUEST`, message)
 }
 
-async function readBody<T>(
-  c: Context<APIContext>,
-  schema: (input: unknown) => T | type.errors,
-): Promise<T> {
-  let refused: BlogSharingError | undefined
-  let body: unknown
-  try {
-    body = await readJsonBody(c, {
-      maxBytes: SHARING_BODY_MAX_BYTES,
-      requireJsonContentType: true,
-      toError: ({ status }) =>
-        refused = invalid(status === 415 ? JSON_BODY_WRONG_TYPE : `Request body must be JSON`),
-    })
-  } catch (_error) {
-    throw refused ?? invalid(`Request body must be JSON`)
-  }
-  const checked = schema(body)
-  if (checked instanceof type.errors) throw invalid(checked.summary)
-  return checked
-}
+const readBody = createAdminBodyReader({ maxBytes: SHARING_BODY_MAX_BYTES, invalid })
 
 function statusOf(error: BlogSharingError): 400 | 404 | 409 {
   const missing = [`CHANNEL_NOT_FOUND`, `POST_NOT_FOUND`, `SHARE_NOT_FOUND`]
@@ -177,6 +157,8 @@ export function sharingRows(
       visits: bySource === null || source === null ? null : bySource[source] ?? 0,
       posting: read.posting.has(channel.id),
       reading: read.reading.has(channel.id),
+      scheduledAt: read.scheduled.get(channel.id) ?? null,
+      shortUrl: read.shortUrls.get(channel.id) ?? null,
     })
   }
   return {

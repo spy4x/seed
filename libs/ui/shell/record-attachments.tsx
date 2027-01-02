@@ -11,11 +11,11 @@ import { formatBytes } from "@spy4x/platform/universal/format-number"
 import type { PlanRefusal } from "@domain/billing"
 import { ATTACHMENT_TYPES, type AttachmentUsage } from "@domain/attachments"
 import { Rich } from "@spy4x/preact-ui/i18n"
-import { PlanRefusalNotice } from "../billing/plan-refusal.tsx"
+import { PlanRefusalNotice } from "../billing/+lib.ts"
 import type { Navigate } from "./progressive.tsx"
 import { useAppText } from "./i18n.ts"
 import { type KeyedMessage, type Message, messageText } from "./message.ts"
-import { userValue } from "../notes/notes-screen.tsx"
+import { userValue } from "../notes/+lib.ts"
 
 /** The note's hook, from which every id and `data-e2e` hook of its section is made. */
 const NOTE_HOOK = "note-attachment"

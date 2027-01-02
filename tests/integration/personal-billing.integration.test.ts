@@ -99,11 +99,13 @@ Deno.test("a paid personal checkout is stored on the person's account, and on no
       status: Active,
       currentPeriodEnd: new Date("2026-11-01T10:00:00Z"),
       cancelAtPeriodEnd: false,
+      cancelAt: null,
       pastDueSince: null,
       trialEnd: null,
       quantity: 1,
       period: BillingPeriod.Monthly,
       everActive: true,
+      hasPaid: true,
     })
     expect(await personal.customerOf(userId)).toBe("cus_1")
     expect([await billing.get(groupId), await billing.customerOf(groupId)]).toEqual([null, null])
@@ -410,6 +412,7 @@ Deno.test("a person's data export lists their own plan, and nobody else's", asyn
       trialEnd: null,
       currentPeriodEnd: `2026-11-01T10:00:00.000Z`,
       cancelAtPeriodEnd: false,
+      cancelAt: null,
     }])
     expect(Object.values(files).join(`\n`)).not.toContain(`cus_1`)
     expect(JSON.parse(theirs[`data.json`]).sections.personal_subscription).toEqual([])

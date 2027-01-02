@@ -12,7 +12,7 @@ import { act } from "preact/test-utils"
 import { type ImportCheckResult, ImportStatus } from "@domain/imports"
 import { NOTE_RESTORE_DAYS } from "@domain/notes"
 import { importKindView, withLinkedOptions } from "./import-kinds.ts"
-import { IMPORT_PATHS, NOTE_PATHS } from "../shell/progressive.tsx"
+import { IMPORT_PATHS, NOTE_PATHS } from "../shell/+lib.ts"
 import { IMPORT_MAPPER_ID, ImportNewScreen, type ImportNewScreenProps } from "./import-screen.tsx"
 import {
   BANK,
@@ -185,6 +185,19 @@ describe("the import picker", () => {
     )
     await pick(new window.File([`Title\nA`], `notes.csv`, { type: `text/csv` }) as unknown as File)
     expect(chosen).toEqual([[`notes.csv`, undefined]])
+  })
+
+  it("omits the header sentence when the kind's columns are fixed", async () => {
+    await mount(picker({ kind: { ...NOTES, fixedColumns: true } }))
+    expect(document.body.textContent).toContain(`A .csv or .txt file, up to 2 MB and 5,000 rows.`)
+    expect(document.body.textContent).not.toContain(`The first row can name the columns.`)
+  })
+
+  it("includes the header sentence when fixedColumns is false", async () => {
+    await mount(picker({ kind: { ...NOTES, fixedColumns: false } }))
+    expect(document.body.textContent).toContain(
+      `A .csv or .txt file, up to 2 MB and 5,000 rows. The first row can name the columns.`,
+    )
   })
 
   it("refuses a file of another type itself, so it never reaches the app", async () => {
@@ -365,6 +378,40 @@ describe("one import's review", () => {
     // The kind draws no transfer control, and row 1 has no transfer suggestion: nothing shows.
     expect(has(`[data-e2e="import-suggestion"]`)).toBe(false)
     expect(find(`[data-e2e="import-submit"]`).textContent).toContain(`Import 1 note`)
+  })
+
+  it("renders review.cell when provided, and falls back to raw text or Empty for null and undefined", async () => {
+    const check: ImportCheckResult = {
+      ...REVIEWED,
+      reviews: [
+        { ...REVIEWED.reviews![0], cells: [`2026-11-01`, `-12.50`, `Cafe`] },
+        { ...REVIEWED.reviews![1], cells: [`2026-11-02`, `-900.00`, ``] },
+      ],
+    }
+    const matched = `Matched`
+    const kind = {
+      ...BANK,
+      review: {
+        ...BANK.review,
+        cell: (field: string, { row, text }: { row: { row: number }; text: string }) => {
+          if (field === `payee` && row.row === 1) return <strong>{`${matched}: ${text}`}</strong>
+          if (field === `amount` && row.row === 1) return null
+          if (field === `payee` && row.row === 2) return null
+          if (field === `amount` && row.row === 2) return undefined
+          return undefined
+        },
+      },
+    }
+    await mount(bankScreen({ kind, check }))
+    const row1 = texts(`[data-e2e="import-review-row"] bdi`).slice(0, 3)
+    expect(row1).toEqual([`2026-11-01`, `-12.50`, `Matched: Cafe`])
+    expect(document.querySelector(`[data-e2e="import-review-row"] bdi strong`)?.textContent).toBe(
+      `Matched: Cafe`,
+    )
+    const row2Payee = reviewColumn(`Payee`)[2]
+    expect(row2Payee.querySelector(`bdi .text-muted`)?.textContent).toBe(`Empty`)
+    const row2Amount = reviewColumn(`Amount`)[2]
+    expect(row2Amount.querySelector(`bdi`)?.textContent).toBe(`-900.00`)
   })
 
   it("offers Import anyway only on an overridable skip, with no choices on it", async () => {

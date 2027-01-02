@@ -106,7 +106,8 @@ export default {
   "GroupBillingPanel.unitMemberMonth": "メンバー1人あたり/月",
   "GroupBillingPanel.unitMemberYear": "メンバー1人あたり/年",
   "FoundingPrice.offer": "創業メンバー価格：残り{count}枠（全{places}枠）。",
-  "FoundingPrice.offerKept": "この支払い周期を続ける限り適用されます。",
+  "FoundingPrice.offerKept":
+    "この支払い周期で契約を続ける限り適用されます。解約してプランが終了した場合や、支払い周期を変更した場合、この価格は二度と使えなくなります。",
   "FoundingPrice.regular": "通常価格",
   "FoundingPrice.month": "月額{price}",
   "FoundingPrice.year": "年額{price}",
@@ -146,6 +147,10 @@ export default {
   "GroupBillingPanel.renewsYearTrial": {
     "other": "{count}日間無料、その後は解約するまで毎年{amount}が請求されます。",
   },
+  "GroupBillingPanel.renewsMonth": "本日{amount}、その後は解約するまで毎月{amount}が請求されます。",
+  "GroupBillingPanel.renewsMonthTrial": {
+    "other": "{count}日間無料、その後は解約するまで毎月{amount}が請求されます。",
+  },
   "GroupBillingPanel.joinInstead":
     "ほかの人のグループに参加する場合は、支払いはせずに、そのグループのオーナーから招待リンクをもらってください。",
   "ReferralLink.title": "友だちを招待",
@@ -154,7 +159,7 @@ export default {
   "ReferralLink.label": "あなたの紹介リンク",
   "ReferralLink.copy": "リンクをコピー",
   "ReferralLink.copied": "リンクをコピーしました",
-  "GroupPurchases.title": "買い切りの商品",
+  "GroupPurchases.title": "1回限りの購入",
   "GroupPurchases.description": "お支払いは1回限りで、その後の請求はありません。",
   "GroupPurchases.bought": "<group>{group}</group>が購入した商品です。",
   "GroupPurchases.boughtMember":
@@ -195,7 +200,10 @@ export default {
   "OwnedPlan.ending": "サブスクリプションは{date}に終了し、以降の請求はありません。",
   "OwnedPlan.pastDue":
     "サブスクリプションは{date}に終了し、更新されません。それまでは、失敗したお支払いをStripeが引き続き請求する場合があります。",
-  "OwnedPlan.cancel": "{plan}は購入済みのため、解約しても失うものはありません。",
+  "OwnedPlan.cancelTitle": "サブスクリプションを解約",
+  "OwnedPlan.cancelButton": "サブスクリプションを解約",
+  "OwnedPlan.cancelKeepsPlan":
+    "このグループにはすでに{plan}があるため、解約しても失うものはありません。",
   "PurchaseList.quantity": "数量：{count}",
   "PurchaseList.limit": {
     "other": "最新の{count}件の購入を表示しています。",

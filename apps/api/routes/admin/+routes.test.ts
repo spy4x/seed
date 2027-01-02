@@ -27,6 +27,7 @@ import {
 import { createAdminRoute } from "./+routes.ts"
 import { ADMIN_OUTRANKED, ADMIN_SELF, createAdminUsersRoutes } from "./users.ts"
 import { createAdminStatsRoutes } from "./dashboard.ts"
+import { createAdminSearchInsightsRoutes } from "./search.ts"
 import { createAdminWebsiteStatsRoutes } from "./stats.ts"
 import { ADMIN_API_MODULES } from "./registry.ts"
 import { CATALOG_DEFAULT_SETTINGS } from "@domain/catalog"
@@ -134,6 +135,7 @@ function buildApp(
         return createAdminStatsRoutes({
           limit: passThrough,
           stats: () => (calls.push(["stats"]), Promise.resolve(stats)),
+          reports: () => (calls.push(["strategy"]), Promise.resolve([])),
         })
       case `stats`:
         return createAdminWebsiteStatsRoutes({
@@ -149,6 +151,12 @@ function buildApp(
           readItem:
             () => (calls.push(["website-item-stats"]), Promise.resolve({ state: `failed` })),
         })
+      case `search`:
+        return createAdminSearchInsightsRoutes({
+          limit: passThrough,
+          on: false,
+          read: () => (calls.push(["search-insights"]), Promise.reject(new Error("not used"))),
+        })
       default:
         // The empty modules read nothing, so they never touch the database.
         return module.routes({ ...context, db: null } as unknown as AdminModuleContext)
@@ -163,6 +171,7 @@ function buildApp(
 }
 
 /** Every path of the area, and one it does not have. */
+const archive = { method: `GET`, path: `/admin/strategy-reports` }
 const ROUTES = [
   { method: "GET", path: "/admin/users" },
   { method: "GET", path: "/admin/users?q=ada&role=2&blocked=blocked&page=2" },
@@ -176,6 +185,7 @@ const ROUTES = [
   { method: "GET", path: "/admin/groups" },
   { method: "GET", path: "/admin/no-such-page" },
   { method: "DELETE", path: "/admin/users/42" },
+  archive,
   { method: "GET", path: "/admin/billing/figures" },
   { method: "GET", path: "/admin/billing/customers?status=all" },
   { method: "GET", path: "/admin/billing/never-paid" },
@@ -220,6 +230,7 @@ const ROUTES = [
   })),
   { method: "GET", path: "/admin/website-stats?days=7" },
   { method: "GET", path: "/admin/website-stats/items/0199f0a0-0000-7000-8000-000000000001" },
+  { method: "GET", path: "/admin/search-insights?days=30" },
 ]
 
 function send(
@@ -305,6 +316,15 @@ describe("operator area routes", () => {
     }]])
   })
 
+  it("reads strategy reports independently and exposes no write route", async () => {
+    const { app, calls } = buildApp()
+    const response = await send(app, archive)
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual([])
+    expect(calls).toEqual([["strategy"]])
+    expect((await send(app, { ...archive, method: "POST" })).status).toBe(404)
+  })
+
   it("answers the dashboard's numbers to an operator", async () => {
     const { app, calls } = buildApp()
     const response = await send(app, ROUTES[6])
@@ -326,6 +346,7 @@ describe("operator area routes", () => {
       "contact-links",
       "catalog",
       "feedback",
+      "search",
       "audit",
       "jobs",
       "imports",

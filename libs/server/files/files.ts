@@ -29,11 +29,13 @@
 
 import {
   matchesContentType,
+  type S3CallOptions,
   S3Storage,
   SNIFF_BYTES,
   SNIFFABLE_CONTENT_TYPES,
 } from "@spy4x/server/storage"
 import type { ByteRange } from "@spy4x/server/http/range"
+import type { Logger } from "@spy4x/platform/universal/logger"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 
 /** The S3 calls the file store makes. `S3Storage` has them all; a test passes a fake. */
@@ -225,11 +227,17 @@ async function readWhole(
   transfer: Pick<S3Storage, `getRange`>,
   bucket: string,
   key: string,
+  options?: Pick<S3CallOptions, `signal`>,
 ): Promise<Uint8Array | null> {
-  const info = await store.head(bucket, key)
+  const info = await store.head(bucket, key, options)
   if (info === null) return null
   if (info.size === 0) return new Uint8Array()
-  return await transfer.getRange(bucket, key, 0, info.size - 1)
+  return await transfer.getRange(bucket, key, 0, info.size - 1, options)
+}
+
+/** Optional overrides for {@link createFileStore} and {@link s3FileStore}. */
+export interface FileStoreOptions {
+  log?: Pick<Logger, `warn`>
 }
 
 /**
@@ -240,6 +248,7 @@ export function createFileStore(
   internal: ObjectStore,
   browser: ObjectStore,
   bucket: string,
+  options: FileStoreOptions = {},
 ): FileStore {
   const checkStored = async (key: string, expected: FileFacts): Promise<FileResult<FileFacts>> => {
     const info = await internal.head(bucket, key)
@@ -294,16 +303,31 @@ export function createFileStore(
         return { success: false, error: FileRefusal.Missing }
       }
       await internal.copy(bucket, stagingKey, key)
-      // A failed staging delete leaves only a temp object for the nightly clean-up; keep the copy.
-      await internal.delete(bucket, stagingKey).catch(() => {})
+      let result: FileResult<FileFacts>
       try {
         // The checks read the copy: nothing a browser PUTs from here on can change it.
-        return await checkStored(key, signed)
+        result = await checkStored(key, signed)
       } catch (error) {
         // The copy already exists: drop it best-effort so a failure after copy does not strand it.
-        await internal.delete(bucket, key).catch(() => {})
+        // Keep stagingKey until checkStored returns so a retry after a transient error succeeds.
+        await internal.delete(bucket, key).catch((deleteError) => {
+          options.log?.warn(`could not delete copied upload after confirm error`, {
+            bucket,
+            key,
+            error: deleteError,
+          })
+        })
         throw error
       }
+      // A failed staging delete leaves only a temp object for the nightly clean-up; keep the copy.
+      await internal.delete(bucket, stagingKey).catch((error) => {
+        options.log?.warn(`could not delete staged upload after copy`, {
+          bucket,
+          stagingKey,
+          error,
+        })
+      })
+      return result
     },
     signDownload(key, file) {
       return browser.presignGet(bucket, key, {
@@ -329,17 +353,21 @@ export function createFileStore(
 
 /**
  * Deletes an unkept object at `key`, or queues it for the worker when the store does not answer.
- * A failure to queue is swallowed so clean-up never hides the error that caused it.
+ * A failure to queue is swallowed so clean-up never hides the error that caused it, and warned
+ * through `log` when provided.
  */
 export async function deleteOrQueue(
   files: Pick<FileStore, `delete`>,
   key: string,
   queue: (objectKey: string) => Promise<void>,
+  log?: Pick<Logger, `warn`>,
 ): Promise<void> {
   try {
     await files.delete(key)
-  } catch {
-    await queue(key).catch(() => {})
+  } catch (deleteError) {
+    await queue(key).catch((error) => {
+      log?.warn(`could not queue failed file deletion`, { key, error, deleteError })
+    })
   }
 }
 
@@ -347,7 +375,7 @@ export async function deleteOrQueue(
  * The file store for `settings`. Path-style addressing (`<endpoint>/<bucket>/<key>`) on both
  * clients: Garage serves no bucket host names, and the browser's URLs stay on the app's host.
  */
-export function s3FileStore(settings: FileStoreSettings): FileStore {
+export function s3FileStore(settings: FileStoreSettings, options?: FileStoreOptions): FileStore {
   const client = (endpoint: string) =>
     new S3Storage({
       endpoint,
@@ -360,6 +388,7 @@ export function s3FileStore(settings: FileStoreSettings): FileStore {
     client(settings.endpoint),
     client(settings.publicEndpoint),
     settings.bucket,
+    options,
   )
 }
 
@@ -389,8 +418,11 @@ export interface ServerFiles {
     write: (push: (chunk: Uint8Array) => Promise<void>) => Promise<void>,
     contentType?: string,
   ): Promise<number>
-  /** The bytes of `key`, read whole into memory, or `null` when it is gone. */
-  read(key: string): Promise<Uint8Array | null>
+  /**
+   * The bytes of `key`, read whole into memory, or `null` when it is gone. Aborting `signal` ends
+   * the read with the signal's reason.
+   */
+  read(key: string, options?: Pick<S3CallOptions, `signal`>): Promise<Uint8Array | null>
   /**
    * One slice of `key`, or `null` when it is gone: one `head`, then one `getRange` of the bytes
    * `pick(size)` chose, with its `end` cut to the last byte. `pick` answering `null` (or an empty
@@ -526,7 +558,7 @@ export function createServerFiles(
         throw error
       }
     },
-    read: (key) => readWhole(store, transfer, bucket, key),
+    read: (key, options) => readWhole(store, transfer, bucket, key, options),
     async readRange(key, pick) {
       const info = await store.head(bucket, key)
       if (info === null) return null

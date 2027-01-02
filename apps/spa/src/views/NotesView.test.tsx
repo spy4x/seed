@@ -22,6 +22,7 @@ import { createNotesStore, notesStore, onlineNotes } from "../state/notes.ts"
 import { onboardingStore } from "../state/onboarding.ts"
 import { selectionStore } from "../state/selection.ts"
 import { sessionState } from "../state/session.ts"
+import { tagsStore } from "../state/tags.ts"
 import { NotesView } from "./NotesView.tsx"
 
 const window = new Window({ url: "http://app.localhost/" })
@@ -387,6 +388,36 @@ describe("NotesView", () => {
         if (connection) Object.defineProperty(navigator, "onLine", connection)
         else Reflect.deleteProperty(navigator, "onLine")
         Object.assign(notesStore, original)
+      }
+    })
+
+    it("refreshes windowed tagsStore on offline and online events", async () => {
+      const original = { ...notesStore }
+      const originalTags = { ...tagsStore }
+      const connection = Object.getOwnPropertyDescriptor(navigator, "onLine")
+      const change = (online: boolean) => {
+        Object.defineProperty(navigator, "onLine", { configurable: true, value: online })
+        dispatchEvent(new Event(online ? "online" : "offline"))
+      }
+      let tagReads = 0
+      try {
+        notesStore.windowState = signal<"saved" | "online" | undefined>("online")
+        notesStore.refresh = () => Promise.resolve()
+        tagsStore.windowState = signal<"saved" | "online" | undefined>("online")
+        tagsStore.refresh = () => {
+          tagReads++
+          return Promise.resolve()
+        }
+        await mountAt("/notes")
+        await act(() => change(false))
+        expect(tagReads).toBe(1)
+        await act(() => change(true))
+        expect(tagReads).toBe(2)
+      } finally {
+        if (connection) Object.defineProperty(navigator, "onLine", connection)
+        else Reflect.deleteProperty(navigator, "onLine")
+        Object.assign(notesStore, original)
+        Object.assign(tagsStore, originalTags)
       }
     })
 
