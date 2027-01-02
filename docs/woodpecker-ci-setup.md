@@ -391,9 +391,9 @@ every listed workflow must match those exact `environ.SHARD` values, and every o
 appear once. The default, `{"e2e-shards":["1","2","3","4"]}`, fits `e2e-shards.yml`. A product
 whose `e2e-full.yml` still runs the suite itself sets its own matrix, such as
 `HOURLY_WORKFLOW_SHARDS='{"e2e-full":["1/4","2/4","3/4","4/4"]}'`, or `'{}'` without one, and
-removes the line in the sync that brings `e2e-shards.yml`. Invalid values fail before state or API access. Issue
-deduplication filters by `creator=<owner>` derived from `HOURLY_GITHUB_REPO`, and if a product uses
-a separate Woodpecker server, `woodpecker-api.sh` sends `WOODPECKER_CI_TOKEN` to
+removes the line in the sync that brings `e2e-shards.yml`. Invalid values fail before state or API
+access. Issue deduplication filters by `creator=<owner>` derived from `HOURLY_GITHUB_REPO`, and if a
+product uses a separate Woodpecker server, `woodpecker-api.sh` sends `WOODPECKER_CI_TOKEN` to
 `HOURLY_WOODPECKER_URL`.
 
 Install the script and template units, create the disabled `hourly` cron for `<repo-id>`, and
