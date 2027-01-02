@@ -6,7 +6,7 @@ import {
   type Operations,
 } from "@spy4x/realtime/operations"
 import { createSameOriginMutationGuard } from "@spy4x/server/http/same-origin"
-import { actorFromAuth, rememberConnection } from "../cqrs/actor.ts"
+import { actorFromAuth, rememberClient, rememberConnection } from "../cqrs/actor.ts"
 import type { APIContext } from "../_types.ts"
 import { errorResponse } from "../services/error-response.ts"
 import { visitorRequestInfo } from "@server/http/client-ip.ts"
@@ -74,6 +74,7 @@ export function createCallRoute(dependencies: CallRouteDependencies): Hono<APICo
       }
       const identified = dependencies.identify?.(actor, caller) ?? actor
       rememberConnection(identified, visitorRequestInfo(c))
+      rememberClient(identified, caller.client)
       actors.set(c.req.raw, identified)
     }
     const response = await handle(c.req.raw)
