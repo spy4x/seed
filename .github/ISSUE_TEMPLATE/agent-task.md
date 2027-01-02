@@ -23,5 +23,11 @@ about: A small, well-defined task a contributor or their agent can finish in one
 
 ```sh
 deno task test <path>
-deno task check
+deno task guards
+deno task fmt:check
+deno task lint:check
+deno task ts:check
 ```
+
+In `spy4x/seed`, GitHub's `check` job runs `deno task check`, so leave the full check to CI
+(`AGENTS.md`, "Commands"). A product built on Seed without that job runs `deno task check` locally.
