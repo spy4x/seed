@@ -136,6 +136,9 @@ fixture() {
   sed -n '/^  guard:$/,/^  changelog:$/p' .woodpecker/release.yml |
     sed -n -e 's/^      - git /git /p' -e 's/^          //p' |
     sed 's/\$\$/\$/g' > "$HOME/guard"
+  export HOURLY_GITHUB_REPO HOURLY_WOODPECKER_REPO_ID HOURLY_WOODPECKER_URL HOURLY_WORKFLOW_SHARDS
+  eval "$(sed -n '/^  - &hourly_gate_env$/,/^  - &/p' .woodpecker/release.yml |
+    sed -n 's/^    \([A-Z_]*\): \(.*\)$/\1=\2/p')"
   mkdir -p "$HOME/repo/infra/scripts"
   cp infra/scripts/seed-hourly.sh "$HOME/repo/infra/scripts/"
   cd "$HOME/repo"
@@ -159,8 +162,32 @@ fixture() {
   guard deny "Seed release without tag evidence"
   git tag v1
   guard deny "lightweight tag"
-  CI_REPO=spy4x/product guard allow "product release"
+  CI_REPO=spy4x/product guard allow "ungated product release"
+  HOURLY_GITHUB_REPO="" guard allow "explicitly disabled gate"
   since=$(date +%s)
+  (
+    export CI_REPO=spy4x/product FAKE_REPO=spy4x/product FAKE_REPO_ID=1
+    export HOURLY_GITHUB_REPO=spy4x/product HOURLY_WOODPECKER_REPO_ID=1
+    export HOURLY_WORKFLOW_SHARDS='{"e2e-full":["1/4","2/4"]}'
+    git tag -f v1 >/dev/null
+    guard deny "gated product release without proof"
+    jq -n --arg sha "$CI_COMMIT_SHA" '
+      def wf($name;$steps): {$name,state:"success",children:($steps|split(" ")|map(
+        {name:.,state:"success",finished:(now+15|floor),exit_code:0,pipeline_id:1})),pipeline_id:1};
+      def shard($s): wf("e2e-full";"clone postgres valkey e2e-full") + {environ:{SHARD:$s}};
+      {number:1,id:1,created:(now+15|floor),finished:(now+15|floor),ref:"refs/heads/main",branch:"main",
+       event:"cron",cron:"hourly",commit:$sha,status:"success",workflows:[
+        wf("ci";"clone postgres valkey fetch-linked install audit secrets check integration backup-restore alert-rules runtimes"),
+        wf("ci-browser";"clone postgres valkey valkey-smoke ready browser lighthouse"),
+        shard("1/4"),shard("2/4"),
+        wf("e2e-switched";"clone postgres valkey e2e-switched")]}' > "$HOME/wood-1"
+    git tag -f -m "seed-hourly 1 1 1 $since" v1 >/dev/null
+    guard allow "gated product release with all shards passing"
+    jq '.workflows |= map(select(.environ.SHARD != "2/4"))' "$HOME/wood-1" > "$HOME/bad"
+    mv "$HOME/bad" "$HOME/wood-1"
+    guard deny "gated product release with missing shard"
+  )
+  fixture 1 "$CI_COMMIT_SHA"
   for proof in "1 1" "1 1 abc $since" "1 2 1 $since" "1 1 1 1" "1 1 1 $((since+100))"; do
     git tag -f -m "seed-hourly $proof" v1 >/dev/null
     guard deny "$proof"

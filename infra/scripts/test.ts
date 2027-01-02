@@ -190,7 +190,7 @@ export const GROUPS: TestGroup[] = [
   // Runs deploy.ts twice against a scratch checkout, with fake ssh and rsync on PATH.
   {
     flags: [`--allow-read`, `--allow-write=tests`, `--allow-run=git,deno`, `--allow-env=PATH`],
-    paths: [`infra/scripts/deploy-lock.test.ts`],
+    paths: [`infra/scripts/deploy-lock.test.ts`, `infra/scripts/deploy-hourly-gate.test.ts`],
   },
   // Plans the GitHub jobs in a git repository of its own in a temp folder, and runs the
   // script of the workflow's required check.

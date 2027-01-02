@@ -24,12 +24,16 @@ To deploy another env file than `infra/envs/.env.prod`, name it; it must live un
 deno task deploy infra/envs/.env.staging
 ```
 
-For Seed's own demo (`DEMO_MODE=true` and `AGENTS.seed.md` in HEAD), use the workstation with
+For Seed's own demo (`DEMO_MODE=true` and `AGENTS.seed.md` in HEAD), or any environment that sets
+`HOURLY_GATE=<instance>`, use the workstation with
 [the hourly check](woodpecker-ci-setup.md#the-hourly-check-on-seed-main). Deploy a clean main
-commit. The deploy checks that exact commit before SSH and again after the server lock. If the
-scheduler is busy, the pass is older than 24 hours or either provider cannot confirm it, wait
-for a fresh pass and retry. The copy uses a temporary checkout plus the generated changelog
-and sends the env file separately. Local edits and `--allow-dirty` cannot override this check.
+commit. When `HOURLY_GATE=<instance>` is set, the deploy reads only the `HOURLY_*` keys from
+`~/.config/seed-hourly/<instance>.env`, clears ambient `HOURLY_*` shell variables, and checks that
+exact commit before SSH and again after the server lock. If the scheduler is busy, the pass is
+older than 24 hours or either provider cannot confirm it, wait for a fresh pass and retry. The copy
+uses a temporary checkout (plus `apps/mpa/changelog.json` when present) and sends the env file
+separately. Local edits and `--allow-dirty` cannot override this check. To roll back deploy gating,
+remove `HOURLY_GATE` from the env file.
 
 Every deploy sends a private copy of the env file it validated after taking the server lock.
 Edits during the copy take effect on the next deploy. The deploy removes the temporary copy

@@ -109,6 +109,8 @@ Choose what happens to `.github/workflows/browser.yml`:
   [high-risk change](woodpecker-ci-setup.md#pull-request-steps-on-github), because Seed tests `main`
   every hour. A product can run the same
   [hourly scheduler](woodpecker-ci-setup.md#products-built-on-seed) with its own environment file.
+  To gate deploys and `v*` releases on it, set `HOURLY_GATE=<product>` in `.env.prod` and
+  `.env.demo`, and replace `&hourly_gate_env` in `.woodpecker/release.yml`.
   Without an hourly run, `needsFull` in `infra/scripts/browser-plan.ts`
   returns `true`, so every pull request runs them.
 

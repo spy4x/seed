@@ -54,6 +54,13 @@ variables:
   # Seed's own site: see docs/start-a-product.md
   - &image_env
     IMAGE_PREFIX: antonshubin/template
+  # Hourly release gate config. A product replaces these with its own repo, Woodpecker repo ID,
+  # URL, and SHARD matrix (or sets HOURLY_GITHUB_REPO to "" to disable the gate).
+  - &hourly_gate_env
+    HOURLY_GITHUB_REPO: spy4x/seed
+    HOURLY_WOODPECKER_REPO_ID: "15"
+    HOURLY_WOODPECKER_URL: https://ci.antonshubin.com
+    HOURLY_WORKFLOW_SHARDS: "{}"
   # The kaniko executor from woodpeckerci/plugin-kaniko, run as plain commands. No secret.
   - &kaniko
     image: woodpeckerci/plugin-kaniko:2.3.3@sha256:d6ecc0f37561503eeacd8f2189068c5a13c531f5629cf2ce2de0ac144824c9f4
@@ -94,6 +101,8 @@ steps:
     # reaches the token. The clone is shallow, so main is fetched explicitly.
     image: alpine/git:2.52.0@sha256:4a0e72d49596a1f5d3701aeedafdadc5c0da4062be4657c7bdc4017387f591cc
     depends_on: [released-libraries]
+    environment:
+      <<: *hourly_gate_env
     commands:
       - git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
       - |
@@ -102,7 +111,7 @@ steps:
             exit 1
           fi
           echo "$${CI_COMMIT_TAG} ($${CI_COMMIT_SHA}) is on main."
-          if [ "$${CI_REPO:?}" = spy4x/seed ]; then
+          if [ -n "$${HOURLY_GITHUB_REPO:-}" ] && [ "$${CI_REPO:?}" = "$${HOURLY_GITHUB_REPO}" ]; then
             timeout 120 apk add --no-cache bash curl jq
             bash infra/scripts/seed-hourly.sh --release || {
               echo "Check the annotated tag and both hourly runs in docs/releases.md before retrying." >&2
