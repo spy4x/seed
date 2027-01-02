@@ -210,7 +210,8 @@ export function importCommitJob(sql: postgres.Sql, setup: ImportJobSetup): JobHa
             `
           }
           total.rows += rows.length
-          total.saved += ids.length
+          // The rows saved, never ids: a kind may also create records its rows need (accounts).
+          total.saved += values.length
           total.errors += checked.result.withErrors
           total.skipped += skipped
         }
