@@ -57,8 +57,9 @@ Every store and view takes its ports from that file. `tests/realtime-removal.tes
 
 - **Calls:** `callCommand` and `callQuery`, such as `note.create`. A call goes over the socket while
   it is open, otherwise to `POST /api/call/<name>`. A socket that drops mid-call is retried over
-  HTTP with the same idempotency key. An `unauthorized` answer signs the page out,
-  unless the call began before the current sign-in.
+  HTTP with the same idempotency key. Slow or paid calls that must not be resent over HTTP after a
+  socket drop use `callCommandOverHttp` or `callQueryOverHttp`, which always go over HTTP. An
+  `unauthorized` answer signs the page out, unless the call began before the current sign-in.
 - **Changes:** what triggers a fresh read. An open socket sends hints. Without one, the page reads
   on start, back online, when the tab shows again, after its own write, and every 30 seconds while
   visible. That check (`createChangeCheck`, `state/pull.ts`) reads the open group's notes
