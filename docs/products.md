@@ -110,10 +110,10 @@ Choose what happens to `.github/workflows/browser.yml`:
   runs only by hand. Left in place with GitHub Actions enabled, the workflow runs the other six
   steps a second time, and a private repository pays for the minutes.
 - **GitHub too:** replace `spy4x/seed` with the product's `<owner>/<name>` in the `evaluate`
-  conditions of `.woodpecker/ci-browser.yml`, `.woodpecker/ci.yml` and `.woodpecker/wip.yml`, in the
-  `if` of `.github/workflows/main.yml` and in `GITHUB_BROWSER_REPO`
-  (`tests/woodpecker-when.ts`), keep the `now/` lane above, and require the `browser` check in branch
-  protection. The workflow runs its slow jobs only for a
+  conditions of `.woodpecker/ci-browser.yml`, `.woodpecker/ci.yml` and `.woodpecker/wip.yml`,
+  in the `if` of `.github/workflows/main.yml` and in `GITHUB_BROWSER_REPO`
+  (`tests/woodpecker-when.ts`), keep the `now/` lane above, and require the `browser` check in
+  branch protection. The workflow runs its slow jobs only for a
   [high-risk change](woodpecker-ci-setup.md#pull-request-steps-on-github), because Seed tests `main`
   every hour. A product can run the same
   [hourly scheduler](woodpecker-ci-setup.md#products-built-on-seed) with its own environment file.
