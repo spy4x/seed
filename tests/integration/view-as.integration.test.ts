@@ -383,8 +383,8 @@ Deno.test("a view's socket check marks neither the person seen nor the session u
     expect(await app.signIn.entitledSession(view.id)).not.toBeNull()
     // The operator's own socket check goes after the view's: once it lands, the view's would have.
     expect(await app.signIn.entitledSession(operator.sessionId)).not.toBeNull()
-    for (let attempt = 0; attempt < 20 && (await seen(operator.userId)) === null; attempt++) {
-      await new Promise((resolve) => setTimeout(resolve, 100))
+    for (let attempt = 0; attempt < 200 && (await seen(operator.userId)) === null; attempt++) {
+      await new Promise((resolve) => setTimeout(resolve, 10))
     }
 
     expect(await seen(operator.userId)).not.toBeNull()

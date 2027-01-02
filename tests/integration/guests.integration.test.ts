@@ -365,12 +365,19 @@ Deno.test("guest mode off refuses to make a guest", async () => {
 })
 
 /**
- * Plays the worker's starter-data job: `afterMs` after an open request appears, marks it done, as
- * the job does last. Resolves once it marked it.
+ * Plays the worker's starter-data job: once an open request appears, waits `afterMs`, or less
+ * when `sooner` resolves, and marks it done, as the job does last. Resolves once it marked it.
  */
-async function finishStarterDataAfter(sql: postgres.Sql, afterMs: number): Promise<void> {
+async function finishStarterDataAfter(
+  sql: postgres.Sql,
+  afterMs: number,
+  sooner?: Promise<void>,
+): Promise<void> {
   while (await starterDataDone(sql)) await new Promise((resolve) => setTimeout(resolve, 20))
-  await new Promise((resolve) => setTimeout(resolve, afterMs))
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const late = new Promise<void>((resolve) => (timer = setTimeout(resolve, afterMs)))
+  await Promise.race(sooner ? [late, sooner] : [late])
+  clearTimeout(timer)
   await sql`UPDATE starter_data_requests SET done_at = now() WHERE done_at IS NULL`
 }
 
@@ -414,10 +421,13 @@ Deno.test("with the wait on, a guest still gets in when the starter data misses 
 
 Deno.test("with the wait off, a new guest's start never waits for its starter data", async () => {
   await withFixture(async (fixture) => {
-    // A second of slack from the commit, so a slow answer does not reach the fake job.
-    const worker = finishStarterDataAfter(fixture.sql, 1_000)
+    // The job finishes after the answer. A start that waits for it hears of it a second after
+    // the commit instead, and then the data reads as done.
+    const answered = Promise.withResolvers<void>()
+    const worker = finishStarterDataAfter(fixture.sql, 1_000, answered.promise)
     const started = await fixture.browser().call("POST", "/auth/guest")
     const done = await starterDataDone(fixture.sql)
+    answered.resolve()
     await worker
     expect(started).toMatchObject({ status: 201, body: { guest: "started" } })
     expect(done).toBe(false)

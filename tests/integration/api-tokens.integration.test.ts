@@ -58,6 +58,7 @@ import type { APIContext } from "../../apps/api/_types.ts"
 import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
+import { waitForLockWaiters } from "./waits.ts"
 import { expectVersion7Ids } from "./ids.ts"
 import { checkedError } from "../../apps/api/_testing/api-error.ts"
 import { approveOAuthClient } from "./oauth-approval.ts"
@@ -1263,10 +1264,11 @@ Deno.test("a password change or reset whose token revoke fails changes nothing: 
 
 /**
  * Runs `other` between a token create's password check and its insert, waits for both and
- * answers the create's status and the new token's secret. `other` gets a moment to finish first:
- * when nothing makes it wait for the create, it does.
+ * answers the create's status and the new token's secret. The insert is held until `other`
+ * waits on a lock; when nothing makes it wait for the create, until it finished.
  */
 async function createDuring(
+  sql: postgres.Sql,
   app: App,
   person: Person,
   other: () => Promise<unknown>,
@@ -1275,10 +1277,7 @@ async function createDuring(
   app.hooks.passwordChecked = async () => {
     app.hooks.passwordChecked = null
     running = other()
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const moment = new Promise((resolve) => (timer = setTimeout(resolve, 1_000)))
-    await Promise.race([running, moment])
-    clearTimeout(timer)
+    await waitForLockWaiters(sql, 1, running)
   }
   const response = await app.app.request(`${API}/tokens`, {
     method: "POST",
@@ -1325,7 +1324,7 @@ Deno.test("a token created with the old password while the password changes does
         ),
       ))
     let change: Response | undefined
-    const raced = await createDuring(app, ada, async () => {
+    const raced = await createDuring(sql, app, ada, async () => {
       change = await direct.request("/", { method: "POST" })
     })
 
@@ -1348,7 +1347,7 @@ Deno.test("a token created with the old password while the password is reset doe
     const issued = (await issuePasswordReset(app.db.authStore, "ada@example.com", new Date()))!
 
     let reset: boolean | undefined
-    const raced = await createDuring(app, ada, async () => {
+    const raced = await createDuring(sql, app, ada, async () => {
       reset = await app.signIn.resetPassword("ada@example.com", issued.code, "Reset-Passw0rd")
     })
 

@@ -3,6 +3,7 @@ import { expect } from "@std/expect"
 import postgres from "postgres"
 import { GroupError, GroupRole } from "@domain/groups"
 import { listenForGroupAccessLoss } from "@server/groups/group-change-notify.ts"
+import { notificationsDelivered } from "./waits.ts"
 import { revision, team, withSchema } from "./group-team.ts"
 import { expectVersion7Ids } from "./ids.ts"
 
@@ -61,12 +62,9 @@ async function listenForMembershipLoss(sql: postgres.Sql, groupId: string) {
       heard.push({ userIds: loss.userIds, stillMember: role !== null })
     })())
   }, () => {})
-  async function wait(count: number) {
-    const deadline = Date.now() + 5_000
-    while (heard.length < count && Date.now() < deadline) {
-      await new Promise((resolve) => setTimeout(resolve, 20))
-    }
-    await new Promise((resolve) => setTimeout(resolve, 200))
+  /** Every loss announced by the writes finished before this call. */
+  async function wait() {
+    await notificationsDelivered(sql)
     await Promise.all(reads)
     return heard
   }
@@ -315,7 +313,7 @@ Deno.test("remove: audit row, raised revision and a loss heard after the commit"
       await repository.removeMember(groupId, viewer, owner)
       expect(BigInt(await revision(sql, groupId))).toBe(BigInt(before) + 1n)
       expect(await auditKinds(sql, groupId)).toEqual([...auditBefore, "group.member_removed"])
-      expect(await losses.wait(1)).toEqual([{ userIds: [viewer], stillMember: false }])
+      expect(await losses.wait()).toEqual([{ userIds: [viewer], stillMember: false }])
     } finally {
       await losses.stop()
     }
@@ -346,7 +344,7 @@ Deno.test("leave: a member leaves, the owner and a person with no other group ca
         "group.member_left",
       ])
       // Each loss is stored once its read returns, so two can be stored in either order.
-      const heard = (await losses.wait(2)).toSorted((a, b) => a.userIds[0] - b.userIds[0])
+      const heard = (await losses.wait()).toSorted((a, b) => a.userIds[0] - b.userIds[0])
       expect(heard).toEqual(
         [viewer, editor].toSorted((a, b) => a - b).map((userId) => ({
           userIds: [userId],

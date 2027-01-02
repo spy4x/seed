@@ -18,6 +18,7 @@ import {
   NoteUpdateCommand,
   NoteVersionConflictError,
 } from "@domain/notes"
+import { waitForLockWaiters } from "./waits.ts"
 import { runBlockedOnLock } from "./group-team.ts"
 import { PostgresGroupRepository } from "@server/groups/postgres-group-repository.ts"
 import { PostgresNoteRepository } from "@server/notes/postgres-note-repository.ts"
@@ -171,20 +172,6 @@ async function outbox(sql: postgres.Sql, groupId: string): Promise<OutboxRow[]> 
     FROM outbox_events WHERE group_id = ${groupId} AND event_kind LIKE 'note.%'
     ORDER BY aggregate_version
   `
-}
-
-/** Waits, for at most five seconds, until `count` statements wait on a row lock. */
-async function waitForLockWaiters(sql: postgres.Sql, count: number): Promise<void> {
-  for (let attempt = 0; attempt < 50; attempt++) {
-    const [{ waiting }] = await sql<{ waiting: number }[]>`
-      SELECT count(*)::int AS waiting FROM pg_stat_activity
-      WHERE datname = current_database() AND wait_event_type = 'Lock'
-        AND application_name = current_setting('application_name')
-    `
-    if (waiting >= count) return
-    await new Promise((resolve) => setTimeout(resolve, 100))
-  }
-  throw new Error(`Fewer than ${count} statements waited on the row lock within five seconds`)
 }
 
 async function refusal(promise: Promise<unknown>): Promise<unknown> {

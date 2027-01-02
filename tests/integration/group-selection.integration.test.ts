@@ -5,6 +5,7 @@ import { PostgresGroupRepository } from "@server/groups/postgres-group-repositor
 import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
+import { waitForLockWaiters } from "./waits.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
@@ -159,7 +160,7 @@ Deno.test("a read of the selection never overwrites a choice committed while it 
         INSERT INTO user_settings (user_id, selected_group_id) VALUES (${userId}, ${shared})
       `
       read = repository.getSelected(userId)
-      await new Promise((resolve) => setTimeout(resolve, 300))
+      await waitForLockWaiters(sql, 1, read)
     })
     await read
 
