@@ -18,6 +18,7 @@ import { GroupRole } from "@domain/groups"
 import {
   TEST_FREE_PLAN,
   TEST_PRO_PLAN,
+  TEST_USER_PLAN,
   testLimits,
 } from "../../../../libs/domain/billing/test-plans.ts"
 import { billingStore, createBillingStore, refusalsBillingStore } from "../state/billing.ts"
@@ -94,14 +95,17 @@ function setGroups(changeSequence = `1`, workSequence = `1`): void {
 
 /** A billing store whose reads answer with a plan when the test says so, in any order. */
 function slowBilling() {
-  const reads: { groupId: string; answer: (planId: string) => Promise<void> }[] = []
+  const reads: {
+    groupId: string
+    answer: (planId: string, ownerPlanId?: string | null) => Promise<void>
+  }[] = []
   const billing = createBillingStore(<T,>(url: string) =>
     new Promise<ApiResult<T>>((resolve) => {
       reads.push({
         groupId: url.split(`/`)[3],
-        answer: (planId) =>
+        answer: (planId, ownerPlanId = null) =>
           act(async () => {
-            const data = { billing: { ...BILLING, planId } }
+            const data = { billing: { ...BILLING, planId, ownerPlanId } }
             resolve({ ok: true, status: 200, data } as ApiResult<T>)
             // The store's read is over, and the page drawn, by the next turn of the event loop.
             await new Promise((done) => setTimeout(done, 0))
@@ -180,6 +184,23 @@ describe("usePlanRefusals", () => {
 
     await reads[1].answer(TEST_PRO_PLAN.id)
     await reads[0].answer(TEST_FREE_PLAN.id)
+    expect(shown()).toEqual([`offered`])
+  })
+
+  it("drops the note refusal when the owner's personal plan lifts maxNotes above zero", async () => {
+    const ownerPlan: Plan = {
+      ...TEST_USER_PLAN,
+      entitlements: {
+        features: { memberRoles: true },
+        limits: testLimits(null, { maxNotes: 10 }),
+      },
+    }
+    setGroups()
+    const { billing, reads } = slowBilling()
+    root ??= window.document.createElement("div") as unknown as HTMLElement
+    const sources = { plans: [...PLANS, ownerPlan], billing }
+    await act(() => render(<Page groupId={HOME} sources={sources} />, root!))
+    await reads[0].answer(TEST_FREE_PLAN.id, ownerPlan.id)
     expect(shown()).toEqual([`offered`])
   })
 })

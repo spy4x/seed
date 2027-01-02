@@ -9,10 +9,16 @@ import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
 import { Window } from "happy-dom"
 import { type ComponentChild, render } from "preact"
 import { act } from "preact/test-utils"
-import { type GroupBilling, type PlanRefusal, toGroupBilling } from "@domain/billing"
+import { type GroupBilling, type Plan, type PlanRefusal, toGroupBilling } from "@domain/billing"
 import { GroupRole } from "@domain/groups"
 import type { ImportPlanLimits, ImportSummary } from "@domain/imports"
-import { TEST_FREE_PLAN, TEST_PLANS } from "../../../../libs/domain/billing/test-plans.ts"
+import {
+  TEST_FREE_PLAN,
+  TEST_PLANS,
+  TEST_PRO_PLAN,
+  TEST_USER_PLAN,
+  testLimits,
+} from "../../../../libs/domain/billing/test-plans.ts"
 import { summary } from "../../../../libs/ui/imports/import-fixtures.tsx"
 import { groupsStore } from "../state/groups.ts"
 import { useImportRefusal } from "./plan-refusals.ts"
@@ -71,13 +77,17 @@ const holding = (notesUsed: number | null): GroupBilling => ({
 
 describe("whether the plan has room for a file before it is chosen", () => {
   /** Draws the hook over reads that answer `billings` in turn. */
-  async function hook(limits: ImportPlanLimits | undefined, billings: (GroupBilling | null)[]) {
+  async function hook(
+    limits: ImportPlanLimits | undefined,
+    billings: (GroupBilling | null)[],
+    plans: readonly Plan[] = TEST_PLANS,
+  ) {
     const seen: { value: ReturnType<typeof useImportRefusal> } = { value: null }
     const uploaded = signal<PlanRefusal | null>(null)
     let reads = 0
     const read = () => Promise.resolve(billings[reads++] ?? null)
     const Probe = () => {
-      seen.value = useImportRefusal(HOME, limits, uploaded, { plans: TEST_PLANS, read })
+      seen.value = useImportRefusal(HOME, limits, uploaded, { plans, read })
       return null
     }
     await draw(<Probe />)
@@ -97,6 +107,22 @@ describe("whether the plan has room for a file before it is chosen", () => {
     })
     await change("2")
     expect(full.seen.value).toBeNull()
+  })
+
+  it("uses the owner's lifting personal plan before refusing an upload", async () => {
+    const ownerPlan: Plan = {
+      ...TEST_USER_PLAN,
+      entitlements: {
+        features: { memberRoles: true },
+        limits: testLimits(null, { maxNotes: 25 }),
+      },
+    }
+    const plans = [TEST_FREE_PLAN, TEST_PRO_PLAN, ownerPlan]
+    const lifted = await hook({ maxNotes: `upload` }, [{
+      ...holding(CAP),
+      ownerPlanId: ownerPlan.id,
+    }], plans)
+    expect(lifted.seen.value).toBeNull()
   })
 
   it("reads nothing for a kind with no limit before the upload", async () => {

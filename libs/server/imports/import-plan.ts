@@ -2,7 +2,7 @@ import type postgres from "postgres"
 import {
   assertRoomFor,
   entitlementsOf,
-  groupPlanId,
+  groupPlans,
   type LimitKey,
   type Plan,
   type PlanError,
@@ -16,8 +16,9 @@ import { asPool } from "../db/as-pool.ts"
 import type { ImportKind } from "./import-kind.ts"
 
 /**
- * What the imports ask the group's plan (`docs/imports.md`, "Plan limits"): is there room before a
- * file is taken, what refused a save, and whether that still stands.
+ * What the imports ask the group's and its current owner's combined plans (`docs/imports.md`,
+ * "Plan limits"): is there room before a file is taken, what refused a save, and whether that
+ * still stands.
  *
  * @module
  */
@@ -34,7 +35,10 @@ export interface ImportPlanSetup {
   plans?: readonly Plan[]
 }
 
-/** The group plan's caps, as the API's gate reads them: none while billing is off. */
+/**
+ * The combined caps of the group's plan and its current owner's live personal plan, as the API's
+ * gate reads them: none while billing is off.
+ */
 export async function planCapsOf(
   sql: Db,
   groupId: string,
@@ -42,8 +46,14 @@ export async function planCapsOf(
 ): Promise<Readonly<Record<LimitKey, number | null>>> {
   if (!setup.billingEnabled) return UNLIMITED.limits
   const billing = new PostgresBillingRepository(asPool(sql))
-  const plan = await groupPlanId(billing, groupId, new Date(), setup.graceDays, setup.plans)
-  return entitlementsOf(plan, true, setup.plans).limits
+  const { planId, ownerPlanId } = await groupPlans(
+    billing,
+    groupId,
+    new Date(),
+    setup.graceDays,
+    setup.plans,
+  )
+  return entitlementsOf(planId, true, setup.plans, ownerPlanId).limits
 }
 
 /**

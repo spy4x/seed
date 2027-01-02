@@ -31,6 +31,8 @@ export default {
     "A linked chat acts as you from outside the browser. Add a sign-in method first.",
   "GuestProfile.commentTitle": "Comments need a sign-in method",
   "GuestProfile.commentText": "Add one to your account first, then write your comment.",
+  "GuestProfile.pictureTitle": "Profile pictures need a sign-in method",
+  "GuestProfile.pictureText": "Add one to your account first, then upload a picture.",
   "GuestProfile.otherTitle": "This needs a sign-in method",
   "GuestProfile.otherText": "Add one to your account first, then try again.",
   "GuestProfile.notNow": "Not now",

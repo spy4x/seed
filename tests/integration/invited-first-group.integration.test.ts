@@ -63,7 +63,13 @@ function fakeGoogle(request: Request): Promise<Response> {
   }
   if (url === GOOGLE_USERINFO_ENDPOINT) {
     return Promise.resolve(
-      Response.json({ sub: "google-ada", email: ADA, email_verified: true, name: "Ada" }),
+      Response.json({
+        sub: "google-ada",
+        email: ADA,
+        email_verified: true,
+        hd: "example.com",
+        name: "Ada",
+      }),
     )
   }
   throw new Error(`the test reached for the network: ${request.url}`)

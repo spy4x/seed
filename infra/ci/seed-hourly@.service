@@ -1,8 +1,16 @@
 [Unit]
 Description=Check the latest %i main commit on both CI providers
+# A GitHub or Woodpecker read that came back empty or unusable exits 4, often because GitHub's hourly
+# request limit is used up. Try again every 15 minutes, and fail after about two hours of it. The
+# window must be longer than all 8 starts take, or the limit never trips.
+StartLimitIntervalSec=2h30min
+StartLimitBurst=8
 
 [Service]
 Type=oneshot
 EnvironmentFile=%h/.config/seed-hourly/%i.env
 ExecStart=/usr/bin/bash %h/.local/lib/seed-hourly.sh
 TimeoutStartSec=10min
+RestartForceExitStatus=4
+RestartMode=direct
+RestartSec=15min

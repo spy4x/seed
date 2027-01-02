@@ -13,8 +13,11 @@ import { Card } from "@spy4x/preact-ui/card"
 import { useFormat } from "@spy4x/preact-ui/format"
 import {
   BillingStatus,
+  cancellationEndsAt,
+  endsWithinPeriod,
   findPlan,
   type GroupBilling,
+  isEnding,
   type Plan,
   planRank,
   PLANS,
@@ -70,17 +73,21 @@ export function PlanOffers(
   const format = useFormat()
   const money = (amount: number, currency: string) => price(amount, currency, format.locale)
   const pastDue = billing.status === BillingStatus.PastDue
-  const end = billing.currentPeriodEnd && format.utc().date(billing.currentPeriodEnd, `long`)
+  const ending = endsWithinPeriod(billing)
+  const endDate = ending
+    ? cancellationEndsAt(billing) ?? billing.currentPeriodEnd
+    : billing.currentPeriodEnd
+  const end = endDate && format.utc().date(endDate, `long`)
   const subscriptionText = !end
     ? t.t(`PlanOffer.subscribed`)
     : pastDue
     ? t.t(`PlanOffer.pastDue`, { date: end })
-    : billing.cancelAtPeriodEnd
+    : ending
     ? t.t(`PlanOffer.alreadyCancelled`, { date: end })
     : t.t(`PlanOffer.subscribedUntil`, { date: end })
   // One filled button per view: no subscription leaves it to Subscribe, a cancelled or past-due
   // one to the action that keeps the subscription.
-  const primary = billing.subscribed && !billing.cancelAtPeriodEnd && !pastDue
+  const primary = billing.subscribed && !isEnding(billing) && !pastDue
   return (
     <>
       {billing.products.filter((product) => product.grantsPlan).map((product) => {
@@ -150,11 +157,11 @@ export function PlanOffers(
 export function OwnedPlanText({ billing }: { billing: GroupBilling }): JSX.Element {
   const t = useAppText()
   const format = useFormat()
-  const end = billing.currentPeriodEnd
+  const end = cancellationEndsAt(billing) ?? billing.currentPeriodEnd
   return (
     <>
       <p data-e2e="billing-owned">{t.t(`OwnedPlan.text`)}</p>
-      {billing.canManage && billing.subscribed && billing.cancelAtPeriodEnd && end && (
+      {billing.canManage && billing.subscribed && endsWithinPeriod(billing) && end && (
         <p data-e2e="billing-owned-subscription">
           {t.t(
             billing.status === BillingStatus.PastDue ? `OwnedPlan.pastDue` : `OwnedPlan.ending`,

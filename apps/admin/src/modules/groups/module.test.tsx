@@ -331,6 +331,7 @@ describe(`one group's page in the admin app`, () => {
       status: BillingStatus.Active,
       currentPeriodEnd: `2026-11-20T10:00:00.000Z`,
       cancelAtPeriodEnd: true,
+      cancelAt: null,
     }
     await openGroup(new Set([`groups`, `billing`]), {
       answer: { ...detail, group: { ...detail.group, planId: `pro`, planOwned: true }, billing },

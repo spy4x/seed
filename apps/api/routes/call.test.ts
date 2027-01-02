@@ -15,6 +15,7 @@ import {
   sameOriginWithoutCookieHeaders,
   WEB_APP_URL,
 } from "../_testing/mutation-requests.ts"
+import { operationClient } from "../cqrs/actor.ts"
 import { toRequestError } from "../services/realtime.ts"
 import { createCallRoute } from "./call.ts"
 import { apiError } from "../_testing/api-error.ts"
@@ -117,6 +118,7 @@ describe("call route", () => {
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual({ result: { created: true } })
     expect(calls).toHaveLength(1)
+    expect(operationClient(calls[0].actor)).toBe("0.0.0.0")
     expect(calls[0]).toMatchObject({
       actor: { userId: USER },
       payload: { name: "Team" },

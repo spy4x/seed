@@ -4,7 +4,13 @@ import { IconArrowUpRight } from "@spy4x/preact-icons"
 import { Button } from "@spy4x/preact-ui/button"
 import { useFormat } from "@spy4x/preact-ui/format"
 import { SettingList, SettingRow } from "@spy4x/preact-ui/setting-row"
-import { BillingPeriod, type GroupBilling, type Plan, priceOf } from "@domain/billing"
+import {
+  BillingPeriod,
+  endsWithinPeriod,
+  type GroupBilling,
+  type Plan,
+  priceOf,
+} from "@domain/billing"
 import { useAppText } from "../shell/+lib.ts"
 import { day, price } from "./money.ts"
 
@@ -61,7 +67,7 @@ export function PortalRows(
   )
   return (
     <SettingList>
-      {billing.subscribed && !(billing.owned && billing.cancelAtPeriodEnd) && (
+      {billing.subscribed && !(billing.owned && endsWithinPeriod(billing)) && (
         <SettingRow
           label={t.t(`GroupBillingPanel.paymentMethod`)}
           value={t.t(`GroupBillingPanel.paymentMethodText`)}

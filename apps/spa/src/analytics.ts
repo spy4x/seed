@@ -1,7 +1,12 @@
 import { sendUmamiEvent } from "@spy4x/integrations/umami"
 
 /** The product events the app sends (docs/analytics.md, "The app's events"). */
-export type ProductEvent = "signed-up" | "first-note" | "invited-member" | "upgraded"
+export type ProductEvent =
+  | "signed-up"
+  | "first-note"
+  | "invited-member"
+  | "trial-started"
+  | "upgraded"
 
 /** Where the events go: the Umami origin and the website id of the app. Empty is off. */
 export interface AnalyticsConfig {

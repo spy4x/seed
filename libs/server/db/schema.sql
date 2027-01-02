@@ -622,6 +622,8 @@ CREATE TABLE subscriptions (
     founding BOOLEAN DEFAULT FALSE NOT NULL,
     -- A late failure can correct grace only after the last known non-overdue state.
     grace_after TIMESTAMPTZ,
+    -- The date the provider ends it on, with or without `cancel_at_period_end`; `NULL` without one.
+    cancel_at TIMESTAMPTZ,
     CONSTRAINT subscriptions_status_check CHECK (status BETWEEN 1 AND 6),
     CONSTRAINT subscriptions_provider_event_rank_check CHECK (provider_event_rank BETWEEN 1 AND 3),
     CONSTRAINT subscriptions_past_due_since_check
@@ -669,6 +671,7 @@ CREATE TABLE user_subscriptions (
     active_since TIMESTAMPTZ,
     canceled_at TIMESTAMPTZ,
     grace_after TIMESTAMPTZ,
+    cancel_at TIMESTAMPTZ,
     CONSTRAINT user_subscriptions_status_check CHECK (status BETWEEN 1 AND 6),
     CONSTRAINT user_subscriptions_provider_event_rank_check
         CHECK (provider_event_rank BETWEEN 1 AND 3),
@@ -2532,4 +2535,18 @@ CREATE TABLE group_import_upload_parts (
 CREATE TABLE site_indexnow_pages (
     url TEXT PRIMARY KEY,
     lastmod TEXT NOT NULL
+);
+
+-- A database belongs to one product. Never store raw events or operator prose.
+CREATE TABLE strategy_reports (
+    cadence TEXT NOT NULL CHECK (cadence IN ('daily', 'weekly')),
+    first_day DATE NOT NULL,
+    sign_ups INTEGER NOT NULL CHECK (sign_ups >= 0),
+    started INTEGER CHECK (started >= 0),
+    ended INTEGER CHECK (ended >= 0),
+    CHECK ((started IS NULL) = (ended IS NULL)),
+    action TEXT NOT NULL CHECK (action IN ('lost', 'drop', 'stalled', 'none')),
+    issues INTEGER[] NOT NULL DEFAULT '{}' CHECK (cardinality(issues) <= 3 AND 0 < ALL(issues)),
+    PRIMARY KEY (cadence, first_day),
+    CHECK (cadence = 'daily' OR extract(isodow FROM first_day) = 1)
 );

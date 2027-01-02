@@ -20,6 +20,7 @@ export function GroupsView() {
       deleted={store.deleted.value}
       selectedId={selectionStore.groupId.value}
       navigate={navigate}
+      onSelect={(groupId) => void selectionStore.select(groupId)}
       loading={store.loading.value}
       error={store.error.value}
       loadError={store.loadError.value}

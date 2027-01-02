@@ -43,6 +43,7 @@ Deno.test("runs every test when a change is one the import graph cannot see", ()
       `deno.jsonc`,
       `apps/api/deno.json`,
       `package.json`,
+      `linked.txt`,
       `.woodpecker/ci.yml`,
       `.woodpecker/scripts/a.sh`,
       `libs/server/blog/seed-posts/en/hello.md`,

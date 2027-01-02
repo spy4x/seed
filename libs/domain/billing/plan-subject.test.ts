@@ -31,6 +31,7 @@ const active = (planId: string): StoredSubscription => ({
   status: BillingStatus.Active,
   currentPeriodEnd: null,
   cancelAtPeriodEnd: false,
+  cancelAt: null,
   pastDueSince: null,
   trialEnd: null,
   quantity: 1,

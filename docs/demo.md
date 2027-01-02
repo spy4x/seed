@@ -187,6 +187,8 @@ updates the demo in the same PR:
   no guests, because every visitor who presses "Try it now" makes one). A table that must
   survive the night goes into `KEPT_TABLES`, with the reason, and references no table the wipe
   empties: `TRUNCATE ... CASCADE` would empty it too.
+- **Strategy reports** are wiped and rebuilt from the demo's own sign-up and subscription events
+  for the last 14 complete days and the weeks ending in that range.
 - **Deleted members' activity** (`groups.deleted_actor_active` and `groups.deleted_actors_together`)
   goes with the groups on wipe. The seed leaves both empty because its actors still have accounts.
 - **MCP OAuth** records (`mcp_oauth`) and the approvals they belong to (rows of `api_tokens` with an

@@ -117,7 +117,8 @@ fixture() {
      event:"cron",cron:"hourly",commit:$sha,status:"success",workflows:[
       workflow("ci";"clone postgres valkey fetch-linked install audit secrets check integration backup-restore alert-rules runtimes"),
       workflow("ci-browser";"clone postgres valkey valkey-smoke ready browser lighthouse"),
-      workflow("e2e-full";"clone postgres valkey e2e-full"),
+      workflow("e2e-full";"e2e-full"),
+      (range(1;5)|workflow("e2e-shards";"clone postgres valkey e2e-shards")+{environ:{SHARD:"\(.)/4"}}),
       workflow("e2e-switched";"clone postgres valkey e2e-switched")]}' > "$HOME/wood-$1"
   jq -n --arg sha "$tip" --argjson id "$1" '
     {$id,head_sha:$sha,head_branch:"main",path:".github/workflows/hourly.yml",run_attempt:1,
@@ -364,7 +365,8 @@ issues
 # Start from green for each corrupt response. No previous green can survive.
 for scenario in 'wood .workflows|=.[1:]' 'wood .workflows+=.workflows' \
   'wood .workflows[0].children|=.[0:5]' 'wood .workflows[1].children[-1].state="skipped"' \
-  'wood .workflows[2].state="failure"' 'wood .id=3' 'wood .number=3' 'wood .created=1' \
+  'wood .workflows[2].state="failure"' 'wood .workflows[5].state="failure"' \
+  'wood .workflows|=del(.[5])' 'wood .workflows[4].environ.SHARD="1/4"' 'wood .id=3' 'wood .number=3' 'wood .created=1' \
   'wood .commit="other"' 'wood .ref="refs/tags/main"' 'wood .event="push"' 'wood .cron="nightly"' \
   'wood .status="failure"' 'wood .finished=0' 'git .id=3' 'git .path="other"' 'git .head_sha="other"' \
   'git .head_branch="Main"' 'git .event="push"' 'git .created_at="2000-01-01T00:00:00Z"' \
@@ -551,6 +553,88 @@ for wrong in 'wood .number=3' 'wood .id=3' 'wood .created=1' 'wood .branch="othe
 done
 (( errors == 0 ))
 
+# One pair of runs at a time.
+tick() { bash infra/scripts/seed-hourly.sh > "$HOME/log" || fail "expected exit 0, got $?"; }
+posts() {
+  [[ $(wc -l < "$HOME/posts") == "$1" ]] ||
+    fail "expected $1 posts, got $(wc -l < "$HOME/posts")"
+}
+age() {
+  jq --arg sha "$1" --argjson by "$2" '.runs[$sha].since-=$by' "$state" > "$HOME/old"
+  mv "$HOME/old" "$state"
+}
+# Dispatches a pair for fixture $1 that stays unfinished.
+unfinished() {
+  fixture "$1"
+  alter "wood-$1" '.status="running"'
+  tick
+  [[ $(result) == pending ]] || fail "expected pending, got $(result)"
+}
+
+scenario="an unfinished earlier run stops a dispatch for a new commit"
+echo '{"runs":{}}' > "$state"
+: > "$HOME/posts"
+unfinished 51
+first=$tip
+: > "$HOME/reads"
+tick
+[[ $(grep -c 'pipelines/51$' "$HOME/reads") == 1 ]] || fail "expected one poll of the tip's record"
+fixture 52
+tick
+posts 2
+[[ $(grep Waiting "$HOME/log") == "Waiting for the runs of $first before dispatching $tip." ]] ||
+  fail "expected one line naming the awaited commit"
+jq -e --arg sha "$tip" '.main==$sha and (.runs|has($sha)|not)' "$state" >/dev/null ||
+  fail "expected the tip without a record"
+
+scenario="a run that finished since the last tick does not stop a dispatch"
+reset 53
+alter wood-53 '.status="running"'
+tick
+first=$tip
+fixture 53
+fixture 54
+: > "$HOME/reads"
+tick
+posts 4
+[[ $(result) == pass ]] || fail "expected pass, got $(result)"
+[[ $(jq -r --arg sha "$first" '.runs[$sha].result' "$state") == pass ]] ||
+  fail "expected the earlier run to pass"
+[[ $(grep -c 'pipelines/53$' "$HOME/reads") == 1 ]] || fail "expected one poll of the earlier run"
+
+scenario="a pending record stops a dispatch for 3 hours only"
+reset 55
+alter wood-55 '.status="running"'
+tick
+first=$tip
+age "$first" 10700
+fixture 56
+tick
+posts 2
+age "$first" 101
+tick
+posts 4
+[[ $(result) == pass ]] || fail "expected pass, got $(result)"
+[[ $(jq -r --arg sha "$first" '.runs[$sha].result' "$state") == pending ]] ||
+  fail "expected the old record to stay pending"
+
+scenario="a failure found while waiting is still reported"
+reset 57
+echo '[]' > "$HOME/open"
+alter wood-57 '.status="running"'
+tick
+age "$tip" 10801
+unfinished 58
+: > "$HOME/issues"
+alter wood-57 '.status="failure"'
+fixture 59
+tick
+posts 4
+grep -q '^Waiting ' "$HOME/log" || fail "expected to wait"
+issues list create
+report 57
+(( errors == 0 ))
+
 # Invalid HOURLY_* environment variables fail closed before creating state or calling APIs.
 (
   bad_home=$(mktemp -d)
@@ -594,7 +678,8 @@ done
   invalid_env "shards duplicate" HOURLY_WORKFLOW_SHARDS='{"e2e-full":["1/4","1/4"]}'
 )
 
-# Product configuration targets the product repo, URL, state/merge dirs, and matrix shards.
+# Product configuration targets the product repo, URL, state/merge dirs, and matrix shards. This
+# product runs the matrix in its own e2e-full.yml, without e2e-shards.yml.
 (
   prod_home=$(mktemp -d)
   trap 'find "${prod_home:?}" -delete' EXIT
@@ -710,6 +795,13 @@ done
   sharded_expect_failed "null environ.SHARD" '.workflows |= map(if .environ.SHARD == "2/4" then .environ = {} else . end)'
   sharded_expect_failed "unexpected shard 5/4" '.workflows |= map(if .environ.SHARD == "4/4" then .environ.SHARD = "5/4" else . end)'
   sharded_expect_failed "duplicate unsharded ci" '.workflows += [.workflows[0]]'
+
+  # `{}` is the layout before e2e-shards.yml: one e2e-full runs the whole suite.
+  sharded_fixture 2
+  jq '.workflows |= del(.[3:6])' "$HOME/wood-2" > "$HOME/one"
+  mv "$HOME/one" "$HOME/wood-2"
+  HOURLY_WORKFLOW_SHARDS='{}' prod_run || { echo "product (one e2e-full): expected exit 0"; exit 1; }
+  prod_expect "one e2e-full" pass
 
   # Failure issue targets acme/product with product links.
   if [[ $(head -1 "$HOME/body") != '<!-- agent -->' ]] ||
