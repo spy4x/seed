@@ -1539,3 +1539,49 @@ Deno.test("imports cap: waiting files may add up to the byte cap and not one byt
 })
 
 // #endregion The cap on waiting imports
+
+Deno.test("imports: savedCount counts saved rows, not auxiliary record ids, while import_records stores all of them", async () => {
+  await withSchema(async (sql) => {
+    const { groupId, editor } = await team(sql)
+    const auxiliaryId = uuidV7()
+    const kind: ImportKind = {
+      ...noteImportKind,
+      id: `notes-with-aux`,
+      async commit(tx, values, context) {
+        const noteIds = await noteImportKind.commit(tx, values, context)
+        return [auxiliaryId, ...noteIds]
+      },
+    }
+    const kinds = [kind]
+    const api = handlers(sql, kinds)
+    const created = await api.create(
+      new ImportCreateCommand({
+        actor: actor(editor),
+        groupId,
+        kind: kind.id,
+        fileName: `notes.csv`,
+        file: await importUpload(csv(`First`, `Second`)),
+      }),
+    )
+    await importReadJob(sql, kinds)(job(created.id))
+    await api.commit(
+      new ImportCommitCommand({
+        actor: actor(editor),
+        groupId,
+        importId: created.id,
+        mapping: { title: 0, body: 1 },
+      }),
+    )
+    await importCommitJob(sql, { ...NO_BILLING, kinds })(job(created.id))
+
+    const done = await api.get(
+      new ImportGetQuery({ actor: actor(editor), groupId, importId: created.id }),
+    )
+    expect(done).toMatchObject({ status: ImportStatus.COMMITTED, savedCount: 2 })
+    const records = await sql<{ recordId: string }[]>`
+      SELECT record_id FROM import_records WHERE import_id = ${created.id}
+    `
+    expect(records.length).toBe(3)
+    expect(records.map((row) => row.recordId)).toContain(auxiliaryId)
+  })
+})

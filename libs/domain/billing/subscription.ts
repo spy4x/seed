@@ -73,10 +73,12 @@ export interface StoredSubscription {
    */
   period: BillingPeriod | null
   /**
-   * Whether the provider ever reported this subscription active, so it has paid at least once. Only
-   * then does a failed payment keep the plan for the grace period.
+   * Whether the provider ever reported this subscription active; grace uses {@link hasPaid} when
+   * present and falls back to this otherwise.
    */
   everActive: boolean
+  /** Whether the subscription has paid, by its receipts; absent falls back to `everActive`. */
+  hasPaid?: boolean
   /** Whether the provider reports it on the founding rate; absent reads as `false`. */
   founding?: boolean
 }
@@ -135,7 +137,8 @@ export function accessEndsAt(subscription: StoredPersonalSubscription): Date | n
 /**
  * The moment a past-due subscription stops keeping its plan: `graceDays` after it first became past
  * due. `null` for any other status. A past-due subscription with no recorded start has no grace, and
- * neither has one that never was active: a trial whose first charge fails ends when it fails.
+ * neither has one that has not paid (`hasPaid`, falling back to `everActive`): a trial whose first
+ * charge fails ends when it fails.
  */
 export function graceEndsAt(
   subscription: StoredPersonalSubscription,
@@ -143,7 +146,7 @@ export function graceEndsAt(
 ): Date | null {
   if (subscription.status !== BillingStatus.PastDue) return null
   if (subscription.pastDueSince === null) return new Date(0)
-  if (!subscription.everActive) return subscription.pastDueSince
+  if (!(subscription.hasPaid ?? subscription.everActive)) return subscription.pastDueSince
   return new Date(subscription.pastDueSince.getTime() + graceDays * ONE_DAY_IN_MILLISECONDS)
 }
 

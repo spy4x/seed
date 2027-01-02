@@ -168,7 +168,7 @@ export interface AdminBillingCustomer {
   cancelAt: string | null
   trialEnd: string | null
   pastDueSince: string | null
-  /** The provider once reported it active, which decides the group's plan, not whether it paid. */
+  /** The provider once reported it active, not whether it paid or gets past-due grace. */
   everActive: boolean
   /**
    * The subscription has paid, by its receipts. One from before receipts were kept counts as paid
@@ -467,6 +467,7 @@ function storedOf(customer: AdminBillingCustomer): StoredSubscription {
     quantity: customer.quantity,
     period: customer.period,
     everActive: customer.everActive,
+    hasPaid: customer.hasPaid,
   }
 }
 

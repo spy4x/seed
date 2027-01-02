@@ -42,6 +42,7 @@ import { DISPUTE_ALERT_JOB } from "./dispute-alerts.ts"
 import { recordFoundingSubscription } from "./founding-places.ts"
 import { recordDuplicateSubscription } from "./duplicate-subscriptions.ts"
 import { purchasedProductsOf, queueOwnedPlanCancel, recordPurchaseRefund } from "./owned-plans.ts"
+import { hasPaid, joinReceipts } from "./payment-evidence.ts"
 import { readPurchasesOf } from "./purchases.ts"
 import {
   applyPersonalEvent,
@@ -135,22 +136,24 @@ export class PostgresBillingRepository implements BillingRepository {
     const row = (
       await sql<SubscriptionRow[]>`
         SELECT
-          group_id,
-          provider_subscription_id,
-          plan_id,
-          status,
-          current_period_end,
-          cancel_at_period_end,
-          cancel_at,
-          past_due_since,
-          trial_end,
-          quantity,
-          billing_period AS period,
-          ever_active,
-          founding
-        FROM subscriptions
-        WHERE group_id = ${groupId}
-        ${lock ? sql`FOR UPDATE` : sql``}
+          s.group_id,
+          s.provider_subscription_id,
+          s.plan_id,
+          s.status,
+          s.current_period_end,
+          s.cancel_at_period_end,
+          s.cancel_at,
+          s.past_due_since,
+          s.trial_end,
+          s.quantity,
+          s.billing_period AS period,
+          s.ever_active,
+          ${hasPaid(sql)} AS has_paid,
+          s.founding
+        FROM subscriptions s
+        ${joinReceipts(sql)}
+        WHERE s.group_id = ${groupId}
+        ${lock ? sql`FOR UPDATE OF s` : sql``}
       `
     )[0]
     return row
@@ -167,6 +170,7 @@ export class PostgresBillingRepository implements BillingRepository {
         quantity: row.quantity,
         period: row.period,
         everActive: row.everActive,
+        hasPaid: row.hasPaid,
         ...(row.founding ? { founding: true } : {}),
       }
       : null
