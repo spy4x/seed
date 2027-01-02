@@ -1,7 +1,8 @@
 /// <reference lib="deno.ns" />
 /**
- * Holds what the nightly run does beside `ci.yml` and `ci-browser.yml`: `e2e-full.yml` runs the
- * whole browser suite after `ci-browser`, `e2e-switched.yml` runs the specs that need a switch, and
+ * Holds what the nightly run does beside `ci.yml` and `ci-browser.yml`: `e2e-shards.yml` runs the
+ * whole browser suite in four parts after `ci-browser`, `e2e-full.yml` reports the four as one
+ * status, `e2e-switched.yml` runs the specs that need a switch, and
  * `nightly-notice.yml` sends one notice when a step failed and none when all passed. The notice's
  * script is taken from the workflow file and run against a server that stands for both Woodpecker
  * and ntfy.
@@ -16,6 +17,7 @@ interface Workflow extends Step {
   services?: Record<string, unknown>
   labels: Record<string, string>
   skip_clone?: boolean
+  matrix?: Record<string, string[]>
 }
 
 const DIR = fromFileUrl(new URL(`../.woodpecker/`, import.meta.url))
@@ -41,31 +43,44 @@ async function scheduled(schedule: string, branch = `main`): Promise<string[]> {
 /** A `when` that holds after a failed workflow too. */
 const STATUS = [`success`, `failure`]
 
-Deno.test(`e2e-full starts after ci-browser alone, whether that succeeded or failed`, async () => {
-  const { when, depends_on, steps } = await workflow(`e2e-full`)
+Deno.test(`e2e-shards starts after ci-browser alone, whether that succeeded or failed`, async () => {
+  const { when, depends_on, steps } = await workflow(`e2e-shards`)
   expect(list(depends_on)).toEqual([`ci-browser`])
   const conditions = list(when) as { status?: string[] }[]
   expect(conditions.map(({ status }) => status)).toEqual([STATUS, STATUS])
   expect(steps[`e2e-full`].when).toBeUndefined()
 })
 
-Deno.test(`e2e-full's deadline, the offline pass and setup fit in a workflow's 90 minutes`, async () => {
-  const { steps } = await workflow(`e2e-full`)
-  const { environment } = steps[`e2e-full`]
-  const first = Number(environment?.E2E_LOCAL_TIMEOUT)
-  const offline = environment?.E2E_OFFLINE_TIMEOUT
+Deno.test(`each of the four parts of the suite runs once against the built SPA, and its deadline and setup fit in a workflow's 90 minutes`, async () => {
+  const { matrix, steps } = await workflow(`e2e-shards`)
+  const { commands, environment } = steps[`e2e-full`]
+  const shards = matrix?.SHARD ?? []
+  expect(shards).toEqual([`1`, `2`, `3`, `4`])
+  expect(
+    list(commands).at(-1),
+    `In .woodpecker/e2e-shards.yml, divide --shard by the number of values in matrix.SHARD, or specs run in no part.`,
+  ).toContain(` --shard=\${SHARD}/${shards.length} `)
+  // Without it the run needs a second pass, which has a deadline of its own.
+  expect(environment?.E2E_BUILT).toBe(`nginx`)
   const setupAndShutdown = 600
   expect(
-    offline,
-    `In .woodpecker/e2e-full.yml, set E2E_OFFLINE_TIMEOUT to "600" for the offline pass.`,
-  ).toBe(`600`)
-  expect(
-    first + Number(offline) + setupAndShutdown,
-    `In .woodpecker/e2e-full.yml, lower E2E_LOCAL_TIMEOUT so the step ends within 90 minutes.`,
+    Number(environment?.E2E_LOCAL_TIMEOUT) + setupAndShutdown,
+    `In .woodpecker/e2e-shards.yml, lower E2E_LOCAL_TIMEOUT so the step ends within 90 minutes.`,
   ).toBeLessThanOrEqual(5400)
 })
 
-const suite = [`ci`, `ci-browser`, `e2e-full`, `e2e-switched`]
+Deno.test(`e2e-full keeps the one status the products' sync reads, green only after all four parts`, async () => {
+  const { when, depends_on, matrix } = await workflow(`e2e-full`)
+  expect(list(depends_on)).toEqual([`e2e-shards`])
+  // More than one row would add a number to the status's name.
+  expect(matrix).toBeUndefined()
+  expect(
+    list(when).some((condition) => `status` in condition),
+    `Without a status, Woodpecker skips e2e-full when a part failed: leave it out of .woodpecker/e2e-full.yml.`,
+  ).toBe(false)
+})
+
+const suite = [`ci`, `ci-browser`, `e2e-full`, `e2e-shards`, `e2e-switched`]
 
 Deno.test(`hourly runs the full suite on main alone and nightly adds the notice`, async () => {
   expect(await scheduled(`hourly`), `In .woodpecker, run only the suite for hourly on main.`)
@@ -93,7 +108,7 @@ Deno.test(`each suite workflow names only nightly and hourly on main`, async () 
     const schedules = list(when).filter(({ event }) =>
       name === `e2e-switched` || !list(event).length || list(event).includes(`cron`)
     )
-    const after = name === `e2e-full` ? { status: STATUS } : {}
+    const after = name === `e2e-shards` ? { status: STATUS } : {}
     expect(
       schedules,
       `In .woodpecker/${name}.yml, restrict only hourly to main and name both crons.`,
@@ -105,10 +120,11 @@ Deno.test(`each suite workflow names only nightly and hourly on main`, async () 
         ...after,
       }])
     for (const [step, config] of Object.entries(steps)) {
+      const builds = name === `ci` && /^(image-.*|android)$/.test(step)
       expect(
         list(config.when).some(({ cron }) => cron !== undefined),
-        `In .woodpecker/${name}.yml, let both schedules run the same steps at ${step}.`,
-      ).toBe(false)
+        `In .woodpecker/${name}.yml, let both schedules run the same steps at ${step}, but for the images and android.`,
+      ).toBe(builds && !/^image-(backup|db)$/.test(step))
     }
   }
 })
@@ -123,15 +139,11 @@ Deno.test(`the switched specs and notice skip pull requests, edits, pushes and t
   }
 })
 
-Deno.test(`the switched specs run nightly as e2e-full does, on copies of ci.yml's services`, async () => {
+Deno.test(`the switched specs run nightly as e2e-shards does, on copies of ci.yml's services`, async () => {
   const { steps, services } = await workflow(`e2e-switched`)
-  const full = await workflow(`e2e-full`)
+  const full = await workflow(`e2e-shards`)
   const step = full.steps[`e2e-full`]
-  const {
-    E2E_LOCAL_TIMEOUT: _deadline,
-    E2E_OFFLINE_TIMEOUT: _offline,
-    ...environment
-  } = step.environment!
+  const { E2E_LOCAL_TIMEOUT: _deadline, ...environment } = step.environment!
   expect(Object.keys(steps)).toEqual([`e2e-switched`])
   expect(steps[`e2e-switched`]).toEqual({
     image: step.image,
@@ -140,7 +152,7 @@ Deno.test(`the switched specs run nightly as e2e-full does, on copies of ci.yml'
   })
   const { registry: _registry, ...copies } = (await workflow(`ci`)).services!
   expect(services, `Copy the services of ci.yml into e2e-switched.yml.`).toEqual(copies)
-  expect(full.services, `Copy the services of ci.yml into e2e-full.yml.`).toEqual(copies)
+  expect(full.services, `Copy the services of ci.yml into e2e-shards.yml.`).toEqual(copies)
 })
 
 Deno.test(`the notice waits for every other nightly workflow and runs after a red or a green one`, async () => {
@@ -274,6 +286,17 @@ const NIGHTS: [night: string, workflows: unknown[], title?: string][] = [
     `Seed nightly failed: runtimes, lighthouse, e2e-full`,
   ],
   [
+    `two parts of the browser suite failed, so its status was skipped`,
+    [
+      ...GREEN.slice(0, 2),
+      ran(`e2e-shards`, `failure`, [[`e2e-full`, `failure`]]),
+      ran(`e2e-shards`, `success`, [[`e2e-full`, `success`]]),
+      ran(`e2e-shards`, `killed`, [[`e2e-full`, `killed`]]),
+      ran(`e2e-full`, `skipped`, [[`e2e-full`, `skipped`]]),
+    ],
+    `Seed nightly failed: e2e-full`,
+  ],
+  [
     `one workflow failed in its clone and one has no step`,
     [
       ran(`ci`, `failure`, [[`clone`, `failure`], [`check`, `skipped`]]),
@@ -346,10 +369,10 @@ Deno.test(`seed-hourly.sh lists the exact steps each suite workflow runs on hour
     expected[name] = [
       ...(skip_clone ? [] : [`clone`]),
       ...Object.entries(services)
-        .filter(([, service]) => runsFor(service as Step, `cron`, `main`))
+        .filter(([, service]) => runsFor(service as Step, `cron:hourly`, `main`))
         .map(([service]) => service),
       ...Object.entries(steps)
-        .filter(([, step]) => runsFor(step as Step, `cron`, `main`))
+        .filter(([, step]) => runsFor(step as Step, `cron:hourly`, `main`))
         .map(([step]) => step),
     ].sort()
   }

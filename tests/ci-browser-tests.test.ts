@@ -3,7 +3,7 @@
  * Holds which browser tests CI runs. A pull request's CI is two workflows that run at the same
  * time: `.woodpecker/ci.yml` (`audit`, `check`, `secrets`, the stack's steps and the images) and
  * `.woodpecker/ci-browser.yml` (`browser`, `lighthouse`, `e2e-smoke`). A scheduled run adds
- * `.woodpecker/e2e-full.yml`, the whole suite, after ci-browser. A merge is
+ * `.woodpecker/e2e-shards.yml`, the whole suite, after ci-browser. A merge is
  * allowed on their pull-request checks alone, so ci-browser must run the smoke set (`SMOKE_SPECS` of `infra/scripts/e2e-local-plan.ts`), and the set
  * must keep the sign-in and the notes specs: without either, a pull request that breaks that
  * screen shows green again. The one exception is a pull request that changes only Markdown
@@ -22,8 +22,9 @@
  * beside `browser`, on a Valkey service of its own, and Lighthouse after both. A pull request measures only the
  * quick pages. A pull request builds the nine images only when it changes what decides
  * whether an image builds: their Dockerfiles, `.dockerignore`, `deno.jsonc`, `deno.lock` and the
- * workflow. A source change that breaks a bundle is caught by the push to `main`, which always
- * builds them; a tag builds none, since release.yml builds them (https://github.com/spy4x/ringmaster-prototype/issues/296). A pull
+ * workflow. A source change that breaks a bundle is caught by the nightly run, which always builds
+ * them and the Android app, as a tag does before release.yml publishes anything; a push to `main`
+ * builds neither (https://github.com/spy4x/ringmaster-prototype/issues/296, #3944). A pull
  * request titled `[WIP]` runs only `install`, `check` and `secrets` (`.woodpecker/wip.yml`, copies
  * of ci.yml's), and removing `[WIP]` from the title (`pull_request_metadata`) runs the same steps
  * as a pull request, in both workflows. A release waits for both
@@ -57,10 +58,10 @@ const read = (path: string) => Deno.readTextFile(fromFileUrl(new URL(path, ROOT)
 
 const CI = ".woodpecker/ci.yml"
 const BROWSER = ".woodpecker/ci-browser.yml"
-const FULL = ".woodpecker/e2e-full.yml"
+const FULL = ".woodpecker/e2e-shards.yml"
 // Both stop after a few failed tests: with sign-in broken every test fails slowly, and a red
 // check must not take the step's whole limit.
-const SUITE = "deno task e2e:local --max-failures=10"
+const SUITE = "deno task e2e:local --shard=${SHARD}/4 --max-failures=10"
 const SMOKE = `deno task e2e:local ${SMOKE_FLAG} ${CHANGED_FLAG} --workers=2 --max-failures=3`
 
 /** A workflow: its own `when` and `depends_on`, its steps and its services. */
@@ -266,7 +267,7 @@ const imagesFor = async (event: string, changed: string[]) => {
   return IMAGES.filter((name) => steps[name] && runsFor(steps[name], event, `main`, changed))
 }
 
-Deno.test("a pull request that changes only source builds no image, a push to main builds all nine, and a tag and the nightly run none", async () => {
+Deno.test("a pull request that changes only source builds no image, a push to main and the hourly run none, and a tag and the nightly run all nine", async () => {
   const files = [
     `docs/screenshots/a.png`,
     `README.md`,
@@ -283,17 +284,37 @@ Deno.test("a pull request that changes only source builds no image, a push to ma
   for (const file of files) {
     expect({ file, images: await imagesFor(`pull_request`, [file]) }).toEqual({ file, images: [] })
   }
-  expect(await imagesFor(`push`, [`apps/api/+main.ts`])).toEqual(IMAGES)
-  // release.yml builds the images on a tag.
-  expect(await imagesFor(`tag`, [`apps/api/+main.ts`])).toEqual([])
-  expect(await imagesFor(`cron`, [])).toEqual([])
+  const changed = [`apps/api/+main.ts`, `deno.lock`]
+  for (const event of [`push`, `cron:hourly`]) {
+    expect(
+      { event, images: await imagesFor(event, changed) },
+      `Nine image builds hold an agent for minutes: keep ${event} out of image_when in ${CI}.`,
+    ).toEqual({ event, images: [] })
+  }
+  // release.yml publishes the base before it builds the images that start from it, so the tag's
+  // own ci.yml must have built them all.
+  for (const event of [`tag`, `cron:nightly`]) {
+    expect(
+      { event, images: await imagesFor(event, changed) },
+      `No push to main builds the images, so ${event} must: list it in image_when in ${CI}.`,
+    ).toEqual({ event, images: IMAGES })
+  }
 })
 
 Deno.test("the registry service runs exactly when the image steps do", async () => {
   const ci = await workflow()
   const registry = ci.services?.registry as Step
   expect(registry).toBeDefined()
-  for (const event of [`pull_request`, `pull_request_metadata`, `push`, `tag`, `cron`]) {
+  for (
+    const event of [
+      `pull_request`,
+      `pull_request_metadata`,
+      `push`,
+      `tag`,
+      `cron:hourly`,
+      `cron:nightly`,
+    ]
+  ) {
     for (const changed of [[`apps/api/+main.ts`], [`apps/admin/dockerfile.prod`]]) {
       expect({ event, changed, runs: runsFor(registry, event, `main`, changed) }).toEqual({
         event,
@@ -378,14 +399,14 @@ Deno.test("only scheduled runs run the whole suite, and they skip the smoke set"
   expect(blockingSteps(ci, SMOKE, "tag", "main")).toEqual(["e2e-smoke"])
 })
 
-Deno.test("a push to main runs only fetch-linked, install, audit, check, secrets, the nine images and the Android build, whatever it changes", async () => {
+Deno.test("a push to main runs only fetch-linked, install, audit, check and secrets, no image and no Android build, whatever it changes", async () => {
   // Its pull request already ran the rest; the slow steps would be cancelled by the next merge.
   expect(runsFor(await workflow(), `push`, `main`)).toBe(true)
   for (const changed of [[], [`apps/api/x.ts`], [`apps/mpa/routes/index.tsx`, `deno.lock`]]) {
     const ran = (await ranInCi(`push`, changed)).sort()
     expect({ changed, ran }).toEqual({
       changed,
-      ran: [`fetch-linked`, `install`, `audit`, `check`, `secrets`, ...IMAGES, `android`].sort(),
+      ran: [`fetch-linked`, `install`, `audit`, `check`, `secrets`].sort(),
     })
   }
 })
@@ -409,7 +430,12 @@ Deno.test("a pull request and its title edit build the Android app only when the
       })
     }
   }
-  expect(runsFor(android!, `cron`, `main`, [])).toBe(false)
+  for (const [event, builds] of [[`cron:nightly`, true], [`tag`, true], [`cron:hourly`, false]]) {
+    expect(
+      { event, builds: runsFor(android!, `${event}`, `main`, []) },
+      `The nightly run and a release tag build the Android app, and no other run on main: set the when of android in ${CI}.`,
+    ).toEqual({ event, builds })
+  }
 })
 
 Deno.test("a pull request and its title edit run the video cut's ffmpeg flow only when they change the tool, the task or the workflow", async () => {
@@ -450,7 +476,8 @@ const CI_RUNS: [string, string[]][] = [
   [`pull_request`, [`README.md`]],
   [`push`, [`apps/api/x.ts`]],
   [`tag`, []],
-  [`cron`, []],
+  [`cron:hourly`, []],
+  [`cron:nightly`, []],
 ]
 
 Deno.test("integration runs in the same stage as check, not after it, on every event that runs it", async () => {
@@ -467,20 +494,20 @@ Deno.test("integration runs in the same stage as check, not after it, on every e
       integration: stageOf(order, `check`),
     })
   }
-  // A pull request, its title edit, the Android pull request, a tag and the nightly run.
-  expect(compared).toBe(5)
+  // A pull request, its title edit, the Android pull request, a tag, the hourly and the nightly run.
+  expect(compared).toBe(6)
 })
 
-Deno.test("Android blocks CI alongside check on main and both pull request events", async () => {
+Deno.test("Android blocks CI alongside check on a tag, the nightly run and both pull request events", async () => {
   const ci = await workflow()
-  for (const event of [`push`, `pull_request`, `pull_request_metadata`]) {
+  for (const event of [`tag`, `cron:nightly`, `pull_request`, `pull_request_metadata`]) {
     const order = stages(ci, event, `main`, [`apps/android/package.json`])
     expect(
       order[stageOf(order, `check`)],
       `In ${CI}, run android beside check on ${event} by depending on install.`,
     ).toContain(`android`)
   }
-  expect(ci.steps?.android.failure, `In ${CI}, let a failed APK build block deploy.`)
+  expect(ci.steps?.android.failure, `In ${CI}, let a failed APK build block the release.`)
     .not.toBe(`ignore`)
 })
 
@@ -550,8 +577,8 @@ Deno.test("both CI workflows accept pull requests, edits and tags, and only ci a
   }
 })
 
-Deno.test("hourly and nightly run every check and test step but no image and no smoke set", async () => {
-  expect((await ranInCi(`cron`)).sort()).toEqual([
+Deno.test("hourly and nightly run every check and test step but no smoke set, and nightly adds the images and Android", async () => {
+  const tests = [
     `alert-rules`,
     `audit`,
     `backup-restore`,
@@ -565,7 +592,9 @@ Deno.test("hourly and nightly run every check and test step but no image and no 
     `ready`,
     `runtimes`,
     `secrets`,
-  ])
+  ]
+  expect((await ranInCi(`cron:hourly`)).sort()).toEqual(tests)
+  expect((await ranInCi(`cron:nightly`)).sort()).toEqual([...tests, ...IMAGES, `android`].sort())
 })
 
 Deno.test("the browser-test guide and the CI guide name every spec of the smoke set", async () => {

@@ -198,7 +198,9 @@ A run that needs both makes two passes: the dev server first, then the built SPA
 - The traces of a pass's failed tests stay in `results/` of its report folder, whatever the
   reporter: open one with `deno run -A npm:playwright@1.57.0 show-trace <trace.zip>`. A run with
   `CI` set records none.
-- `E2E_SPA=dev` or `E2E_SPA=built` puts every spec on that one server.
+- `E2E_SPA=dev` or `E2E_SPA=built` puts every spec on that one server, in one pass. CI runs
+  them all on the built SPA, so a spec must pass there too: a spec that passes on your machine can fail in CI because
+  of the built SPA's service worker or security headers. Run it with `E2E_SPA=built` to see that.
 
 ## What CI runs
 
@@ -206,9 +208,9 @@ A merge needs the pull-request check, so that check runs a smoke set when the pu
 a file the smoke set reads (`smoke_paths` in `.woodpecker/ci-browser.yml`), plus every
 `e2e/*.e2e.ts` the pull request itself changes (`--changed`, which reads `CI_PIPELINE_FILES`). Past
 500 changed files Woodpecker does not set that list, and the smoke set runs alone. The whole suite
-runs on `main` for the `nightly` and optional `hourly` schedules, in a workflow of its own
-(`.woodpecker/e2e-full.yml`) that starts after `ci-browser` has ended, also when that failed. So a
-full scheduled run takes longer from start to end.
+runs on `main` for the `nightly` and optional `hourly` schedules, in four workflows at the same
+time, a quarter of the tests each (`.woodpecker/e2e-shards.yml`). They start after `ci-browser` has
+ended, also when that failed. `.woodpecker/e2e-full.yml` reports the four as one status.
 
 `notes-off`, `blog-comment-write` and `i18n` need a stack started with a switch for some tests, and
 skip those tests on any other. `deno task e2e:switched` runs each on a stack of its own with its
@@ -226,7 +228,7 @@ any other is tested by the hourly run after the merge, a changed spec too.
 | --------------------- | -------------- | -------------------------------------------------------- |
 | Pull request          | `e2e-smoke`    | The smoke set below and the changed specs                |
 | A tag                 | `e2e-smoke`    | The smoke set below (`deno task e2e:local --smoke`)      |
-| `nightly` or `hourly` | `e2e-full`     | Every `e2e/*.e2e.ts` (`deno task e2e:local`)             |
+| `nightly` or `hourly` | `e2e-full`     | Every `e2e/*.e2e.ts`, in four parts (`--shard=<n>/4`)    |
 | `nightly` or `hourly` | `e2e-switched` | The specs that need a switch (`deno task e2e:switched`)  |
 | All                   | `browser`      | The website's `e2e/mpa/*.mpa.ts`                         |
 | All                   | `browser`      | `e2e/spa/*.spa.ts`, on the SPA behind nginx              |
@@ -259,7 +261,7 @@ nightly run turns the README's badge red until the next push to `main` and sends
 [a notice](woodpecker-ci-setup.md#the-notice-of-a-red-night), but blocks no pull request.
 
 Both steps stop early: `e2e-smoke` after three failed tests, the whole suite after ten in a
-pass. A red step may list only some failures, so run the specs on your machine for the rest.
+part. A red step may list only some failures, so run the specs on your machine for the rest.
 
 ## Add a spec to the smoke set
 

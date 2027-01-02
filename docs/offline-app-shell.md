@@ -51,7 +51,7 @@ Five e2e specs start the app with no network: `e2e/offline.e2e.ts`, `e2e/local-d
 pass of their own (`OFFLINE_SPECS` in
 `infra/scripts/e2e-local-plan.ts`). `e2e/connect-app.e2e.ts` runs there too: it checks that sign-in
 returns to the approval page through the service worker. Every other spec runs against the dev
-server.
+server. CI runs every spec against the built SPA, in one pass.
 
 The built app is what a person runs offline: a few files named by hash. The dev server serves
 hundreds of modules fetched one by one, so a pass or a failure there says little.
