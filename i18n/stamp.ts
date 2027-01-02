@@ -79,6 +79,81 @@ function readCatalog(dir: URL, file: string): Promise<Catalog> {
   )
 }
 
+/** One feature folder's loaded catalogs within a namespace. */
+export interface NamespaceFolder {
+  feature: string
+  namespace: string
+  source: Catalog
+  languages: Record<string, Catalog>
+}
+
+/**
+ * Verifies a joining barrel's imports, spread order and override keys against its feature
+ * folders, returning the expected joined catalog for `language`.
+ */
+export function joinNamespaceCatalogs(
+  namespace: string,
+  language: string,
+  folders: readonly NamespaceFolder[],
+  moduleText: string,
+): Catalog {
+  const imports = new Map<string, string>()
+  for (
+    const match of moduleText.matchAll(
+      /^[ \t]*import\s+(\w+)\s+from\s+["'](.+)["']/gm,
+    )
+  ) {
+    imports.set(match[2], match[1])
+  }
+  const body = moduleText.match(/export\s+default\s*\{([\s\S]*?)\}/)?.[1] ?? ``
+  const spreads = Array.from(body.matchAll(/\.\.\.(\w+)/g), (match) => match[1])
+  const file = `${language}.ts`
+  const expected: Record<string, Catalog[string]> = {}
+  const baseEnglishKeys = new Set<string>()
+  const regular = folders.filter((folder) => folder.feature !== `overrides`)
+  const overrides = folders.find((folder) => folder.feature === `overrides`)
+  for (const folder of regular) {
+    const path = `./${folder.feature}/${file}`
+    const ident = imports.get(path)
+    if (!ident || !spreads.includes(ident)) {
+      throw new Error(`i18n/${namespace}/${file}: import and spread ${path}, even when empty.`)
+    }
+    for (const key of Object.keys(folder.source)) baseEnglishKeys.add(key)
+    const catalog = language === `en` ? folder.source : folder.languages[language]!
+    for (const [key, value] of Object.entries(catalog)) {
+      if (Object.hasOwn(expected, key)) {
+        throw new Error(`i18n/${folder.namespace}/${file}: keep ${key} in just one feature.`)
+      }
+      expected[key] = value
+    }
+  }
+  if (overrides) {
+    const path = `./overrides/${file}`
+    const ident = imports.get(path)
+    if (!ident || !spreads.includes(ident)) {
+      throw new Error(`i18n/${namespace}/${file}: import and spread ${path}, even when empty.`)
+    }
+    if (regular.length > 0 && spreads.at(-1) !== ident) {
+      throw new Error(`i18n/${namespace}/${file}: spread ${path} last so overrides win.`)
+    }
+    if (language === `en`) {
+      for (const key of Object.keys(overrides.source)) {
+        if (!baseEnglishKeys.has(key)) {
+          throw new Error(
+            `i18n/${overrides.namespace}/en.ts: unknown override key "${key}" ` +
+              `(not found in any non-override English catalog in i18n/${namespace}/).`,
+          )
+        }
+      }
+    }
+    const catalog = language === `en` ? overrides.source : overrides.languages[language]!
+    for (const [key, value] of Object.entries(catalog)) {
+      expected[key] = value
+    }
+  }
+  return expected
+}
+
 /**
  * Selects which translated languages to stamp from CLI arguments. Empty args selects every
  * available translated language; flags, `en`, and unknown tags are rejected.

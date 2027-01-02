@@ -10,6 +10,7 @@ import newsletterTexts from "./newsletter/pt-BR.ts"
 import pagesTexts from "./pages/pt-BR.ts"
 import pricingTexts from "./pricing/pt-BR.ts"
 import shellTexts from "./shell/pt-BR.ts"
+import overridesTexts from "./overrides/pt-BR.ts"
 
 export default {
   ...adminTourTexts,
@@ -23,4 +24,5 @@ export default {
   ...pagesTexts,
   ...pricingTexts,
   ...shellTexts,
+  ...overridesTexts,
 } satisfies Catalog

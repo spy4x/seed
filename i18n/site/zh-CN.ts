@@ -10,6 +10,7 @@ import newsletterTexts from "./newsletter/zh-CN.ts"
 import pagesTexts from "./pages/zh-CN.ts"
 import pricingTexts from "./pricing/zh-CN.ts"
 import shellTexts from "./shell/zh-CN.ts"
+import overridesTexts from "./overrides/zh-CN.ts"
 
 export default {
   ...adminTourTexts,
@@ -23,4 +24,5 @@ export default {
   ...pagesTexts,
   ...pricingTexts,
   ...shellTexts,
+  ...overridesTexts,
 } satisfies Catalog

@@ -299,6 +299,14 @@ Add a folder to `.seed/skip` only if the product owns all its text and has repla
 every page using it. Otherwise a later Seed page could ask for a key missing even in English.
 If you delete a folder, remove its import and spread from every `i18n/site/<language>.ts`.
 
+Every namespace (`app`, `admin`, `site`, `mail`, `errors`) has an `overrides/` folder that stays
+empty in Seed and is spread last in each `i18n/<namespace>/<language>.ts` joining file. Put
+product-specific replacements for Seed sentences there instead of editing Seed's feature catalogs
+(or `i18n/errors/base/` and `i18n/mail/base/`), and add `i18n/*/overrides/` to `.seed/skip` so
+Seed syncs leave your wording untouched. Every key in `overrides/en.ts` must exist in the
+namespace's non-override English catalog; `i18n/i18n.test.ts` fails on unknown keys or if
+`overrides` is not spread last.
+
 Leave `refs/seed/tip` unchanged until you finish. Only after resolving and staging every
 conflict, or verifying that every change was skipped, record the commit yourself:
 
