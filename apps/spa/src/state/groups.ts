@@ -245,38 +245,60 @@ export function createGroupsStore(dependencies: GroupsDependencies) {
   let queued: Promise<void> | null = null
 
   let generation = 0
+  /** The change of an existing group that runs now, or the last one. It never rejects. */
+  let changing: Promise<void> = Promise.resolve()
+  /** How many creates and changes have ended: a list read before one of them may be out of date. */
+  let changesEnded = 0
   // A lost reply may have left this exact create on the server.
   let pendingCreate: Parameters<GroupsDependencies["create"]>[0] | null = null
 
+  /**
+   * Reads both lists and shows them. Nothing is shown while a change runs, and a change that ended
+   * since the read began makes it start again: a list from before a restore would take the restored
+   * row, and the focus on it, off the page until the next read.
+   */
   async function readAll(via: ReadChannel, current: () => boolean): Promise<void> {
     const layer = currentLayer()
-    const all: GroupItem[] = []
-    let cursor: string | null = null
-    for (let page = 0; page < MAX_PAGES; page++) {
-      const result = await dependencies.fetchPage(cursor, via)
-      if (!current()) return
-      all.push(...result.groups)
-      cursor = result.nextCursor
-      if (cursor === null) {
-        if (!result.incomplete && layer && layer.userId === sessionState.peek().user?.id) {
-          await layer.pruneCopies(new Set(all.map((group) => group.id)), current).catch(() =>
-            console.warn("Could not delete old group copies.")
-          )
-          if (!current()) return
+    for (;;) {
+      const endedBefore = changesEnded
+      const all: GroupItem[] = []
+      let cursor: string | null = null
+      let whole = false
+      for (let page = 0; page < MAX_PAGES; page++) {
+        const result = await dependencies.fetchPage(cursor, via)
+        if (!current()) return
+        all.push(...result.groups)
+        cursor = result.nextCursor
+        if (cursor === null) {
+          whole = !result.incomplete
+          break
         }
-        break
       }
+      await changing
+      if (!current()) return
+      if (endedBefore !== changesEnded) continue
+      if (whole && layer && layer.userId === sessionState.peek().user?.id) {
+        await layer.pruneCopies(new Set(all.map((group) => group.id)), current).catch(() =>
+          console.warn("Could not delete old group copies.")
+        )
+        if (!current()) return
+        if (endedBefore !== changesEnded) continue
+      }
+      // Reconnect needs a cursor even for a group just joined. Zero consumes no hints.
+      for (const { id } of all) dependencies.advance(id, 0)
+      groups.value = all
+      // The restore list is a second read of the same moment. Without a network it keeps what it
+      // had: the groups above are what the page cannot do without.
+      const restored = await dependencies.fetchDeleted(via).then(
+        (result) => result.groups,
+        () => null,
+      )
+      await changing
+      if (!current()) return
+      if (endedBefore !== changesEnded) continue
+      if (restored) deleted.value = restored
+      return
     }
-    // Reconnect needs a cursor even for a group just joined. Zero consumes no hints.
-    for (const { id } of all) dependencies.advance(id, 0)
-    groups.value = all
-    // The restore list is a second read of the same moment. Without a network it keeps what it
-    // had: the groups above are what the page cannot do without.
-    const restored = await dependencies.fetchDeleted(via).then(
-      (result) => result.groups,
-      () => deleted.value,
-    )
-    if (current()) deleted.value = restored
   }
 
   /** Shows what the device holds while the first read runs, unless the read answered first. */
@@ -464,6 +486,7 @@ export function createGroupsStore(dependencies: GroupsDependencies) {
       // A reply from before a discard must not retire a newer request.
       const stillCurrent = pendingCreate === request
       if (stillCurrent) pendingCreate = null
+      changesEnded++
       groups.value = [group, ...groups.value.filter((existing) => existing.id !== group.id)]
       dependencies.advance(group.id, Number(group.changeSequence))
       if (stillCurrent && editor.value?.groupId === null) editor.value = null
@@ -496,6 +519,8 @@ export function createGroupsStore(dependencies: GroupsDependencies) {
     fallback: Message,
   ): Promise<boolean> {
     if (working.value) return false
+    const ended = Promise.withResolvers<void>()
+    changing = ended.promise
     working.value = { groupId, action }
     actionError.value = null
     try {
@@ -513,6 +538,8 @@ export function createGroupsStore(dependencies: GroupsDependencies) {
       return false
     } finally {
       working.value = null
+      changesEnded++
+      ended.resolve()
     }
   }
 

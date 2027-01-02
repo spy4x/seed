@@ -1097,6 +1097,113 @@ describe("groups store", () => {
     expect(store.groups.value.map((group) => group.id)).toEqual(["b", "a"])
   })
 
+  describe("a list read that started before a change", () => {
+    const page = (...ids: string[]): GroupPage => ({
+      groups: ids.map((id) => item(id, "1")),
+      nextCursor: null,
+    })
+    const noneDeleted = { groups: [] }
+
+    /** Counts the updates in which a group is in neither list: its row, and its focus, are gone. */
+    function countLost(store: ReturnType<typeof harness>["store"], id: string) {
+      let lost = 0
+      const stop = effect(() => {
+        const rows = [...store.groups.value, ...store.deleted.value]
+        if (!rows.some((group) => group.id === id)) lost++
+      })
+      return () => {
+        stop()
+        return lost
+      }
+    }
+
+    it("does not take a restored group out of the list when it answers after the restore", async () => {
+      const before = deferred<GroupPage>()
+      const pages = [Promise.resolve(page("a")), before.promise, Promise.resolve(page("b", "a"))]
+      let restored = false
+      const { store, reads } = harness({
+        read: () => pages.shift()!,
+        fetchDeleted: () => Promise.resolve(restored ? noneDeleted : { groups: [deleted("b")] }),
+        restore: ({ groupId }) => {
+          restored = true
+          return Promise.resolve({ group: item(groupId, "10") })
+        },
+      })
+      await store.refresh()
+      const lost = countLost(store, "b")
+      const reading = store.refresh()
+      await store.restore("b")
+      before.resolve(page("a"))
+      await reading
+
+      expect(lost()).toBe(0)
+      expect(store.groups.value.map((group) => group.id)).toEqual(["b", "a"])
+      expect(reads).toHaveLength(3)
+    })
+
+    it("leaves both lists alone until the restore that is running ends", async () => {
+      const answer = deferred<{ group: GroupItem }>()
+      const pages = [page("a"), page("a"), page("b", "a")]
+      let restored = false
+      const { store } = harness({
+        read: () => Promise.resolve(pages.shift()!),
+        fetchDeleted: () => Promise.resolve(restored ? noneDeleted : { groups: [deleted("b")] }),
+        restore: () => answer.promise,
+      })
+      await store.refresh()
+      const lost = countLost(store, "b")
+      const restoring = store.restore("b")
+      // The server has restored the group, and the app has not heard of it yet.
+      restored = true
+      const reading = store.refresh()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      answer.resolve({ group: item("b", "10") })
+      await Promise.all([restoring, reading])
+
+      expect(lost()).toBe(0)
+      expect(store.groups.value.map((group) => group.id)).toEqual(["b", "a"])
+      expect(store.deleted.value).toEqual([])
+    })
+
+    it("does not drop a group created meanwhile", async () => {
+      const before = deferred<GroupPage>()
+      const pages = [before.promise, Promise.resolve(page("new-id"))]
+      const { store } = harness({ read: () => pages.shift()! })
+      const reading = store.refresh()
+      store.edit(null, { ...EMPTY_GROUP_DRAFT, name: "Trip" })
+      expect(await store.create()).not.toBeNull()
+      const lost = countLost(store, "new-id")
+      before.resolve(page())
+      await reading
+
+      expect(lost()).toBe(0)
+      expect(store.groups.value.map((group) => group.id)).toEqual(["new-id"])
+    })
+
+    it("does not bring back a group deleted meanwhile", async () => {
+      const before = deferred<GroupPage>()
+      const pages = [Promise.resolve(page("a", "b")), before.promise, Promise.resolve(page("a"))]
+      const { store } = harness({
+        read: () => pages.shift()!,
+        fetchDeleted: () => Promise.resolve({ groups: [deleted("b")] }),
+        remove: ({ groupId }) => Promise.resolve({ group: deleted(groupId) }),
+      })
+      await store.refresh()
+      const reading = store.refresh()
+      await store.remove("b")
+      const shown: string[] = []
+      const stop = effect(() => {
+        shown.push(store.groups.value.map((group) => group.id).join())
+      })
+      before.resolve(page("a", "b"))
+      await reading
+      stop()
+
+      expect(shown).not.toContain("a,b")
+      expect(store.groups.value.map((group) => group.id)).toEqual(["a"])
+    })
+  })
+
   it("ends the restore in the same update that takes its row out, so focus can reach the next row", async () => {
     const { store } = harness({
       fetchDeleted: () => Promise.resolve({ groups: [deleted("b"), deleted("c")] }),
