@@ -1,7 +1,21 @@
 /// <reference lib="deno.ns" />
 import { expect } from "@std/expect"
 import type postgres from "postgres"
-import { assertRoomFor, type LimitKey, type Plan, PlanError } from "@domain/billing"
+import {
+  BillingEventType,
+  BillingPeriod,
+  type SubscriptionEvent,
+  SubscriptionStatus,
+} from "@spy4x/billing"
+import { uuidV7 } from "@spy4x/platform/universal/uuid"
+import {
+  assertRoomFor,
+  type LimitKey,
+  personalReference,
+  type Plan,
+  PlanError,
+  PRO_PLAN_ID,
+} from "@domain/billing"
 import {
   IMPORT_PENDING_MAX,
   IMPORT_STALE_MS,
@@ -15,6 +29,7 @@ import {
   type ImportSummary,
   importUpload,
 } from "@domain/imports"
+import { PostgresBillingRepository } from "@server/billing/postgres-billing-repository.ts"
 import { listAdminImports } from "@server/imports/admin-imports.ts"
 import { type ImportKind, importKind } from "@server/imports/import-kind.ts"
 import {
@@ -28,7 +43,12 @@ import {
   PostgresImportRepository,
 } from "@server/imports/postgres-import-repository.ts"
 import { noteImportKind } from "@server/notes/note-import.ts"
-import { TEST_FREE_PLAN, testLimits } from "../../libs/domain/billing/test-plans.ts"
+import {
+  TEST_FREE_PLAN,
+  TEST_PRO_PLAN,
+  TEST_USER_PLAN,
+  testLimits,
+} from "../../libs/domain/billing/test-plans.ts"
 import { team, withSchema } from "./group-team.ts"
 import { actor, csv, handlers, job, KINDS, NO_BILLING, saved } from "./import-helpers.ts"
 
@@ -350,5 +370,409 @@ Deno.test("import plan: refused saves still count as waiting imports", async () 
     expect(await refusalOf(() => readFile(sql, groupId, editor, csv(`One`), small))).toEqual({
       code: `UPLOADS_PENDING`,
     })
+  })
+})
+
+const DAY = 24 * 60 * 60 * 1000
+
+/** Writes group and personal subscription events in monotonic order for tests. */
+function payer(sql: postgres.Sql, catalog: readonly Plan[]) {
+  const billing = new PostgresBillingRepository(sql, catalog)
+  let events = 0
+  const base = Date.now() - 60_000
+  const pay = (
+    reference: string,
+    planId: string,
+    subscription: Partial<SubscriptionEvent["subscription"]> = {},
+  ) =>
+    billing.applyEvent({
+      id: uuidV7(),
+      type: BillingEventType.SubscriptionUpdated,
+      occurredAt: new Date(base + events++ * 1000),
+      subscription: {
+        id: `sub_${reference}`,
+        customerId: `cus_${reference}`,
+        status: SubscriptionStatus.Active,
+        planId,
+        priceId: `price_1`,
+        period: BillingPeriod.Monthly,
+        currentPeriodEnd: new Date(Date.now() + 30 * DAY),
+        cancelAtPeriodEnd: false,
+        trialEnd: null,
+        quantity: 1,
+        reference,
+        ...subscription,
+      },
+    })
+  return {
+    pay,
+    payPersonal: (
+      userId: number,
+      planId: string,
+      subscription: Partial<SubscriptionEvent["subscription"]> = {},
+    ) => pay(personalReference(userId), planId, subscription),
+  }
+}
+
+Deno.test("import plan: upload checks use the owner's live personal plan and ignore members and inactive plans", async () => {
+  await withSchema(async (sql) => {
+    const catalog: readonly Plan[] = [
+      {
+        ...TEST_FREE_PLAN,
+        entitlements: { ...TEST_FREE_PLAN.entitlements, limits: testLimits(null, { maxNotes: 1 }) },
+      },
+      {
+        ...TEST_USER_PLAN,
+        entitlements: { ...TEST_USER_PLAN.entitlements, limits: testLimits(null, { maxNotes: 3 }) },
+      },
+    ]
+    const setup: ImportJobSetup = {
+      kinds: KINDS,
+      billingEnabled: true,
+      graceDays: 0,
+      plans: catalog,
+    }
+    const { groupId, owner, admin, editor } = await team(sql)
+    const { payPersonal } = payer(sql, catalog)
+    await saved(sql, groupId, editor, `One`)
+    const api = handlers(sql, KINDS, setup)
+    const may = (userId: number, target = api) =>
+      refusalOf(() =>
+        target.mayCreate(new ImportMayCreateQuery({ actor: actor(userId), groupId, kind: `notes` }))
+      )
+    const reached = (canUpgrade: boolean) => ({
+      code: `PLAN_LIMIT_REACHED`,
+      limit: `maxNotes`,
+      canUpgrade,
+    })
+
+    // Non-owner members' live personal plans do not lift the group's upload cap.
+    for (const member of [editor, admin]) {
+      await payPersonal(member, TEST_USER_PLAN.id)
+    }
+    expect(await may(editor)).toEqual(reached(false))
+    expect(await may(owner)).toEqual(reached(true))
+    expect(await refusalOf(() => readFile(sql, groupId, editor, csv(`Two`), setup)))
+      .toEqual(reached(false))
+
+    // Canceled and expired personal plans of the owner do not lift the cap.
+    await payPersonal(owner, TEST_USER_PLAN.id, { status: SubscriptionStatus.Canceled })
+    expect(await may(owner)).toEqual(reached(true))
+    expect(await refusalOf(() => readFile(sql, groupId, editor, csv(`Two`), setup)))
+      .toEqual(reached(false))
+
+    await payPersonal(owner, TEST_USER_PLAN.id, {
+      status: SubscriptionStatus.Active,
+      cancelAtPeriodEnd: true,
+      currentPeriodEnd: new Date(Date.now() - DAY),
+    })
+    expect(await may(owner)).toEqual(reached(true))
+    expect(await refusalOf(() => readFile(sql, groupId, editor, csv(`Two`), setup)))
+      .toEqual(reached(false))
+
+    // Billing off allows upload even with no live plan.
+    expect(await may(editor, handlers(sql, KINDS, NO_BILLING))).toBeNull()
+    expect((await readFile(sql, groupId, editor, csv(`Off`), NO_BILLING)).status)
+      .toBe(ImportStatus.READY)
+
+    // Owner's live personal plan lifts both preflight and store checks.
+    await payPersonal(owner, TEST_USER_PLAN.id)
+    expect(await may(editor)).toBeNull()
+    expect(await may(owner)).toBeNull()
+    expect((await readFile(sql, groupId, editor, csv(`Two`), setup)).status)
+      .toBe(ImportStatus.READY)
+  })
+})
+
+Deno.test("import plan: commit takes the larger cap from each plan, ignores members, re-reads ownership, and respects billing off", async (t) => {
+  await withSchema(async (sql) => {
+    const base = noteImportKind as ImportKind<{ title: string; body: string }>
+    const two = importKind<{ title: string; body: string }>({
+      ...base,
+      id: `two-limits`,
+      planLimits: { maxNotes: `upload`, maxMembers: `save` },
+      async commit(tx, values, context) {
+        const ids = await base.commit(tx, values, context)
+        assertRoomFor(`maxMembers`, context.allowances.maxMembers, 5, context.role)
+        return ids
+      },
+    })
+    const catalog: readonly Plan[] = [
+      {
+        ...TEST_FREE_PLAN,
+        entitlements: {
+          ...TEST_FREE_PLAN.entitlements,
+          limits: testLimits(null, { maxNotes: 1, maxMembers: 2 }),
+        },
+      },
+      {
+        ...TEST_PRO_PLAN,
+        entitlements: {
+          ...TEST_PRO_PLAN.entitlements,
+          limits: testLimits(null, { maxNotes: 4, maxMembers: 2 }),
+        },
+      },
+      {
+        ...TEST_USER_PLAN,
+        entitlements: {
+          ...TEST_USER_PLAN.entitlements,
+          limits: testLimits(null, { maxNotes: 2, maxMembers: 6 }),
+        },
+      },
+    ]
+    const setup: ImportJobSetup = {
+      kinds: [two],
+      billingEnabled: true,
+      graceDays: 0,
+      plans: catalog,
+    }
+    const { pay, payPersonal } = payer(sql, catalog)
+
+    await t.step(
+      "free group plus owner personal plan saves up to the combined limit and refuses above it",
+      async () => {
+        const { groupId, owner, editor } = await team(sql)
+        await payPersonal(owner, TEST_USER_PLAN.id)
+        const api = handlers(sql, [two], setup)
+        const tooBig = await readFile(sql, groupId, editor, csv(...titles(3)), setup)
+        const fits = await readFile(sql, groupId, editor, csv(...titles(2)), setup)
+        await api.commit(
+          new ImportCommitCommand({
+            actor: actor(editor),
+            groupId,
+            importId: tooBig.id,
+            mapping: { title: 0 },
+          }),
+        )
+        await importCommitJob(sql, setup)(job(tooBig.id))
+        const refused = await api.get(
+          new ImportGetQuery({ actor: actor(editor), groupId, importId: tooBig.id }),
+        )
+        expect(refused).toMatchObject({
+          status: ImportStatus.READY,
+          refusal: {
+            code: `PLAN_LIMIT_REACHED`,
+            entitlement: `maxNotes`,
+            limit: 2,
+            tooMany: true,
+            cleared: false,
+          },
+        })
+        expect(await counts(sql, groupId, tooBig.id)).toMatchObject({ notes: 0, records: 0 })
+
+        await api.commit(
+          new ImportCommitCommand({
+            actor: actor(editor),
+            groupId,
+            importId: fits.id,
+            mapping: { title: 0 },
+          }),
+        )
+        await importCommitJob(sql, setup)(job(fits.id))
+        expect(
+          await api.get(new ImportGetQuery({ actor: actor(editor), groupId, importId: fits.id })),
+        ).toMatchObject({ status: ImportStatus.COMMITTED, savedCount: 2, refusal: null })
+        expect(await counts(sql, groupId, fits.id)).toMatchObject({ notes: 2, records: 2 })
+      },
+    )
+
+    await t.step(
+      "paid group plus owner personal plan keeps the larger of each cap independently",
+      async () => {
+        const { groupId, owner, editor } = await team(sql)
+        await pay(groupId, PRO_PLAN_ID)
+        await payPersonal(owner, TEST_USER_PLAN.id)
+        const api = handlers(sql, [two], setup)
+        const read = await readFile(sql, groupId, editor, csv(...titles(4)), setup)
+        await api.commit(
+          new ImportCommitCommand({
+            actor: actor(editor),
+            groupId,
+            importId: read.id,
+            mapping: { title: 0 },
+          }),
+        )
+        await importCommitJob(sql, setup)(job(read.id))
+        expect(
+          await api.get(new ImportGetQuery({ actor: actor(editor), groupId, importId: read.id })),
+        ).toMatchObject({ status: ImportStatus.COMMITTED, savedCount: 4, refusal: null })
+        expect(await counts(sql, groupId, read.id)).toMatchObject({ notes: 4, records: 4 })
+      },
+    )
+
+    await t.step("non-owner member personal plan is ignored at commit", async () => {
+      const { groupId, admin, editor } = await team(sql)
+      await payPersonal(admin, TEST_USER_PLAN.id)
+      await payPersonal(editor, TEST_USER_PLAN.id)
+      const api = handlers(sql, [two], setup)
+      const read = await readFile(sql, groupId, editor, csv(...titles(2)), setup)
+      await api.commit(
+        new ImportCommitCommand({
+          actor: actor(editor),
+          groupId,
+          importId: read.id,
+          mapping: { title: 0 },
+        }),
+      )
+      await importCommitJob(sql, setup)(job(read.id))
+      expect(
+        await api.get(new ImportGetQuery({ actor: actor(editor), groupId, importId: read.id })),
+      ).toMatchObject({
+        status: ImportStatus.READY,
+        refusal: { entitlement: `maxNotes`, limit: 1, tooMany: true, cleared: false },
+      })
+      expect(await counts(sql, groupId, read.id)).toMatchObject({ notes: 0, records: 0 })
+    })
+
+    await t.step(
+      "transferring ownership away before commit execution refuses at the new owner's cap",
+      async () => {
+        const { repository, groupId, owner, admin, editor } = await team(sql)
+        await payPersonal(owner, TEST_USER_PLAN.id)
+        const api = handlers(sql, [two], setup)
+        const read = await readFile(sql, groupId, editor, csv(...titles(2)), setup)
+        await api.commit(
+          new ImportCommitCommand({
+            actor: actor(editor),
+            groupId,
+            importId: read.id,
+            mapping: { title: 0 },
+          }),
+        )
+        expect(await repository.transferOwnership(groupId, admin, owner)).toBe(true)
+        await importCommitJob(sql, setup)(job(read.id))
+        expect(
+          await api.get(new ImportGetQuery({ actor: actor(editor), groupId, importId: read.id })),
+        ).toMatchObject({
+          status: ImportStatus.READY,
+          refusal: { entitlement: `maxNotes`, limit: 1, tooMany: true, cleared: false },
+        })
+        expect(await counts(sql, groupId, read.id)).toMatchObject({ notes: 0, records: 0 })
+      },
+    )
+
+    await t.step("billing off saves without enforcing either cap", async () => {
+      const { groupId, editor } = await team(sql)
+      const off: ImportJobSetup = {
+        kinds: [two],
+        billingEnabled: false,
+        graceDays: 0,
+        plans: catalog,
+      }
+      const api = handlers(sql, [two], off)
+      const read = await readFile(sql, groupId, editor, csv(...titles(3)), off)
+      await api.commit(
+        new ImportCommitCommand({
+          actor: actor(editor),
+          groupId,
+          importId: read.id,
+          mapping: { title: 0 },
+        }),
+      )
+      await importCommitJob(sql, off)(job(read.id))
+      expect(
+        await api.get(new ImportGetQuery({ actor: actor(editor), groupId, importId: read.id })),
+      ).toMatchObject({ status: ImportStatus.COMMITTED, savedCount: 3, refusal: null })
+      expect(await counts(sql, groupId, read.id)).toMatchObject({ notes: 3, records: 3 })
+    })
+  })
+})
+
+Deno.test("import plan: refusal clears when the owner gains a personal plan or ownership transfers to a paying owner, not for a member", async (t) => {
+  await withSchema(async (sql) => {
+    const catalog: readonly Plan[] = [
+      {
+        ...TEST_FREE_PLAN,
+        entitlements: { ...TEST_FREE_PLAN.entitlements, limits: testLimits(null, { maxNotes: 1 }) },
+      },
+      {
+        ...TEST_USER_PLAN,
+        entitlements: { ...TEST_USER_PLAN.entitlements, limits: testLimits(null, { maxNotes: 3 }) },
+      },
+    ]
+    const setup: ImportJobSetup = {
+      kinds: KINDS,
+      billingEnabled: true,
+      graceDays: 0,
+      plans: catalog,
+    }
+    const { payPersonal } = payer(sql, catalog)
+    const clearedOf = async (
+      api: ReturnType<typeof handlers>,
+      groupId: string,
+      userId: number,
+      importId: string,
+    ) => {
+      const got = await api.get(new ImportGetQuery({ actor: actor(userId), groupId, importId }))
+      const listed = await api.list(new ImportListQuery({ actor: actor(userId), groupId }))
+      return {
+        get: got.refusal?.cleared,
+        list: listed.imports.find((row) => row.id === importId)?.refusal?.cleared,
+      }
+    }
+
+    await t.step(
+      "stays uncleared for members, then clears on transfer to a paying owner and commits on retry",
+      async () => {
+        const { repository, groupId, owner, admin, editor } = await team(sql)
+        const api = handlers(sql, KINDS, setup)
+        const read = await readFile(sql, groupId, editor, csv(...titles(2)), setup)
+        const commit = () =>
+          api.commit(
+            new ImportCommitCommand({
+              actor: actor(editor),
+              groupId,
+              importId: read.id,
+              mapping: { title: 0 },
+            }),
+          )
+        await commit()
+        await importCommitJob(sql, setup)(job(read.id))
+        expect(await clearedOf(api, groupId, editor, read.id)).toEqual({ get: false, list: false })
+
+        await payPersonal(editor, TEST_USER_PLAN.id)
+        await payPersonal(admin, TEST_USER_PLAN.id)
+        expect(await clearedOf(api, groupId, editor, read.id)).toEqual({ get: false, list: false })
+
+        expect(await repository.transferOwnership(groupId, admin, owner)).toBe(true)
+        expect(await clearedOf(api, groupId, editor, read.id)).toEqual({ get: true, list: true })
+
+        await commit()
+        await importCommitJob(sql, setup)(job(read.id))
+        expect(
+          await api.get(new ImportGetQuery({ actor: actor(editor), groupId, importId: read.id })),
+        ).toMatchObject({ status: ImportStatus.COMMITTED, savedCount: 2, refusal: null })
+      },
+    )
+
+    await t.step(
+      "clears when the current owner acquires a personal plan and commits on retry",
+      async () => {
+        const { groupId, owner, editor } = await team(sql)
+        const api = handlers(sql, KINDS, setup)
+        const read = await readFile(sql, groupId, editor, csv(...titles(2)), setup)
+        const commit = () =>
+          api.commit(
+            new ImportCommitCommand({
+              actor: actor(editor),
+              groupId,
+              importId: read.id,
+              mapping: { title: 0 },
+            }),
+          )
+        await commit()
+        await importCommitJob(sql, setup)(job(read.id))
+        expect(await clearedOf(api, groupId, editor, read.id)).toEqual({ get: false, list: false })
+
+        await payPersonal(owner, TEST_USER_PLAN.id)
+        expect(await clearedOf(api, groupId, editor, read.id)).toEqual({ get: true, list: true })
+
+        await commit()
+        await importCommitJob(sql, setup)(job(read.id))
+        expect(
+          await api.get(new ImportGetQuery({ actor: actor(editor), groupId, importId: read.id })),
+        ).toMatchObject({ status: ImportStatus.COMMITTED, savedCount: 2, refusal: null })
+      },
+    )
   })
 })
