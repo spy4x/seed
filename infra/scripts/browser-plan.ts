@@ -3,12 +3,15 @@
  * `e2e-smoke`, `integration`, `runtimes` and `file-store`) for a pull request, from the files it
  * changes, and names the changed specs `e2e-smoke` runs beside the smoke set. A high-risk change
  * runs them all before the merge. Any other change runs none: the hourly run on `main` covers it.
+ * It also says which of the jobs with paths of their own run, reading those from `ci.yml`.
  * Runs on the pull request's merge commit, whose first parent is the base.
  *
  * @module
  */
 import { globToRegExp } from "@std/path"
+import { parse } from "@std/yaml"
 import { specPaths } from "./e2e-local-plan.ts"
+import { list, type PathCondition, pathHolds } from "./woodpecker-path.ts"
 
 /** The workflow's outputs that say whether a slow job runs. They all get the same answer. */
 export const SLOW_OUTPUTS = [`lighthouse`, `pages`, `smoke`, `integration`, `runtimes`, `files`]
@@ -102,6 +105,38 @@ export function needsFull(changed: string[]): boolean {
   })
 }
 
+/**
+ * The outputs for the jobs that run only when their own paths change, and the `.woodpecker/ci.yml`
+ * step that holds those paths, which Woodpecker uses for every product that runs the step there.
+ * Steps of one output share one list (tests/github-browser-workflow.test.ts).
+ */
+export const PATH_OUTPUTS = {
+  restore: `backup-restore`,
+  alerts: `alert-rules`,
+  images: `image-base`,
+  data: `image-backup`,
+  android: `android`,
+  video: `video`,
+}
+
+interface CiConfig {
+  steps?: Record<string, { when?: { event?: string; path?: PathCondition }[] }>
+}
+
+/** Which of `PATH_OUTPUTS`' jobs the `changed` files need, by the paths in `ciYml`. */
+export function pathOutputs(ciYml: string, changed: string[]): Record<string, boolean> {
+  const { steps } = parse(ciYml) as CiConfig
+  // `ci.yml` lists itself. A change to the GitHub workflow has to prove its jobs too.
+  const workflow = changed.includes(`.github/workflows/browser.yml`)
+  return Object.fromEntries(
+    Object.entries(PATH_OUTPUTS).map(([output, step]) => {
+      const path = list(steps?.[step]?.when).find(({ event }) => event === `pull_request`)?.path
+      if (!path) throw new Error(`No pull_request path for ${step} in .woodpecker/ci.yml`)
+      return [output, workflow || pathHolds(path, changed)]
+    }),
+  )
+}
+
 /** The output line that tells the `e2e-smoke` job which specs the `changed` files hold. */
 export function specsOutput(changed: string[]): string {
   return `specs=${JSON.stringify(specPaths(changed))}`
@@ -122,7 +157,12 @@ if (import.meta.main) {
   if (!output) throw new Error(`GITHUB_OUTPUT is not set`)
   const changed = await changedFiles()
   const full = needsFull(changed)
-  const lines = [...SLOW_OUTPUTS.map((name) => `${name}=${full}`), specsOutput(changed)].join(`\n`)
+  const ciYml = await Deno.readTextFile(new URL(`../../.woodpecker/ci.yml`, import.meta.url))
+  const lines = [
+    ...SLOW_OUTPUTS.map((name) => `${name}=${full}`),
+    ...Object.entries(pathOutputs(ciYml, changed)).map(([name, run]) => `${name}=${run}`),
+    specsOutput(changed),
+  ].join(`\n`)
   console.log(`Changed: ${JSON.stringify(changed)}\n${lines}`)
   await Deno.writeTextFile(output, `${lines}\n`, { append: true })
 }

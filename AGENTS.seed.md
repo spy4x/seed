@@ -12,10 +12,11 @@ commits). Use the same workstation and account for every Seed merge. The script 
 account's merge directory from reading main until the merge, so two merges cannot overlap. Other
 machines and direct merges bypass the lock. PR checks can run in parallel.
 
-The script needs `ci/woodpecker/pr/ci`, `ci/woodpecker/pr/ci-browser` and `browser` green on the
-reviewed commit, the same three checks that branch protection requires. The pull request's own
-workflows decide which tests a change needs. If a check is missing or failed, fix it and retry. If
-one is running, or the lock is busy, leave the PR open and retry later.
+The script needs `browser` green on the reviewed commit, the one check branch protection requires. A
+Woodpecker pull request check that reported on that commit must be green too. The pull request's own
+workflow decides which tests a change needs. A `[WIP]` title does not keep `browser` from reporting,
+so the reviewer gate is what keeps such a pull request from merging. If a check is missing or
+failed, fix it and retry. If one is running, or the lock is busy, leave the PR open and retry later.
 
 A red or pending push, hourly or nightly run on main stops no merge. Still repair a red main, in a
 PR of its own. [Going back to waiting for main](docs/woodpecker-ci-setup.md#going-back-to-waiting-for-main)

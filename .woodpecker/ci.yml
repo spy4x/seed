@@ -9,8 +9,13 @@
 # (https://github.com/spy4x/ringmaster-prototype/issues/297). The scheduled browser suites are in
 # e2e-shards.yml and e2e-switched.yml.
 #
+# spy4x/seed's own pull requests run nothing on Woodpecker: this workflow, ci-browser.yml and wip.yml
+# leave them out, so no status of theirs is reported, and GitHub checks them
+# (.github/workflows/browser.yml). What follows about pull requests is about a product built on
+# Seed (docs/products.md).
+#
 # A pull request whose title starts with `[WIP]` runs wip.yml instead (`install`, `check` and
-# `secrets` only, #1058; in spy4x/seed `secrets` only), and neither this workflow nor ci-browser.yml. Woodpecker sets
+# `secrets` only, #1058), and neither this workflow nor ci-browser.yml. Woodpecker sets
 # `CI_COMMIT_MESSAGE` to the pull request's title on `pull_request` and
 # `pull_request_metadata`. Removing `[WIP]` from the title is a `pull_request_metadata` event with
 # the reason `edited`, so it starts this workflow and ci-browser.yml without a push; every step
@@ -18,8 +23,8 @@
 # or a title edit would report `ci/woodpecker/pr/ci` or `ci/woodpecker/pr/ci-browser` green after
 # a short run. An edit also fires for a body change. Skip it when the preceding pipeline already
 # covers this PR, target and commit with a live or successful full run. A commit pushed while the
-# title starts with `[WIP]` gets neither status, which branch protection requires, so it cannot
-# merge. Putting `[WIP]` back without a push runs nothing and keeps the head's earlier statuses,
+# title starts with `[WIP]` gets neither status, which the product's branch protection requires, so
+# it cannot merge. Putting `[WIP]` back without a push runs nothing and keeps the head's earlier statuses,
 # so it does not block a merge.
 #
 # Woodpecker reads every `*.yml` in this folder as its own workflow. A product turns on deploys on
@@ -42,20 +47,21 @@
 # `image-base` is in the second stage too; `image-api`, `image-spa`, `image-mpa` and `image-admin`
 # start from the base it pushes to the `registry` service, so they form the third stage. A release
 # tag runs all nine, so release.yml publishes nothing while one of them does not build.
-# In spy4x/seed itself, a pull request's `check`, `integration` and `runtimes` run on GitHub instead
-# (.github/workflows/browser.yml), the last two only for a high-risk change. Tags, the nightly
-# run and every product built on Seed run them here. Seed's push to `main` runs `check` on GitHub
-# too (.github/workflows/main.yml); a product's runs it here.
+# In spy4x/seed itself, tags and the nightly run run `check`, `integration` and `runtimes` here, and
+# a push to `main` runs `check` on GitHub (.github/workflows/main.yml); a product's runs it here.
 # `android` builds in a temporary copy alongside `check` so its installs never touch the checkout.
 # Steps of one stage share the checkout, so no two of them may write the same file, and none may
 # write a file that `check`'s format, lint, type check or tests read.
 
 when:
+  # Seed's own pull requests run nothing here: GitHub checks them (.github/workflows/browser.yml).
+  # A product built on Seed runs this on its pull requests (docs/products.md).
   - event: pull_request
-    evaluate: 'not (CI_COMMIT_MESSAGE startsWith "[WIP]")'
+    evaluate: 'CI_REPO != "spy4x/seed" && not (CI_COMMIT_MESSAGE startsWith "[WIP]")'
   # `CI_PIPELINE_EVENT_REASON` joins the reasons with commas; GitHub sends one per event.
   - event: pull_request_metadata
     evaluate: >-
+      CI_REPO != "spy4x/seed" &&
       CI_PIPELINE_EVENT_REASON contains "edited" && not (CI_COMMIT_MESSAGE startsWith "[WIP]") &&
       not (CI_PREV_COMMIT_SHA == CI_COMMIT_SHA && CI_PREV_COMMIT_REF == CI_COMMIT_REF &&
       CI_PREV_COMMIT_REFSPEC == CI_COMMIT_REFSPEC &&
@@ -81,9 +87,9 @@ matrix:
 
 variables:
   # The agent lane of each event. A push to main, a release tag and every pull request run take
-  # the reserved `now/` lane; general agents advertise `lane=*` and accept it too. The pull request
-  # rows are right only while the pull request's tests run on GitHub, which keeps this workflow
-  # short: a product that runs them here sets "${CI_COMMIT_SOURCE_BRANCH:0:4}" on those two rows.
+  # the reserved `now/` lane; general agents advertise `lane=*` and accept it too. A product that
+  # runs its pull request's tests here sets "${CI_COMMIT_SOURCE_BRANCH:0:4}" on the two pull request
+  # rows: the `now/` lane is for short runs.
   # Each event needs an anchor, those `when` leaves out too.
   - &route_push { lane: "now/" }
   - &route_pull_request { lane: "now/" }

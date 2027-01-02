@@ -10,13 +10,12 @@
 # A pull request whose title starts with `[WIP]` runs wip.yml instead, and neither this workflow
 # nor ci.yml.
 #
-# In spy4x/seed itself, a pull request's `browser`, `lighthouse` and `e2e-smoke` run on GitHub
-# instead, for a high-risk change only (.github/workflows/browser.yml). A product built on
-# Seed runs them here. The filter below is ci.yml's (the top of ci.yml says how it works): a title
+# spy4x/seed's own pull requests do not run this workflow: GitHub checks them
+# (.github/workflows/browser.yml). A product built on Seed runs it here. The filter below is ci.yml's (the top of ci.yml says how it works): a title
 # edit that drops `[WIP]` is a `pull_request_metadata` event, so every step that runs on
-# `pull_request` has a twin condition for it. Branch protection requires both `ci/woodpecker/pr/ci` and
-# `ci/woodpecker/pr/ci-browser`, so a commit pushed while the title starts with `[WIP]` cannot
-# merge.
+# `pull_request` has a twin condition for it. A product's branch protection requires both
+# `ci/woodpecker/pr/ci` and `ci/woodpecker/pr/ci-browser`, so a commit pushed there while the title
+# starts with `[WIP]` cannot merge.
 #
 # Woodpecker runs the steps in stages: a step starts only when every step of the stage before has
 # ended, not only the ones it depends on. Steps that must run one after another in the shared
@@ -33,11 +32,14 @@
 # the source.
 
 when:
+  # Seed's own pull requests run nothing here: GitHub checks them (.github/workflows/browser.yml).
+  # A product built on Seed runs this on its pull requests (docs/products.md).
   - event: pull_request
-    evaluate: 'not (CI_COMMIT_MESSAGE startsWith "[WIP]")'
+    evaluate: 'CI_REPO != "spy4x/seed" && not (CI_COMMIT_MESSAGE startsWith "[WIP]")'
   # `CI_PIPELINE_EVENT_REASON` joins the reasons with commas; GitHub sends one per event.
   - event: pull_request_metadata
     evaluate: >-
+      CI_REPO != "spy4x/seed" &&
       CI_PIPELINE_EVENT_REASON contains "edited" && not (CI_COMMIT_MESSAGE startsWith "[WIP]") &&
       not (CI_PREV_COMMIT_SHA == CI_COMMIT_SHA && CI_PREV_COMMIT_REF == CI_COMMIT_REF &&
       CI_PREV_COMMIT_REFSPEC == CI_COMMIT_REFSPEC &&
@@ -61,9 +63,9 @@ matrix:
 
 variables:
   # The agent lane of each event. A push to main, a release tag and every pull request run take
-  # the reserved `now/` lane; general agents advertise `lane=*` and accept it too. The pull request
-  # rows are right only while the pull request's tests run on GitHub, which keeps this workflow
-  # short: a product that runs them here sets "${CI_COMMIT_SOURCE_BRANCH:0:4}" on those two rows.
+  # the reserved `now/` lane; general agents advertise `lane=*` and accept it too. A product that
+  # runs its pull request's tests here sets "${CI_COMMIT_SOURCE_BRANCH:0:4}" on the two pull request
+  # rows: the `now/` lane is for short runs.
   # Each event needs an anchor, those `when` leaves out too.
   - &route_push { lane: "now/" }
   - &route_pull_request { lane: "now/" }
@@ -149,8 +151,8 @@ steps:
     # Runs on every event of this workflow, whatever changed: a pull request that changes no file
     # the browser steps read (only a backup script, say) skips every other step here but
     # `linked-libraries`, which depends on this one, and the other events skip that one too. A
-    # workflow left with no step posts no status, so the `ci/woodpecker/pr/ci-browser` check branch
-    # protection requires would never arrive. The image is the one `check` in ci.yml pulls, so the
+    # workflow left with no step posts no status, so the `ci/woodpecker/pr/ci-browser` check a
+    # product's branch protection requires would never arrive. The image is the one `check` in ci.yml pulls, so the
     # host has it and the step takes seconds.
     image: denoland/deno:2.9.7@sha256:fa335acdf6b72106eda2cb6a8cb5f4187e7630e357467489db4b2e7352d5e432
     commands:

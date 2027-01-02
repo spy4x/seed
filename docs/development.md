@@ -367,10 +367,10 @@ The script keeps the workspace packages, aligns their dependencies with Seed’s
 type checking inside the library to its own checks.
 
 To merge with a link, merge the library's pull request first, then link the commit its merge made.
-The last step of `ci-browser.yml`, `linked-libraries`, asks GitHub whether each linked commit is on
-its library's `main` and fails when one is not, or when GitHub gives no answer. GitHub answers 60
-such requests an hour, so restart the step later after a limit. It also refuses a root `links` key
-without `linked.txt` and any `patch` key.
+The last step of `ci-browser.yml`, `linked-libraries` (in `spy4x/seed`, the `scan` job of
+`browser.yml`), asks GitHub whether each linked commit is on its library's `main` and fails when one
+is not, or when GitHub gives no answer. GitHub answers 60 such requests an hour, so restart the step
+later after a limit. It also refuses a root `links` key without `linked.txt` and any `patch` key.
 
 **After a linked merge, `main` cannot deploy or release until it is unlinked.** `deno task deploy`,
 the tag pipeline and Seed's daily release all refuse `linked.txt` and a root `links` or `patch` key,

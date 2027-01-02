@@ -86,12 +86,11 @@ the proxies send those to the API, for apps that connect over OAuth
 
 ## The GitHub browser workflow
 
-Seed runs a pull request's `check`, `lighthouse`, `browser`, `e2e-smoke`, `integration` and
-`runtimes` on GitHub
-([how](woodpecker-ci-setup.md#pull-request-steps-on-github)), and the full `check` of a push to
-`main` in `.github/workflows/main.yml`. A product runs them all on Woodpecker, and `main.yml` skips
-itself there. One thing does need a change: Seed's short pull request workflows take the reserved
-`now/` lane, which a product's tests would fill. A product that runs its tests on Woodpecker sets
+Seed checks a pull request on GitHub alone
+([how](woodpecker-ci-setup.md#pull-request-steps-on-github)), and runs the full `check` of a push to
+`main` in `.github/workflows/main.yml`. A product runs it all on Woodpecker, and `main.yml` skips
+itself there. One thing does need a change: Seed's pull request workflows take the reserved `now/`
+lane, which a product's tests would fill. A product that runs its tests on Woodpecker sets
 `route_pull_request` and `route_pull_request_metadata` in `.woodpecker/ci.yml` and
 `.woodpecker/ci-browser.yml` to `{ lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}" }`, and the expected
 lane of those events in `tests/ci-lane.test.ts` to the branch's first four characters.
@@ -107,13 +106,18 @@ Choose what happens to `.github/workflows/browser.yml`:
   `infra/scripts/shell-tests.sh`, and list the six in `.seed/skip`. In `infra/scripts/test.ts`,
   delete the group that holds `browser-plan.test.ts` and the workflow's test. Nothing then runs a
   `infra/scripts/*.test.sh`, though the test guard still accepts one, and the file store suite
-  runs only by hand. Left in place with GitHub Actions enabled, the workflow runs the other six
+  runs only by hand. Left in place with GitHub Actions enabled, the workflow runs the Woodpecker
   steps a second time, and a private repository pays for the minutes.
 - **GitHub too:** replace `spy4x/seed` with the product's `<owner>/<name>` in the `evaluate`
   conditions of `.woodpecker/ci-browser.yml`, `.woodpecker/ci.yml` and `.woodpecker/wip.yml`,
   in the `if` of `.github/workflows/main.yml` and in `GITHUB_BROWSER_REPO`
-  (`tests/woodpecker-when.ts`), keep the `now/` lane above, and require the `browser` check in
-  branch protection. A product that deploys every push to `main` (it has `.woodpecker/deploy.yml`)
+  (`tests/woodpecker-when.ts`), and keep the `now/` lane above. That includes the `evaluate` of
+  each workflow's own `when`, which turns the whole workflow off for a pull request. In branch
+  protection, require `browser` and remove `ci/woodpecker/pr/ci` and `ci/woodpecker/pr/ci-browser`
+  before you merge that change: a pull request reports neither any more, so it could never merge
+  while they are required. From then on a `[WIP]` title does not keep the required check from
+  reporting, so what keeps such a pull request from merging is your review. A
+  product that deploys every push to `main` (it has `.woodpecker/deploy.yml`)
   [deploys as soon as `ci` passes](woodpecker-ci-setup.md#deploy-on-every-push-to-main), so it keeps
   that push's `check` on Woodpecker instead: give `check` in `.woodpecker/ci.yml` and
   `.woodpecker/wip.yml` the `when` conditions `event: [push, tag, cron]`, with no repository
