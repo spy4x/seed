@@ -327,6 +327,7 @@ export const GROUPS: TestGroup[] = [
       `tests/pre-push-hook-install.test.ts`,
       `tests/pre-push-hook-rules.test.ts`,
       `tests/pre-push-hook-readers.test.ts`,
+      `tests/pre-push-hook-github.test.ts`,
     ],
   },
   // The same fake push, and a real `deno check`.

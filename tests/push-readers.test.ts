@@ -33,6 +33,7 @@ const TOPICS: { named: RegExp; sample: string; others: Record<string, string> }[
       "tests/file-size.test.ts": `reads only TypeScript files`,
       "tests/integration/seed-posts.integration.test.ts": `makes its own posts and opens no file`,
       "tests/no-lib-back-imports.test.ts": `reads only TypeScript files`,
+      "tests/pre-push-hook-github.test.ts": `makes a post in a repository of its own`,
       "tests/pre-push-hook-readers.test.ts": `makes posts in a repository of its own`,
       "tests/push-readers.test.ts": `is this check`,
     },
