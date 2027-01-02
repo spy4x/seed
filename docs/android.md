@@ -42,8 +42,9 @@ Run it from the repository's root, on Linux (the mounted Deno is a Linux binary)
 as Fedora; elsewhere it changes nothing. The first build downloads Gradle and the libraries, about
 two minutes.
 
-CI builds the same APK in its `android` step ([CI setup](woodpecker-ci-setup.md)) on every push to
-`main`, and on a pull request that changes `apps/android`, `deno.jsonc` or `.woodpecker/ci.yml`.
+CI builds the same APK in its `android` step ([CI setup](woodpecker-ci-setup.md)) every night, on
+every release tag, and on a pull request that changes `apps/android`, `deno.jsonc` or
+`.woodpecker/ci.yml`.
 CI signs nothing and keeps no APK.
 
 ## Make it the product's app

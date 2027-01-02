@@ -21,7 +21,7 @@ export FAKE_DENO_DEPTH=1
 log() { echo "$*" >> "$FAKE_DIR/deno.log"; }
 server() { exec "$REAL_SLEEP" 149.73; }
 case "$*" in
-  "task e2e:local --max-failures=10") log suite; exit "$FAKE_PLAYWRIGHT_STATUS" ;;
+  "task e2e:local --shard=2/4 --max-failures=10") log suite; exit "$FAKE_PLAYWRIGHT_STATUS" ;;
   run*" --allow-net=api.github.com "*"infra/scripts/linked.ts merge") log merge; exit 65 ;;
   run*"infra/scripts/linked.ts install") log linked; [ "$FAKE_INSTALLS" = ok ] || exit 65 ;;
   install*)
@@ -37,7 +37,9 @@ case "$*" in
       *) exit 1 ;;
     esac
     ;;
-  run*e2e-local-plan.ts*) log plan; echo "pass \${E2E_SPA:-dev} all" ;;
+  # The built SPA in the machine's own nginx would write under /etc, so that run ends here.
+  run*"e2e-local-plan.ts "*) [ "$E2E_BUILT" != nginx ] || { log "plan \${*##*e2e-local-plan.ts }"; exit 97; }
+    log plan; echo "pass \${E2E_SPA:-dev} all" ;;
   *npm:playwright@*" test"*) log playwright; exit "$FAKE_PLAYWRIGHT_STATUS" ;;
   run*"e2e-local-ports.ts 8") log ports; echo "40001 40002 40003 40004 40005 40006 40007 40008" ;;
   run*"stack-database.ts create "*) log create; echo fake_db ;;
@@ -194,6 +196,19 @@ linuxTest(
   },
 )
 
+for (const [spa, server] of [[``, `built`], [`dev`, `dev`]]) {
+  linuxTest(
+    `with E2E_BUILT=nginx and E2E_SPA="${spa}", every spec runs against ${server}`,
+    async () => {
+      const script = `E2E_BUILT=nginx E2E_SPA=${spa} exec bash infra/scripts/e2e-local.sh`
+      expect(
+        (await run(`bash`, script, `ok`)).calls.map((call) => call.trim()),
+        `CI sets E2E_BUILT=nginx and runs one pass on the built SPA: in infra/scripts/e2e-local.sh, let it default E2E_SPA to built.`,
+      ).toEqual([`plan ${server}`])
+    },
+  )
+}
+
 linuxTest(`e2e:local installs once and runs the specs when the install passes`, async () => {
   expect(await runScript(`ok`)).toMatchObject({
     ...attempted(1),
@@ -251,7 +266,7 @@ const { steps } = parse(await Deno.readTextFile(CI_BROWSER)) as {
   steps: Record<string, { commands: string[] }>
 }
 
-const full = parse(await Deno.readTextFile(new URL(`e2e-full.yml`, CI_BROWSER))) as {
+const full = parse(await Deno.readTextFile(new URL(`e2e-shards.yml`, CI_BROWSER))) as {
   steps: typeof steps
 }
 // Run the install and task in workflow order under sh -e, leaving /etc/hosts alone.
@@ -259,7 +274,8 @@ const suite = [
   `set -e`,
   ...full.steps[`e2e-full`].commands.filter((command) =>
     command.includes(`deno install`) || command.includes(`deno task`)
-  ),
+    // Woodpecker fills in the matrix value before the shell runs.
+  ).map((command) => command.replace(`\${SHARD}`, `2`)),
 ].join(`\n`)
 
 linuxTest(`e2e-full retries an interrupted download before the suite (#3833)`, async () => {

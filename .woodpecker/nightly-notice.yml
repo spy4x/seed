@@ -2,7 +2,7 @@
 # (docs/woodpecker-ci-setup.md, "The notice of a red night"). It holds a secret, so it runs no
 # repository code: there is no checkout, and the script is in this file.
 
-depends_on: [ci, ci-browser, e2e-full, e2e-switched]
+depends_on: [ci, ci-browser, e2e-full, e2e-shards, e2e-switched]
 skip_clone: true
 
 when:
@@ -49,6 +49,7 @@ steps:
 
           // The failed steps, or the workflow's name when it failed outside its steps: in the clone
           // or before it. This workflow is still running, and is left out.
+          // One name once: the four workflows of e2e-shards.yml share a step name.
           const failed = await attempt("Woodpecker", async (signal) => {
             const response = await fetch(
               `$${env.CI_SYSTEM_URL}/api/repos/$${env.CI_REPO_ID}/pipelines/$${env.CI_PIPELINE_NUMBER}`,
@@ -56,7 +57,7 @@ steps:
             )
             if (!response.ok) throw new Error()
             const { workflows } = await response.json()
-            return workflows
+            const names = workflows
               .filter(({ name, state }) => name !== env.CI_WORKFLOW_NAME && state !== "success")
               .flatMap(({ name, children }) => {
                 const steps = (children ?? []).filter(({ type, state }) =>
@@ -65,6 +66,7 @@ steps:
                 )
                 return steps.length > 0 ? steps.map((step) => step.name) : [name]
               })
+            return [...new Set(names)]
           })
           if (failed?.length === 0) {
             console.log("Nothing failed, so no notice is sent.")

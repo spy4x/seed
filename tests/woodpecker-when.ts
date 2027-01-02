@@ -13,6 +13,19 @@ export { list }
 export const GITHUB_BROWSER_REPO = `spy4x/seed`
 const PRODUCT_REPO = `owner/product`
 
+/** The steps of `.woodpecker/ci.yml` that build the product's nine images. */
+export const IMAGES = [
+  `image-node`,
+  `image-bun`,
+  `image-mpa-node`,
+  `image-mpa-bun`,
+  `image-base`,
+  `image-api`,
+  `image-spa`,
+  `image-mpa`,
+  `image-admin`,
+]
+
 /** One condition of a Woodpecker `when`. */
 interface Condition {
   event?: string | string[]
@@ -36,7 +49,7 @@ export interface Step {
 }
 
 /**
- * Whether `step` runs for `event` on `branch` of the repository `repo` (by default a product built
+ * Whether `step` runs for `event` (`cron:nightly` is the cron of that name, `cron` any of them) on `branch` of the repository `repo` (by default a product built
  * on Seed) when the commit or pull request changes the files
  * `changed`. A step without `when` runs for every event, and a condition without `branch` holds on
  * every branch, and on a `tag` event whatever its `branch` (Woodpecker 3.20.1 skips the branch
@@ -53,13 +66,15 @@ export function runsFor(
   repo = PRODUCT_REPO,
 ): boolean {
   const conditions = list(step.when)
+  const [kind, cron] = event.split(`:`)
   if (conditions.length === 0) return true
   return conditions.some((condition) => {
     const events = list(condition.event)
     const branches = list(condition.branch)
-    const pathCounts = [`pull_request`, `pull_request_metadata`, `push`].includes(event)
-    return (events.length === 0 || events.includes(event)) &&
-      (event === `tag` || branches.length === 0 || branches.includes(branch)) &&
+    const pathCounts = [`pull_request`, `pull_request_metadata`, `push`].includes(kind)
+    return (events.length === 0 || events.includes(kind)) &&
+      (!cron || !condition.cron || condition.cron === cron) &&
+      (kind === `tag` || branches.length === 0 || branches.includes(branch)) &&
       (!pathCounts || pathHolds(condition.path, changed)) &&
       condition.evaluate?.match(/^CI_REPO != "([^"]+)"$/)?.[1] !== repo
   })
