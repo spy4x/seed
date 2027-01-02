@@ -32,7 +32,7 @@ Deno.test("every image in a workflow is pinned by its digest", async () => {
 Deno.test("a CI service starts from an entrypoint list, never from commands", async () => {
   // A `commands` list runs under a shell that ignores the stop signal, so the run killed the
   // service after 20 s and showed it failed on a green pipeline.
-  for (const path of [`ci.yml`, `ci-browser.yml`, `e2e-full.yml`]) {
+  for (const path of [`ci.yml`, `ci-browser.yml`, `e2e-shards.yml`]) {
     const { services } = parse(await Deno.readTextFile(`${DIR}${path}`)) as {
       services: Record<string, { commands?: unknown; entrypoint?: unknown }>
     }
@@ -97,7 +97,7 @@ Deno.test("an image step beside check builds from an archive without tests/", as
   const ci = parse(await Deno.readTextFile(`${DIR}ci.yml`)) as { steps: Record<string, Step> }
   const archive =
     `tar -czf /kaniko/context.tar.gz --exclude ./tests --exclude ./node_modules --exclude ./.git .`
-  for (const event of [`push`, `pull_request`, `pull_request_metadata`]) {
+  for (const event of [`cron:nightly`, `tag`, `pull_request`, `pull_request_metadata`]) {
     const beside = stages(ci, event, `main`, [`deno.lock`]).find((names) => names.includes(`check`))
     const images = (beside ?? []).filter((name) =>
       ci.steps[name].commands?.some((line) => line.startsWith(`executor `))

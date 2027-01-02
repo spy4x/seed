@@ -69,7 +69,7 @@
 #
 # `deno task e2e:switched` runs each spec that needs `NOTES`, `SPA_NOTES` or `E2E_SITE` with them.
 #
-# CI runs this script too (ci-browser.yml, e2e-full.yml and e2e-switched.yml in .woodpecker/, and
+# CI runs this script too (ci-browser.yml, e2e-shards.yml and e2e-switched.yml in .woodpecker/, and
 # .github/workflows/browser.yml), in a container that is thrown away afterwards and has no
 # container tool. Two variables stand in for the containers there:
 #   - `E2E_SERVICES=environment`: Postgres and Valkey are already running and named by `DB_HOST`,
@@ -81,8 +81,10 @@
 #   - `E2E_BUILT=nginx`: the built SPA is served by the nginx installed on this machine instead
 #     of the image, on port 8080, as `e2e/spa/run.sh` does with `SPA_SERVER=nginx`. It builds the
 #     SPA here and copies it and nginx's configuration under /etc and /usr/share, so it needs root
-#     and an installed nginx, and it does not prove the `COPY` lines of the Dockerfile. The
-#     default, `container`, builds and runs the image.
+#     and an installed nginx, and it does not prove the `COPY` lines of the Dockerfile. Every spec
+#     then runs against it in one pass, unless `E2E_SPA` says otherwise: the dev server sends about
+#     620 modules for each page, which costs CI minutes. The default, `container`, builds and runs
+#     the image.
 #
 # Needs: Deno, a container tool, `curl`, `openssl`, and the Chromium of the pinned Playwright
 # (`deno task e2e:browser`). `E2E_CHROMIUM` names another Chromium
@@ -118,6 +120,7 @@ case "$BUILT_SERVER" in container | nginx) ;; *)
   exit 1
   ;;
 esac
+[ "$BUILT_SERVER" = container ] || E2E_SPA=${E2E_SPA:-built}
 command -v deno >/dev/null || { echo "e2e:local needs deno"; exit 1; }
 # The passes of this run: what serves the SPA, which specs it may see, and its arguments.
 PASS_SERVER=()
@@ -431,16 +434,18 @@ start_spa() { # <dev|built>
   if [ "$1" = built ] && [ "$BUILT_SERVER" = nginx ]; then
     # What apps/spa/dockerfile.prod does, by hand, as `e2e/spa/run.sh` does: keep the three in
     # step.
+    # Into this run's scratch folder, so a build in the app's own folder never meets this one.
     log "building the SPA"
-    VITE_ENV=prod timeout 600 deno task spa:build >"$SCRATCH/spa-build.log" 2>&1 ||
+    VITE_ENV=prod timeout 600 deno task spa:build --outDir "$SCRATCH/spa/dist" --emptyOutDir \
+      >"$SCRATCH/spa-build.log" 2>&1 ||
       { log "the SPA did not build"; tail -n 40 "$SCRATCH/spa-build.log"; exit 1; }
     local html=/usr/share/nginx/html
-    cp -r apps/spa/dist/. "$html/"
+    cp -r "$SCRATCH/spa/dist/." "$html/"
     # The distribution's own site would answer too; this configuration is the only one.
     find /etc/nginx/sites-enabled/default -delete 2>/dev/null || true
     mkdir -p /etc/nginx/conf.d /etc/nginx/spa /etc/spa
     cp apps/spa/nginx.conf /etc/nginx/conf.d/default.conf
-    cp apps/spa/security-headers.conf /etc/nginx/spa/security-headers.conf
+    cp "$SCRATCH/spa/security-headers.conf" /etc/nginx/spa/security-headers.conf
     cp apps/spa/public-env.allow /etc/spa/public-env.allow
     ln -sf /tmp/config.json "$html/config.json"
     # The two scripts nginx's entrypoint runs in the image before nginx starts.
@@ -553,8 +558,7 @@ export default defineConfig({
     baseURL: "http://app.localhost:$FRONT_PORT",
     ci: !!Deno.env.get("CI"),
     chromium: devices["Desktop Chrome"],
-    // No trace in CI: it costs seconds per page load, since the dev server sends about 620 modules,
-    // and CI throws the file away with the container. A local run keeps the base config's trace.
+    // No trace in CI: it slows every page load, and CI throws the file away with the container. A local run keeps the base config's trace.
     use: {
       actionTimeout: 30_000,
       // The admin app's first load on a cold dev server is slow on a busy host.

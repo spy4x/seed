@@ -106,7 +106,8 @@ fixture() {
      event:"cron",cron:"hourly",commit:$sha,status:"success",workflows:[
       workflow("ci";"clone postgres valkey fetch-linked install audit secrets check integration backup-restore alert-rules runtimes"),
       workflow("ci-browser";"clone postgres valkey valkey-smoke ready browser lighthouse"),
-      workflow("e2e-full";"clone postgres valkey e2e-full"),
+      workflow("e2e-full";"e2e-full"),
+      (range(4)|workflow("e2e-shards";"clone postgres valkey e2e-shards")),
       workflow("e2e-switched";"clone postgres valkey e2e-switched")]}' > "$HOME/wood-$1"
   jq -n --arg sha "$tip" --argjson id "$1" '
     {$id,head_sha:$sha,head_branch:"main",path:".github/workflows/hourly.yml",run_attempt:1,
@@ -326,7 +327,8 @@ issues
 # Start from green for each corrupt response. No previous green can survive.
 for scenario in 'wood .workflows|=.[1:]' 'wood .workflows+=.workflows' \
   'wood .workflows[0].children|=.[0:5]' 'wood .workflows[1].children[-1].state="skipped"' \
-  'wood .workflows[2].state="failure"' 'wood .id=3' 'wood .number=3' 'wood .created=1' \
+  'wood .workflows[2].state="failure"' 'wood .workflows[5].state="failure"' \
+  'wood .workflows|=del(.[5])' 'wood .id=3' 'wood .number=3' 'wood .created=1' \
   'wood .commit="other"' 'wood .ref="refs/tags/main"' 'wood .event="push"' 'wood .cron="nightly"' \
   'wood .status="failure"' 'wood .finished=0' 'git .id=3' 'git .path="other"' 'git .head_sha="other"' \
   'git .head_branch="Main"' 'git .event="push"' 'git .created_at="2000-01-01T00:00:00Z"' \

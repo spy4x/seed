@@ -33,8 +33,12 @@ poll() {
       {"ci":["clone","postgres","valkey","fetch-linked","install","audit","secrets","check",
              "integration","backup-restore","alert-rules","runtimes"],
        "ci-browser":["clone","postgres","valkey","valkey-smoke","ready","browser","lighthouse"],
-       "e2e-full":["clone","postgres","valkey","e2e-full"],
+       "e2e-full":["e2e-full"],
+       "e2e-shards":["clone","postgres","valkey","e2e-shards"],
        "e2e-switched":["clone","postgres","valkey","e2e-switched"]};
+    # Woodpecker lists each row of the matrix in e2e-shards.yml as a workflow of the same name.
+    def shards: 4;
+    def names: (steps|keys)+[range(1;shards)|"e2e-shards"] | sort;
     def workflow:
       .name as $name | .state=="success" and .pipeline_id==$record.id and
       (.children|type=="array" and (map(.name)|sort)==(steps[$name]|sort) and
@@ -57,7 +61,7 @@ poll() {
       elif ($w.status=="pending" or $w.status=="running" or $w.status=="blocked" or
             $g.status=="queued" or $g.status=="in_progress" or $g.status=="waiting") then "pending"
       elif ($w|.status=="success" and (.finished|fresh) and
-            (.workflows|type=="array" and (map(.name)|sort)==(steps|keys) and all(workflow)))
+            (.workflows|type=="array" and (map(.name)|sort)==names and all(workflow)))
         and ($g|complete and (.run_attempt|type=="number" and .>0))
         and ($j|jobs($g.run_attempt)) then "pass"
       else "failed" end
