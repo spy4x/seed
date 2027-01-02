@@ -420,7 +420,10 @@ systemctl --user list-timers 'seed-hourly@*'
 ```
 
 Inspect `journalctl --user -u seed-hourly@<product>.service`. Pass the same `HOURLY_*` variables
-when calling `--latest`, `--verify`, or `--release`. To roll back, run
+when calling `--latest`, `--verify`, or `--release`. Set `HOURLY_GATE=<product>` in `.env.prod` or
+`.env.demo` to gate deploys against `~/.config/seed-hourly/<product>.env`, and replace
+`&hourly_gate_env` in `.woodpecker/release.yml` to gate `v*` releases. To roll back, remove
+`HOURLY_GATE` from the env files, set `HOURLY_GITHUB_REPO: ""` in `.woodpecker/release.yml`, run
 `systemctl --user disable --now seed-hourly@<product>.timer`, let any active service finish, and
 remove only the disabled `hourly` cron.
 
@@ -702,9 +705,10 @@ or tag, so anyone with push rights to the repository can reach them (the same bo
 [deploy secrets](#deploy-on-every-push-to-main)).
 
 For `spy4x/seed` (or a product using the hourly scheduler), install the hourly scheduler above
-and follow the [annotated tag instructions](releases.md). Products enabling the release guard also
-pass the same `HOURLY_*` variables and update `spy4x/seed` in `.woodpecker/release.yml` (separate
-follow-up). Allow the guard outbound access to
+and follow the [annotated tag instructions](releases.md). Products enabling the release guard
+update `&hourly_gate_env` in `.woodpecker/release.yml` (`HOURLY_GITHUB_REPO`,
+`HOURLY_WOODPECKER_REPO_ID`, `HOURLY_WOODPECKER_URL`, `HOURLY_WORKFLOW_SHARDS`), or leave
+`HOURLY_GITHUB_REPO: ""` to disable it. Allow the guard outbound access to
 Alpine packages, the configured Woodpecker host (`ci.antonshubin.com` by default) and
 `api.github.com`. It installs Bash, curl and jq
 and reads the public runs without a token. A missing or incomplete pass stops publication.

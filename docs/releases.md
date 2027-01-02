@@ -152,7 +152,8 @@ systemctl --user disable --now seed-translations@<product>.timer
    git tag -a v1.2.3 -m "skip-translations: fix #123"
    ```
 
-   For `spy4x/seed` itself, use the workstation running the
+   For `spy4x/seed`, or a product that sets its own `&hourly_gate_env` in `.woodpecker/release.yml`,
+   use the workstation running the
    [hourly scheduler](woodpecker-ci-setup.md#the-hourly-check-on-seed-main).
    Verify the exact commit and attach its Woodpecker number and ID,
    GitHub run ID and dispatch time to the tag. Use an unused version.
@@ -164,6 +165,11 @@ systemctl --user disable --now seed-translations@<product>.timer
      "seed-hourly \(.number) \(.id) \(.run) \(.since)"' ~/.local/state/seed-hourly/runs.json) || exit 1
    git tag -a v1.2.3 "$sha" -m "$proof"
    ```
+
+   For a product, source `~/.config/seed-hourly/<product>.env` (or pass the same `HOURLY_*`
+   variables) when running `--verify` and read `$HOURLY_STATE_DIR/runs.json`. To disable or roll
+   back product release gating, set `HOURLY_GITHUB_REPO: ""` in `&hourly_gate_env` of
+   `.woodpecker/release.yml`.
 
 3. Push the tag:
 
