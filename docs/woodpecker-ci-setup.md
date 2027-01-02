@@ -130,13 +130,14 @@ the host with it.
   A git failure fails the step, so a broken selection shows instead of silently costing a full run.
   Test groups that read the source tree from disk or run a program always run whole. A push to
   `main`, a tag and the nightly run test everything.
-  On Woodpecker, `install` and `check` share `${CI_WORKSPACE}/.deno-cache`, while `integration`
-  copies it to `/tmp/deno-cache` so it never writes alongside `check`; `audit` runs beside `install`
-  without setting `DENO_DIR`. Both `check` and `integration` still run `deno cache --frozen`,
-  retried twice like `install`. On GitHub Actions, `main.yml` populates `.deno-cache` with an exact
-  lockfile key (no `restore-keys`), and pull request jobs (`check`, `browser-pages`, `e2e-smoke`,
-  `integration`, `file-store`) and `hourly.yml`'s `file-store` restore it read-only; `lighthouse`
-  keeps `/opt/deno` for `@lhci/cli`.
+  On Woodpecker, `install` populates `${CI_WORKSPACE}/.deno-cache`, and both `check` and
+  `integration` copy it into container-local `/tmp/deno-cache` so neither writes live SQLite
+  `-wal`/`-shm` files there while running in parallel; `audit` runs beside `install` without setting
+  `DENO_DIR`. Both `check` and `integration` still run `deno cache --frozen`, retried twice like
+  `install`. On GitHub Actions, `main.yml` populates `.deno-cache` with an exact lockfile key (no
+  `restore-keys`), and pull request jobs (`check`, `browser-pages`, `e2e-smoke`, `integration`,
+  `file-store`) and `hourly.yml`'s `file-store` restore it read-only; `lighthouse` keeps `/opt/deno`
+  for `@lhci/cli`.
   CI has no `heavy.sh` limiter, so `check` runs at once ([development.md](development.md)).
 - `audit` runs `deno audit` beside `install`, on every event
   ([#495](https://github.com/spy4x/seed/issues/495)). It reads `deno.lock`, asks the npm registry
@@ -775,8 +776,10 @@ them.
 
 Change `DENO_VERSION` in `infra/envs/.env.example`, then run
 `deno task test tests/deno-version.test.ts`: it names every other pin that differs (workflows,
-Dockerfiles, `e2e/spa/run.sh`, `docs/self-improving.md`). Change those. The test cannot check what
-follows them, so also:
+Dockerfiles, `e2e/spa/run.sh`, `docs/self-improving.md`). Change those. `tests/deno-version.test.ts`
+does not check the Deno version inside the GitHub Actions cache key;
+`tests/github-browser-workflow.test.ts` checks that instead. The test cannot check what follows
+them, so also:
 
 - Replace each digest after `@sha256:` (`denoland/deno` images in the workflows and the `.node` and
   `.bun` Dockerfiles), the digest of each Postgres and Valkey image in the workflows

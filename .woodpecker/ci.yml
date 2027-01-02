@@ -213,7 +213,9 @@ steps:
     # Woodpecker has no per-event `depends_on`. A pull request's `deno task test` diffs against the
     # target branch that `secrets` fetches. On push and cron the wait costs nothing: `check` starts
     # only after every first-stage step ends, `secrets` included.
-    # This container starts with no pre-warmed Deno cache; it shares `.deno-cache` from `install`.
+    # `.deno-cache` stays read-only after `install`; both Stage 3 steps (`check` and `integration`)
+    # copy it to container-local `/tmp/deno-cache` so they never share live SQLite `-wal`/`-shm`
+    # files while running in parallel.
     # The modules `deno task check` needs are downloaded first and retried twice, so one dropped
     # download does not fail the run.
     # Seed's own pull requests run it on GitHub (.github/workflows/browser.yml), and so do its
@@ -227,11 +229,12 @@ steps:
         optional: true
       - secrets
     environment:
-      DENO_DIR: "${CI_WORKSPACE}/.deno-cache"
+      DENO_DIR: /tmp/deno-cache
     commands:
       - |
           if [ "$${CI_PIPELINE_EVENT}" != pull_request_metadata ] ||
              ! deno run --allow-env --allow-net infra/scripts/ci-check.ts; then
+            if [ -d .deno-cache ]; then mkdir -p /tmp/deno-cache && cp -a .deno-cache/. /tmp/deno-cache/; fi
             timeout 300 deno cache --frozen apps e2e infra/scripts libs tests/*.test.ts tests/integration || { sleep 10; timeout 300 deno cache --frozen apps e2e infra/scripts libs tests/*.test.ts tests/integration; } || { sleep 30; timeout 300 deno cache --frozen apps e2e infra/scripts libs tests/*.test.ts tests/integration; }
             deno task check
           fi
@@ -310,8 +313,9 @@ steps:
             }
           }
           '
-      # Copy `install`'s cache so `integration` does not write to `.deno-cache` beside `check`.
-      - if [ -d .deno-cache ]; then cp -a .deno-cache /tmp/deno-cache; fi
+      # `.deno-cache` stays read-only after `install`; both `check` and `integration` copy it to
+      # container-local `/tmp/deno-cache` so neither writes live SQLite `-wal`/`-shm` files there.
+      - if [ -d .deno-cache ]; then mkdir -p /tmp/deno-cache && cp -a .deno-cache/. /tmp/deno-cache/; fi
       - timeout 300 deno cache --frozen tests/integration || { sleep 10; timeout 300 deno cache --frozen tests/integration; } || { sleep 30; timeout 300 deno cache --frozen tests/integration; }
       # The test files run four at a time. Each works in a schema, database or key prefix of its
       # own, so they never meet; one after another they took 15 to 18 minutes.

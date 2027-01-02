@@ -75,7 +75,19 @@ const DENO_CACHE_PATH = `.deno-cache`
 const CACHE_ACTION_RE = /^actions\/cache@[0-9a-f]{40}$/
 const CACHE_RESTORE_ACTION_RE = /^actions\/cache\/restore@[0-9a-f]{40}$/
 const CACHED_PR_JOBS = [`check`, `browser-pages`, `e2e-smoke`, `integration`, `file-store`]
-const WOODPECKER_CACHE_SEED = `cp -a .deno-cache /tmp/deno-cache`
+const WOODPECKER_CACHE_SEED = `cp -a .deno-cache/. /tmp/deno-cache/`
+const DENO_RUN_STEP_RE = /\bdeno (?:install|cache|task)\b/
+
+const assertCacheBeforeDeno = (name: string, steps: Job[`steps`]) => {
+  const cacheIndex = steps.findIndex((step) => step.uses?.startsWith(`actions/cache`))
+  const firstDenoIndex = steps.findIndex((step) => step.run && DENO_RUN_STEP_RE.test(step.run))
+  expect(cacheIndex, `${name}: cache step must be present`).toBeGreaterThan(-1)
+  expect(firstDenoIndex, `${name}: deno run step must be present`).toBeGreaterThan(-1)
+  expect(
+    cacheIndex,
+    `${name}: cache step must precede the first deno install/cache/task step`,
+  ).toBeLessThan(firstDenoIndex)
+}
 
 const expectedCacheKey = async () => {
   const version = (await read(`infra/envs/.env.example`))
@@ -390,7 +402,11 @@ Deno.test(`a push to main of Seed runs the full check on GitHub, and no later pu
   // No target branch and no pull request event, so `deno task test` runs every test.
   expect(job.env).toEqual({ CI_PIPELINE_EVENT: `push`, DENO_DIR: WORKSPACE_DENO_DIR })
   expect(job.steps.flatMap(({ run }) => run ? [run.trim()] : [])).toEqual(
-    [SAFE_DIRECTORY, ...ci.steps.install.commands!, ...wip.steps.check.commands!]
+    [
+      SAFE_DIRECTORY,
+      ...ci.steps.install.commands!,
+      ...wip.steps.check.commands!.filter((line) => !line.includes(WOODPECKER_CACHE_SEED)),
+    ]
       .map((line) => line.replaceAll(`$$`, `$`).trim()),
   )
   expect(job.steps[0].with).toEqual({ "fetch-depth": 0, "persist-credentials": false })
@@ -399,6 +415,7 @@ Deno.test(`a push to main of Seed runs the full check on GitHub, and no later pu
   expect(cacheSteps).toHaveLength(1)
   expect(cacheSteps[0].uses).toMatch(CACHE_ACTION_RE)
   expect(cacheSteps[0].with).toEqual({ path: DENO_CACHE_PATH, key })
+  assertCacheBeforeDeno(`main.yml check`, job.steps)
   for (const step of job.steps) {
     expect(step.if).toBeUndefined()
     expect(step).not.toHaveProperty(`continue-on-error`)
@@ -420,6 +437,7 @@ Deno.test(`PR jobs restore DENO_DIR read-only with an exact lockfile key, and li
       CACHE_RESTORE_ACTION_RE,
     )
     expect(cacheSteps[0].with).toEqual({ path: DENO_CACHE_PATH, key })
+    assertCacheBeforeDeno(`browser.yml ${name}`, job.steps)
   }
   expect(github.jobs.lighthouse.env?.DENO_DIR).toBeUndefined()
   for (const name of [`changes`, `lighthouse`, `runtimes`, `shell-tests`, `browser`]) {
@@ -430,6 +448,7 @@ Deno.test(`PR jobs restore DENO_DIR read-only with an exact lockfile key, and li
   }
   const hourly = parse(await read(`.github/workflows/hourly.yml`)) as typeof github
   expect(hourly.jobs[FILE_STORE].env?.DENO_DIR).toBe(WORKSPACE_DENO_DIR)
+  assertCacheBeforeDeno(`hourly.yml ${FILE_STORE}`, hourly.jobs[FILE_STORE].steps)
 })
 
 Deno.test(`Woodpecker runs only its quick steps on an ordinary pull request of Seed, and the restore test on a migration`, () => {
