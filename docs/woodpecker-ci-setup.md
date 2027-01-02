@@ -577,9 +577,14 @@ pull requests' tests on GitHub
    default branch. Its push pipeline is the first deploy. `gh pr checks` does not show it; the
    Woodpecker page of that push does.
 
-The step holds the age key and an SSH key that can run Docker on the server, so its secrets are
-limited to the push event: a pull request never sees them. Only code that reached the default
-branch runs the deploy. A failed deploy turns that push pipeline red; fix it before the next merge.
+The step holds the age key and an SSH key that can run Docker on the server. Woodpecker limits
+secrets by event and image, never by branch, and reads the workflow file from the pushed commit.
+Limiting the secrets to the `push` event (or to `cron`/`manual`, or turning on pipeline approval)
+keeps pull requests from outsiders out, but anyone with push rights to the repository can reach
+them. When collaborators can push branches without production access, either run the deploy from
+a GitHub Actions job using an environment limited to `main` (which requires a paid plan on a
+private repository), or deploy from a separate repository that only the owner can push to. A
+failed deploy turns that push pipeline red; fix it before the next merge.
 
 ## Activating a repository
 
@@ -689,6 +694,10 @@ pushed. Setup:
 4. Keep GitHub Actions enabled for the GitHub release. It needs no GitHub secret. Restrict who can
    push release tags.
 
+Woodpecker limits `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` by event and image, never by branch
+or tag, so anyone with push rights to the repository can reach them (the same boundary as
+[deploy secrets](#deploy-on-every-push-to-main)).
+
 For `spy4x/seed` (or a product using the hourly scheduler), install the hourly scheduler above
 and follow the [annotated tag instructions](releases.md). Products enabling the release guard also
 pass the same `HOURLY_*` variables and update `spy4x/seed` in `.woodpecker/release.yml` (separate
@@ -752,6 +761,10 @@ For example, look up the digests for `antonshubin/template-ci:3` and
 curl -s https://hub.docker.com/v2/repositories/antonshubin/template-ci/tags/3 | jq -r .digest
 curl -s https://hub.docker.com/v2/repositories/antonshubin/template-ci/tags/runtimes-2 | jq -r .digest
 ```
+
+As with [releases](#releases), Woodpecker limits `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` by
+event and image, never by branch or tag, so anyone with push rights to the repository can reach
+them.
 
 ## Changing the Deno version
 

@@ -136,12 +136,23 @@ nobody until the product adds three secrets and puts its own name there:
 ### Nightly sync
 
 Keep GitHub Actions enabled for the schedule and the default branch named `main`.
-After recording `.seed/commit` and `.seed/skip`, add one Actions repository secret under
-**Settings → Secrets and variables → Actions → New repository secret**. Name it `SEED_SYNC_TOKEN`.
+After recording `.seed/commit` and `.seed/skip`, create a GitHub Actions environment named
+`seed-sync` under **Settings → Environments → New environment**. Set **Deployment branches and
+tags** to **Selected branches** and allow only `main`. Add `SEED_SYNC_TOKEN` as an environment
+secret inside `seed-sync`.
 Use a fine-grained personal access token for this product alone. Give it read and write access to
 Contents, Workflows, Issues and Pull requests. Give it read access to Actions and Commit
 statuses. Use an account that can squash merge after the required checks pass. Renew the
 secret before the token expires.
+
+On a private repository, environments and deployment branch rules require GitHub Pro, Team, or
+Enterprise. Without a paid plan, a repository secret is available to workflows on any branch, so
+keep push rights limited to people trusted with `main`.
+
+An existing product that stores `SEED_SYNC_TOKEN` as a repository secret keeps working after
+this workflow update: GitHub creates the `seed-sync` environment automatically and falls back to
+the repository secret until you restrict `seed-sync` to `main`, add `SEED_SYNC_TOKEN` as an
+environment secret in `seed-sync`, and delete the repository secret.
 
 The built-in token cannot push new workflow files. Its pull request runs need approval.
 See [GitHub's token guide](https://docs.github.com/en/actions/concepts/security/github_token).

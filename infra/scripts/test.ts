@@ -121,7 +121,8 @@ export const GROUPS: TestGroup[] = [
       `infra/envs/.env.example,infra/scripts/e2e-local.sh,infra/configs/glitchtip-db.sql,` +
       `infra/agents,.woodpecker/ci.yml,.woodpecker/ci-browser.yml,.woodpecker/wip.yml,` +
       `.woodpecker/e2e-full.yml,.woodpecker/e2e-shards.yml,.woodpecker/e2e-switched.yml,` +
-      `.woodpecker/release.yml,.woodpecker/deploy.yml.example,tests,playwright.config.ts`,
+      `.woodpecker/release.yml,.woodpecker/deploy.yml.example,` +
+      `.github/workflows/seed-sync.yml,tests,playwright.config.ts`,
     ],
     paths: [`tests`],
   },
