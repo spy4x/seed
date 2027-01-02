@@ -389,6 +389,7 @@ const NOT_AUTHORED = [
   `subscriptions`,
   `billing_gifts`,
   `billing_purchases`,
+  `billing_withdrawals`,
   `billing_founding_places`,
   // Retry records for an operator's billing actions.
   `admin_billing_actions`,

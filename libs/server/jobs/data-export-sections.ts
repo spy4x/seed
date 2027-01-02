@@ -337,6 +337,26 @@ export const DATA_EXPORT_SECTIONS: readonly DataExportSection[] = [
       ORDER BY billing_purchases.purchased_at, billing_purchases.id`,
   },
   {
+    // Statutory contract withdrawal notices submitted by this person.
+    name: `withdrawals`,
+    columns: [
+      `id`,
+      `groupId`,
+      `contractKind`,
+      `contractId`,
+      `buyerName`,
+      `buyerEmail`,
+      `statement`,
+      `submittedAt`,
+    ],
+    rows: (sql, userId) =>
+      sql`SELECT id, group_id, contract_kind, contract_id, buyer_name, buyer_email, statement,
+        submitted_at
+      FROM billing_withdrawals
+      WHERE user_id = ${userId}
+      ORDER BY submitted_at, id`,
+  },
+  {
     // The unsubscribe key is left out: it is a secret.
     name: `newsletters`,
     columns: [`list`, `email`, `subscribedAt`],

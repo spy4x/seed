@@ -62,6 +62,10 @@ const ERROR_DEFINITIONS: Record<BillingFeatureErrorCode, ErrorDefinition> = {
   ROLE_INSUFFICIENT: { status: 403, message: "Only the owner can manage the group's billing" },
   UNKNOWN_PLAN: { status: 400, message: "No such plan" },
   UNKNOWN_PRODUCT: { status: 400, message: "No such product" },
+  WITHDRAWAL_NOT_ELIGIBLE: {
+    status: 409,
+    message: "This contract is not eligible for withdrawal",
+  },
 }
 
 /** The JSON error of a billing route. */

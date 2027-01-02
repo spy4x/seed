@@ -30,23 +30,16 @@ import {
 import { apiError } from "../../_testing/api-error.ts"
 import { TEST_PLANS, TEST_USER_PLAN } from "../../../../libs/domain/billing/test-plans.ts"
 
-/**
- * The billing route over the real handlers on buses with the session gate, as the API wires them.
- * Only the repository and the provider are stand-ins, so a route that skipped the buses, or a
- * handler that skipped the owner check, fails here.
- */
+/** Billing route over real handlers and session gate; repository and provider are fakes. */
 
 const groupId = "7b6d8d6c-1af5-4f04-8ae4-b1ee5d111002"
-/** Another group of the owner's, which their trial can go to instead. */
 const OTHER_GROUP = "0199f0c4-6a1e-7c2d-9b3a-4d5e6f708192"
 const OWNER = 1
 const ADMIN = 2
 const EDITOR = 3
 const VIEWER = 4
 const STRANGER = 5
-/** A caller `stack().call` sends with no session at all. */
 const NO_SESSION = 0
-/** The time the handlers read; a test that needs another passes it to `stack`. */
 const NOW = new Date("2026-10-01T10:00:00Z")
 
 interface Recorder {
@@ -86,18 +79,13 @@ function stack(
     plans = TEST_PLANS,
     gift = null,
   }: {
-    /** The group's latest gift, as `giftOf` reads it. */
     gift?: StoredGift | null
-    /** The plan catalog: the test catalog unless a test needs another. */
     plans?: readonly Plan[]
-    /** The group each person's one trial went to, as `users.trial_group_id` holds it. */
     trialGroup?: string | null
-    /** That group was purged since, so `trialOf` no longer finds it. */
     trialGroupPurged?: boolean
     subscription?: StoredSubscription | null
     members?: number
     customer?: string | null
-    /** The group's customer was handed over by a transfer; `customer` is then the new owner's. */
     handedOver?: boolean
     enabled?: boolean
     now?: Date
@@ -143,6 +131,10 @@ function stack(
       referralCodeOf: (id: string) => Promise.resolve(`code of ${id}`),
       purchasesOf: () => Promise.resolve([]),
       purchasedProductsOf: () => Promise.resolve([]),
+      subscriptionPaidAtOf: () => Promise.resolve(null),
+      withdrawalsOf: () => Promise.resolve([]),
+      withdrawnContractsOf: () => Promise.resolve([]),
+      recordWithdrawal: () => Promise.reject(new Error("not used")),
     },
     groups,
     provider: enabled ? fakeProvider(recorder) : null,
@@ -171,6 +163,7 @@ function stack(
     checkout: (command) => commands.execute(command),
     portal: (command) => commands.execute(command),
     purchase: () => Promise.reject(new Error("not used")),
+    withdraw: () => Promise.reject(new Error("not used")),
     expectedOrigin: "http://local",
   })
   const call = (
@@ -754,12 +747,15 @@ describe("billing over REST", () => {
       subscribed: false,
       hasCustomer: false,
       seatPrice: null,
-      ...{ founding: false, foundingOffer: null },
+      founding: false,
+      foundingOffer: null,
       period: null,
       gift: null,
       referralCode: null,
       products: [],
       purchases: [],
+      withdrawableContracts: [],
+      withdrawals: [],
       notesUsed: null,
       membersUsed: null,
     })
@@ -781,6 +777,7 @@ describe("billing over REST", () => {
         checkout: () => Promise.reject(new Error("not reached")),
         portal: () => Promise.reject(new Error("not reached")),
         purchase: () => Promise.reject(new Error("not reached")),
+        withdraw: () => Promise.reject(new Error("not reached")),
         expectedOrigin: "http://local",
       }),
     )

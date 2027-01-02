@@ -36,6 +36,7 @@ import {
 } from "@domain/blog"
 import { BILLING_NOTICE_JOBS } from "../billing/billing-notices.ts"
 import { DISPUTE_ALERT_JOB, disputeAlertJob } from "../billing/dispute-alerts.ts"
+import { WITHDRAWAL_ALERT_JOB, withdrawalAlertJob } from "../billing/withdrawal-alerts.ts"
 import { GIFT_ENDING_MAIL_JOB, GIFT_ENDINGS_JOB } from "../billing/billing-gifts.ts"
 import { REFERRAL_REWARDS_JOB, referralRewardsJob } from "../billing/referral-rewards.ts"
 import { SEAT_SYNC_JOB, seatSyncJob } from "../billing/seat-sync.ts"
@@ -88,6 +89,7 @@ import {
   dataExportMailJob,
 } from "./data-export.ts"
 import { billingNoticeMailJob, giftEndingMailJob, giftEndingsJob } from "./billing-notice-mail.ts"
+import { WITHDRAWAL_RECEIPT_MAIL_JOB, withdrawalReceiptMailJob } from "./withdrawal-receipt-mail.ts"
 import { cleanupSteps } from "./cleanup.ts"
 import { EMAIL_CHANGED_MAIL_JOB, emailChangedMailJob } from "./email-changed-mail.ts"
 import { EMAIL_CODE_MAIL_JOB, emailCodeMailJob } from "./email-code-mail.ts"
@@ -348,6 +350,18 @@ export const JOBS: readonly JobDefinition[] = [
     label: `Chargeback alert`,
     handler: ({ sql, operatorNotifier, mail }) =>
       disputeAlertJob({ sql, notifier: operatorNotifier, log: mail.log }),
+  }),
+  defineJob({
+    kind: WITHDRAWAL_ALERT_JOB,
+    label: `Contract withdrawal alert`,
+    handler: ({ sql, operatorNotifier, mail }) =>
+      withdrawalAlertJob({ sql, notifier: operatorNotifier, log: mail.log }),
+  }),
+  defineJob({
+    kind: WITHDRAWAL_RECEIPT_MAIL_JOB,
+    label: `Withdrawal receipt email`,
+    sendsMail: true,
+    handler: (deps) => withdrawalReceiptMailJob(mailDeps(deps)),
   }),
   defineJob({
     kind: OWNED_PLAN_CANCEL_JOB,

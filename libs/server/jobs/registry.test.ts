@@ -19,6 +19,8 @@ import { FOUNDING_RELEASES_JOB } from "../billing/founding-releases.ts"
 import { REFERRAL_REWARDS_JOB } from "../billing/referral-rewards.ts"
 import { SEAT_SYNC_JOB } from "../billing/seat-sync.ts"
 import { DISPUTE_ALERT_JOB } from "../billing/dispute-alerts.ts"
+import { WITHDRAWAL_ALERT_JOB } from "../billing/withdrawal-alerts.ts"
+import { WITHDRAWAL_RECEIPT_MAIL_JOB } from "./withdrawal-receipt-mail.ts"
 import { HANDOVER_CANCEL_JOB } from "../billing/handover-cancel.ts"
 import { DUPLICATE_SUBSCRIPTION_JOB } from "../billing/duplicate-subscriptions.ts"
 import { OWNED_PLAN_CANCEL_JOB } from "../billing/owned-plans.ts"
@@ -65,6 +67,8 @@ const QUEUED_KINDS = [
   HANDOVER_CANCEL_JOB,
   DUPLICATE_SUBSCRIPTION_JOB,
   DISPUTE_ALERT_JOB,
+  WITHDRAWAL_ALERT_JOB,
+  WITHDRAWAL_RECEIPT_MAIL_JOB,
   PASSWORD_RESET_MAIL_JOB,
   EMAIL_CHANGED_MAIL_JOB,
   EMAIL_CODE_MAIL_JOB,

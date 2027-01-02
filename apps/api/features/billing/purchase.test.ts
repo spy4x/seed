@@ -129,6 +129,10 @@ function stack(
       giftOf: () => Promise.resolve(gift),
       referralCodeOf: () => Promise.reject(new Error("a purchase reads no referral code")),
       purchasedProductsOf: () => Promise.resolve([]),
+      subscriptionPaidAtOf: () => Promise.resolve(null),
+      withdrawalsOf: () => Promise.resolve([]),
+      withdrawnContractsOf: () => Promise.resolve([]),
+      recordWithdrawal: () => Promise.reject(new Error("a purchase records no withdrawal")),
       purchasesOf: (id: string) => {
         reads.push(id)
         return Promise.resolve(bought)
@@ -159,6 +163,7 @@ function stack(
     checkout: () => Promise.reject(new Error("not used")),
     portal: () => Promise.reject(new Error("not used")),
     purchase: (command) => commands.execute(command),
+    withdraw: () => Promise.reject(new Error("not used")),
     expectedOrigin: "http://local",
   })
   const app = new Hono<APIContext>()

@@ -10,6 +10,7 @@ import {
   BillingStatus,
   type GroupPurchase,
   PRO_PLAN_ID,
+  type RecordedWithdrawal,
 } from "@domain/billing"
 import { UserRole } from "@domain/identity"
 import {
@@ -96,10 +97,11 @@ interface Setup {
   failure?: BillingError
   /** How Stripe says the refund went; `Succeeded` by default. */
   refundStatus?: RefundStatus
-  stored?: AdminBillingRecord
+  stored?: AdminBillingRecord | null
   gift?: AdminBillingGift
   giftOutcome?: BillingGiftOutcome
   purchases?: GroupPurchase[]
+  withdrawals?: RecordedWithdrawal[]
   referrals?: AdminReferrals
   referralOutcome?: ReferralActionOutcome
   /** The claim's token; by default the fake hands `CLAIM_TOKEN` to `Claimed` and `Retry`. */
@@ -123,7 +125,10 @@ export function buildApp(setup: Setup = {}, auth?: APIContext["Variables"]["auth
     neverPaid: (page, pageSize) => (
       calls.push([`neverPaid`, page, pageSize]), Promise.resolve({ groups: [], total: 0 })
     ),
-    record: (groupId) => Promise.resolve(groupId === GROUP ? setup.stored ?? record : null),
+    record: (groupId) =>
+      Promise.resolve(
+        groupId === GROUP ? (setup.stored === undefined ? record : setup.stored) : null,
+      ),
     isOwnerOrMember: () => Promise.resolve(setup.member ?? false),
     claim: (claim) => {
       claims.push(claim)
@@ -144,6 +149,7 @@ export function buildApp(setup: Setup = {}, auth?: APIContext["Variables"]["auth
         : (audits.push(row), Promise.resolve(true)),
     gift: () => Promise.resolve(setup.gift ?? null),
     purchases: (groupId) => Promise.resolve(groupId === GROUP ? setup.purchases ?? [] : []),
+    withdrawals: (groupId) => Promise.resolve(groupId === GROUP ? setup.withdrawals ?? [] : []),
     referrals: (groupId) =>
       Promise.resolve(
         groupId === GROUP && setup.referrals

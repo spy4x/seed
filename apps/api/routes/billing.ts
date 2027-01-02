@@ -11,10 +11,13 @@ import {
   billingPurchaseRequestSchema,
   type BillingRedirect,
   BillingTrialQuery,
+  BillingWithdrawCommand,
+  billingWithdrawRequestSchema,
   type GroupBilling,
   PersonalBillingCheckoutCommand,
   PersonalBillingPortalCommand,
   type PersonTrial,
+  type RecordedWithdrawal,
 } from "@domain/billing"
 import { isUuid } from "@spy4x/platform/universal/uuid"
 import { createSameOriginMutationGuard } from "@spy4x/server/http/same-origin"
@@ -28,6 +31,7 @@ export interface BillingRouteDependencies {
   checkout(command: BillingCheckoutCommand): Promise<BillingRedirect>
   portal(command: BillingPortalCommand): Promise<BillingRedirect>
   purchase(command: BillingPurchaseCommand): Promise<BillingRedirect>
+  withdraw(command: BillingWithdrawCommand): Promise<{ withdrawal: RecordedWithdrawal }>
   /** The origin the browser sends; see `GroupsRouteDependencies.expectedOrigin`. */
   expectedOrigin?: string
 }
@@ -42,8 +46,11 @@ export interface BillingRouteDependencies {
  * - `POST /portal` answers `{ url }`, the provider's portal: the owner only.
  * - `POST /purchase` `{ productId, quantity? }` answers `{ url }`, the provider's checkout for one
  *   product bought once: the owner only. `quantity` is one when left out.
+ * - `POST /withdraw` `{ contractKind, contractId, buyerName, buyerEmail }` records a 14-day
+ *   withdrawal for the owner and answers `{ withdrawal }`; idempotent by
+ *   `(group_id, contract_kind, contract_id)`.
  *
- * Every post needs the web app's origin and accept an `Idempotency-Key` header.
+ * Every post needs the web app's origin and accepts an `Idempotency-Key` header.
  */
 export function createBillingRoute(dependencies: BillingRouteDependencies): Hono<APIContext> {
   const requireSameOrigin = sameOriginGuard(dependencies.expectedOrigin)
@@ -97,6 +104,21 @@ export function createBillingRoute(dependencies: BillingRouteDependencies): Hono
             actor: actorOf(c),
             groupId: groupIdOf(c),
             idempotencyKey: c.req.header("idempotency-key"),
+          }),
+        ),
+      )
+    })
+    .post("/withdraw", requireSameOrigin, async (c) => {
+      const input = billingWithdrawRequestSchema(await readJson(c))
+      if (input instanceof type.errors) {
+        throw new BillingFeatureError("INVALID_REQUEST", input.summary)
+      }
+      return c.json(
+        await dependencies.withdraw(
+          new BillingWithdrawCommand({
+            actor: actorOf(c),
+            groupId: groupIdOf(c),
+            ...input,
           }),
         ),
       )

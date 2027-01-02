@@ -1,5 +1,6 @@
 import type { CommandHandler, QueryHandler } from "@spy4x/platform/cqrs"
 import type { BillingProvider } from "@spy4x/billing"
+import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import {
   assertCanManageBilling,
   assertCanReadBilling,
@@ -11,6 +12,7 @@ import {
   BillingPurchaseCommand,
   type BillingRepository,
   BillingTrialQuery,
+  BillingWithdrawCommand,
   endsWithinPeriod,
   entitlementsOf,
   findPlan,
@@ -38,6 +40,7 @@ import {
   type StoredSubscription,
   toGroupBilling,
   unknownProductIds,
+  withdrawableContractsOf,
 } from "@domain/billing"
 import { canManageBilling } from "@domain/groups"
 
@@ -135,9 +138,15 @@ export function createBillingGetHandler(
       })
     }
     // Only someone who manages the billing gets the link, and only when a referral can pay off.
-    const referralCode = provider && referrals && canManageBilling(role)
-      ? await billing.referralCodeOf(data.groupId)
-      : null
+    const owner = provider !== null && canManageBilling(role)
+    const referralCode = owner && referrals ? await billing.referralCodeOf(data.groupId) : null
+    const [paidAt, withdrawals, withdrawnContracts] = owner
+      ? await Promise.all([
+        billing.subscriptionPaidAtOf(data.groupId),
+        billing.withdrawalsOf(data.groupId, data.actor.userId),
+        billing.withdrawnContractsOf(data.groupId),
+      ])
+      : [null, [], []]
     const owned = ownedPlanId(bought, plans, catalog)
     const at = now()
     const view = toGroupBilling(
@@ -182,6 +191,24 @@ export function createBillingGetHandler(
           const grantsPlan = grants.get(purchase.productId)
           return grantsPlan === undefined ? purchase : { ...purchase, grantsPlan }
         }),
+        withdrawableContracts: owner
+          ? withdrawableContractsOf({
+            subscription: subscription
+              ? {
+                providerSubscriptionId: subscription.providerSubscriptionId,
+                planId: subscription.planId,
+                paidAt,
+                handedOver,
+              }
+              : null,
+            purchases,
+            withdrawals: withdrawnContracts,
+            now: at,
+            plans,
+            products: catalog,
+          })
+          : [],
+        withdrawals,
       },
     }
   }
@@ -491,6 +518,72 @@ export function createBillingPortalHandler(
       throw new BillingError("PROVIDER_ERROR", "The payment provider did not answer")
     }
     return { url: result.value.url }
+  }
+}
+
+/**
+ * Records a statutory 14-day contract withdrawal for the group owner. Already-recorded
+ * withdrawals return the original receipt idempotently even after the 14-day window closes.
+ */
+export function createBillingWithdrawHandler(
+  dependencies: BillingHandlerDependencies,
+): CommandHandler<BillingWithdrawCommand> {
+  return async ({ data }) => {
+    await authorize(dependencies, data.groupId, data.actor.userId)
+    const ownWithdrawals = await dependencies.billing.withdrawalsOf(
+      data.groupId,
+      data.actor.userId,
+    )
+    const existing = ownWithdrawals.find(
+      (item) => item.contractKind === data.contractKind && item.contractId === data.contractId,
+    )
+    if (existing) return { withdrawal: existing }
+    const [subscription, paidAt, handedOver, purchases, withdrawnContracts] = await Promise.all([
+      dependencies.billing.get(data.groupId),
+      dependencies.billing.subscriptionPaidAtOf(data.groupId),
+      dependencies.billing.handedOver(data.groupId),
+      dependencies.billing.purchasesOf(data.groupId),
+      dependencies.billing.withdrawnContractsOf(data.groupId),
+    ])
+    const match = withdrawableContractsOf({
+      subscription: subscription
+        ? {
+          providerSubscriptionId: subscription.providerSubscriptionId,
+          planId: subscription.planId,
+          paidAt,
+          handedOver,
+        }
+        : null,
+      purchases,
+      withdrawals: withdrawnContracts,
+      now: dependencies.now(),
+      plans: dependencies.plans,
+      products: dependencies.catalog,
+    }).find((item) => item.kind === data.contractKind && item.contractId === data.contractId)
+    if (!match) {
+      throw new BillingError(
+        "WITHDRAWAL_NOT_ELIGIBLE",
+        "This contract is not eligible for withdrawal",
+      )
+    }
+    const withdrawal = await dependencies.billing.recordWithdrawal({
+      id: uuidV7(),
+      groupId: data.groupId,
+      userId: data.actor.userId,
+      contractKind: data.contractKind,
+      contractId: data.contractId,
+      contractLabel: match.label,
+      buyerName: data.buyerName,
+      buyerEmail: data.buyerEmail,
+      submittedAt: dependencies.now(),
+    })
+    if (!withdrawal) {
+      throw new BillingError(
+        "WITHDRAWAL_NOT_ELIGIBLE",
+        "This contract is not eligible for withdrawal",
+      )
+    }
+    return { withdrawal }
   }
 }
 
