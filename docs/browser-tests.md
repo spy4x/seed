@@ -4,7 +4,9 @@ This page runs the Playwright specs in `e2e/` and says which of them CI runs, an
 
 You need:
 
-- A container tool: Podman, or Docker with `CONTAINER_PROVIDER=docker`.
+- A container tool: Podman or Docker (detected automatically, preferring Podman when both are
+  installed; `CONTAINER_PROVIDER` overrides it).
+- `app.localhost` resolving to `127.0.0.1` (for example `127.0.0.1 app.localhost` in `/etc/hosts`).
 - The Chromium of the pinned Playwright.
 
 ## Run them

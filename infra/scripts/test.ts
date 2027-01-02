@@ -243,6 +243,7 @@ export const GROUPS: TestGroup[] = [
     paths: [
       `infra/scripts/heavy.test.ts`,
       `infra/scripts/e2e-local-reclaim.test.ts`,
+      `infra/scripts/container-provider.test.ts`,
       `tests/run-throwaway.test.ts`,
       `tests/reclaim-run-scripts.test.ts`,
       `tests/release-assets.test.ts`,
@@ -304,7 +305,7 @@ export const GROUPS: TestGroup[] = [
   {
     flags: [
       `--allow-read=.woodpecker,infra/backup,infra/compose/compose.shared.yml,infra/scripts/e2e-local.sh,` +
-      `infra/scripts/close-fds.sh,infra/scripts/e2e-local-reclaim.sh,tests`,
+      `infra/scripts/close-fds.sh,infra/scripts/e2e-local-reclaim.sh,infra/scripts/container-provider.sh,tests`,
       `--allow-write=tests`,
       `--allow-run=bash`,
     ],

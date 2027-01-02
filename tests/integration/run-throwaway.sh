@@ -8,20 +8,22 @@
 # Both containers are named `seed-it-<run>-…` and started with `--rm`, so stopping them on exit,
 # failure or Ctrl-C also removes them. A killed run stops nothing: the next run of this or of another
 # script that sources e2e-local-reclaim.sh removes what it left. Their data stays in memory, never
-# on the disk. Needs Docker, or Podman with CONTAINER_PROVIDER=podman.
+# on the disk. Uses Podman or Docker automatically (prefers Podman when both are installed;
+# CONTAINER_PROVIDER overrides it).
 set -euo pipefail
 
 [ $# -gt 0 ] || { echo "usage: run-throwaway.sh <command> [arguments...]" >&2; exit 2; }
 
 cd "$(dirname "$0")/../.."
-ENGINE=${CONTAINER_PROVIDER:-docker}
+source infra/scripts/close-fds.sh
+source infra/scripts/container-provider.sh
+source infra/scripts/e2e-local-reclaim.sh
+ENGINE=$(resolve_container_provider)
 PG_IMAGE=$(sed -n 's/^ *image: \(postgres:[^ ]*-alpine\(@sha256:[0-9a-f]*\)\{0,1\}\)$/\1/p' .woodpecker/ci.yml | head -n 1)
 KV_IMAGE=$(sed -n 's/^ *image: \(valkey\/valkey:[^ ]*\)$/\1/p' .woodpecker/ci.yml | head -n 1)
 [ -n "$PG_IMAGE" ] && [ -n "$KV_IMAGE" ] ||
   { echo "FAILED: .woodpecker/ci.yml names no Postgres or Valkey image"; exit 1; }
 
-source infra/scripts/close-fds.sh
-source infra/scripts/e2e-local-reclaim.sh
 RUN_ID="$$-$RANDOM"
 LABELS=(--label "$E2E_RUN_LABEL=$RUN_ID" --label "$E2E_OWNER_LABEL=$E2E_OWNER")
 # What killed runs left.
