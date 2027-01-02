@@ -13,6 +13,19 @@ export { list }
 export const GITHUB_BROWSER_REPO = `spy4x/seed`
 const PRODUCT_REPO = `owner/product`
 
+/** The steps of ci.yml that build the nine images a deploy or a release uses. */
+export const IMAGES = [
+  `image-node`,
+  `image-bun`,
+  `image-mpa-node`,
+  `image-mpa-bun`,
+  `image-base`,
+  `image-api`,
+  `image-spa`,
+  `image-mpa`,
+  `image-admin`,
+]
+
 /** One condition of a Woodpecker `when`. */
 interface Condition {
   event?: string | string[]

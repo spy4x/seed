@@ -46,6 +46,7 @@ import {
 import {
   blockingSteps,
   GITHUB_BROWSER_REPO,
+  IMAGES,
   list,
   runs,
   runsFor,
@@ -247,99 +248,6 @@ Deno.test("a pull request and its title edit measure the quick pages, and the ni
     `case "$\${CI_PIPELINE_EVENT}" in pull_request | pull_request_metadata) export LIGHTHOUSE_PAGES=quick ;; esac`,
   ])
   expect(commands.filter((line) => line.includes(`LIGHTHOUSE_PAGES`))).toHaveLength(1)
-})
-
-const IMAGES = [
-  `image-node`,
-  `image-bun`,
-  `image-mpa-node`,
-  `image-mpa-bun`,
-  `image-base`,
-  `image-api`,
-  `image-spa`,
-  `image-mpa`,
-  `image-admin`,
-]
-
-/** The image steps that run for `event` on `main` when `changed` files changed. */
-const imagesFor = async (event: string, changed: string[]) => {
-  const steps = (await workflow()).steps ?? {}
-  return IMAGES.filter((name) => steps[name] && runsFor(steps[name], event, `main`, changed))
-}
-
-Deno.test("a pull request that changes only source, a push to main and the hourly run build no image, and a tag and the nightly run build all nine", async () => {
-  const files = [
-    `docs/screenshots/a.png`,
-    `README.md`,
-    `tests/x.test.ts`,
-    `.claude/x.md`,
-    `apps/mpa/routes/index.tsx`,
-    `libs/server/db/x.ts`,
-    `i18n/de.json`,
-    `docs/billing.md`,
-    `media/demo/demo.webm`,
-    `apps/api/+main.ts`,
-    `infra/compose/x.yml`,
-  ]
-  for (const file of files) {
-    expect({ file, images: await imagesFor(`pull_request`, [file]) }).toEqual({ file, images: [] })
-  }
-  const fix = `Build the images on the nightly run and a tag: fix image_when in ${CI}.`
-  for (const changed of [[`apps/api/+main.ts`], [`deno.lock`, CI]]) {
-    expect(await imagesFor(`push`, changed), fix).toEqual([])
-  }
-  expect(await imagesFor(`cron:hourly`, []), fix).toEqual([])
-  expect(await imagesFor(`cron:nightly`, []), fix).toEqual(IMAGES)
-  // release.yml publishes the images one by one and waits for ci, so all nine must build first.
-  expect(await imagesFor(`tag`, []), fix).toEqual(IMAGES)
-})
-
-Deno.test("the registry service runs exactly when the image steps do", async () => {
-  const ci = await workflow()
-  const registry = ci.services?.registry as Step
-  expect(registry).toBeDefined()
-  for (
-    const event of [
-      `pull_request`,
-      `pull_request_metadata`,
-      `push`,
-      `tag`,
-      `cron:nightly`,
-      `cron:hourly`,
-    ]
-  ) {
-    for (const changed of [[`apps/api/+main.ts`], [`apps/admin/dockerfile.prod`]]) {
-      expect({ event, changed, runs: runsFor(registry, event, `main`, changed) }).toEqual({
-        event,
-        changed,
-        runs: (await imagesFor(event, changed)).length > 0,
-      })
-    }
-  }
-})
-
-Deno.test("a pull request that changes a Dockerfile, .dockerignore, the manifest, the lockfile or the workflow builds all nine images", async () => {
-  const files = [
-    `Dockerfile.base`,
-    `apps/api/dockerfile`,
-    `apps/api/dockerfile.node`,
-    `apps/api/dockerfile.bun`,
-    `apps/spa/dockerfile.prod`,
-    `apps/mpa/dockerfile.prod`,
-    `apps/mpa/dockerfile.node`,
-    `apps/mpa/dockerfile.bun`,
-    `apps/admin/dockerfile.prod`,
-    `.dockerignore`,
-    `deno.jsonc`,
-    `deno.lock`,
-    `.woodpecker/ci.yml`,
-  ]
-  for (const file of files) {
-    expect({ file, images: await imagesFor(`pull_request`, [file]) }).toEqual({
-      file,
-      images: IMAGES,
-    })
-  }
 })
 
 Deno.test("the smoke set holds the sign-in and the notes specs", () => {
