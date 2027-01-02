@@ -1,5 +1,5 @@
 import type postgres from "postgres"
-import { entitlementsOf, groupPlanId, type Plan, PlanError } from "@domain/billing"
+import { entitlementsOf, groupPlans, type Plan, PlanError } from "@domain/billing"
 import type { Language } from "@domain/identity"
 import { NoteError } from "@domain/notes"
 import { PostgresBillingRepository } from "../billing/postgres-billing-repository.ts"
@@ -49,7 +49,7 @@ export async function scheduleStarterData(
 export interface StarterDataPlan {
   /** `true` when the deployment takes payments, so the free plan's cap applies. */
   billingEnabled?: boolean
-  /** The billing setup's grace period, which `effectivePlanId` counts. */
+  /** The billing setup's grace period, which `groupPlans` counts. */
   graceDays?: number
   /**
    * More starter data for the account, written before the welcome note: the public demo's sample
@@ -74,7 +74,7 @@ export interface StarterDataPlan {
  * runs twice (a forced retry, a crash between the note and the marker) adds one note: the second
  * insert finds the first and does nothing. Once `done_at` is set the job does not look at the notes
  * again, so a note the person deleted stays deleted. A person who owns no active group, or whose
- * group is at its plan's note cap, gets nothing, and the request is closed.
+ * group is at its combined plan's note cap, gets nothing, and the request is closed.
  */
 export function starterDataJob(sql: postgres.Sql, plan: StarterDataPlan = {}): JobHandler {
   const billing = new PostgresBillingRepository(sql)
@@ -104,13 +104,17 @@ export function starterDataJob(sql: postgres.Sql, plan: StarterDataPlan = {}): J
     if (group) {
       try {
         // The cap the API's gate would apply: none while billing is off.
-        const allowance = plan.billingEnabled
-          ? entitlementsOf(
-            await groupPlanId(billing, group.id, new Date(), plan.graceDays ?? 0, plan.plans),
-            true,
+        let allowance: number | null = null
+        if (plan.billingEnabled) {
+          const { planId, ownerPlanId } = await groupPlans(
+            billing,
+            group.id,
+            new Date(),
+            plan.graceDays ?? 0,
             plan.plans,
-          ).limits.maxNotes
-          : null
+          )
+          allowance = entitlementsOf(planId, true, plan.plans, ownerPlanId).limits.maxNotes
+        }
         const { language } = await readMailReader(sql, request.userId, request.language)
         await new PostgresNoteRepository(sql).create(
           { groupId: group.id, id: event.aggregateId, ...welcomeNote(language, group.name) },
