@@ -17,10 +17,12 @@ import { type OnboardingStatus, UserMFAStatus, UserRole } from "@domain/identity
 import { GroupRole } from "@domain/groups"
 import { LIST_GLOBALS } from "@ui/shell/list-testing.ts"
 import { groupsStore } from "../state/groups.ts"
-import { notesStore } from "../state/notes.ts"
+import { membersStore } from "../state/members.ts"
+import { createNotesStore, notesStore, onlineNotes } from "../state/notes.ts"
 import { onboardingStore } from "../state/onboarding.ts"
 import { selectionStore } from "../state/selection.ts"
 import { sessionState } from "../state/session.ts"
+import { tagsStore } from "../state/tags.ts"
 import { NotesView } from "./NotesView.tsx"
 
 const window = new Window({ url: "http://app.localhost/" })
@@ -138,7 +140,7 @@ describe("NotesView", () => {
     expect(heading!.compareDocumentPosition(card!) & 4).toBe(4)
   })
 
-  describe("keeps the order's direction in the address (#452)", () => {
+  describe("with a note you wrote", () => {
     // The sort menu shows only over a group's list with notes, so the stores hold a selected group
     // with one note. The notes store already has that group open, so the page reads nothing more.
     const groupId = "0193a5c0-0000-7000-8000-000000000002"
@@ -195,6 +197,307 @@ describe("NotesView", () => {
         )
       )
       return history!
+    }
+
+    for (
+      const [source, name, initials] of [
+        ["name", "Maya Chen", "MC"],
+        ["email when your name is empty", "", "R"],
+      ]
+    ) {
+      it(`shows initials from your ${source} beside You`, async () => {
+        const original = { ...membersStore }
+        try {
+          Object.assign(membersStore, {
+            open: () => Promise.resolve(),
+            groupId: signal(groupId),
+            members: signal([{
+              userId: 1,
+              name,
+              email: "river@example.com",
+              role: GroupRole.VIEWER,
+              joinedAt: "2026-10-01T00:00:00Z",
+              isYou: true,
+            }]),
+          })
+          await mountAt("/notes")
+          const author = root!.querySelector("[data-e2e=note-author]")
+          expect(author?.textContent).toBe("You")
+          expect(author?.previousElementSibling?.textContent).toBe(initials)
+        } finally {
+          Object.assign(membersStore, original)
+        }
+      })
+    }
+
+    it("lets you load each page without scrolling when no notes match", async () => {
+      const original = { loadMore: notesStore.loadMore, cursor: notesStore.nextCursor.value }
+      const more = () => root!.querySelector<HTMLButtonElement>("[data-e2e=notes-more]")
+      let reads = 0
+      try {
+        notesStore.nextCursor.value = "page-two"
+        notesStore.loadMore = () => {
+          reads++
+          notesStore.nextCursor.value = reads === 1 ? "page-three" : null
+          return Promise.resolve()
+        }
+        await mountAt("/notes?q=missing")
+        expect(more()?.textContent).toBe("Load more")
+        expect(reads).toBe(0)
+        more()!.focus()
+        await act(() => more()!.click())
+        expect(reads).toBe(1)
+        expect(document.activeElement).toBe(more())
+        await act(() => more()!.click())
+        expect(reads).toBe(2)
+        expect(more()).toBeNull()
+        expect(document.activeElement?.getAttribute("data-e2e")).toBe("filter-search")
+      } finally {
+        notesStore.loadMore = original.loadMore
+        notesStore.nextCursor.value = original.cursor
+      }
+    })
+
+    it("focuses the first new match in display order, even on the last page", async () => {
+      const original = notesStore.notes.value
+      const cursor = notesStore.nextCursor.value
+      const load = notesStore.loadMore
+      const more = () => root!.querySelector<HTMLButtonElement>("[data-e2e=notes-more]")!
+      const alpha = { ...original[0], id: "0193a5c0-0000-7000-8000-000000000003", title: "Trip A" }
+      const beta = { ...alpha, id: "0193a5c0-0000-7000-8000-000000000004", title: "Trip B" }
+      const gamma = { ...alpha, id: "0193a5c0-0000-7000-8000-000000000005", title: "Trip C" }
+      try {
+        notesStore.nextCursor.value = "two"
+        notesStore.loadMore = () => {
+          const second = notesStore.nextCursor.value === "two"
+          const page = second ? [gamma, alpha] : [beta]
+          notesStore.notes.value = [...notesStore.notes.value, ...page]
+          notesStore.nextCursor.value = second ? "three" : null
+          return Promise.resolve()
+        }
+        await mountAt("/notes?q=trip&sort=title&dir=asc")
+        for (const note of [alpha, beta]) {
+          more().focus()
+          await act(() => more().click())
+          expect(document.activeElement?.closest("[role=listitem]")?.getAttribute("data-e2e"))
+            .toBe(`note-${note.id}`)
+        }
+      } finally {
+        notesStore.notes.value = original
+        notesStore.nextCursor.value = cursor
+        notesStore.loadMore = load
+      }
+    })
+
+    it("leaves focus where you moved it while loading and on later updates", async () => {
+      const original = notesStore.notes.value
+      const cursor = notesStore.nextCursor.value
+      const load = notesStore.loadMore
+      try {
+        notesStore.nextCursor.value = "two"
+        notesStore.loadMore = () => Promise.resolve()
+        await mountAt("/notes?q=trip")
+        const more = root!.querySelector<HTMLButtonElement>("[data-e2e=notes-more]")!
+        more.focus()
+        await act(() => more.click())
+        root!.querySelector<HTMLInputElement>("[data-e2e=filter-search]")!.focus()
+        await act(() => {
+          notesStore.notes.value = [{ ...original[0], title: "Trip" }]
+          notesStore.nextCursor.value = "three"
+        })
+        expect(document.activeElement?.getAttribute("data-e2e")).toBe("filter-search")
+        more.focus()
+        await act(() => {
+          notesStore.nextCursor.value = "four"
+        })
+        expect(document.activeElement === more).toBe(true)
+      } finally {
+        notesStore.notes.value = original
+        notesStore.nextCursor.value = cursor
+        notesStore.loadMore = load
+      }
+    })
+
+    it("requests another page at the end of the unfiltered list", async () => {
+      const original = { loadMore: notesStore.loadMore, cursor: notesStore.nextCursor.value }
+      const Observer = globalThis.IntersectionObserver
+      let reachEnd: (() => void) | undefined
+      let reads = 0
+      try {
+        Object.assign(globalThis, {
+          IntersectionObserver: class {
+            constructor(private receive: (entries: { isIntersecting: boolean }[]) => void) {}
+            observe(element: Element) {
+              if (element.getAttribute("aria-hidden") === "true") {
+                reachEnd = () => this.receive([{ isIntersecting: true }])
+              }
+            }
+            disconnect() {}
+          },
+        })
+        notesStore.nextCursor.value = "page-two"
+        notesStore.loadMore = () => {
+          reads++
+          return Promise.resolve()
+        }
+        await mountAt("/notes")
+        expect(root!.querySelector("[data-e2e=notes-more]")).toBeNull()
+        expect(reads).toBe(0)
+        expect(reachEnd).toBeDefined()
+        reachEnd!()
+        expect(reads).toBe(1)
+        const first = reachEnd
+        await act(() => {
+          notesStore.nextCursor.value = "page-three"
+        })
+        expect(reachEnd).not.toBe(first)
+      } finally {
+        globalThis.IntersectionObserver = Observer
+        notesStore.loadMore = original.loadMore
+        notesStore.nextCursor.value = original.cursor
+      }
+    })
+
+    it("responds to offline and online events only while the list is mounted", async () => {
+      const original = { ...notesStore }
+      const connection = Object.getOwnPropertyDescriptor(navigator, "onLine")
+      const change = (online: boolean) => {
+        Object.defineProperty(navigator, "onLine", { configurable: true, value: online })
+        dispatchEvent(new Event(online ? "online" : "offline"))
+      }
+      let reads = 0
+      try {
+        notesStore.windowState = signal<"saved" | "online" | undefined>("online")
+        notesStore.refresh = () => {
+          reads++
+          notesStore.windowState.value = navigator.onLine ? "online" : "saved"
+          return Promise.resolve()
+        }
+        await mountAt("/notes")
+        await act(() => change(false))
+        expect(reads).toBe(1)
+        expect(root!.textContent).toContain("Connect to see older notes.")
+        await act(() => change(true))
+        expect(reads).toBe(2)
+        expect(root!.textContent).not.toContain("Connect to see older notes.")
+        await act(() => render(null, root!))
+        change(false)
+        change(true)
+        expect(reads).toBe(2)
+      } finally {
+        if (connection) Object.defineProperty(navigator, "onLine", connection)
+        else Reflect.deleteProperty(navigator, "onLine")
+        Object.assign(notesStore, original)
+      }
+    })
+
+    it("refreshes windowed tagsStore on offline and online events", async () => {
+      const original = { ...notesStore }
+      const originalTags = { ...tagsStore }
+      const connection = Object.getOwnPropertyDescriptor(navigator, "onLine")
+      const change = (online: boolean) => {
+        Object.defineProperty(navigator, "onLine", { configurable: true, value: online })
+        dispatchEvent(new Event(online ? "online" : "offline"))
+      }
+      let tagReads = 0
+      try {
+        notesStore.windowState = signal<"saved" | "online" | undefined>("online")
+        notesStore.refresh = () => Promise.resolve()
+        tagsStore.windowState = signal<"saved" | "online" | undefined>("online")
+        tagsStore.refresh = () => {
+          tagReads++
+          return Promise.resolve()
+        }
+        await mountAt("/notes")
+        await act(() => change(false))
+        expect(tagReads).toBe(1)
+        await act(() => change(true))
+        expect(tagReads).toBe(2)
+      } finally {
+        if (connection) Object.defineProperty(navigator, "onLine", connection)
+        else Reflect.deleteProperty(navigator, "onLine")
+        Object.assign(notesStore, original)
+        Object.assign(tagsStore, originalTags)
+      }
+    })
+
+    /** A list with one row on the device and a second available on reconnect. */
+    function windowedList() {
+      const saved = { ...notesStore.notes.value[0], id: "a" }
+      const state = { up: true, reads: 0 }
+      const store = createNotesStore({
+        ...onlineNotes,
+        readLocal: () => Promise.resolve([saved]),
+        fetchPage(_group, _cursor, _deleted, allowCached = true) {
+          state.reads++
+          if (!state.up && !allowCached) return Promise.reject(new TypeError("Failed to fetch"))
+          return Promise.resolve({
+            notes: state.up ? [saved, { ...saved, id: "b" }] : [saved],
+            windowState: state.up ? "online" : "saved",
+            nextCursor: null,
+          })
+        },
+      })
+      return { store, state, saved }
+    }
+
+    it("refreshes saved rows when returning from a note after reconnecting", async () => {
+      const original = { ...notesStore }
+      const { store, state, saved } = windowedList()
+      await store.open(groupId, null)
+      state.up = false
+      await expect(store.refresh()).rejects.toThrow()
+      await store.open(groupId, saved.id)
+      state.up = true
+      let request: Promise<void> | undefined
+      Object.assign(notesStore, store, { refresh: () => request = store.refresh() })
+      try {
+        await mountAt("/notes")
+        await act(async () => await request)
+        expect(store.notes.value.map((n) => n.id)).toEqual(["a", "b"])
+        expect(root!.textContent).not.toContain("Connect to see older notes.")
+      } finally {
+        Object.assign(notesStore, original)
+      }
+    })
+
+    for (const path of ["/notes", "/notes?q=absent"]) {
+      it(`offers manual retry after remounting a saved list online at ${path}`, async () => {
+        const original = { ...notesStore }
+        const { store, state, saved } = windowedList()
+        state.up = false
+        await store.open(groupId, null)
+        await store.open(groupId, saved.id)
+        let request: Promise<void> | undefined
+        Object.assign(notesStore, store, {
+          refresh: () => request = store.refresh(),
+          loadMore: () => request = store.loadMore(),
+        })
+        try {
+          await mountAt(path)
+          await act(async () => {
+            await expect(request).rejects.toThrow("Failed to fetch")
+          })
+          expect(state.reads).toBe(2)
+          expect(root!.textContent).not.toContain("Connect to see older notes.")
+          const more = () => root!.querySelector<HTMLButtonElement>("[data-e2e=notes-more]")
+          expect(more()).not.toBeNull()
+          await act(async () => {
+            more()!.click()
+            await request
+          })
+          expect(state.reads).toBe(3)
+          state.up = true
+          await act(async () => {
+            more()!.click()
+            await request
+          })
+          expect(store.notes.value.map((n) => n.id)).toEqual(["a", "b"])
+          expect(more()).toBeNull()
+        } finally {
+          Object.assign(notesStore, original)
+        }
+      })
     }
 
     it("reuses the notes while typing and searches changed notes immediately", async () => {

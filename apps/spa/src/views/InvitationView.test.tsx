@@ -5,12 +5,16 @@
 
 import { expect } from "@std/expect"
 import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { stub } from "@std/testing/mock"
 import { Window } from "happy-dom"
 import { render } from "preact"
 import { act } from "preact/test-utils"
 import { Router } from "wouter-preact"
 import { memoryLocation } from "wouter-preact/memory-location"
 import { GroupRole } from "@domain/groups"
+import { configureModules } from "../modules.ts"
+import { groupsStore } from "../state/groups.ts"
+import { selectionStore } from "../state/selection.ts"
 import { createInvitationsStore, type InvitationFetch } from "../state/invitations.ts"
 import { MyInvitationsView } from "./InvitationView.tsx"
 
@@ -32,6 +36,7 @@ afterEach(async () => {
   if (root) await act(() => render(null, root!))
   document.body.innerHTML = ""
   root = null
+  configureModules({})
 })
 
 const invitation = (id: string, groupName: string) => ({
@@ -66,9 +71,10 @@ async function until(check: () => boolean): Promise<void> {
 
 /**
  * The groups page with the view on it, over a store whose API holds `rows`. Each answer arrives a
- * moment after its request, as one from a server does. `declineStatus` is what a decline gets.
+ * moment after its request, as one from a server does. `answerStatus` applies to either answer.
  */
-async function page(rows: ReturnType<typeof invitation>[], declineStatus = 200, readStatus = 200) {
+async function page(rows: ReturnType<typeof invitation>[], answerStatus = 200, readStatus = 200) {
+  const { hook, history } = memoryLocation({ path: "/groups", record: true })
   const held = { rows, readStatus, reads: [] as string[] }
   const fetch: InvitationFetch = async (url, init) => {
     await new Promise((resolve) => setTimeout(resolve, 2))
@@ -76,16 +82,19 @@ async function page(rows: ReturnType<typeof invitation>[], declineStatus = 200, 
       held.reads.push(url)
       return Response.json({ invitations: held.rows }, { status: held.readStatus })
     }
-    return url.endsWith("/decline") && declineStatus === 200
-      ? Response.json({})
-      : Response.json({ error: { message: "Refused." } }, { status: declineStatus })
+    if (answerStatus !== 200) {
+      return Response.json({ error: { message: "Refused." } }, { status: answerStatus })
+    }
+    return Response.json(
+      url.endsWith("/accept") ? { groupId: `g-1`, role: GroupRole.VIEWER } : {},
+    )
   }
   const store = createInvitationsStore({ fetch, origin: () => "http://app.localhost" })
   root = document.createElement("div")
   document.body.append(root)
   await act(() =>
     render(
-      <Router hook={memoryLocation({ path: "/groups" }).hook}>
+      <Router hook={hook}>
         <button type="button" data-e2e="page-action">New group</button>
         <MyInvitationsView store={store} />
       </Router>,
@@ -93,7 +102,7 @@ async function page(rows: ReturnType<typeof invitation>[], declineStatus = 200, 
     )
   )
   await settle()
-  return { store, held }
+  return { store, held, history }
 }
 
 /** Focuses the button named `label` and presses it. */
@@ -115,6 +124,23 @@ function focused(): string | undefined {
 }
 
 describe("MyInvitationsView", () => {
+  it("opens the overview only after a successful accept when notes are off", async () => {
+    configureModules({ notes: false })
+    using _groups = stub(groupsStore, `refreshFromUser`, () => Promise.resolve())
+    using _selection = stub(selectionStore, `refresh`, () => Promise.resolve())
+    const { history } = await page([invitation(`1`, `Team`)])
+    await press(`Accept the invitation to Team`)
+    expect(history).toEqual([`/groups`, `/overview`])
+  })
+
+  it("stays on groups when accepting the invitation fails", async () => {
+    configureModules({ notes: false })
+    const { history, store } = await page([invitation(`1`, `Team`)], 403)
+    await press(`Accept the invitation to Team`)
+    expect(store.answerError.value?.ref).toBe(`1`)
+    expect(history).toEqual([`/groups`])
+  })
+
   it("hides an empty list after a successful first read", async () => {
     const { held } = await page([])
     expect(held.reads).toEqual(["/api/invitations/mine"])
@@ -122,15 +148,17 @@ describe("MyInvitationsView", () => {
   })
 
   it("keeps focus on Try again after another failure and allows another retry", async () => {
-    const { held } = await page([], 200, 503)
+    const { held, store } = await page([], 200, 503)
     const retry = document.querySelector<HTMLButtonElement>("[data-e2e=my-invitations-retry]")!
     retry.focus()
     retry.click()
     await settle()
+    await until(() => held.reads.length === 2 && !store.mineLoading.value)
     expect(focused()).toBe("my-invitations-retry")
     held.readStatus = 200
     retry.click()
     await settle()
+    await until(() => document.querySelector("[data-e2e=my-invitations]") === null)
     expect(held.reads).toHaveLength(3)
     expect(document.querySelectorAll("[data-e2e=my-invitations]")).toHaveLength(0)
   })
@@ -149,15 +177,16 @@ describe("MyInvitationsView", () => {
       retry.click()
       retry.click()
       await settle()
+      const next = rows.length ? "Decline the invitation to Team" : "page-action"
+      await until(() => focused() === next)
       expect(held.reads).toEqual(["/api/invitations/mine", "/api/invitations/mine"])
       expect(document.querySelectorAll(`${section} [role=alert]`)).toHaveLength(0)
       if (rows.length) {
         expect(document.querySelector(section)?.textContent).toContain("Team")
-        expect(focused()).toBe("Decline the invitation to Team")
       } else {
         expect(document.querySelectorAll(section)).toHaveLength(0)
-        expect(focused()).toBe("page-action")
       }
+      expect(focused()).toBe(next)
     })
   }
 
@@ -166,6 +195,7 @@ describe("MyInvitationsView", () => {
     held.readStatus = 503
     await act(() => store.loadMine())
     await press("Decline the invitation to Team")
+    await until(() => focused() === "invitation-answer-error")
     expect(document.querySelector("[data-e2e=my-invitations-retry]")).not.toBeNull()
     expect(focused()).toBe("invitation-answer-error")
     held.readStatus = 200

@@ -1,5 +1,8 @@
 name: ${PROJECT}
 
+volumes:
+  backup-state:
+
 services:
 
   # region Storages
@@ -249,6 +252,12 @@ services:
       - 'traefik.http.routers.files-${PROJECT}.entrypoints=web'
       - 'traefik.http.routers.files-${PROJECT}.service=files-${PROJECT}'
       - 'traefik.http.routers.files-${PROJECT}.middlewares=files-headers-${PROJECT}'
+      - 'traefik.http.routers.files-put-${PROJECT}.rule=Host(`${DOMAIN}`) && PathPrefix(`/${S3_BUCKET:-${PROJECT}-files}/`) && Method(`PUT`)'
+      - 'traefik.http.routers.files-put-${PROJECT}.priority=1001'
+      - 'traefik.http.routers.files-put-${PROJECT}.entrypoints=web'
+      - 'traefik.http.routers.files-put-${PROJECT}.service=files-${PROJECT}'
+      - 'traefik.http.routers.files-put-${PROJECT}.middlewares=files-upload-auth-${PROJECT},files-headers-${PROJECT}'
+      - 'traefik.http.middlewares.files-upload-auth-${PROJECT}.forwardauth.address=http://${PROJECT}-api:${API_PORT:-8000}/_internal/upload-auth'
       - "traefik.http.middlewares.files-headers-${PROJECT}.headers.customresponseheaders.Content-Security-Policy=sandbox; default-src 'none'"
       - 'traefik.http.middlewares.files-headers-${PROJECT}.headers.customresponseheaders.X-Content-Type-Options=nosniff'
       - 'traefik.http.services.files-${PROJECT}.loadbalancer.server.port=3900'
@@ -406,10 +415,10 @@ services:
     environment:
       # Lets infra/configs/vector.yml and vector-logs.yml read the project's two names, VLOGS_URL
       # and the VLOGS_AUTH made above. Vector calls it dangerous because a config from someone else
-      # could read any variable; this config is ours, and the six values below are all the
-      # container is given.
+      # could read any variable. This config is ours.
       - VECTOR_DANGEROUSLY_ALLOW_ENV_VAR_INTERPOLATION=true
       - PROJECT=${PROJECT}
+      - API_PORT=${API_PORT:-8000}
       # The project name as Compose writes it on its containers' labels: lower case.
       - COMPOSE_PROJECT_NAME=${COMPOSE_PROJECT_NAME}
       - VLOGS_URL=${VLOGS_URL:-http://victorialogs:9428}
@@ -761,6 +770,11 @@ services:
       - ENABLE_ORGANIZATION_CREATION=false
       # Uptime checks are Gatus' job.
       - GLITCHTIP_ENABLE_UPTIME=false
+      # Alert mail. GlitchTip turns mail on when EMAIL_URL is merely present, even empty, so
+      # EMAIL_ENABLED says off (empty) unless EMAIL_URL is set.
+      - EMAIL_URL=${EMAIL_URL:-}
+      - EMAIL_ENABLED=${EMAIL_URL:+true}
+      - DEFAULT_FROM_EMAIL=${SMTP_FROM:-webmaster@localhost}
     depends_on:
       errors-db:
         condition: service_completed_successfully
@@ -827,7 +841,9 @@ services:
           selinux: z
       # Save this mount only with the files profile, even if an old store remains on disk.
       - ../../.volumes/garage:/run/files:ro,z
+      - backup-state:/var/lib/backup-state
     environment:
+      - BACKUP_CHECK_FILE=/var/lib/backup-state/check
       # The host of every snapshot this project saves (infra/backup/backup.sh).
       - PROJECT=${PROJECT}
       - VAPID_FILE=/run/vapid.json
@@ -868,32 +884,9 @@ services:
       dockerfile: Dockerfile.base
       args:
         - DENO_VERSION=${DENO_VERSION}
+        - SEED_PACKAGE_REFRESH=${SEED_PACKAGE_REFRESH:-}
     profiles:
       - donotstart
-
-  # Development only, never started by `up`: `deno task compose` runs it when ENV=dev
-  # (compose-plan.ts). After `down` it hands all of `.volumes` to `DEV_USER`: Postgres and Valkey
-  # write it as their own users, so `git worktree remove` could not delete it. Both images take
-  # their data back at their next start, as root before they drop to their own user. Before `up`
-  # it hands over only `/volumes/garage` (Garage runs as DEV_USER in development, compose.dev.yml,
-  # and an older checkout wrote that folder as root): the stack may be running, and a running
-  # Postgres cannot read files it no longer owns.
-  volumes-owner:
-    container_name: ${PROJECT}-volumes-owner
-    image: ${PROJECT}/deno-base:${DENO_VERSION}
-    profiles:
-      - donotstart
-    user: "0:0"
-    entrypoint: [ 'chown', '-R', '${DEV_USER:-1000:1000}' ]
-    command: [ '/volumes' ]
-    volumes:
-      # Read by every data service, each with its own SELinux label, so labels are off here.
-      - ../../.volumes:/volumes
-      # Created here when missing, so Garage's own mount does not create it as root first.
-      - ../../.volumes/garage:/volumes/garage
-    security_opt:
-      - label=disable
-    network_mode: none
 
   # Applies pending migrations, then exits. The API and the worker start only after it exits with 0,
   # so a deploy never serves traffic on the old schema, and a failed migration stops `compose up`
@@ -910,6 +903,7 @@ services:
       args:
         - DENO_VERSION=${DENO_VERSION}
         - BASE_IMAGE=${PROJECT}/deno-base:${DENO_VERSION}
+        - SEED_PACKAGE_REFRESH=${SEED_PACKAGE_REFRESH:-}
     command: [ 'deno', 'task', 'db:migrate' ]
     deploy:
       resources:
@@ -946,6 +940,7 @@ services:
       args:
         - DENO_VERSION=${DENO_VERSION}
         - BASE_IMAGE=${PROJECT}/deno-base:${DENO_VERSION}
+        - SEED_PACKAGE_REFRESH=${SEED_PACKAGE_REFRESH:-}
     volumes:
       # Long form so a missing file fails the start with an error instead of Docker creating an
       # empty directory there. `deno task deploy` generates the file on the server. Shared label
@@ -975,6 +970,7 @@ services:
       # Guest accounts, "Try it now" (docs/guests.md): on unless `false`.
       - GUEST_MODE=${GUEST_MODE:-}
       - SIGN_UP=${SIGN_UP:-}
+      - LARGE_IMPORTS=${LARGE_IMPORTS:-}
       # The SPA (docs/apps.md, "Without the SPA"): `false` closes sign-up and every other
       # account route but sign-out on every host but the admin host. On unless `false`.
       - SPA=${SPA:-}
@@ -998,6 +994,8 @@ services:
       # The port the API listens on (apps/api/+main.ts), which apps/healthcheck.ts probes, Traefik
       # sends to and the website calls. Every use here has the API's own default, 8000.
       - API_PORT=${API_PORT:-8000}
+      # The port the API serves WebSockets on; API_PORT refuses them (docs/settings.md).
+      - API_WS_PORT=${API_WS_PORT:-8001}
       # Traefik and the website reach the API over the container network.
       # The healthcheck uses loopback inside this container.
       - API_HOST=0.0.0.0
@@ -1040,6 +1038,8 @@ services:
       - STRIPE_WEBHOOK_SECRET=${STRIPE_WEBHOOK_SECRET:-}
       - STRIPE_PRICE_PRO=${STRIPE_PRICE_PRO:-}
       - STRIPE_PRICE_PRO_YEARLY=${STRIPE_PRICE_PRO_YEARLY:-}
+      - STRIPE_PRICE_PRO_FOUNDING=${STRIPE_PRICE_PRO_FOUNDING:-}
+      - STRIPE_PRICE_PRO_FOUNDING_YEARLY=${STRIPE_PRICE_PRO_FOUNDING_YEARLY:-}
       - BILLING_GRACE_DAYS=${BILLING_GRACE_DAYS:-}
       - BILLING_TRIAL_REQUIRES_CARD=${BILLING_TRIAL_REQUIRES_CARD:-}
       - BILLING_PROMOTION_CODES=${BILLING_PROMOTION_CODES:-}
@@ -1141,6 +1141,13 @@ services:
       - 'traefik.http.routers.api-${PROJECT}.entrypoints=web'
       - 'traefik.http.routers.api-${PROJECT}.service=api-${PROJECT}'
       - 'traefik.http.services.api-${PROJECT}.loadbalancer.server.port=${API_PORT:-8000}'
+      # The socket has a port of its own. The priority beats the router above, which takes this path
+      # too.
+      - 'traefik.http.routers.api-ws-${PROJECT}.rule=Host(`${DOMAIN}`) && Path(`/api/ws`)'
+      - 'traefik.http.routers.api-ws-${PROJECT}.priority=1000'
+      - 'traefik.http.routers.api-ws-${PROJECT}.entrypoints=web'
+      - 'traefik.http.routers.api-ws-${PROJECT}.service=api-ws-${PROJECT}'
+      - 'traefik.http.services.api-ws-${PROJECT}.loadbalancer.server.port=${API_WS_PORT:-8001}'
       - 'traefik.docker.network=proxy'
       # Passkeys in the Android app (docs/android.md, "Passkeys"): phones fetch the app's statement
       # from the SPA's host, so this path goes to the API, under its `/api` base path. The priority
@@ -1169,7 +1176,7 @@ services:
   # with the API's (docs/stack.md, "Database connections").
   worker:
     container_name: ${PROJECT}-worker
-    stop_grace_period: 60s
+    stop_grace_period: 450s
     restart: unless-stopped
     build:
       context: ../..
@@ -1177,6 +1184,7 @@ services:
       args:
         - DENO_VERSION=${DENO_VERSION}
         - BASE_IMAGE=${PROJECT}/deno-base:${DENO_VERSION}
+        - SEED_PACKAGE_REFRESH=${SEED_PACKAGE_REFRESH:-}
     command: [ 'deno', 'run', '--allow-sys', '--allow-env', '--allow-net', '--allow-read=/tmp/images,libs/server/blog/seed-posts,vapid.json', '--allow-write=/tmp/images', '--allow-run=vips,vipsheader', 'apps/worker/+main.ts' ]
     volumes:
       # The API's web push keys, as the api service mounts them, but read-only: the worker only
@@ -1219,6 +1227,8 @@ services:
       - STRIPE_SECRET_KEY=${STRIPE_SECRET_KEY:-}
       - STRIPE_PRICE_PRO=${STRIPE_PRICE_PRO:-}
       - STRIPE_PRICE_PRO_YEARLY=${STRIPE_PRICE_PRO_YEARLY:-}
+      - STRIPE_PRICE_PRO_FOUNDING=${STRIPE_PRICE_PRO_FOUNDING:-}
+      - STRIPE_PRICE_PRO_FOUNDING_YEARLY=${STRIPE_PRICE_PRO_FOUNDING_YEARLY:-}
       - BILLING_GRACE_DAYS=${BILLING_GRACE_DAYS:-}
       - BILLING_TRIAL_REQUIRES_CARD=${BILLING_TRIAL_REQUIRES_CARD:-}
       - BILLING_PROMOTION_CODES=${BILLING_PROMOTION_CODES:-}
@@ -1226,6 +1236,11 @@ services:
       - BILLING_REFERRALS=${BILLING_REFERRALS:-}
       - STRIPE_PRICE_CREDITS=${STRIPE_PRICE_CREDITS:-}
       - BILLING_MANAGED_PAYMENTS=${BILLING_MANAGED_PAYMENTS:-}
+      # Chargeback alerts (docs/billing-operator.md) go to the operators' ntfy topic.
+      - SIGNALS_NOTIFY=${SIGNALS_NOTIFY:-}
+      - ALERT_NTFY_URL=${ALERT_NTFY_URL:-}
+      - ALERT_NTFY_TOPIC=${ALERT_NTFY_TOPIC:-alerts}
+      - ALERT_NTFY_TOKEN=${ALERT_NTFY_TOKEN:-}
       # Mail subscriptions: the API checks the links the worker signs. Unset → off in production.
       - SUBSCRIBERS_SECRET=${SUBSCRIBERS_SECRET:-}
       - SUBSCRIBERS_PREVIOUS_SECRETS=${SUBSCRIBERS_PREVIOUS_SECRETS:-}
@@ -1251,6 +1266,10 @@ services:
       - LINKEDIN_ACCESS_TOKEN=${LINKEDIN_ACCESS_TOKEN:-}
       - LINKEDIN_MEMBER_ID=${LINKEDIN_MEMBER_ID:-}
       - LINKEDIN_TOKEN_EXPIRES_AT=${LINKEDIN_TOKEN_EXPIRES_AT:-}
+      # YouTube (docs/blog.md#youtube): approved long videos upload to this channel when all three are set.
+      - YOUTUBE_CLIENT_ID=${YOUTUBE_CLIENT_ID:-}
+      - YOUTUBE_CLIENT_SECRET=${YOUTUBE_CLIENT_SECRET:-}
+      - YOUTUBE_REFRESH_TOKEN=${YOUTUBE_REFRESH_TOKEN:-}
       # The blog's post files (docs/blog.md): `true` loads them at every start. Unset → off.
       - BLOG_POST_FILES=${BLOG_POST_FILES:-}
       # The public demo (docs/demo.md): `true` wipes and seeds the database every night and gives
@@ -1311,6 +1330,7 @@ services:
       args:
         - DENO_VERSION=${DENO_VERSION}
         - BASE_IMAGE=${PROJECT}/deno-base:${DENO_VERSION}
+        - SEED_PACKAGE_REFRESH=${SEED_PACKAGE_REFRESH:-}
     environment:
       - DENO_LOG=${DENO_LOG}
       - VITE_ENV=prod
@@ -1323,6 +1343,8 @@ services:
       - SPA_OFFLINE_WINDOW=${SPA_OFFLINE_WINDOW:-}
       # The API's own switch, so `FILES=false` also hides the upload controls (docs/files.md).
       - SPA_FILES=${FILES:-}
+      # The API's own switch, so `SEARCH_INSIGHTS=false` stops the SPA from sending search counts.
+      - SPA_SEARCH_INSIGHTS=${SEARCH_INSIGHTS:-}
       # The public demo (docs/demo.md) shows its line on the sign-in and sign-up pages.
       - SPA_DEMO=${DEMO_MODE:-}
       - SPA_DEMO_SIGN_UP_URL=${DEMO_SIGN_UP_URL:-}
@@ -1331,13 +1353,15 @@ services:
       - SPA_SIGN_UP=${SIGN_UP:-}
       - SPA_BILLING_PROVIDER=${BILLING_PROVIDER:-}
       - SPA_REFERRALS=${BILLING_REFERRALS:-}
-      # The website's host, for the legal pages the line under "Try it now" links to (#224).
+      # The website's host, for the legal and pricing pages sign-up links to (#224).
       - SPA_SITE=${MPA_DOMAIN:-}
       # The bot check's public key (docs/bot-check.md); the secret one stays with the API.
       - SPA_TURNSTILE_SITE_KEY=${TURNSTILE_SITE_KEY:-}
       # The app's events (docs/analytics.md): the website's Umami, under a website id of its own.
       - SPA_UMAMI_ORIGIN=${MPA_UMAMI_ORIGIN:-}
       - SPA_UMAMI_WEBSITE_ID=${SPA_UMAMI_WEBSITE_ID:-}
+      # The website's page on how data is protected, which sign-up links to.
+      - SPA_SECURITY_PAGE=${SECURITY_PAGE:-}
     user: "1000:1000"
     deploy:
       resources:
@@ -1384,6 +1408,7 @@ services:
       args:
         - DENO_VERSION=${DENO_VERSION}
         - BASE_IMAGE=${PROJECT}/deno-base:${DENO_VERSION}
+        - SEED_PACKAGE_REFRESH=${SEED_PACKAGE_REFRESH:-}
     environment:
       - ENV=${ENV}
       - DOMAIN=${DOMAIN}
@@ -1393,6 +1418,9 @@ services:
       - MPA_UMAMI_WEBSITE_ID=${MPA_UMAMI_WEBSITE_ID:-}
       # IndexNow (docs/blog.md): served at /<key>.txt, the same key the worker pings with.
       - INDEXNOW_KEY=${INDEXNOW_KEY:-}
+      # Optional: /.well-known/security.txt and the page it names as policy (docs/apps.md).
+      - SECURITY_CONTACT=${SECURITY_CONTACT:-}
+      - SECURITY_PAGE=${SECURITY_PAGE:-}
       # The bot check's public key, for the subscribe form (docs/bot-check.md).
       - TURNSTILE_SITE_KEY=${TURNSTILE_SITE_KEY:-}
       # The public demo (docs/demo.md): the `/admin` page publishes the demo's admin account and
@@ -1400,7 +1428,10 @@ services:
       - DEMO_MODE=${DEMO_MODE:-}
       - ADMIN_DOMAIN=${ADMIN_DOMAIN:-}
       # A demo on its own host (docs/demo.md): the try links go to its /try. Empty: the app's.
+      - GUEST_MODE=${GUEST_MODE:-}
       - DEMO_ORIGIN=${DEMO_ORIGIN:-}
+      # Who may sign up (docs/deploy.md): `invite` turns the sign-up and guest links into sign-in.
+      - SIGN_UP=${SIGN_UP:-}
       # The notes example (docs/start-a-product.md): `false` takes the notes' token-API reference away.
       - NOTES=${NOTES:-}
       # Referrals (docs/billing.md): with both on, the pages and the search name the reward.
@@ -1467,6 +1498,7 @@ services:
       args:
         - DENO_VERSION=${DENO_VERSION}
         - BASE_IMAGE=${PROJECT}/deno-base:${DENO_VERSION}
+        - SEED_PACKAGE_REFRESH=${SEED_PACKAGE_REFRESH:-}
     deploy:
       resources:
         limits:

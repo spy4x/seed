@@ -66,7 +66,9 @@ const REASONS: Record<ErrorReason, true> = {
   FILE_TYPE: true,
   FILES_OFF: true,
   FREE_GROUP_LIMIT_REACHED: true,
+  FREE_IMPORT_LIMIT_REACHED: true,
   GIFTED_PLAN: true,
+  FOUNDING_SOLD_OUT: true,
   PLAN_OWNED: true,
   PRODUCT_NOT_ON_SALE: true,
   SINGLE_PURCHASE: true,
@@ -80,6 +82,8 @@ const REASONS: Record<ErrorReason, true> = {
   IDEMPOTENCY_KEY_REUSED: true,
   IMPORT_BUSY: true,
   IMPORT_REFUSED: true,
+  IMPORT_UPLOAD_FINISHED: true,
+  IMPORT_UPLOAD_INCOMPLETE: true,
   INTERNAL_ERROR: true,
   invalid: true,
   INVALID_CURSOR: true,
@@ -146,6 +150,7 @@ const REASONS: Record<ErrorReason, true> = {
   SEAT_PRICE_NOT_ACCEPTED: true,
   SHARE_NOT_FOUND: true,
   SIGN_UP_CLOSED: true,
+  SIGN_UP_CODES_UNAVAILABLE: true,
   SLUG_LOCKED: true,
   TRANSLATION_INVALID: true,
   SLUG_TAKEN: true,
@@ -163,12 +168,14 @@ const REASONS: Record<ErrorReason, true> = {
   TOO_MANY_CREDENTIALS: true,
   TOO_MANY_LINKS: true,
   TOO_MANY_TOKENS: true,
+  SUBSCRIBE_TICKET_REFUSED: true,
   TOO_SOON: true,
   TRACKING_OFF: true,
   UNKNOWN_PLAN: true,
   UNKNOWN_PRODUCT: true,
   UPLOAD_BUDGET: true,
   UPLOAD_NOT_FOUND: true,
+  UPLOAD_TIMEOUT: true,
   UPLOADS_PENDING: true,
   USER_NOT_ACTIVE: true,
   UTM_SOURCE_TAKEN: true,
@@ -199,6 +206,11 @@ describe(`errors`, () => {
     ] as const
   ) {
     const t = createTranslator({ language, catalogs: [{ source: errors, translation }] })
+    it(`${language} explains the 30-day post limit without token jargon`, () => {
+      const text = errorText(t, { reason: `AI_BUDGET_SPENT`, message: `` })
+      expect(text).toContain(`30`)
+      expect(text).not.toMatch(/token|رموز|jeton|トークン|токен|令牌/i)
+    })
     for (const reason of [`TOKEN_INVALID`, `TOO_MANY_TOKENS`]) {
       it(`${language} names both tokens and apps for ${reason} (#2618)`, () => {
         const text = errorText(t, { reason, message: `` })

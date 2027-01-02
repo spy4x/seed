@@ -4,7 +4,7 @@ language: de
 translationOf: best-open-source-saas-boilerplates
 title: "Die besten Open-Source-SaaS-Boilerplates 2026"
 seoTitle: "Beste Open-Source-SaaS-Boilerplates 2026 im Vergleich"
-description: "Zehn Open-Source-SaaS-Boilerplates, geprüft am 19. Dezember 2026: Lizenz, Stack, Sterne, letzter Commit und welche zu einem Team mit Next.js, Rails, Laravel oder Django passt."
+description: "Zehn Open-Source-SaaS-Boilerplates, Stand 19. Dezember 2026: Lizenz, Stack, Sterne, letzter Commit und welche zu Next.js, Rails, Laravel oder Django passt."
 tldr:
   - Die eine beste Open-Source-SaaS-Boilerplate gibt es nicht. Die beste ist gepflegt und in dem Stack geschrieben, den Sie schon kennen.
   - Rails, Bullet Train. Laravel, Wave. Django, Apptension. React Router, Epic Stack. Wasp, Open SaaS. SAML-SSO mit Next.js, BoxyHQ.
@@ -119,6 +119,7 @@ fehlt: Die Feature-Liste führt Stripe unter dem, was wahrscheinlich später kom
 **Wasp: Open SaaS.** React, Node.js und Prisma unter dem Wasp-Framework, mit Stripe, Polar oder
 Lemon Squeezy, einem Admin-Dashboard und einem Deployment auf Railway oder Fly.io mit einem Befehl
 ([README][os-r]). Die Wahl, wenn Sie an Einzelnutzer verkaufen und Wasp mögen.
+Lemon Squeezy nimmt keine neuen Anmeldungen mehr an und [schließt am 31. März 2027][lemon].
 [Seed vs. Open SaaS](/de/compare/open-saas), dazu
 [Alternativen zu Open SaaS](/de/blog/open-saas-alternativen).
 
@@ -169,6 +170,7 @@ sowieso vor.
 [t3-c]: https://github.com/t3-oss/create-t3-app/commits/main
 [os]: https://github.com/wasp-lang/open-saas
 [os-r]: https://github.com/wasp-lang/open-saas#readme
+[lemon]: https://www.lemonsqueezy.com/
 [os-c]: https://github.com/wasp-lang/open-saas/commits/main
 [next]: https://github.com/nextjs/saas-starter
 [next-r]: https://github.com/nextjs/saas-starter#readme

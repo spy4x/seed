@@ -17,7 +17,7 @@ import type { APIContext } from "../../_types.ts"
 import { createTokenRateLimits } from "../../middlewares/token-rate-limits.ts"
 import { memoryKv } from "../../_testing/token-api-app.ts"
 import { AdminActionKind, AdminActOutcome, createAdmin } from "../../services/admin.ts"
-import type { AppDbBase } from "../../services/db-base.ts"
+import type { AppDbBase } from "@server/db/db-base.ts"
 import { createOperatorMcpRoute } from "./operator-mcp.ts"
 import { createOperatorMcpTools, USER_CONTENT_NOTICE } from "./operator-mcp-tools.ts"
 // Imported as text: this test group may not read docs/ at run time.

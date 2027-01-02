@@ -1,6 +1,7 @@
 import type { JSX } from "preact"
 import { useEffect, useRef } from "preact/hooks"
 import { Button } from "@spy4x/preact-ui/button"
+import { ErrorState } from "@spy4x/preact-ui/error-state"
 import { Link } from "@spy4x/preact-ui/link"
 import {
   type ExistingAccountAnswer,
@@ -10,8 +11,7 @@ import {
 } from "@domain/identity"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import { AuthCard, providerStartPath, SignedInCard } from "./auth-screen.tsx"
-import { useAppText } from "../shell/i18n.ts"
-import { type Navigate, SCREEN_PATHS, withNext } from "../shell/progressive.tsx"
+import { type Navigate, SCREEN_PATHS, useAppText, withNext } from "../shell/+lib.ts"
 import { CodeSentence, CodeStep } from "./sign-in-code-screen.tsx"
 
 /** The message shown when checking the code failed without one of its own, by its key in `app`. */
@@ -28,6 +28,12 @@ export interface SignUpCodeScreenProps {
    * was guessed at too often), and `undefined` while that is not known yet.
    */
   pending: WaitingPasswordSignUp | null | undefined
+  /** Why `pending` could not be read: shown with "Try again" while it is not known. */
+  loadError: string | null
+  /** `pending` is being read: the message and "Try again" stay, and a second press is refused. */
+  loading: boolean
+  /** "Try again": the app reads `pending` once more. */
+  onRetry: () => void
   /** The right code found an account that already uses the address. Nothing was created. */
   exists: ExistingAccountAnswer | null
   /** How long a code works, in minutes. */
@@ -76,7 +82,23 @@ export function SignUpCodeScreen(props: SignUpCodeScreenProps): JSX.Element {
   if (pending === undefined) {
     return (
       <AuthCard title={t.t(`SignUpCodeScreen.title`)} e2e="sign-up-code">
-        <p class="text-sm text-muted">{t.t(`SignUpCodeScreen.loading`)}</p>
+        {props.loadError === null
+          ? <p class="text-sm text-muted">{t.t(`SignUpCodeScreen.loading`)}</p>
+          : (
+            <>
+              <ErrorState message={props.loadError} />
+              <Button
+                type="button"
+                class="w-full"
+                busy={props.loading}
+                busyLabel={t.t(`SignUpCodeScreen.loading`)}
+                onClick={props.onRetry}
+                data-e2e="sign-up-code-retry"
+              >
+                {t.t(`GuestScreens.tryAgain`)}
+              </Button>
+            </>
+          )}
       </AuthCard>
     )
   }

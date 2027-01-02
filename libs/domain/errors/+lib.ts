@@ -74,6 +74,8 @@ export const API_ERROR_REASONS = [
   `IDEMPOTENCY_KEY_REUSED`,
   /** A group export file that cannot be imported; `details` lists its problems. */
   `IMPORT_REFUSED`,
+  /** A group export upload ran out of time before the whole body arrived. */
+  `UPLOAD_TIMEOUT`,
   /** Something failed on the server; the message says nothing more. */
   `INTERNAL_ERROR`,
   /** A write whose `Origin` is not the web app's. */
@@ -88,6 +90,10 @@ export const API_ERROR_REASONS = [
   `FILES_OFF`,
   /** The bot check is on and Cloudflare did not answer in time: nothing was mailed. */
   `BOT_CHECK_UNAVAILABLE`,
+  /** This server has no mail set up, so no sign-up code can be sent: nothing was created. */
+  `SIGN_UP_CODES_UNAVAILABLE`,
+  /** The subscribe form's ticket is missing, too young, expired, forged or used up. */
+  `SUBSCRIBE_TICKET_REFUSED`,
 ] as const
 
 /** Every `reason` an error may carry. Closed: the compiler refuses one that is not listed. */

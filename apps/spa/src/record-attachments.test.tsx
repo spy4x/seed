@@ -141,7 +141,7 @@ describe(`attachments on a second record kind`, () => {
     await settle()
 
     expect([...root.querySelectorAll(`[role=status]`)].map((region) => region.textContent))
-      .toEqual([`receipt.pdf uploaded.`])
+      .toEqual([``, `receipt.pdf uploaded.`])
     expect(root.querySelector(`[data-e2e=receipts-count]`)?.textContent).toBe(`1 of 10`)
     expect(root.querySelector(`[aria-label="Actions for receipt.pdf"]`)).not.toBeNull()
 

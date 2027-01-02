@@ -13,31 +13,35 @@ export function joinGroup(user, groupId) {
   }
 }
 
-/** The headers of `POST /api/call/<name>` for `user`. */
-export function searchHeaders(user) {
-  return { ...pageHeaders(user.cookie), "x-realtime-user": String(user.userId) }
-}
-
 /**
  * Reads the whole group the way the SPA fills its device copy (`docs/offline.md`): the changes
- * pull from cursor 0, one page after the other, until a page says there is no more. Answers the
- * time from the first request to the last answer, the bytes of every body, the page count and the
- * cursor the read ended at. Throws on a failed page, so a run never counts half a read.
+ * pull from cursor 0, one page after the other, until a page says there is no more. When `window`
+ * is positive, passes `&window=<n>` and `&fullReadSince=<current>` on later pages, matching the
+ * SPA. Answers the time from the first request to the last answer, the bytes of every body, the
+ * page count and the cursor the read ended at. Throws on a failed page, so a run never counts half
+ * a read.
  */
-export function fullRead(user, groupId) {
+export function fullRead(user, groupId, window = 0) {
   const headers = pageHeaders(user.cookie)
   const started = Date.now()
   let after = 0
+  let fullReadSince
   let bytes = 0
   let pages = 0
   for (;;) {
-    const page = http.get(`${BASE_URL}/api/groups/${groupId}/changes?after=${after}`, {
+    const query = `after=${after}` +
+      (window > 0 ? `&window=${window}` : ``) +
+      (fullReadSince === undefined ? `` : `&fullReadSince=${fullReadSince}`)
+    const page = http.get(`${BASE_URL}/api/groups/${groupId}/changes?${query}`, {
       headers,
       tags: { name: `changes` },
     })
     if (page.status !== 200) throw new Error(`changes after ${after}: ${page.status}`)
     const body = page.json()
     if (body.status !== `changes`) throw new Error(`changes after ${after}: ${body.status}`)
+    if (fullReadSince === undefined && window > 0 && body.current !== undefined) {
+      fullReadSince = body.current
+    }
     bytes += page.body.length
     pages += 1
     after = body.through

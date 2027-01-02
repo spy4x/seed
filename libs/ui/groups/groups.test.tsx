@@ -24,7 +24,7 @@ import {
 } from "@domain/billing"
 import { GroupRole } from "@domain/groups"
 import { TEST_PLANS } from "../../domain/billing/test-plans.ts"
-import { SeatPriceConfirm } from "../billing/billing-screen.tsx"
+import { PlanRefusalNotice, SeatPriceConfirm, SellingContext } from "../billing/+lib.ts"
 import {
   type CreatedInvitation,
   EMPTY_INVITATION_DRAFT,
@@ -45,7 +45,7 @@ import {
 } from "./group-members.tsx"
 import { groupLabel, GroupMark } from "./group-appearance.tsx"
 import { GroupPicker } from "./group-picker.tsx"
-import { FORM_WIDTH } from "../notes/tag-editor-screen.tsx"
+import { FORM_WIDTH } from "../notes/+lib.ts"
 import {
   EMPTY_GROUP_DRAFT,
   type GroupDialog,
@@ -67,9 +67,7 @@ import { GroupsScreen, type GroupsScreenProps, NEW_GROUP_PATH } from "./groups-s
 import { InvitationNewScreen } from "./invitation-new-screen.tsx"
 import appEn from "@i18n/app/en.ts"
 import appRu from "@i18n/app/ru.ts"
-import { PlanRefusalNotice } from "../billing/plan-refusal.tsx"
-import { SellingContext } from "../billing/selling.ts"
-import { GROUP_PATHS, SCREEN_PATHS } from "../shell/progressive.tsx"
+import { GROUP_PATHS, SCREEN_PATHS } from "../shell/+lib.ts"
 import type { MessageValues } from "@spy4x/platform/universal/i18n"
 import { englishLeft, PSEUDO, ZONE_LABEL } from "../shell/i18n-testing.ts"
 import { I18nContext } from "@spy4x/preact-ui/i18n"
@@ -302,13 +300,14 @@ describe("GroupsScreen", () => {
     expect(has("[data-e2e=group-new-empty]")).toBe(false)
   })
 
-  it("shows a failed first read with Try again, not No groups yet or New group", async () => {
+  const failed = {
+    ...defaults,
+    groups: [],
+    loadError: "We could not load your groups. Check your connection and try again.",
+  }
+
+  it("keeps focus on Try again during a retry and after another failure", async () => {
     const retries = spy<[]>()
-    const failed = {
-      ...defaults,
-      groups: [],
-      loadError: "We could not load your groups. Check your connection and try again.",
-    }
     await mount(<GroupsScreen {...failed} onRetry={retries.fn} />)
     expect(find("[data-e2e=groups-load-error] [role=alert]").textContent)
       .toBe("We could not load your groups. Check your connection and try again.")
@@ -326,10 +325,64 @@ describe("GroupsScreen", () => {
     expect(focused()).toBe("groups-retry")
     expect(root!.textContent).not.toContain("No groups yet")
 
-    // A retry that answers brings the list and New group back.
-    await rerender(<GroupsScreen {...defaults} onRetry={retries.fn} />)
+    await rerender(<GroupsScreen {...failed} onRetry={retries.fn} />)
+    expect(focused()).toBe("groups-retry")
+    await rerender(<GroupsScreen {...defaults} />)
+    expect(focused()).toBe("BODY")
+  })
+
+  it("moves retry focus to the first group once, even if rows arrive while loading", async () => {
+    await mount(<GroupsScreen {...failed} />)
+    find("[data-e2e=groups-retry]").focus()
+    await click("[data-e2e=groups-retry]")
+    await rerender(<GroupsScreen {...defaults} loading />)
     expect(has("[data-e2e=groups-load-error]")).toBe(false)
     expect(has("[data-e2e=group-new]")).toBe(true)
+    expect(document.activeElement === find(`[data-e2e=group-${groupId}] [data-e2e=group-open]`))
+      .toBe(true)
+    find("[data-e2e=group-open]").blur()
+    await rerender(<GroupsScreen {...defaults} />)
+    expect(focused()).toBe("BODY")
+  })
+
+  it("moves retry focus to New group in the empty card after the loading placeholder", async () => {
+    await mount(<GroupsScreen {...failed} />)
+    find("[data-e2e=groups-retry]").focus()
+    await click("[data-e2e=groups-retry]")
+    await rerender(<GroupsScreen {...defaults} groups={[]} loading />)
+    await rerender(<GroupsScreen {...defaults} groups={[]} />)
+    expect(focused()).toBe("group-new-empty")
+  })
+
+  it("leaves focus on More actions when the person moves there during a retry", async () => {
+    await mount(<GroupsScreen {...failed} />)
+    find("[data-e2e=groups-retry]").focus()
+    await click("[data-e2e=groups-retry]")
+    await rerender(<GroupsScreen {...failed} loading />)
+    find("[data-e2e=groups-menu]").focus()
+    await rerender(<GroupsScreen {...defaults} />)
+    expect(focused()).toBe("groups-menu")
+  })
+
+  it("leaves focus alone when Try again loses focus before removal", async () => {
+    await mount(<GroupsScreen {...failed} />)
+    const button = find("[data-e2e=groups-retry]")
+    button.focus()
+    await click("[data-e2e=groups-retry]")
+    await rerender(<GroupsScreen {...failed} loading />)
+    button.blur()
+    await rerender(<GroupsScreen {...defaults} />)
+    expect(focused()).toBe("BODY")
+  })
+
+  it("keeps focus on More actions when reached during the retry placeholder", async () => {
+    await mount(<GroupsScreen {...failed} />)
+    find("[data-e2e=groups-retry]").focus()
+    await click("[data-e2e=groups-retry]")
+    await rerender(<GroupsScreen {...defaults} groups={[]} loading />)
+    find("[data-e2e=groups-menu]").focus()
+    await rerender(<GroupsScreen {...defaults} groups={[]} />)
+    expect(focused()).toBe("groups-menu")
   })
 
   it("marks only the current group, with Current as text and in its link's name", async () => {
@@ -523,7 +576,9 @@ describe("GroupEditorScreen header", () => {
       await mount(<GroupEditorScreen {...defaults} group={{ ...described, role }} dirty />)
       expect(has("[data-e2e=group-name]")).toBe(false)
       expect(has("[data-e2e=group-save]")).toBe(false)
-      expect(find("[data-e2e=group-general-description]").textContent).toBe("Our flat")
+      const description = find("[data-e2e=group-general-description]")
+      expect(description.textContent).toBe("Our flat")
+      expect(description.getAttribute(`dir`)).toBe(`auto`)
       expect(find("[data-e2e=group-read-only]").textContent).toBe(
         "Only admins and the owner can change this group's details.",
       )
@@ -722,9 +777,7 @@ describe("GroupEditorScreen header", () => {
       expect(changed.calls).toHaveLength(1)
       // The refusal is still passed in, but it was Archive's: no notice names or links Home.
       expect(has("[data-e2e=plan-refusal]")).toBe(false)
-      expect(find("[data-e2e=group-move-all-dialog]").textContent).not.toContain(
-        "\u2068Home\u2069 has reached",
-      )
+      expect(find("[data-e2e=group-move-all-dialog]").textContent).not.toContain("has reached")
       await choose("[data-e2e=group-move-all-to]", "g2")
       expect(find("[data-e2e=plan-refusal]").textContent).toContain(
         "\u2068Archive\u2069 has reached",
@@ -1692,18 +1745,25 @@ describe("InviteForm", () => {
   it("shows a refusal for the creator's unverified address as a focused notice that leads to the profile", async () => {
     const message = "Verify your e-mail address in your profile before you invite anyone."
     const went: string[] = []
-    await mount(<InviteForm {...defaults} navigate={(to) => went.push(to)} />)
-    await rerender(
-      <InviteForm {...defaults} navigate={(to) => went.push(to)} addressRefusal={message} />,
-    )
+    const props = { ...defaults, navigate: (to: string) => went.push(to) }
+    await mount(<InviteForm {...props} />)
+    find("[data-e2e=invitation-create]").focus()
+    expect(focused()).toBe("invitation-create")
+    expect(has("[data-e2e=invitation-error]")).toBe(false)
+    await rerender(<InviteForm {...props} addressRefusal={message} />)
     expect(focused()).toBe("invitation-error")
-    expect(find("[data-e2e=invitation-error]").textContent).toContain(message)
+    const notice = find("[data-e2e=invitation-error]")
+    expect(notice.getAttribute("tabindex")).toBe("-1")
+    expect(notice.textContent).toContain(message)
     expect(find("[data-e2e=invitation-verify-email]").textContent).toBe("Verify email")
     // A phone-sized touch target, as tall as the form's own controls.
     expect(find("[data-e2e=invitation-verify-email]").classList.contains("min-h-11")).toBe(true)
     // The address field is not blamed, and the form stays to send once the address is verified.
     expect(find("[data-e2e=invitation-email]").getAttribute("aria-invalid")).toBe(null)
     expect(has("[data-e2e=invitation-create]")).toBe(true)
+    find("[data-e2e=invitation-verify-email]").focus()
+    await rerender(<InviteForm {...props} addressRefusal={message} />)
+    expect(focused()).toBe("invitation-verify-email")
     await click("[data-e2e=invitation-verify-email]")
     expect(went).toEqual([SCREEN_PATHS.email])
   })
@@ -1906,6 +1966,65 @@ describe("PendingInvitations", () => {
     await mount(<PendingInvitations actorRole={GroupRole.ADMIN} invitations={rows} />)
     expect(has('[data-invitation-id="i-1"] [data-e2e=invitation-menu]')).toBe(true)
     expect(has('[data-invitation-id="i-2"] [data-e2e=invitation-menu]')).toBe(false)
+  })
+
+  it("shows Load more while more pages exist and calls onLoadMore", async () => {
+    const loadMore = spy<[]>()
+    await mount(
+      <PendingInvitations
+        actorRole={GroupRole.OWNER}
+        invitations={rows}
+        hasMore
+        onLoadMore={loadMore.fn}
+      />,
+    )
+    const button = find<HTMLButtonElement>("[data-e2e=invitations-more]")
+    expect(button.textContent).toBe("Load more")
+    expect(button.disabled).toBe(false)
+    await click("[data-e2e=invitations-more]")
+    expect(loadMore.calls).toHaveLength(1)
+
+    await rerender(
+      <PendingInvitations
+        actorRole={GroupRole.OWNER}
+        invitations={rows}
+        hasMore
+        loadingMore
+        onLoadMore={loadMore.fn}
+      />,
+    )
+    const loadingButton = find<HTMLButtonElement>("[data-e2e=invitations-more]")
+    expect(loadingButton.disabled).toBe(false)
+    expect(loadingButton.getAttribute("aria-busy")).toBe("true")
+    expect(loadingButton.getAttribute("aria-disabled")).toBe("true")
+    expect(loadingButton.textContent).toBe("Loading…")
+  })
+
+  it("keeps the section with error and retry when invitations is empty but hasMore is true", async () => {
+    const loadMore = spy<[]>()
+    await mount(
+      <PendingInvitations
+        actorRole={GroupRole.OWNER}
+        invitations={[]}
+        hasMore
+        loadMoreError={{ key: "GroupInvitations.loadMoreFailed" }}
+        onLoadMore={loadMore.fn}
+      />,
+    )
+    expect(has("[data-e2e=group-section-invitations]")).toBe(true)
+    expect(has("ul")).toBe(false)
+    expect(root!.textContent).toContain("Could not load more invitations")
+    expect(has("[data-e2e=invitations-more]")).toBe(true)
+
+    await rerender(
+      <PendingInvitations
+        actorRole={GroupRole.OWNER}
+        invitations={[]}
+        hasMore={false}
+        onLoadMore={loadMore.fn}
+      />,
+    )
+    expect(has("[data-e2e=group-section-invitations]")).toBe(false)
   })
 })
 
@@ -2217,7 +2336,9 @@ describe("GroupEditorScreen form", () => {
     const changes = spy<[GroupDraft]>()
     await mount(<GroupEditorScreen {...settings} onChange={changes.fn} />)
     expect(find<HTMLInputElement>("[data-e2e=group-name]").value).toBe("Team")
-    expect(find<HTMLTextAreaElement>("[data-e2e=group-description]").value).toBe("Our flat")
+    const description = find<HTMLTextAreaElement>("[data-e2e=group-description]")
+    expect(description.value).toBe("Our flat")
+    expect(description.getAttribute(`dir`)).toBe(`auto`)
     expect(find<HTMLInputElement>("input[type=radio][value='#15803d']").checked).toBe(true)
     expect(find<HTMLInputElement>("[data-e2e=group-emoji]").value).toBe("🏠")
 
@@ -2405,6 +2526,17 @@ describe("GroupEditorScreen form", () => {
     expect(focused()).toBe("group-name")
   })
 
+  it("keeps focus on More actions when a group save finishes", async () => {
+    const changed = { ...saved, name: "Crew" }
+    await mount(<GroupEditorScreen {...settings} value={changed} dirty />)
+    find("[data-e2e=group-save]").focus()
+    await rerender(<GroupEditorScreen {...settings} value={changed} saving />)
+    find("[data-e2e=group-menu]").focus()
+    expect(focused()).toBe("group-menu")
+    await rerender(<GroupEditorScreen {...settings} value={changed} />)
+    expect(focused()).toBe("group-menu")
+  })
+
   it("leaves focus in the fields when typing puts the saved value back", async () => {
     await mount(<GroupEditorScreen {...settings} value={{ ...saved, name: "Crew" }} dirty />)
     find("[data-e2e=group-description]").focus()
@@ -2417,6 +2549,24 @@ describe("GroupEditorScreen form", () => {
     expect(root!.textContent).toContain("8 of 500 characters")
     await rerender(<GroupEditorScreen {...settings} value={{ ...saved, description: "🏠🏠🏠" }} />)
     expect(root!.textContent).toContain("3 of 500 characters")
+  })
+
+  it("clears only the required name error when the saved name is restored", async () => {
+    const errors = { name: { key: `GroupEditor.nameRequired` }, emoji: "Use a single emoji." }
+    await mount(
+      <GroupEditorScreen {...settings} dirty value={{ ...saved, name: "  " }} errors={errors} />,
+    )
+    const name = find("#group-name")
+    const errorId = name.getAttribute("aria-describedby")
+    expect(find(`#${errorId}`).textContent).toContain("Enter a name.")
+    expect(name.getAttribute("aria-invalid")).toBe("true")
+
+    await rerender(<GroupEditorScreen {...settings} errors={errors} />)
+    expect(root!.textContent).not.toContain("Enter a name.")
+    expect(name.hasAttribute("aria-describedby")).toBe(false)
+    expect(name.getAttribute("aria-invalid")).not.toBe("true")
+    expect(root!.textContent).toContain("Use a single emoji.")
+    expect(focused()).toBe("group-name")
   })
 
   it("shows each refusal under its field and moves focus to the first one", async () => {

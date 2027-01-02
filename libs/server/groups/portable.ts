@@ -13,6 +13,7 @@ import {
   type GroupImportIssue,
   type GroupImportPlace,
   type GroupImportProblem,
+  isExportDateInRange,
   legacyExportColor,
   parseGroupColor,
   parseGroupDescription,
@@ -41,7 +42,10 @@ export interface PortableContext {
   groupId: string
   /** The importer, who owns the new group and is written as every entity's creator. */
   actorId: number
-  /** The sequence of the change recorded for the import; every written row is stamped with it. */
+  /**
+   * The sequence of the change recorded for the import, which every written row is stamped with. An
+   * aggregate of large rows gives each `LARGE_ROWS_PER_SEQUENCE` of them the next one.
+   */
   changeSequence: string
   /**
    * The new id of the entity of `kind` that the file named `fileId`, for an aggregate imported
@@ -89,9 +93,18 @@ export interface PortableAggregate<E extends PortableEntry = PortableEntry, R = 
   limit?: LimitKey
   /** Checks one entry of a file and returns it. Throws with a message that says what is wrong. */
   parse(value: unknown): E
-  /** What is wrong across the file's entries, by index (`null`: the entries as a whole). */
+  /**
+   * `write` may be called several times, each with part of the list, so a large upload never holds
+   * the whole list. Ignored for an aggregate with a `check`, which reads every entry at once.
+   */
+  inBatches?: boolean
+  /**
+   * Problems by index (`null`: the whole list). `has` finds parsed ids of active kinds in
+   * the file, including later lists. Only require references that `write` cannot do without.
+   */
   check?(
     entries: readonly E[],
+    has: (kind: string, fileId: string) => boolean,
   ): readonly { index: number | null; problem: string; issue?: GroupImportIssue }[]
   /** The group's entities, in pages, for the file. Never a person, a secret or a deleted row. */
   read(sql: postgres.Sql, groupId: string): AsyncIterable<readonly E[]>
@@ -124,7 +137,7 @@ export interface ParsedGroupFile {
   skipped: GroupFilePart[]
 }
 
-const FILE_KEYS = ["format", "version", "exportedAt", "group", "aggregates"]
+export const FILE_KEYS = ["format", "version", "exportedAt", "group", "aggregates"]
 const SETTINGS_KEYS = ["name", "description", "color", "emoji", "timeZone"]
 const isoDate = type("string.date.iso")
 
@@ -177,6 +190,64 @@ export function parseGroupFile(
   aggregates: readonly PortableAggregate[],
   ignored: readonly PortableAggregate[] = [],
 ): ParsedGroupFile {
+  const problems: GroupImportProblem[] = []
+  const report = createReport(problems)
+  const settings = checkHeader(value, aggregates, ignored, report)
+  const parts = (value as Record<string, unknown>).aggregates
+  const entries = new Map<string, readonly PortableEntry[]>()
+  const skipped: GroupFilePart[] = []
+  if (isRecord(parts)) {
+    const checkers = new Map<string, ReturnType<typeof entryChecker>>()
+    let count = problems.length
+    for (const aggregate of aggregates) {
+      if (count >= GROUP_IMPORT_PROBLEMS_MAX) break
+      const checker = entryChecker(aggregate, true, count)
+      checkers.set(aggregate.kind, checker)
+      const value = parts[aggregate.kind] ?? []
+      if (!Array.isArray(value)) reportNotList(aggregate, checker.report)
+      else if (value.length > GROUP_IMPORT_ENTRIES_MAX) {
+        reportTooMany(aggregate, value.length, checker.report)
+      } else {
+        for (const [index, item] of value.entries()) checker.add(item, index)
+      }
+      count += checker.problems.length
+      entries.set(aggregate.kind, checker.parsed)
+    }
+    finishChecks(checkers, problems)
+    for (const { kind, one, other } of ignored) {
+      const part = parts[kind]
+      const count = Array.isArray(part) ? part.length : 0
+      if (count > 0) skipped.push({ kind, count, one, other })
+    }
+  }
+
+  // Checking stops at GROUP_IMPORT_PROBLEMS_MAX (20) so huge invalid files stay bounded,
+  // capping `total` at 20 and the UI's "and k more" line at 15.
+  if (problems.length > 0) throw new GroupImportError(problems)
+  return { settings: settings!, entries, skipped }
+}
+
+/** A report that keeps the first {@link GROUP_IMPORT_PROBLEMS_MAX} problems in `problems`. */
+export function createReport(problems: GroupImportProblem[], previous = 0): Report {
+  const report: Report = (where, problem, place, issue) => {
+    if (!report.full()) {
+      problems.push({ kind: "invalid", where, problem, place, ...(issue && { issue }) })
+    }
+  }
+  report.full = () => previous + problems.length >= GROUP_IMPORT_PROBLEMS_MAX
+  return report
+}
+
+/**
+ * Refuses what is not an export this app reads, then reports what is wrong outside the entries:
+ * unknown keys, the date, the settings (answered, `null` when unusable) and `aggregates`.
+ */
+export function checkHeader(
+  value: unknown,
+  aggregates: readonly PortableAggregate[],
+  ignored: readonly PortableAggregate[],
+  report: Report,
+): GroupExportSettings | null {
   if (!isRecord(value) || value.format !== GROUP_EXPORT_FORMAT) {
     throw new GroupImportError([{ kind: "not_export" }])
   }
@@ -186,23 +257,20 @@ export function parseGroupFile(
   }
   if (version > GROUP_EXPORT_VERSION) throw new GroupImportError([{ kind: "newer_version" }])
 
-  const problems: GroupImportProblem[] = []
-  const report: Report = (where, problem, place, issue) => {
-    if (problems.length < GROUP_IMPORT_PROBLEMS_MAX) {
-      problems.push({ kind: "invalid", where, problem, place, ...(issue && { issue }) })
-    }
-  }
-  report.full = () => problems.length >= GROUP_IMPORT_PROBLEMS_MAX
-
-  for (const key of Object.keys(value)) {
+  for (const key in value) {
+    if (!Object.hasOwn(value, key)) continue
     if (!FILE_KEYS.includes(key)) {
       report("The file", `it holds "${key}", which this app does not know`, FILE, {
         code: "unknownKey",
         values: { key },
       })
+      if (report.full()) break
     }
   }
-  if (isoDate(value.exportedAt) instanceof type.errors) {
+  if (
+    isoDate(value.exportedAt) instanceof type.errors ||
+    !isExportDateInRange(value.exportedAt as string)
+  ) {
     report("The file", "exportedAt must be a date and time", FILE, {
       code: "notDate",
       field: "exportedAt",
@@ -212,8 +280,6 @@ export function parseGroupFile(
   const settings = parseSettings(value.group, report)
 
   const parts = value.aggregates
-  const entries = new Map<string, readonly PortableEntry[]>()
-  const skipped: GroupFilePart[] = []
   if (!isRecord(parts)) {
     report("The file", "aggregates must be an object", FILE, {
       code: "notObject",
@@ -221,34 +287,25 @@ export function parseGroupFile(
     })
   } else {
     const known = new Set([...aggregates, ...ignored].map((aggregate) => aggregate.kind))
-    for (const kind of Object.keys(parts)) {
+    for (const kind in parts) {
+      if (!Object.hasOwn(parts, kind)) continue
       if (!known.has(kind)) {
         report("The file", `it holds "${kind}", which this app does not know`, FILE, {
           code: "unknownKey",
           values: { key: kind },
         })
+        if (report.full()) break
       }
     }
-    for (const aggregate of aggregates) {
-      if (report.full()) break
-      entries.set(aggregate.kind, parseEntries(aggregate, parts[aggregate.kind] ?? [], report))
-    }
-    for (const { kind, one, other } of ignored) {
-      const part = parts[kind]
-      const count = Array.isArray(part) ? part.length : 0
-      if (count > 0) skipped.push({ kind, count, one, other })
-    }
   }
-
-  if (problems.length > 0) throw new GroupImportError(problems)
-  return { settings: settings!, entries, skipped }
+  return settings
 }
 
 /**
  * Records one problem: in English (`where`, `problem`) and by code (`place`, `issue`). `full` says
  * the file has as many as it reports, so reading may stop.
  */
-interface Report {
+export interface Report {
   (where: string, problem: string, place: GroupImportPlace, issue?: GroupImportIssue): void
   full(): boolean
 }
@@ -262,12 +319,14 @@ function parseSettings(
     report(where, "group must be an object", SETTINGS, { code: "notObject", field: "group" })
     return null
   }
-  for (const key of Object.keys(value)) {
+  for (const key in value) {
+    if (!Object.hasOwn(value, key)) continue
     if (!SETTINGS_KEYS.includes(key)) {
       report(where, `"${key}" is not a setting this app knows`, SETTINGS, {
         code: "unknownKey",
         values: { key },
       })
+      if (report.full()) break
     }
   }
   const read = <T>(parse: () => T): T | null => {
@@ -288,66 +347,93 @@ function parseSettings(
     : { name, description: description ?? "", color, emoji, ...(timeZone ? { timeZone } : {}) }
 }
 
-function parseEntries(
-  aggregate: PortableAggregate,
-  value: unknown,
-  report: Report,
-): PortableEntry[] {
+/**
+ * Checks one aggregate's list entry by entry. `keep` holds the parsed entries, which the checks
+ * across entries need. The ids seen are held either way: about 100 MB for a million of them.
+ */
+export function entryChecker(aggregate: PortableAggregate, keep: boolean, previous = 0) {
+  const problems: GroupImportProblem[] = []
+  const report = createReport(problems, previous)
   const label = capitalized(aggregate.one)
   const list: GroupImportPlace = { part: aggregate.kind }
   const at = (index: number): GroupImportPlace => ({ part: aggregate.kind, index: index + 1 })
-  if (!Array.isArray(value)) {
-    report(capitalized(aggregate.other), `${aggregate.kind} must be a list`, list, {
-      code: "notList",
-    })
-    return []
-  }
-  // Counted before a single entry is read: each read is synchronous work on the API's thread.
-  if (value.length > GROUP_IMPORT_ENTRIES_MAX) {
-    report(
-      capitalized(aggregate.other),
-      `the file holds ${value.length} ${aggregate.other}, and an import takes at most ` +
-        `${GROUP_IMPORT_ENTRIES_MAX}`,
-      list,
-      { code: "tooManyEntries", values: { count: value.length, max: GROUP_IMPORT_ENTRIES_MAX } },
-    )
-    return []
-  }
   const parsed: PortableEntry[] = []
   const ids = new Set<string>()
-  let valid = true
-  for (const [index, item] of value.entries()) {
-    if (report.full()) return parsed
-    try {
-      const entry = aggregate.parse(item)
-      if (ids.has(entry.id)) {
-        report(
-          `${label} ${index + 1}`,
-          `another ${aggregate.one} in the file has the same id`,
-          at(index),
-          { code: "duplicateId" },
-        )
-        valid = false
+  return {
+    ids,
+    report,
+    problems,
+    parsed,
+    add(item: unknown, index: number): void {
+      if (report.full()) return
+      try {
+        const entry = aggregate.parse(item)
+        if (ids.has(entry.id)) {
+          report(
+            `${label} ${index + 1}`,
+            `another ${aggregate.one} in the file has the same id`,
+            at(index),
+            { code: "duplicateId" },
+          )
+        }
+        ids.add(entry.id)
+        if (keep) parsed.push(entry)
+      } catch (error) {
+        report(`${label} ${index + 1}`, messageOf(error), at(index), issueOf(error))
       }
-      ids.add(entry.id)
-      parsed.push(entry)
-    } catch (error) {
-      report(`${label} ${index + 1}`, messageOf(error), at(index), issueOf(error))
-      valid = false
-    }
+    },
+    /** The checks across entries read every entry, so they run only once each one is valid. */
+    finish(has: (kind: string, fileId: string) => boolean): void {
+      if (problems.length) return
+      for (const { index, problem, issue } of aggregate.check?.(parsed, has) ?? []) {
+        report(
+          index === null ? capitalized(aggregate.other) : `${label} ${index + 1}`,
+          problem,
+          index === null ? list : at(index),
+          issue,
+        )
+      }
+    },
   }
-  // The checks across entries read every entry, so they run only once each one is valid.
-  if (valid) {
-    for (const { index, problem, issue } of aggregate.check?.(parsed) ?? []) {
-      report(
-        index === null ? capitalized(aggregate.other) : `${label} ${index + 1}`,
-        problem,
-        index === null ? list : at(index),
-        issue,
-      )
-    }
+}
+
+/**
+ * Resolve forward references and collect problems in registry order. At the problem cap a
+ * target list may have been cut short, so its missing ids would be misleading.
+ */
+export function finishChecks(
+  checkers: ReadonlyMap<string, ReturnType<typeof entryChecker>>,
+  problems: GroupImportProblem[],
+): void {
+  let count = problems.length
+  for (const checker of checkers.values()) count += checker.problems.length
+  const has = (kind: string, id: string) => checkers.get(kind)?.ids.has(id) ?? false
+  for (const checker of checkers.values()) {
+    if (count < GROUP_IMPORT_PROBLEMS_MAX) checker.finish(has)
+    problems.push(...checker.problems.slice(0, GROUP_IMPORT_PROBLEMS_MAX - problems.length))
+    if (problems.length >= GROUP_IMPORT_PROBLEMS_MAX) break
   }
-  return parsed
+}
+
+/** Reports a list over {@link GROUP_IMPORT_ENTRIES_MAX}. */
+export function reportTooMany(aggregate: PortableAggregate, count: number, report: Report): void {
+  report(
+    capitalized(aggregate.other),
+    `the file holds ${count} ${aggregate.other}, and an import takes at most ` +
+      `${GROUP_IMPORT_ENTRIES_MAX}`,
+    { part: aggregate.kind },
+    { code: "tooManyEntries", values: { count, max: GROUP_IMPORT_ENTRIES_MAX } },
+  )
+}
+
+/** Reports a part of the file that should hold a list and does not. */
+export function reportNotList(aggregate: PortableAggregate, report: Report): void {
+  report(
+    capitalized(aggregate.other),
+    `${aggregate.kind} must be a list`,
+    { part: aggregate.kind },
+    { code: "notList" },
+  )
 }
 
 /**

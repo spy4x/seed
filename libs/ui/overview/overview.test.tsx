@@ -24,11 +24,10 @@ import {
   type OverviewWidgetLoad,
 } from "./overview-screen.tsx"
 import { OVERVIEW_VIEWS, OVERVIEW_WIDGETS } from "./overview-widgets.ts"
-import { AdminGroupOverview, type AdminOverviewWidget } from "../admin/group-overview.tsx"
+import { AdminGroupOverview, type AdminOverviewWidget } from "../admin/+lib.ts"
 import { I18nContext } from "@spy4x/preact-ui/i18n"
-import type { WidgetView } from "../notes/note-widgets.tsx"
+import { countAxis, type WidgetView } from "../notes/+lib.ts"
 import { englishLeft, PSEUDO } from "../shell/i18n-testing.ts"
-import { countAxis } from "../notes/note-widgets.tsx"
 
 const window = new Window({ url: "http://app.localhost/" })
 const own = {
@@ -405,11 +404,11 @@ describe("the group overview", () => {
     const range = () => find("[data-e2e=overview-range]")
     await mount(READY, { singleKeys: true })
     expect(range().getAttribute("aria-keyshortcuts")).toBe("D")
-    expect(range().querySelector("[data-hotkey-hint]")?.textContent).toBe("D")
+    expect(range().nextElementSibling?.querySelector("[data-hotkey-hint]")?.textContent).toBe("D")
     await act(() => render(null, root!))
     await mount(READY, { singleKeys: false })
     expect(range().hasAttribute("aria-keyshortcuts")).toBe(false)
-    expect(range().querySelector("[data-hotkey-hint]")).toBe(null)
+    expect(document.querySelector("[data-hotkey-hint]")).toBe(null)
   })
 
   it("returns focus to More actions when Customise closes with Done or the ✕", async () => {
@@ -620,7 +619,7 @@ describe("the admin group page's overview widgets", () => {
 
     expect(text("[data-e2e=admin-group-overview] h2")).toBe("Overview widgets")
     expect(text("[data-e2e=admin-group-overview]")).toContain(
-      "their own layouts aren't shown here.",
+      "Only operators see token API calls.",
     )
     expect(document.querySelectorAll("[data-widget-status=ready]")).toHaveLength(3)
     expect(document.querySelectorAll("[data-widget-status] button[aria-haspopup]").length).toBe(0)
@@ -652,7 +651,7 @@ describe("the admin group page's overview widgets", () => {
     )
   })
 
-  it("shows a member overview's empty card under the title when there is no widget at all, as with the notes off", async () => {
+  it("shows a member overview's empty card under the title when there is no widget at all", async () => {
     await mountAdmin([])
 
     expect(text("[data-e2e=admin-group-overview] h2")).toBe("Overview widgets")

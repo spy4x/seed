@@ -1,14 +1,15 @@
 /// <reference lib="deno.ns" />
 import { expect } from "@std/expect"
-import { AppDbBase } from "../../apps/api/services/db-base.ts"
+import { AppDbBase } from "@server/db/db-base.ts"
 import { createApiApp } from "../../apps/api/app.ts"
 import { createSignIn } from "../../apps/api/services/sign-in.ts"
 import { createAuthRoute } from "../../apps/api/routes/auth.ts"
 import { createDataExportRoute } from "../../apps/api/routes/data-export.ts"
-import { requestTrace } from "../../apps/api/services/request-trace.ts"
+import { requestTrace } from "@server/http/request-trace.ts"
 import { createMutationGuards } from "../../apps/api/middlewares/mutation-guards.ts"
 import { createAuthRateLimits } from "../../apps/api/middlewares/auth-rate-limits.ts"
 import { BOT_CHECK_OFF } from "../../apps/api/_testing/bot-check.ts"
+import { MailTransport } from "@server/mail/mail.ts"
 import {
   fakeTotpFailures,
   generousLimits,
@@ -57,6 +58,7 @@ Deno.test("a data export asked for in a request queues a job that records the re
         emailCodeFailures: fakeTotpFailures([]),
         requestEmailCode: () => Promise.resolve(),
         botCheck: BOT_CHECK_OFF,
+        mail: { transport: MailTransport.Console },
       }),
     )
     app.route(

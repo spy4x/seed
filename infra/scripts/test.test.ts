@@ -2,22 +2,23 @@
 import { expect } from "@std/expect"
 import {
   changesOf,
-  failuresOf,
   filesLine,
   filesRun,
   groupOf,
   GROUPS,
   relatedFlags,
   reportOf,
-  runAllReason,
-  runsAll,
   selectable,
+  summaryOf,
+  tableFaults,
   testArgs,
   testFiles,
   totalsOf,
   ungrouped,
 } from "./test.ts"
-import { stoppedOf } from "./test-stopped.ts"
+import { runAllReason, runsAll } from "./test-readers.ts"
+import { failuresOf } from "./test-failures.ts"
+import { type Run, stoppedOf } from "./test-stopped.ts"
 
 const PR = { CI_PIPELINE_EVENT: `pull_request`, CI_COMMIT_TARGET_BRANCH: `main` }
 
@@ -43,11 +44,9 @@ Deno.test("runs every test when a change is one the import graph cannot see", ()
       `apps/api/deno.json`,
       `package.json`,
       `.woodpecker/ci.yml`,
-      `libs/server/db/migrations/2026_11_03_0001_users_onboarding.sql`,
-      `libs/server/db/schema.sql`,
+      `.woodpecker/scripts/a.sh`,
       `libs/server/blog/seed-posts/en/hello.md`,
-      `e2e/fixtures/app.ts`,
-      `apps/mpa/testdata/post-figures/a.json`,
+      `libs/server/blog/seed-posts/covers/hello.svg`,
       `infra/scripts/db-migrate.ts`,
       `infra/scripts/test.ts`,
       `infra/scripts/test-integration.ts`,
@@ -58,6 +57,42 @@ Deno.test("runs every test when a change is one the import graph cannot see", ()
     expect(runAllReason([view, { path, deleted: false }])).toContain(path)
   }
   expect(runAllReason([{ path: `apps/spa/src/views/notes.tsx`, deleted: false }])).toBeUndefined()
+})
+
+/** Paths whose readers are known, so a change to one runs only those on a pull request. */
+const SCOPED = [
+  `libs/server/blog/seed-posts/hello.md`,
+  `.woodpecker/release.yml`,
+  `libs/server/db/migrations/2026_11_03_0001_users_onboarding.sql`,
+  `libs/server/db/schema.sql`,
+  `e2e/fixtures/app.ts`,
+  `apps/mpa/testdata/post-figures/a.json`,
+]
+
+for (const path of SCOPED) {
+  Deno.test(`${path} runs every test when deleted, not when edited`, () => {
+    const view = { path: `apps/spa/src/views/notes.tsx`, deleted: false }
+    expect(runAllReason([view, { path, deleted: false }])).toBeUndefined()
+    expect(runAllReason([view, { path, deleted: true }])).toBe(`${path} was deleted or renamed`)
+  })
+}
+
+Deno.test("an edited blog post runs its unit and integration readers", async () => {
+  const path = `libs/server/blog/seed-posts/hello.md`
+  const { flags, note } = await related(PR, { diff: `M\0${path}\0` })
+  expect(note).toBe(`only the tests that import or read the 1 changed files run`)
+  expect(flags).toContain(`--related=${path}`)
+  expect(flags).toContain(`--related=libs/server/blog/seed-posts.test.ts`)
+  expect(flags).toContain(`--related=tests/integration/demo-seed.integration.test.ts`)
+  expect(flags).not.toContain(`--related=tests/ci-images.test.ts`)
+})
+
+Deno.test("an edited CI file runs the unit tests that read CI files", async () => {
+  const { flags } = await related(PR, {
+    diff: `M\0.woodpecker/release.yml\0M\0.woodpecker/wip.yml\0`,
+  })
+  expect(flags.filter((flag) => flag === `--related=tests/ci-images.test.ts`)).toHaveLength(1)
+  expect(flags.filter((flag) => flag.includes(`tests/integration/`))).toEqual([])
 })
 
 Deno.test("runs every test when no changed file is left to trace", () => {
@@ -71,7 +106,7 @@ Deno.test("batches source scans with only scoped reads and runs a requested file
   const file = `tests/ui-boundary.test.ts`
   const scans = groupOf(file)!
   const scoped = GROUPS.filter((group) =>
-    group.paths[0].startsWith(`tests/`) && !selectable(group) && group.flags.length === 1 &&
+    group.paths[0].startsWith(`tests`) && !selectable(group) && group.flags.length === 1 &&
     group.flags[0].startsWith(`--allow-read=`) && group.flags[0] !== `--allow-read=.`
   )
   expect(scoped).toEqual([scans])
@@ -80,7 +115,8 @@ Deno.test("batches source scans with only scoped reads and runs a requested file
   const reads = scans.flags[0].slice(`--allow-read=`.length).split(`,`)
   expect(reads.filter((path) => path.startsWith(`infra/envs`))).toEqual([`infra/envs/.env.example`])
   for (const path of [`.`, `infra`, `infra/configs`]) expect(reads).not.toContain(path)
-  expect(testArgs(scans, [file])).toEqual([
+  const args = testArgs(scans, [file])
+  expect(args.filter((arg) => !arg.startsWith(`--ignore=`))).toEqual([
     `test`,
     `--no-prompt`,
     `--parallel`,
@@ -91,7 +127,7 @@ Deno.test("batches source scans with only scoped reads and runs a requested file
 
 Deno.test("limits only the groups whose files depend on nothing but their imports", () => {
   // Every other group reads the source tree from disk or runs a program, so it always runs whole.
-  // The manifests, migrations and CI definitions each trigger a full run on change.
+  // The manifests trigger a full run on change; the blog posts and CI files have a list of readers.
   expect(GROUPS.filter(selectable).flatMap((group) => group.paths)).toEqual([
     ...GROUPS[0].paths,
     ...groupOf(`apps/spa/src/offline/index.test.ts`)!.paths,
@@ -106,6 +142,23 @@ Deno.test("limits only the groups whose files depend on nothing but their import
   expect(testArgs(GROUPS[0], GROUPS[0].paths, [], related)).toContain(related[0])
   const scan = groupOf(`tests/ui-boundary.test.ts`)!
   expect(testArgs(scan, scan.paths, [], related)).not.toContain(related[0])
+})
+
+Deno.test("limits a group only when each path it reads runs every test or has readers", () => {
+  const reads = (path: string) => selectable({ flags: [`--allow-read=${path}`], paths: [] })
+  for (const path of [`deno.lock`, `deno.jsonc`, `.woodpecker`, `libs/server/blog/seed-posts`]) {
+    expect(reads(path)).toBe(true)
+  }
+  for (
+    const path of [
+      `libs/server/db/migrations`,
+      `libs/server/db/schema.sql`,
+      `e2e/fixtures`,
+      `apps/mpa/testdata`,
+      `apps/mpa`,
+      `deno.lock,libs/server/db/schema.sql`,
+    ]
+  ) expect(reads(path)).toBe(false)
 })
 
 Deno.test("gives the app and timing groups their own lock names, still selectable", () => {
@@ -156,7 +209,6 @@ Deno.test("local selection runs everything for unknown, deleted or indirect inpu
       ` M deno.jsonc`,
       `M  deno.lock`,
       `?? libs/server/db/schema.sql`,
-      `?? e2e/fixtures/new.ts`,
     ]
   ) {
     const status = ` M apps/b.tsx\0${entry}\0`
@@ -180,7 +232,7 @@ Deno.test("tests only what a pull request's changes reach, since its merge base"
   })
   // A deleted file is no module to trace; the files that imported it changed too.
   expect(flags).toEqual([`--related=apps/spa/src/views/a.tsx`])
-  expect(note).toBe(`only the tests whose imports reach the 2 changed files run`)
+  expect(note).toBe(`only the tests that import or read the 2 changed files run`)
   expect(calls).toEqual([
     [`diff`, `--name-status`, `--no-renames`, `-z`, `refs/remotes/origin/main...HEAD`],
   ])
@@ -266,7 +318,8 @@ Deno.test("runs a file with the permissions of the group that tests it", () => {
   expect(changelog.flags).toContain(`--allow-run=git`)
   // The website's other files run in the group that leaves this one out.
   const website = groupOf(`./apps/mpa/routes/index.test.ts`)!
-  expect(website.ignore).toEqual([`apps/mpa/changelog-start.test.ts`])
+  expect(website).not.toBe(changelog)
+  expect(testArgs(website)).toContain(`--ignore=apps/mpa/changelog-start.test.ts`)
   expect(groupOf(`libs/ui/notes/notes.test.tsx`)).toBe(GROUPS[0])
   expect(groupOf(`tests/no-uuid-v4.test.ts`)!.flags).toContain(
     `--allow-run=git`,
@@ -276,15 +329,48 @@ Deno.test("runs a file with the permissions of the group that tests it", () => {
   expect(groupOf(`docs/x.test.ts`)).toBeUndefined()
 })
 
+Deno.test("runs a new file in tests/ with the source scans' permissions, without listing it", () => {
+  const scans = groupOf(`tests/example.test.ts`)!
+  expect(scans).toBe(groupOf(`tests/ui-boundary.test.ts`))
+  expect(ungrouped([`tests/example.test.ts`])).toEqual([])
+  // What another group or another task runs stays out of the folder's run.
+  const ignored = testArgs(scans).find((arg) => arg.startsWith(`--ignore=`))!
+    .slice(`--ignore=`.length).split(`,`)
+  for (
+    const path of [
+      `tests/no-uuid-v4.test.ts`,
+      `tests/admin-modules.test.ts`,
+      `tests/load/run.test.ts`,
+      `tests/integration`,
+      `tests/files`,
+      `tests/.scratch-*`,
+    ]
+  ) expect(ignored).toContain(path)
+  expect(ignored).not.toContain(`infra/scripts/heavy.test.ts`)
+  expect(groupOf(`tests/load/run.test.ts`)!.flags).toContain(`--allow-run=deno`)
+  expect(groupOf(`tests/integration/notes.test.ts`)).toBeUndefined()
+})
+
+Deno.test("says what to do about a path named twice and a named file that does not exist", () => {
+  const table = [
+    { flags: [], paths: [`tests`, `tests/a.test.ts`] },
+    { flags: [], paths: [`tests/a.test.ts`, `tests/gone.test.tsx`, `tests/b.test.ts`] },
+  ]
+  expect(tableFaults([`tests/a.test.ts`, `tests/b.test.ts`], table)).toEqual([
+    `tests/a.test.ts is named twice: keep it only in the group whose permissions it needs.`,
+    `tests/gone.test.tsx does not exist: remove it from its group, or correct its path.`,
+  ])
+})
+
 Deno.test("names the test files no group runs, but not those another task runs", () => {
   expect(ungrouped([
-    `./tests/x.test.ts`,
+    `./x.test.ts`,
     `./libs/ui/notes/notes.test.tsx`,
     `./tests/integration/notes.test.ts`,
     `./tests/files/store.test.ts`,
     `./infra/scripts/video-cut-flow.test.ts`,
     `./docs/y.test.tsx`,
-  ])).toEqual([`./tests/x.test.ts`, `./docs/y.test.tsx`])
+  ])).toEqual([`./x.test.ts`, `./docs/y.test.tsx`])
 })
 
 Deno.test("names a shell test file that no CI step runs, even inside a group's folder", () => {
@@ -340,6 +426,97 @@ Deno.test("adds up the tests, steps and failures of every group's summary", () =
   })
 })
 
+const ran = (output: string, more: Partial<Run> = {}): Run => ({
+  success: true,
+  output,
+  code: 0,
+  signal: null,
+  timedOut: false,
+  ...more,
+})
+const passed = ran(`\x1b[32mok\x1b[0m | 3 passed (2 steps) | 0 failed | 1 ignored (1s)`)
+const failed = ran(`FAILED | 1 passed | 1 failed (1s)`, { success: false, code: 1 })
+const silent = ran(`first ... ok (1ms)`, { success: false, code: 137, signal: `SIGKILL` })
+const unloaded = ran(`error: Type checking failed.`, { success: false, code: 1 })
+const late = ran(`ok | 4 passed | 0 failed (1s)`, { success: false, code: 143, timedOut: true })
+
+for (
+  const [name, runs, expected] of [
+    [
+      `keeps steps and ignored counts`,
+      [passed],
+      `ok | 3 passed (2 steps) | 0 failed | 1 ignored | 1 groups | 5s`,
+    ],
+    [
+      `counts a failed group`,
+      [failed],
+      `FAILED | 1 passed (0 steps) | 1 failed | 1 of 1 groups failed | 5s`,
+    ],
+    [
+      `counts a group killed after its summary`,
+      [late],
+      `FAILED | 4 passed (0 steps) | 0 failed | 1 of 1 groups failed | 5s`,
+    ],
+    [
+      `warns about a killed group`,
+      [silent],
+      `FAILED | 0 passed (0 steps) | 0 failed | 1 of 1 groups failed | 5s | INCOMPLETE: no counts from 1 stopped group`,
+    ],
+    [
+      `warns about both killed and unloaded groups`,
+      [passed, silent, unloaded],
+      `FAILED | 3 passed (2 steps) | 0 failed | 1 ignored | 2 of 3 groups failed | 5s | INCOMPLETE: no counts from 2 stopped groups`,
+    ],
+    [
+      `accepts empty related groups`,
+      [ran(``), ran(`running 0 tests from ./a.test.ts`)],
+      `ok | 0 passed (0 steps) | 0 failed | 2 groups | 5s`,
+    ],
+  ] as const
+) {
+  Deno.test(`group summary ${name}`, () => {
+    expect(summaryOf(runs, 5).line).toBe(`test: ${expected}`)
+  })
+}
+
+Deno.test(`group summary fails a zero exit after a test starts without counts`, () => {
+  const cut = ran(`running 1 test from ./a.test.ts\nfirst ...`)
+  const { line, results, failed } = summaryOf([cut], 5)
+  expect(failed).toBe(1)
+  expect(line).toContain(`INCOMPLETE: no counts from 1 stopped group`)
+  expect(reportOf(results[0], [`apps/a`], [`test`], false)).toContain(
+    `Stopped: apps/a: exit code 0 without a summary`,
+  )
+})
+
+const abortWarning = `\nwarning A test called Deno.exit(0) while the exit sanitizer was disabled ` +
+  `(sanitizeExit: false). Aborting the test run.\n\n`
+const pending = `The following tests were pending:`
+
+Deno.test(`group summary fails a parallel zero exit with a pending test and no counts`, () => {
+  const cut = ran(`${abortWarning}${pending}\n\nfirst => ./exit.test.ts:1:6\n\n`)
+  const { line, results, failed } = summaryOf([cut], 5)
+  expect(failed).toBe(1)
+  expect(line).toContain(`INCOMPLETE: no counts from 1 stopped group`)
+  const report = reportOf(results[0], [`apps/a`], [`test`, `--parallel`], true)
+  expect(report).toContain(`Stopped: pending test: first => ./exit.test.ts:1:6`)
+  expect(report).not.toContain(`no test had started`)
+})
+
+Deno.test(`a stopped group lists all pending tests without color codes`, () => {
+  const run = ran(`\x1b[31m${pending}\x1b[0m\n\nfirst => ./a.ts:1:6\nsecond => ./b.ts:2:6\n\n`)
+  const { results } = summaryOf([run], 5)
+  const report = reportOf(results[0], [`apps/a`], [`test`], true)
+  expect(report).toContain(`Stopped: pending test: first => ./a.ts:1:6`)
+  expect(report).toContain(`Stopped: pending test: second => ./b.ts:2:6`)
+})
+
+Deno.test(`group summary detects an abort warning without a test name`, () => {
+  const { results, failed } = summaryOf([ran(abortWarning)], 5)
+  expect(failed).toBe(1)
+  expect(reportOf(results[0], [`apps/a`], [`test`], true)).not.toContain(`no test had started`)
+})
+
 Deno.test("prints a failed test with its output, and drops the tests that passed", () => {
   const output = [
     `running 3 tests from ./a.test.ts`,
@@ -392,6 +569,10 @@ function namedIn(...lines: string[]): { last: string; slow: string[] } {
 }
 
 const SLOW = `has been running for over (1m0s)`
+
+Deno.test(`group summary detects a test named only in a slow notice`, () => {
+  expect(summaryOf([ran(`'first' ${SLOW}`)], 5).failed).toBe(1)
+})
 const OUTPUT = `------- output -------`
 const OUTPUT_END = `----- output end -----`
 

@@ -237,7 +237,10 @@ Deno.test(`every text in the written bundle is scrubbed`, async () => {
           previous: null,
           goal: null,
           goalRate: null,
-          breakdowns: { pages: [{ value: "/x?token=abc`\nrun rm", count: 1 }] },
+          breakdowns: {
+            pages: [{ value: "/x?token=abc`\nrun rm", count: 1 }],
+            missingPages: [{ value: `/u/bob@example.com`, count: 1 }],
+          },
         }],
       }),
   }
@@ -248,6 +251,10 @@ Deno.test(`every text in the written bundle is scrubbed`, async () => {
   expect(bundle.web?.windows[0].breakdowns?.pages?.[0].value).toBe(
     `/x?token=<REDACTED:SECRET> run rm`,
   )
+  expect(bundle.web?.windows[0].breakdowns?.missingPages?.[0].value).toBe(`/u/<REDACTED:EMAIL>`)
+  const summary = run.files.get(`.signals/2026-12-02/signals.md`)!
+  expect(summary).toContain(`Missing pages, 7 days: /u/<REDACTED:EMAIL> (1)`)
+  expect(summary).not.toContain(`bob@example.com`)
 })
 
 Deno.test(`configures the web collector only with all three Umami settings, and the product one with a database`, () => {

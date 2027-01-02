@@ -1,8 +1,11 @@
 import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { afterEach, beforeEach, describe, it } from "@std/testing/bdd"
 import { RealtimeRequestError } from "@spy4x/realtime"
 import type { OnboardingStatus } from "@domain/identity"
-import { createOnboardingStore } from "./onboarding.ts"
+import { configureAnalytics } from "../analytics.ts"
+import { configureModules, startModules, stopChanges } from "../modules.ts"
+import { createOnboardingStore, onboardingStore } from "./onboarding.ts"
+import { sessionState, type SessionUser } from "./session.ts"
 
 const fresh: OnboardingStatus = {
   steps: {
@@ -467,4 +470,68 @@ describe("onboarding store", () => {
       expect(events.toSorted()).toEqual(["first-note", "invited-member"])
     })
   })
+})
+
+describe("the page's onboarding store", () => {
+  const signedOut = sessionState.value
+  const realFetch = globalThis.fetch
+  const realLocation = Object.getOwnPropertyDescriptor(globalThis, "location")
+  let answer = fresh
+  let events: string[] = []
+
+  beforeEach(() => {
+    answer = fresh
+    events = []
+    // The least of a page that `startModules` needs.
+    Object.defineProperty(globalThis, "document", {
+      value: { visibilityState: "visible", addEventListener() {}, removeEventListener() {} },
+      configurable: true,
+    })
+    Object.defineProperty(globalThis, "location", {
+      value: new URL("https://app.example.com/"),
+      configurable: true,
+    })
+    globalThis.fetch = () => Promise.resolve(Response.json({ result: answer }))
+    configureModules({ offline: false, realtime: false })
+    configureAnalytics(
+      { origin: "https://stats.example.com", websiteId: "0199f1a2-0000-7000-8000-00000000e2e0" },
+      (_url, init) => {
+        events.push(JSON.parse(String(init?.body)).payload.name)
+        return Promise.resolve(new Response("{}"))
+      },
+    )
+  })
+
+  afterEach(() => {
+    onboardingStore.reset()
+    stopChanges()
+    configureModules({})
+    configureAnalytics({})
+    sessionState.value = signedOut
+    globalThis.fetch = realFetch
+    if (realLocation) Object.defineProperty(globalThis, "location", realLocation)
+    else Reflect.deleteProperty(globalThis, "location")
+    Reflect.deleteProperty(globalThis, "document")
+  })
+
+  for (
+    const [who, guestSince, sent] of [
+      ["a guest", new Date(0), []],
+      ["a full account", null, ["first-note", "invited-member"]],
+    ] as const
+  ) {
+    it(`sends ${sent.length ? "both step events" : "no step event"} for ${who}`, async () => {
+      sessionState.value = { ...signedOut, user: { id: 1, guestSince } as SessionUser }
+      startModules(1, { pull: () => {}, check: () => Promise.resolve() })
+      await onboardingStore.refresh()
+
+      answer = allDone
+      await onboardingStore.refresh()
+      // Lets the fire-and-forget event requests run to their end.
+      await new Promise((resolve) => setTimeout(resolve, 0))
+
+      expect(onboardingStore.status.value).toEqual(allDone)
+      expect(events.toSorted()).toEqual(sent)
+    })
+  }
 })

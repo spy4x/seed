@@ -4,7 +4,7 @@ language: ru
 translationOf: open-saas-alternatives
 title: "Альтернативы Open SaaS: когда бесплатный шаблон на Wasp не подходит"
 seoTitle: "Альтернативы и аналоги Open SaaS (Wasp): бесплатные и платные"
-description: "Open SaaS бесплатный, под MIT и на фреймворке Wasp, но без команд. Если вы продаёте командам или хотите обычный код на своём сервере, вот аналоги с источниками."
+description: "Open SaaS бесплатный, под MIT и на Wasp, но без команд. Если вы продаёте командам или хотите обычный код на своём сервере, вот аналоги с источниками."
 tldr:
   - Open SaaS бесплатный, под лицензией MIT, с оплатой, админкой и загрузкой файлов, построен на Wasp.
   - Команд и организаций в нём нет, подписка всегда принадлежит одному человеку.
@@ -35,7 +35,9 @@ Open SaaS входит в число самых сильных бесплатн�
 
 - регистрация по почте с подтверждением, а Google, GitHub и Discord включаются в
   [настройках входа](https://github.com/wasp-lang/open-saas/blob/main/template/app/src/auth/auth.wasp.ts);
-- оплата через Stripe, Polar или Lemon Squeezy, а в коде есть ещё и Paddle;
+- оплата через Stripe, Polar или Lemon Squeezy, а в коде есть ещё и Paddle (Lemon Squeezy больше не
+  регистрирует новых пользователей и
+  [закроется 31 марта 2027 года](https://www.lemonsqueezy.com/));
 - админка на shadcn/ui, загрузка файлов в AWS S3, почта через SendGrid, Mailgun или SMTP;
 - Plausible или Google Analytics, демо-приложение на OpenAI, сайт документации и блог на Astro,
   end-to-end тесты на Playwright;
@@ -77,7 +79,7 @@ Railway, а вручную можно на любой хостинг
 | Лицензия       | MIT                               | MIT                                   | Платная; набор Lite под MIT            | Платная                          |
 | Стек           | Wasp (React, Node.js, Prisma)     | Hono, Preact; Postgres                | Next.js 16 или TanStack Start и другие | Next.js, Nuxt или TanStack Start |
 | Команды и роли | Нет                               | Да, от читателя до владельца          | Да, с приглашениями и правами          | Да, с приглашениями и ролями     |
-| Оплата         | Stripe, Polar, Lemon Squeezy      | Stripe, за каждого участника          | Не проверял                            | Stripe, Lemon Squeezy и ещё три  |
+| Оплата         | Stripe, Polar, Lemon Squeezy      | Stripe, за каждого участника          | Не проверял                            | Stripe, Polar и ещё два          |
 | Админка        | Есть                              | Отдельное приложение, журнал действий | Нет в наборе Lite                      | Не проверял                      |
 | Хостинг        | Fly.io или Railway одной командой | Docker Compose на вашем сервере       | Не проверял                            | Vercel, serverless или Docker    |
 
@@ -132,8 +134,9 @@ Stripe берёт оплату за каждого участника, так ч
 
 - Продукт покупают поодиночке, и вам нужны оплата, админка и загрузка файлов бесплатно и сегодня.
 - Вам нравится подход Wasp: один файл-спецификация и гораздо меньше связующего кода.
-- Нужны Polar, Lemon Squeezy или Paddle. Seed принимает оплату только через Stripe. Stripe может и
-  сам выступить продавцом (merchant of record) и сдать за вас налоги, когда одобрит ваш аккаунт
+- Нужен Polar или Paddle. Seed принимает оплату только через Stripe. Stripe может и
+  сам выступить продавцом (merchant of record) и подать за вас налоговую отчётность, когда одобрит
+  ваш аккаунт
   ([Managed Payments](https://github.com/spy4x/seed/blob/main/docs/billing.md#managed-payments)).
   Если Stripe вашей компании недоступен, проверьте это до выбора шаблона.
 - Хочется деплоить одной командой на Fly.io или Railway и не следить за сервером.

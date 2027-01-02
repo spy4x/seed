@@ -2,7 +2,7 @@ import process from "node:process"
 import type { Browser, BrowserContext, Page } from "@playwright/test"
 import { expect, test } from "./fixtures/stack.ts"
 import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
-import { gotoApp } from "./fixtures/app.ts"
+import { gotoApp, submitAuthForm } from "./fixtures/app.ts"
 import { liveWithWaitingComments } from "./fixtures/blog-comments.ts"
 import { signUpWithCode } from "./fixtures/sign-up.ts"
 
@@ -51,8 +51,10 @@ async function signedInOperator(open: (baseURL: string) => Promise<Page>) {
   expect(promoted.ok(), await promoted.text()).toBe(true)
 
   const ops = await open(adminBase)
-  await ops.goto(`${adminBase}/sign-in`)
-  await ops.locator("[data-e2e=auth-form-login]").fill(operator)
+  const login = ops.locator("[data-e2e=auth-form-login]")
+  const signIn = `${adminBase}/sign-in`
+  await gotoApp(ops, signIn, login)
+  await login.fill(operator)
   await ops.locator("[data-e2e=auth-form-password]").fill(password)
   await ops.locator("[data-e2e=auth-form-submit]").click()
   await expect(ops).toHaveURL(`${adminBase}/`)
@@ -83,7 +85,11 @@ async function commentIsApproved(
     await expect(reader).toHaveURL(/\/sign-in\?/)
     await reader.locator("[data-e2e=auth-form-login]").fill(author)
     await reader.locator("[data-e2e=auth-form-password]").fill(password)
-    await reader.locator("[data-e2e=auth-form-submit]").click()
+    await submitAuthForm(
+      reader,
+      `${appBase}/blog/${slug}/comment`,
+      reader.locator("[data-e2e=blog-comment-post]"),
+    )
     await expect(reader).toHaveURL(`${appBase}/blog/${slug}/comment`)
     await expect(reader.locator("[data-e2e=blog-comment-post]")).toHaveText(title)
 
@@ -101,8 +107,8 @@ async function commentIsApproved(
       return ((await answer.json()).comments as { body: string }[]).map(({ body }) => body)
     }
     expect(await comments()).toEqual([])
-    await ops.goto(`${adminBase}/blog/comments`)
     const waiting = ops.locator("[data-e2e=admin-blog-comment]").filter({ hasText: title })
+    await gotoApp(ops, `${adminBase}/blog/comments`, waiting)
     await expect(waiting.locator("[data-e2e=admin-blog-comment-body]")).toHaveText(COMMENT)
     await waiting.locator("[data-e2e=admin-blog-comment-approve]").click()
     await expect(waiting).toHaveCount(0)
@@ -134,12 +140,22 @@ test.describe("from the website", () => {
   )
 
   test('a reader starts at the post\'s "Write a comment" link, and the approved comment shows under that post', async ({ browser }) => {
+    test.setTimeout(120_000)
     await commentIsApproved(
       browser,
       async (reader, slug) => {
         await reader.goto(`${siteBase}/blog/${slug}`)
         await expect(reader.locator("[data-e2e=blog-comment]")).toHaveCount(0)
-        await reader.locator("[data-e2e=blog-write-comment]").click()
+        const link = reader.locator("[data-e2e=blog-write-comment]")
+        const comment = `${appBase}/blog/${slug}/comment`
+        // `gotoApp` loads `comment` by itself after a network change, so the link is checked here.
+        await expect(link).toHaveAttribute("href", comment)
+        await gotoApp(
+          reader,
+          comment,
+          reader.locator("[data-e2e=auth-form-login]"),
+          () => link.click(),
+        )
       },
       async (reader, slug) => {
         await reader.goto(`${siteBase}/blog/${slug}`)

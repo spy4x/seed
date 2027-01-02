@@ -12,6 +12,7 @@ import {
 } from "@domain/imports"
 import type { ImportKind } from "@server/imports/import-kind.ts"
 import { importCommitJob, type ImportJobSetup, importReadJob } from "@server/imports/import-jobs.ts"
+import type { ImportPlanSetup } from "@server/imports/import-plan.ts"
 import { PostgresImportRepository } from "@server/imports/postgres-import-repository.ts"
 import { noteImportKind } from "@server/notes/note-import.ts"
 import {
@@ -21,8 +22,13 @@ import {
   createImportCreateHandler,
   createImportGetHandler,
   createImportListHandler,
+  createImportMayCreateHandler,
   createImportOptionsHandler,
   createImportUndoHandler,
+  createImportUploadCompleteHandler,
+  createImportUploadDeleteHandler,
+  createImportUploadPartHandler,
+  createImportUploadStartHandler,
   type ImportHandlerDependencies,
   importReadLimit,
 } from "../../apps/api/features/imports/handlers.ts"
@@ -33,17 +39,26 @@ export const KINDS = [noteImportKind]
 export const NO_BILLING: ImportJobSetup = { kinds: KINDS, billingEnabled: false, graceDays: 0 }
 
 /** The handlers the API registers, on this database. */
-export function handlers(sql: postgres.Sql, kinds: readonly ImportKind[] = KINDS) {
+export function handlers(
+  sql: postgres.Sql,
+  kinds: readonly ImportKind[] = KINDS,
+  plan: ImportPlanSetup = NO_BILLING,
+  largeImports = true,
+) {
+  const imports = new PostgresImportRepository(sql, kinds, plan)
   const dependencies: ImportHandlerDependencies = {
     roleOf: async (groupId, userId) =>
       (await sql<{ role: GroupRole }[]>`
         SELECT role FROM group_members WHERE group_id = ${groupId} AND user_id = ${userId}
       `)[0]?.role ?? null,
-    imports: new PostgresImportRepository(sql, kinds),
+    imports,
+    uploads: imports.uploads,
+    largeImports: () => largeImports,
     kinds,
     readLimit: importReadLimit(),
   }
   return {
+    mayCreate: createImportMayCreateHandler(dependencies),
     create: createImportCreateHandler(dependencies),
     get: createImportGetHandler(dependencies),
     list: createImportListHandler(dependencies),
@@ -52,6 +67,10 @@ export function handlers(sql: postgres.Sql, kinds: readonly ImportKind[] = KINDS
     options: createImportOptionsHandler(dependencies),
     undo: createImportUndoHandler(dependencies),
     cancel: createImportCancelHandler(dependencies),
+    startUpload: createImportUploadStartHandler(dependencies),
+    putPart: createImportUploadPartHandler(dependencies),
+    completeUpload: createImportUploadCompleteHandler(dependencies),
+    deleteUpload: createImportUploadDeleteHandler(dependencies),
   }
 }
 

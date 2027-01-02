@@ -11,13 +11,14 @@ import { useRef, useState } from "preact/hooks"
 import { act } from "preact/test-utils"
 import {
   AdminBlogImage,
+  type AdminBlogImageProps,
   type BlogImageDialogState,
   blogImageMarkdown,
   type BlogImageSelection,
   insertBlogImage,
   NO_BLOG_IMAGE_DIALOG,
 } from "./blog-image.tsx"
-import { ScreenForm } from "../shell/progressive.tsx"
+import { ScreenForm } from "../shell/+lib.ts"
 
 const window = new Window({ url: `http://admin.localhost/blog/posts/1` })
 const own = {
@@ -69,29 +70,29 @@ async function mount(answer: () => Answer = () => `ok`) {
     const [image, setImage] = useState<BlogImageDialogState>(NO_BLOG_IMAGE_DIALOG)
     const [body, setBody] = useState(BODY)
     const area = useRef<HTMLTextAreaElement>(null)
+    const control: AdminBlogImageProps = {
+      image,
+      onOpen: () => setImage({ open: true, pending: false, error: null }),
+      onClose: () => setImage(NO_BLOG_IMAGE_DIALOG),
+      onInsert: async (file, alt, selection) => {
+        calls.push([file.name, alt, selection])
+        setImage({ open: true, pending: true, error: null })
+        const said = answer()
+        if (said instanceof Promise) await said
+        else if (said !== `ok`) {
+          setImage({ open: true, pending: false, error: said.error })
+          return null
+        }
+        const inserted = insertBlogImage(body, selection, blogImageMarkdown(alt, ADDRESS))
+        setBody(inserted.body)
+        setImage(NO_BLOG_IMAGE_DIALOG)
+        return inserted.caret
+      },
+    }
     return (
       <ScreenForm onSubmit={() => postSaves++}>
         <textarea ref={area} data-e2e="body" value={body} />
-        <AdminBlogImage
-          image={image}
-          onOpen={() => setImage({ open: true, pending: false, error: null })}
-          onClose={() => setImage(NO_BLOG_IMAGE_DIALOG)}
-          onInsert={async (file, alt, selection) => {
-            calls.push([file.name, alt, selection])
-            setImage({ open: true, pending: true, error: null })
-            const said = answer()
-            if (said instanceof Promise) await said
-            else if (said !== `ok`) {
-              setImage({ open: true, pending: false, error: said.error })
-              return null
-            }
-            const inserted = insertBlogImage(body, selection, blogImageMarkdown(alt, ADDRESS))
-            setBody(inserted.body)
-            setImage(NO_BLOG_IMAGE_DIALOG)
-            return inserted.caret
-          }}
-          textarea={() => area.current}
-        />
+        <AdminBlogImage control={control} textarea={() => area.current} />
       </ScreenForm>
     )
   }
@@ -189,6 +190,20 @@ describe(`insertBlogImage`, () => {
 })
 
 describe(`the Insert image dialog`, () => {
+  it(`inserts at the start when the body gets focus immediately after render`, async () => {
+    await act(async () => {
+      await mount()
+      textarea().focus()
+      textarea().setSelectionRange(0, 0)
+    })
+    await open()
+    await chooseFile(png())
+    await describeAs(`A`)
+    await submit()
+
+    expect(textarea().value).toBe(`![A](${ADDRESS})\n\n${BODY}`)
+  })
+
   it(`inserts at the cursor, closes, and puts focus back in the body just after the image`, async () => {
     const { calls, postSaves } = await mount()
     await act(() => {

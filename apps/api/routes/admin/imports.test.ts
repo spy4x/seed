@@ -34,6 +34,7 @@ const raw = {
   skippedCount: null,
   failure: null,
   inputReason: null,
+  refusedLimit: null,
   createdAt: new Date(`2026-11-15T10:00:00.000Z`),
   readAt: new Date(`2026-11-15T10:00:02.000Z`),
   failedAt: null,
@@ -48,6 +49,7 @@ const COUNTS = {
   "needs-input": 0,
   reading: 0,
   ready: 0,
+  refused: 0,
   committing: 0,
   committed: 1,
   undone: 0,
@@ -107,10 +109,26 @@ describe(`the admin imports route`, () => {
     })
   })
 
+  it(`passes the refused chip and page to the list`, async () => {
+    const { app, calls } = buildApp()
+    await get(app, `/imports?status=refused&page=2`)
+    expect(calls).toEqual([{ status: `refused`, page: 2 }])
+  })
+
   it(`reads an unknown status or page as the first page of all`, async () => {
     const { app, calls } = buildApp()
     await get(app, `/imports?status=deleted&page=-3`)
     expect(calls).toEqual([{ status: `all`, page: 1 }])
+  })
+
+  it(`accepts page 100000 and falls back to page 1 for 100001`, async () => {
+    const { app, calls } = buildApp()
+    await get(app, `/imports?page=100000`)
+    await get(app, `/imports?page=100001`)
+    expect(calls).toEqual([
+      { status: `all`, page: 100_000 },
+      { status: `all`, page: 1 },
+    ])
   })
 })
 
@@ -133,6 +151,7 @@ describe(`an admin import row`, () => {
       `kind`,
       `readAt`,
       `readMs`,
+      `refusedLimit`,
       `rowCount`,
       `saveMs`,
       `savedCount`,

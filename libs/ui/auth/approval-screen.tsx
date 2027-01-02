@@ -9,10 +9,8 @@ import { Notice } from "@spy4x/preact-ui/notice"
 import { RadioChips } from "@spy4x/preact-ui/radio-chips"
 import { API_TOKENS_MAX, ApiTokenAccess } from "@domain/api-tokens"
 import { AuthCard } from "./auth-screen.tsx"
-import { PRODUCT_NAME } from "../shell/brand.ts"
-import { PublicFrame } from "../shell/frame.tsx"
-import { useAppText } from "../shell/i18n.ts"
-import { GROUP_PATHS, profilePath, SCREEN_PATHS } from "../shell/progressive.tsx"
+import { PublicFrame } from "../shell/+app.ts"
+import { GROUP_PATHS, PRODUCT_NAME, profilePath, SCREEN_PATHS, useAppText } from "../shell/+lib.ts"
 
 /** The names of the approval form's fields, which its route reads. */
 export const APPROVAL_FIELDS = {
@@ -29,7 +27,6 @@ export type ApprovalError =
   | "passwordInvalid"
   | "codeMissing"
   | "codeInvalid"
-  | "locked"
   | "failed"
 
 /** Where each error shows, and its key: in `app`, a wrong password's in `errors`. */
@@ -39,7 +36,6 @@ const ERRORS: Record<ApprovalError, { at: "group" | "password" | "code" | "form"
   passwordInvalid: { at: "password", key: `Reason.PASSWORD_INVALID` },
   codeMissing: { at: "code", key: `ApprovalPage.codeMissing` },
   codeInvalid: { at: "code", key: `ApprovalPage.codeInvalid` },
-  locked: { at: "form", key: `ApprovalPage.locked` },
   failed: { at: "form", key: `ApprovalPage.failed` },
 }
 
@@ -78,7 +74,8 @@ export interface ApprovalScreenProps {
   needsCode: boolean
   /** What a refused submit had chosen. The password and the code are never given back. */
   chosen?: { groupId?: string; access?: ApiTokenAccess }
-  error?: ApprovalError
+  /** What was wrong or, after too many wrong attempts, how long the form stays locked. */
+  error?: ApprovalError | { retryAfterSeconds: number }
 }
 
 /**
@@ -92,11 +89,13 @@ export function ApprovalScreen(props: ApprovalScreenProps): JSX.Element {
   const t = useAppText()
   const [group] = groups
   const errorAt = (at: "group" | "password" | "code" | "form") =>
-    error && ERRORS[error].at === at ? t.t(ERRORS[error].key) : undefined
+    typeof error === "string" && ERRORS[error].at === at ? t.t(ERRORS[error].key) : undefined
   const groupError = errorAt("group")
   const passwordError = errorAt("password")
   const codeError = errorAt("code")
-  const formError = errorAt("form")
+  const formError = typeof error === "object"
+    ? lockedText(t, error.retryAfterSeconds)
+    : errorAt("form")
   const replaced = groups.filter(({ replaces }) => replaces)
   const accessHint = (label: string, text: string) => (
     <span class="block">
@@ -191,12 +190,15 @@ export function ApprovalScreen(props: ApprovalScreenProps): JSX.Element {
                     ? <span class="text-danger" data-e2e="approval-group-error">{groupError}</span>
                     : t.t(`ApprovalPage.groupHint`)}
                   name={APPROVAL_FIELDS.group}
-                  // Long names shrink to the row, as on the page of a new token.
                   class="min-w-0"
                   optionsClass="[&>label]:max-w-full"
                   options={groups.map(({ id, name, replaces }, index) => ({
                     value: id,
-                    label: <bdi class="min-w-0 truncate" title={name}>{name}</bdi>,
+                    label: (
+                      <bdi class="min-w-0 whitespace-normal wrap-anywhere" title={name}>
+                        {name}
+                      </bdi>
+                    ),
                     inputAttributes: {
                       required: "",
                       ...(replaces ? { "aria-describedby": `approval-replaces-${id}` } : {}),
@@ -312,6 +314,8 @@ export type ApprovalDeadEndKind =
   | "expired"
   | "unknown"
   | "unreachable"
+  /** An app on a host outside the trusted list, which no retry lets in. */
+  | "untrusted"
   | "redirect"
   /** The wrong address, for credentials the person created and can create again. */
   | "redirectOwn"
@@ -322,7 +326,7 @@ export type ApprovalDeadEndKind =
   | "limit"
   | "broken"
 
-/** Where the person finds, deletes and creates the credentials a request named. */
+/** Where the person finds, deletes and creates the credentials apps connect with. */
 const OPEN_CREDENTIALS = {
   label: `ApprovalPage.openCredentials`,
   href: profilePath(`api-tokens`),
@@ -340,6 +344,11 @@ export const APPROVAL_DEAD_ENDS: Record<
     button: OPEN_CREDENTIALS,
   },
   unreachable: { title: `ApprovalPage.unreachableTitle`, text: `ApprovalPage.unreachableText` },
+  untrusted: {
+    title: `ApprovalPage.untrustedTitle`,
+    text: `ApprovalPage.untrustedText`,
+    button: OPEN_CREDENTIALS,
+  },
   redirect: { title: `ApprovalPage.redirectTitle`, text: `ApprovalPage.redirectText` },
   redirectOwn: {
     title: `ApprovalPage.redirectTitle`,
@@ -405,6 +414,14 @@ function ApprovalFrame({ children }: { children: ComponentChildren }): JSX.Eleme
       <div class="wrap-anywhere">{children}</div>
     </PublicFrame>
   )
+}
+
+/** The wait after too many wrong attempts, rounded up so that nobody comes back too early. */
+function lockedText(t: ReturnType<typeof useAppText>, seconds: number): string {
+  const minutes = Math.max(1, Math.ceil(seconds / 60))
+  return minutes < 120
+    ? t.t(`ApprovalPage.lockedMinutes`, { count: minutes })
+    : t.t(`ApprovalPage.lockedHours`, { count: Math.ceil(minutes / 60) })
 }
 
 /** A name someone typed keeps its own direction and cannot turn the sentence around it. */

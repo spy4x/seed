@@ -9,7 +9,7 @@ import {
   type AdminStatChange,
 } from "@domain/identity"
 import { changeTone, statChange } from "./dashboard-screen.tsx"
-import { useAdminText } from "../shell/i18n.ts"
+import { useAdminText } from "../shell/+lib.ts"
 
 /** The week after sign-up that the launch plan judges a product by. */
 const KEY_WEEK = 8

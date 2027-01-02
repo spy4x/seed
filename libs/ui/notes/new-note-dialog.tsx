@@ -14,10 +14,16 @@ import { Stack } from "@spy4x/preact-ui/layout"
 import { Link } from "@spy4x/preact-ui/link"
 import { Modal } from "@spy4x/preact-ui/modal"
 import { Rich } from "@spy4x/preact-ui/i18n"
-import { PlanRefusalNotice } from "../billing/plan-refusal.tsx"
-import { GROUP_PATHS, type Navigate, NOTE_PATHS, ScreenForm } from "../shell/progressive.tsx"
-import { useAppText } from "../shell/i18n.ts"
-import { type Message, messageText } from "../shell/message.ts"
+import { PlanRefusalNotice } from "../billing/+lib.ts"
+import {
+  GROUP_PATHS,
+  type Message,
+  messageText,
+  type Navigate,
+  NOTE_PATHS,
+  ScreenForm,
+  useAppText,
+} from "../shell/+lib.ts"
 import { userValue } from "./notes-screen.tsx"
 import { isolate } from "@spy4x/preact-ui/bdi"
 
@@ -88,8 +94,8 @@ export interface NewNoteDialogProps {
  * With one group the person may write to, a hint names it; with several, a "Group" select starts
  * on the selected one. With none, the dialog says so and offers "New group" instead of the form.
  *
- * Every error is shown under its field or the form, the text stays, and focus goes back to the
- * field to fix or to the plan refusal.
+ * Every error is shown under its field or the form, and the text stays. Focus goes back to the
+ * field to fix, or to the plan refusal of an add made while the dialog is open.
  */
 export function NewNoteDialog(props: NewNoteDialogProps): JSX.Element {
   const { open, onClose, groups, groupId, pending, errors, added, navigate } = props
@@ -221,6 +227,7 @@ export function NewNoteDialog(props: NewNoteDialogProps): JSX.Element {
                   ref={title}
                   name="title"
                   data-e2e="new-note-title"
+                  dir="auto"
                   autocomplete="off"
                   autofocus={groups.length === 1 || chosen !== undefined}
                   maxLength={NOTE_TITLE_MAX_LENGTH}

@@ -6,6 +6,7 @@ import {
   costCell,
   csvRow,
   parseStream,
+  processesOf,
   readFlags,
   stopRun,
 } from "./agent-bench.ts"
@@ -117,7 +118,7 @@ describe(`stopRun`, () => {
       new Promise<boolean>((resolve) => setTimeout(() => resolve(false), ms)),
     ])
 
-  it(`stops a process of the run that ignores SIGTERM and spares a longer marker`, async () => {
+  it(`stops a SIGTERM-resistant process after repeated misses and spares a longer marker`, async () => {
     const dir = await Deno.makeTempDir({ prefix: `seed-bench-test-` })
     const children: Deno.ChildProcess[] = []
     try {
@@ -125,7 +126,19 @@ describe(`stopRun`, () => {
       children.push(await start(dir, `trap "" TERM; echo ready; exec sleep 600`, true))
       children.push(await start(`${dir}x`, `echo ready; exec sleep 600`))
       const [mine, other] = children
-      await stopRun(dir)
+      // #3544: miss once, see the child, then miss it for the entire quiet period.
+      let scans = 0
+      let missAfter = 0
+      await stopRun(dir, async (run) => {
+        scans++
+        if (scans === 2 || (missAfter && scans <= missAfter + 5)) return []
+        const pids = await processesOf(run)
+        if (scans > 2 && !missAfter && pids.includes(mine.pid)) missAfter = scans
+        return pids
+      })
+      expect(missAfter).toBeGreaterThan(0)
+      // Distinguish a live survivor from a late child.status notification.
+      expect(await processesOf(dir)).not.toContain(mine.pid)
       expect(await goneWithin(mine, 5000)).toBe(true)
       expect(await stillRuns(other)).toBe(true)
     } finally {

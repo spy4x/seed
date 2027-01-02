@@ -46,13 +46,15 @@ export interface AdminGroupStats {
    */
   paying: number
   /**
-   * Groups whose subscription first became active in the last 7 days, and in the 7 days before,
-   * whatever its status now. One that paid before this was recorded never counts.
+   * Groups that have paid and whose subscription first became active in the last 7 days, and in the
+   * 7 days before, whatever its status now and also after another subscription replaced it. A group
+   * counts once in each window. One active before this was recorded never counts.
    */
   newPaying: AdminStatChange
   /**
    * Groups whose paid subscription was cancelled in the last 7 days, and in the 7 days before. A
-   * trial that ended without paying does not count.
+   * trial that ended without paying does not count. A group counts once in each window, however often
+   * it cancelled, and still counts after it starts another subscription.
    */
   cancelled: AdminStatChange
   /** {@link ADMIN_COHORT_COUNT} sign-up weeks, oldest first, ending with the current week. */

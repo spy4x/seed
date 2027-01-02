@@ -3,6 +3,7 @@ import { expect } from "@std/expect"
 import postgres from "postgres"
 import { GroupError, GroupListPageKey, GroupRole } from "@domain/groups"
 import { PostgresGroupRepository } from "@server/groups/postgres-group-repository.ts"
+import { compareMigrationFiles } from "@spy4x/server/db"
 import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
@@ -41,7 +42,10 @@ Deno.test({
     try {
       await admin`CREATE SCHEMA ${admin(schema)}`
       // Users from before groups existed, so the backfill has someone to cover.
-      await applyMigrations(sql, migrationNames().filter((name) => name < GROUP_CORE_MIGRATION))
+      await applyMigrations(
+        sql,
+        migrationNames().filter((name) => compareMigrationFiles(name, GROUP_CORE_MIGRATION) < 0),
+      )
 
       const activeUserOne =
         (await sql<IdRow[]>`INSERT INTO users DEFAULT VALUES RETURNING id`)[0].id
@@ -52,7 +56,8 @@ Deno.test({
       await applyMigrations(
         sql,
         migrationNames().filter((name) =>
-          name >= GROUP_CORE_MIGRATION && !MIGRATIONS_APPLIED_BY_STEPS.includes(name)
+          compareMigrationFiles(name, GROUP_CORE_MIGRATION) >= 0 &&
+          !MIGRATIONS_APPLIED_BY_STEPS.includes(name)
         ),
       )
 
@@ -376,6 +381,79 @@ Deno.test({
         expect(replay.created).toBe(false)
         expect(replay.group.changeSequence).toBe("1")
         expect(await groupSequences(sql, groupId)).toEqual({ next: "2", outbox: ["1"] })
+      })
+
+      const details = {
+        description: "Original",
+        color: "#112233",
+        emoji: "🌱",
+        timeZone: "Asia/Bangkok",
+      }
+      const changedDetails = {
+        description: "Changed",
+        color: "#445566",
+        emoji: "🌵",
+        timeZone: "Europe/Berlin",
+      }
+
+      for (const [field, value] of Object.entries(changedDetails)) {
+        await t.step(`a replayed create with another ${field} is a conflict`, async () => {
+          const repository = new PostgresGroupRepository(sql)
+          const input = { id: uuidV7(), name: "Detailed", ...details }
+          await repository.create(input, activeUserOne)
+
+          await expect(repository.create({ ...input, [field]: value }, activeUserOne))
+            .rejects.toMatchObject({ code: "ID_ALREADY_EXISTS" })
+
+          const [stored] = await sql`
+            SELECT description, color, emoji, time_zone FROM groups WHERE id = ${input.id}
+          `
+          expect(stored).toEqual(details)
+          expect(await groupSequences(sql, input.id)).toEqual({ next: "2", outbox: ["1"] })
+        })
+      }
+
+      for (const field of ["description", "color", "emoji"]) {
+        await t.step(`a replayed create that leaves out the ${field} is a conflict`, async () => {
+          const repository = new PostgresGroupRepository(sql)
+          const input = { id: uuidV7(), name: "Detailed", ...details }
+          await repository.create(input, activeUserOne)
+
+          await expect(repository.create({ ...input, [field]: undefined }, activeUserOne))
+            .rejects.toMatchObject({ code: "ID_ALREADY_EXISTS" })
+        })
+      }
+
+      await t.step("an identical replayed create with every detail succeeds", async () => {
+        const repository = new PostgresGroupRepository(sql)
+        const input = { id: uuidV7(), name: "Detailed", ...details }
+        await repository.create(input, activeUserOne)
+
+        const replay = await repository.create(input, activeUserOne)
+
+        expect(replay.created).toBe(false)
+        expect(replay.group.changeSequence).toBe("1")
+        expect(await groupSequences(sql, input.id)).toEqual({ next: "2", outbox: ["1"] })
+      })
+
+      await t.step("a replay without a time zone survives a new preferred zone", async () => {
+        const repository = new PostgresGroupRepository(sql)
+        const userId = await insertUser(sql)
+        await sql`
+          INSERT INTO user_preferences (user_id, value)
+          VALUES (${userId}, ${sql.json({ timeZone: "Asia/Tokyo" })})
+        `
+        const input = { id: uuidV7(), name: "Zoned" }
+        await repository.create(input, userId)
+        await sql`
+          UPDATE user_preferences SET value = ${sql.json({ timeZone: "Europe/Berlin" })}
+          WHERE user_id = ${userId}
+        `
+
+        const replay = await repository.create(input, userId)
+
+        expect(replay.created).toBe(false)
+        expect(replay.group.timeZone).toBe("Asia/Tokyo")
       })
 
       await t.step("a sign-up that rolls back leaves no outbox row to push", async () => {

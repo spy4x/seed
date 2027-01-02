@@ -444,7 +444,7 @@ Answers `{ "members": [...], "memberCount": 2 }`, in the order they joined. Each
 
 ## Changes since a sequence
 
-`GET /api/v1/groups/{groupId}/changes?after=<sequence>[&window=<n>]`
+`GET /api/v1/groups/{groupId}/changes?after=<sequence>[&window=<n>][&fullReadSince=<sequence>]`
 
 Answers the notes and tags created, changed or deleted after `after`, so a script can keep a copy
 of the group without reading it whole each time. Start with `after=0` and an empty copy: the first
@@ -467,6 +467,11 @@ out of the group. Store `through` and ask again with `after=<through>` while `mo
 answer of `{ "status": "too-old", "current": 43 }` means the server no longer knows what changed
 since `after`: read the group in full again from `after=0`. `after` must be a whole number from 0 to
 9007199254740991, with no sign or leading zero; anything else answers `400` `INVALID_REQUEST`.
+When starting from `after=0`, save the first page's `current` and send it as `fullReadSince` on
+every following page of that full read. It has the same format as `after`. This lets the read
+finish even when deletions expired before it began. Omit it on the first page and on incremental
+reads. If a page returns `too-old`, discard the partial read and restart from `0`.
+
 `window`, optional, keeps a read of the whole group to the newest `n` notes when sent on every
 page of a read from `after=0`. Use a whole number from 1 to 100000. You always get all tags, and
 notes written together may add a few extra notes. An out-of-range value returns `400`
@@ -508,18 +513,39 @@ the defaults; the operator of the service may set others.
 Past a limit the answer is `429`, in the same body as every other error:
 
 ```json
-{ "error": { "code": "rate_limited", "message": "Too many requests, please try again later.", "requestId": "..." } }
+{
+  "error": {
+    "code": "rate_limited",
+    "message": "Too many requests, please try again later.",
+    "requestId": "..."
+  }
+}
 ```
 
-Wait for the number of seconds in the `Retry-After` header, then try again. Every answer also
-carries `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset`.
+If `error.reason` is `SEARCH_RATE_LIMITED`, wait a minute. This response has no `Retry-After`.
+For the general token or address limit, wait the number of seconds in `Retry-After`.
+Both limits return `429` with `error.code` set to `rate_limited`.
+Every answer also carries `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset`.
+
+You may also have at most four large answers open at once: a page of changes, a list of notes or an
+export. Every token and browser of yours counts together, and an answer counts until you have read
+it. One more gets a `429` with "Too many large reads are open. Wait a moment", so read each answer
+to its end before you ask for the next. A page must be read within 60 seconds and an export within
+10 minutes, or the connection breaks off.
 
 ## Errors
 
 Every other error answers with this body:
 
 ```json
-{ "error": { "code": "unauthorized", "message": "...", "reason": "TOKEN_INVALID", "requestId": "..." } }
+{
+  "error": {
+    "code": "unauthorized",
+    "message": "...",
+    "reason": "TOKEN_INVALID",
+    "requestId": "..."
+  }
+}
 ```
 
 `code` is one of `bad_request`, `unauthorized`, `forbidden`, `not_found`, `conflict`,
@@ -639,10 +665,11 @@ the endpoint's 401. `GET /authorize` only draws the approval page, without a scr
 it, after the password and an owed second factor. The password shares the lock and the per-person
 budget (`strictByUser`) of personal tokens and the other password checks of a signed-in person. The
 one-time code shares sign-in's lock on wrong codes, but not the smaller request budget of
-`/totp/check` (`otpByUser`). Whoever has no full session of their own, an operator who views as
-someone included, goes to sign-in and comes back. A guest, who has no password, cannot approve. The
-row is named after the host of the client's metadata address, never after the name the client gives
-itself. An app that connects with a person's own credentials is named as that person named them.
+`/totp/check` and `/totp/recover` (`otpByUser`). Whoever has no full session of their own, an
+operator who views as someone included, goes to sign-in and comes back. A guest, who has no
+password, cannot approve. The row is named after the host of the client's metadata address, never
+after the name the client gives itself. An app that connects with a person's own credentials is
+named as that person named them.
 
 ### Credentials for an app
 
@@ -688,6 +715,11 @@ An unknown token or a grant presented outside MCP counts nowhere. No path, body 
 A failed count is reported and the request is answered as usual. The same nightly job runs
 `purgeOldApiCallCounts`, which deletes days more than `API_CALL_RETENTION_DAYS` (732 days, the
 overview's longest range and the period before it) before today.
+
+On a group's admin page, **Daily token API calls (UTC)** shows the selected dates as UTC days,
+even with notes off. Days without calls count as zero. The chart names the busiest day and compares
+the previous period when the group existed throughout it. Only operators can see this chart.
+The member overview never requests it.
 
 Every token row in `auth_audits` (created 8, used 9, revoked 10, purged 11, refused 12; an app's
 approval is 51 when it is given and 52 when it ends, and shares the others) names the

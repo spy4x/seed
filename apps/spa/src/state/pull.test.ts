@@ -17,6 +17,8 @@ function harness(
     settings?: string | null
     importing?: string | null
     tags?: string | null
+    /** The selected group the server answers; left out, "home". */
+    selected?: string
     /** The copy pull of a group that is not open; omitted, the pull has no `copies`. */
     copy?: (groupId: string) => Promise<void>
   },
@@ -24,17 +26,26 @@ function harness(
   const calls: string[] = []
   const inbox: string[] = []
   const onboarding: string[] = []
+  const weeklyDigest: string[] = []
   const groups = signal<readonly { id: string; changeSequence?: string }[]>([{ id: "home" }, {
     id: "team",
   }])
   const advanced: [string, number][] = []
   const open = signal(options.open)
+  const selected = signal<string | null>("home")
   const pull = createPull({
     advance: (id, sequence) => advanced.push([id, sequence]),
     userId: USER,
     flushOutbox: () => Promise.resolve(void calls.push("flush")),
     profile: { refresh: () => Promise.resolve(void calls.push("profile")) },
-    selection: { refresh: () => Promise.resolve(void calls.push("selection")) },
+    selection: {
+      groupId: selected,
+      refresh: () => {
+        calls.push("selection")
+        selected.value = options.selected ?? "home"
+        return Promise.resolve()
+      },
+    },
     groups: {
       groups,
       refresh: () => {
@@ -57,6 +68,7 @@ function harness(
     },
     notifications: { refresh: () => Promise.resolve(void inbox.push("notifications")) },
     onboarding: { hint: () => Promise.resolve(void onboarding.push("onboarding")) },
+    weeklyDigest: { hint: () => Promise.resolve(void weeklyDigest.push("weeklyDigest")) },
     ...(options.tags === undefined ? {} : {
       tags: {
         groupId: signal(options.tags),
@@ -65,7 +77,7 @@ function harness(
     }),
     ...(options.copy ? { copies: { pull: options.copy } } : {}),
   })
-  return { pull, calls, inbox, onboarding, advanced, open }
+  return { pull, calls, inbox, onboarding, weeklyDigest, advanced, open }
 }
 
 /** Lets every queued microtask and the copy queue's chain run, with no fixed sleep. */
@@ -95,6 +107,25 @@ function copyRecorder(fail: string[] = []) {
 }
 
 describe("the device copies of the groups that are not open", () => {
+  it("on recovery reads only listed views and copies, advancing each after its read", async () => {
+    const { copy, pulled, finish } = copyRecorder()
+    const { pull, calls, advanced } = harness({
+      open: "home",
+      tags: "home",
+      settings: "team",
+      importing: "home",
+      groupsAfterRead: ["home", "work"],
+      copy,
+    })
+
+    await pull({ groupId: "groups:recovery" })
+    expect(calls).toEqual(["flush", "selection", "groups", "notes", "tags", "imports"])
+    expect(advanced).toEqual([["home", 7]])
+    await finish()
+    expect(pulled).toEqual(["work"])
+    expect(advanced).toEqual([["home", 7], ["work", 7]])
+  })
+
   it("pulls the copy of a hinted group that is not open, once, and leaves the open notes alone", async () => {
     const { copy, pulled, finish } = copyRecorder()
     const { pull, calls } = harness({ open: "home", groupsAfterRead: ["home", "team"], copy })
@@ -263,6 +294,19 @@ describe("the pull after a hint", () => {
     expect([...calls].sort()).toEqual(["profile", "selection"])
   })
 
+  it("reads the groups for this person's own hint when the selected group is not in the list", async () => {
+    const { pull, calls } = harness({
+      open: null,
+      selected: "sample",
+      groupsAfterRead: ["home", "team", "sample"],
+    })
+
+    await pull({ groupId: userChangeGroupId(USER) })
+
+    expect(calls.filter((call) => call === "groups")).toHaveLength(1)
+    expect(calls.indexOf("groups")).toBeGreaterThan(calls.indexOf("selection"))
+  })
+
   it("reads the first-steps checklist again for the person's own hint, and not for a group's", async () => {
     const own = harness({ open: null, groupsAfterRead: ["home"] })
     await own.pull({ groupId: userChangeGroupId(USER) })
@@ -271,6 +315,20 @@ describe("the pull after a hint", () => {
     const group = harness({ open: "home", groupsAfterRead: ["home"] })
     await group.pull({ groupId: "home" })
     expect(group.onboarding).toEqual([])
+  })
+
+  it("reads the weekly digest again for the person's own hint and on a full pull, not for a group's", async () => {
+    const own = harness({ open: null, groupsAfterRead: ["home"] })
+    await own.pull({ groupId: userChangeGroupId(USER) })
+    expect(own.weeklyDigest).toEqual(["weeklyDigest"])
+
+    const full = harness({ open: "home", groupsAfterRead: ["home"] })
+    await full.pull()
+    expect(full.weeklyDigest).toEqual(["weeklyDigest"])
+
+    const group = harness({ open: "home", groupsAfterRead: ["home"] })
+    await group.pull({ groupId: "home" })
+    expect(group.weeklyDigest).toEqual([])
   })
 
   it("reads the members of the open settings page for its group's hint, and never once the person was removed", async () => {
@@ -332,7 +390,10 @@ function checkHarness(
     userId: USER,
     flushOutbox: () => Promise.resolve(void calls.push("flush")),
     profile: { refresh: () => Promise.resolve(void calls.push("profile")) },
-    selection: { refresh: () => Promise.resolve(void calls.push("selection")) },
+    selection: {
+      groupId: signal<string | null>(null),
+      refresh: () => Promise.resolve(void calls.push("selection")),
+    },
     groups: {
       groups,
       refresh: () => {
@@ -497,5 +558,142 @@ describe("the change check of a page with no socket", () => {
     await finish()
 
     expect(pulled).toEqual(["home", "home"])
+  })
+})
+
+const STORES = ["notes", "tags", "members", "imports"] as const
+type StoreName = typeof STORES[number]
+
+/**
+ * A pull and a change check whose four stores hold the groups in `open`, and whose stores named in
+ * `failing` reject their read. The groups are "team", "home" and "other".
+ */
+function failingReads(
+  open: Partial<Record<StoreName, string>>,
+  copy?: (groupId: string) => Promise<void>,
+) {
+  const failing = new Set<StoreName>()
+  const reads: StoreName[] = []
+  const advanced: [string, number][] = []
+  const sequences: Record<string, string> = { team: "5", home: "1", other: "9" }
+  const groups = signal<readonly { id: string; changeSequence: string }[]>([])
+  const store = (name: StoreName) => ({
+    groupId: signal<string | null>(open[name] ?? null),
+    refresh: () => {
+      reads.push(name)
+      return failing.has(name) ? Promise.reject(new Error(`${name} down`)) : Promise.resolve()
+    },
+  })
+  const stores = {
+    notes: store("notes"),
+    tags: store("tags"),
+    members: store("members"),
+    imports: store("imports"),
+  }
+  const dependencies = {
+    ...stores,
+    userId: USER,
+    advance: (id: string, sequence: number) => void advanced.push([id, sequence]),
+    flushOutbox: () => Promise.resolve(),
+    profile: { refresh: () => Promise.resolve() },
+    selection: { groupId: signal<string | null>(null), refresh: () => Promise.resolve() },
+    groups: {
+      groups,
+      refresh: () => {
+        groups.value = Object.entries(sequences).map(([id, changeSequence]) => ({
+          id,
+          changeSequence,
+        }))
+        return Promise.resolve()
+      },
+    },
+    notifications: { refresh: () => Promise.resolve(), check: () => Promise.resolve() },
+    ...(copy ? { copies: { pull: copy } } : {}),
+  }
+  return {
+    pull: createPull(dependencies),
+    check: createChangeCheck(dependencies),
+    stores,
+    failing,
+    reads,
+    advanced,
+    sequences,
+  }
+}
+
+describe("an open list whose read fails", () => {
+  for (const name of STORES) {
+    it(`${name}: rejects the pull and keeps its group's position, while others go on`, async () => {
+      const copies: string[] = []
+      const other = name === "members" ? "imports" : "members"
+      const { pull, failing, advanced } = failingReads(
+        { [name]: "team", [other]: "home" },
+        (groupId) => Promise.resolve(void copies.push(groupId)),
+      )
+      failing.add(name)
+
+      await expect(pull()).rejects.toThrow(`${name} down`)
+      await settle()
+
+      expect(advanced.filter(([id]) => id !== "other")).toEqual([["home", 1]])
+      // A group the notes or tags hold pulls its copy in their own refresh.
+      expect(copies.includes("team")).toBe(name === "members" || name === "imports")
+      expect(copies).toContain("other")
+
+      failing.clear()
+      await pull()
+      expect(advanced).toContainEqual(["team", 5])
+    })
+
+    it(`${name}: the next check reads it again, though the sequence did not move again`, async () => {
+      const { check, failing, reads, sequences } = failingReads({ [name]: "team" })
+      await check(true)
+      sequences.team = "6"
+      failing.add(name)
+      await expect(check(false)).rejects.toThrow(`${name} down`)
+      failing.clear()
+      reads.length = 0
+
+      await check(false)
+      await check(false)
+
+      expect(reads).toEqual([name])
+    })
+
+    it(`${name}: a check after a failed full check reads it again`, async () => {
+      const { check, failing, reads } = failingReads({ [name]: "team" })
+      await check(true)
+      failing.add(name)
+      await expect(check(true)).rejects.toThrow(`${name} down`)
+      failing.clear()
+      reads.length = 0
+
+      await check(false)
+
+      expect(reads).toEqual([name])
+    })
+
+    it(`${name}: a background copy does not advance a group it opened meanwhile`, async () => {
+      const { copy, finish } = copyRecorder()
+      const { pull, stores, advanced, sequences } = failingReads({}, copy)
+      delete sequences.home
+      delete sequences.other
+      await pull()
+      await settle()
+      stores[name].groupId.value = "team"
+
+      await finish()
+
+      expect(advanced).toEqual([])
+    })
+  }
+
+  it("keeps a group's position when one of its two views was not read", async () => {
+    const { pull, failing, advanced } = failingReads({ notes: "team", members: "team" })
+    failing.add("members")
+
+    await expect(pull({ groupId: "team" })).rejects.toThrow("members down")
+
+    expect(advanced).toEqual([])
   })
 })

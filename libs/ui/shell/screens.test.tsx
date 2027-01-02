@@ -2,18 +2,19 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import type { VNode } from "preact"
 import { renderToString } from "preact-render-to-string"
-import { authFailureKey, AuthScreen, type AuthScreenProps } from "../auth/auth-screen.tsx"
+import {
+  authFailureKey,
+  AuthScreen,
+  type AuthScreenProps,
+  ForgotPasswordScreen,
+  ResetPasswordScreen,
+  SignInCodeScreen,
+} from "../auth/+lib.ts"
 import appEn from "@i18n/app/en.ts"
 import { FORM_ACTIONS, SCREEN_PATHS } from "./progressive.tsx"
-import { ForgotPasswordScreen, ResetPasswordScreen } from "../auth/password-reset-screen.tsx"
 import { subscribeSchema, subscriptionConfirmSchema, unsubscribeSchema } from "@domain/subscribers"
 import { BOT_CHECK_FIELD } from "@domain/identity"
-import {
-  SubscribeForm,
-  SubscriptionConfirmScreen,
-  UnsubscribeScreen,
-} from "../newsletter/subscribe-screen.tsx"
-import { SignInCodeScreen } from "../auth/sign-in-code-screen.tsx"
+import { SubscribeForm, SubscriptionConfirmScreen, UnsubscribeScreen } from "../newsletter/+lib.ts"
 
 /** One `<form>` in rendered HTML: its attributes and the names of the fields it submits. */
 interface RenderedForm {
@@ -96,11 +97,11 @@ describe("AuthScreen links", () => {
       .toEqual(["/sign-in"])
   })
 
-  it("links the one-time code step back to sign in", () => {
-    const surface = noScriptSurface(
-      <AuthScreen {...authDefaults} screen="one-time-code" isMfaRequired />,
-    )
-    expect(surface.links).toEqual(["/sign-in"])
+  it("offers recovery without leaving the one-time code step", () => {
+    const screen = <AuthScreen {...authDefaults} screen="one-time-code" isMfaRequired />
+    expect(renderToString(screen)).toContain(appEn["AuthScreen.lostDevice"])
+    expect(renderToString(screen)).toContain('data-e2e="use-recovery"')
+    expect(noScriptSurface(screen).links).toEqual([])
   })
 
   it("keeps next on every link between the auth screens", () => {
@@ -114,7 +115,7 @@ describe("AuthScreen links", () => {
     expect(signIn.links)
       .toEqual([withNextQuery(SCREEN_PATHS.forgotPassword), withNextQuery(SCREEN_PATHS.signUp)])
     expect(signUp.links).toEqual([withNextQuery(SCREEN_PATHS.signIn)])
-    expect(code.links).toEqual([withNextQuery(SCREEN_PATHS.signIn)])
+    expect(code.links).toEqual([])
   })
 
   it("links a signed-in user on to the profile instead of asking again", () => {
@@ -490,13 +491,13 @@ describe("the bot check's widget", () => {
     expect(at(html, `type="submit"`)).toBeGreaterThan(at(html, WIDGET))
   })
 
-  it("sits on sign-in right before the button that mails a code, outside the password form", () => {
+  it(`stays off password sign-in when the email code button is offered`, () => {
     const html = renderToString(
       <AuthScreen {...authDefaults} botCheck={botCheck} onEmailLink={() => {}} />,
     )
     expect(html).not.toContain(`data-e2e="auth-form-before-submit"`)
-    expect(at(html, `data-e2e="link-sign-in"`)).toBeGreaterThan(at(html, WIDGET))
-    expect(at(html, WIDGET)).toBeGreaterThan(at(html, `</form>`))
+    expect(html).toContain(`data-e2e="link-sign-in"`)
+    expect(html).not.toContain(WIDGET)
   })
 
   it("stays off sign-in without a mailed code and off the one-time code step", () => {

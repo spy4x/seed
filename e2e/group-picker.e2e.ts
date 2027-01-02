@@ -1,3 +1,5 @@
+import { callCommand, seedGroup } from "./fixtures/commands.ts"
+import { seedNote } from "./fixtures/notes.ts"
 import { type APIRequestContext, type Page } from "@playwright/test"
 import { expect, test } from "./fixtures/stack.ts"
 import { gotoApp, signIn } from "./fixtures/app.ts"
@@ -45,20 +47,12 @@ async function welcomeNoteIn(page: Page, groupId: string): Promise<string[]> {
 
 /** One group of the person's, with a note in it. */
 async function noteIn(page: Page, groupId: string, title: string): Promise<void> {
-  const note = await page.request.post(`${apiBase}/api/groups/${groupId}/notes`, {
-    headers,
-    data: { id: uuidV7(), title, body: "" },
-  })
-  expect(note.status(), await note.text()).toBe(201)
+  await seedNote(page.request, headers, { groupId, id: uuidV7(), title, body: "" })
 }
 
 async function sharedGroup(page: Page, name: string): Promise<string> {
   const id = uuidV7()
-  const created = await page.request.post(`${apiBase}/api/groups`, {
-    headers,
-    data: { id, name },
-  })
-  expect(created.status(), await created.text()).toBe(201)
+  await seedGroup(page.request, headers, { id, name })
   await payForGroup(page.request, apiBase, id)
   return id
 }
@@ -212,11 +206,11 @@ test.describe("notes at /notes with a group picker", () => {
       await signInOnline(page, user)
       const personal = await personalGroup(page)
 
-      const refused = await page.request.put(`${apiBase}/api/groups/selected`, {
-        headers,
-        data: { groupId: uuidV7() },
+      const refused = await callCommand(page.request, headers, `group.select`, {
+        groupId: uuidV7(),
       })
       expect(refused.status()).toBe(404)
+      expect((await refused.json()).error.reason).toBe(`GROUP_NOT_FOUND`)
       const selected = await page.request.get(`${apiBase}/api/groups/selected`)
       expect((await selected.json()).groupId).toBe(personal.id)
     } finally {

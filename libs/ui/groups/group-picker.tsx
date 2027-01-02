@@ -7,8 +7,7 @@ import type { GroupColor, GroupRole } from "@domain/groups"
 import { groupInitial, GroupMark, GroupRowMark } from "./group-appearance.tsx"
 import { NEW_GROUP_PATH, roleName } from "./groups-screen.tsx"
 import type { Translator } from "@spy4x/platform/universal/i18n"
-import { useAppText } from "../shell/i18n.ts"
-import { type Navigate, SCREEN_PATHS } from "../shell/progressive.tsx"
+import { type Navigate, SCREEN_PATHS, useAppText } from "../shell/+lib.ts"
 import { isolate } from "@spy4x/preact-ui/bdi"
 
 /** One group of the switcher: its name, and the person's role in it. */
@@ -106,10 +105,10 @@ export function GroupPicker(
 }
 
 const sheetRow =
-  "flex min-h-11 w-full min-w-0 items-center gap-3 rounded-md px-3 py-2 text-start text-sm hover:bg-canvas"
+  `flex min-h-11 w-full min-w-0 items-center gap-3 rounded-md px-3 py-2 text-start text-sm hover:bg-canvas ${railFocusRing}`
 
 /** "All groups" and "New group": rows like the sheet's own (Profile, Sign out), with an icon. */
-const sheetLink = `${sheetRow} ${railFocusRing} font-medium text-muted hover:text-foreground`
+const sheetLink = `${sheetRow} font-medium text-muted hover:text-foreground`
 
 /**
  * The groups in the phone's Account sheet: one row per group, the current one checked, then "All

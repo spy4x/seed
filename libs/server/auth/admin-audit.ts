@@ -3,8 +3,8 @@
  * paged by a keyset so a page never shifts when new entries arrive. Who may call this is the API's
  * business (`apps/api/routes/admin/audit.ts`); nothing here checks it.
  *
- * Never reads `audit_events.details`, but for two facts of the operator's own entries: a job's kind,
- * and the name of a file an operator opened or downloaded. Any other group entry's details
+ * Reads only job kinds, opened or downloaded file names and catalog source names from the
+ * operator's own `audit_events.details`. Other entries' details
  * can hold a note's title or a tag's name, and the operator area shows no content.
  *
  * @module
@@ -27,6 +27,11 @@ import {
   UserRole,
 } from "@domain/identity"
 import { BILLING_AUDIT_EVENT_TYPES, BILLING_AUDIT_EVENTS } from "@domain/billing"
+import {
+  CATALOG_AUDIT_KINDS,
+  CATALOG_SOURCE_NAME_MAX_LENGTH,
+  CATALOG_SOURCES_MAX,
+} from "@domain/catalog"
 import { likeContains } from "@spy4x/server/db"
 
 /**
@@ -46,6 +51,11 @@ const PASSWORD_METHOD = "password"
  * `session 5` or `q=ada`.
  */
 const OPERATOR_IDENTIFIER = /^operator:([1-9]\d{0,9})(?: (.*))?$/s
+
+/** The `identifier` of an operator action's audit row: who did it. */
+export function operatorIdentifier(operatorId: number): string {
+  return `operator:${operatorId}`
+}
 
 /**
  * The group a billing row is about, from the start of its identifier (`billingAuditIdentifier` in
@@ -90,6 +100,8 @@ interface EntryRaw {
   entityType: string | null
   jobKind: string | null
   fileName: string | null
+  sourceName: string | null
+  sourceNames: string[] | null
 }
 
 /** The time of an entry as the page key carries it: UTC, to the microsecond. */
@@ -188,16 +200,19 @@ function accountBranch(
       WHERE identifier = 'operator:' || p.id OR starts_with(identifier, 'operator:' || p.id || ' ')
     ))`
   }
+  // Both branches qualify the id they sort by: a bare `id` in ORDER BY is the text output column,
+  // which puts "9" before "12".
   return sql`(
     SELECT 'account' AS source, id::text AS id, created_at, ${atKey(sql, "created_at")} AS at_key,
       event_type, NULL::text AS kind, identifier, ip, user_agent,
       user_id AS person_id, NULL::int4 AS actor_id,
       CASE WHEN event_type IN ${sql([...BILLING_AUDIT_EVENT_TYPES])}
         THEN substring(identifier FROM ${BILLING_GROUP_PATTERN})::uuid END AS group_id,
-      NULL::text AS entity_type, NULL::text AS job_kind, NULL::text AS file_name
+      NULL::text AS entity_type, NULL::text AS job_kind, NULL::text AS file_name,
+      NULL::text AS source_name, NULL::jsonb AS source_names
     FROM auth_audits
     WHERE ${where}
-    ORDER BY created_at DESC, id DESC
+    ORDER BY created_at DESC, auth_audits.id DESC
     LIMIT ${limit}
   )`
 }
@@ -222,8 +237,7 @@ function activityBranch(
     const people = personIds(sql, filter.person)
     where = sql`${where} AND (actor_user_id IN (${people}) OR target_user_id IN (${people}))`
   }
-  // Only the job's kind and an opened file's name leave `details`, and only for the operator's own
-  // entries: every other entry's details can quote content.
+  const { sourceCreated, sourceUpdated, sourceDeleted, sourcesReordered } = CATALOG_AUDIT_KINDS
   return sql`(
     SELECT 'activity' AS source, id::text AS id, created_at, ${atKey(sql, "created_at")} AS at_key,
       NULL::int2 AS event_type, event_kind AS kind, NULL::text AS identifier, NULL::text AS ip,
@@ -232,10 +246,22 @@ function activityBranch(
       CASE WHEN event_kind = ANY(${ADMIN_JOB_AUDIT_KINDS as string[]})
         THEN left(details->>'kind', 64) END AS job_kind,
       CASE WHEN event_kind = ANY(${ADMIN_FILE_AUDIT_KINDS as string[]})
-        THEN left(details->>'name', 100) END AS file_name
+        THEN left(details->>'name', 100) END AS file_name,
+      CASE WHEN event_kind IN (${sourceCreated}, ${sourceUpdated}, ${sourceDeleted})
+        AND jsonb_typeof(details->'name') = 'string'
+        AND length(details->>'name') BETWEEN 1 AND ${CATALOG_SOURCE_NAME_MAX_LENGTH}
+        THEN details->>'name' END AS source_name,
+      CASE WHEN event_kind = ${sourcesReordered} AND jsonb_typeof(details->'names') = 'array'
+        THEN CASE WHEN jsonb_array_length(details->'names') <= ${CATALOG_SOURCES_MAX}
+          AND NOT EXISTS (
+            SELECT FROM jsonb_array_elements(details->'names') AS name
+            WHERE jsonb_typeof(name) <> 'string'
+              OR length(name #>> '{}') NOT BETWEEN 1 AND ${CATALOG_SOURCE_NAME_MAX_LENGTH}
+          ) THEN details->'names' END
+      END AS source_names
     FROM audit_events
     WHERE ${where}
-    ORDER BY created_at DESC, id DESC
+    ORDER BY created_at DESC, audit_events.id DESC
     LIMIT ${limit}
   )`
 }
@@ -382,6 +408,8 @@ function toEntry(row: EntryRaw, people: Map<number, AdminAuditPerson>): AdminAud
     userAgent: null,
     jobKind: row.jobKind,
     fileName: row.fileName,
+    ...(row.sourceName !== null && { sourceName: row.sourceName }),
+    ...(row.sourceNames !== null && { sourceNames: row.sourceNames }),
   }
 }
 

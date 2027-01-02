@@ -11,7 +11,7 @@ import { formatIsoDate, parseIsoDate } from "@spy4x/time/date"
 import { ONE_DAY_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constants"
 import type { StrategyCounts, StrategyReport } from "@domain/identity"
 import { REPOSITORY_URL } from "../../domain/brand.ts"
-import { useAdminText } from "../shell/i18n.ts"
+import { useAdminText } from "../shell/+lib.ts"
 import { countAxisTop } from "./dashboard-screen.tsx"
 
 export interface StrategyCardProps {

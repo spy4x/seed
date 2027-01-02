@@ -17,6 +17,7 @@ import { PageAction, PageHeader } from "@spy4x/preact-ui/page-header"
 import { Timeline, type TimelineTone } from "@spy4x/preact-ui/timeline"
 import { ToggleChips } from "@spy4x/preact-ui/toggle-chips"
 import { BLOG_AUDIT_KINDS, BLOG_IMAGE_AUDIT_KINDS, BLOG_SHARING_AUDIT_KINDS } from "@domain/blog"
+import { BILLING_AUDIT_EVENTS } from "@domain/billing"
 import { CONTACT_LINK_AUDIT_KINDS } from "@domain/contact-links"
 import { FEEDBACK_AUDIT_KINDS } from "@domain/feedback"
 import { CATALOG_AUDIT_KINDS } from "@domain/catalog"
@@ -44,21 +45,14 @@ import {
 } from "@domain/identity"
 import { AuditIpFilter, useIpFilter } from "./audit-ip-filter.tsx"
 import { ADMIN_PATHS, ADMIN_SEARCH_DELAY } from "./frame.tsx"
-import { OVERVIEW_PRESETS } from "../overview/overview-screen.tsx"
-import { ADMIN_GROUP_PATHS } from "./groups-list.tsx"
+import { OVERVIEW_PRESETS } from "../overview/+lib.ts"
+import { AuditGroup, DetailCell, detailOf, isBilling } from "./audit-detail.tsx"
 import { BILLING_AUDIT_LABELS } from "./billing-list.tsx"
-import {
-  AUDIT_EVENTS,
-  auditDetail,
-  auditEventTitle,
-  auditTone,
-  identifiedAuditTitle,
-} from "./user-screen.tsx"
-import type { Navigate } from "../shell/progressive.tsx"
+import { AUDIT_EVENTS, auditEventTitle, auditTone } from "./user-screen.tsx"
+import { type Navigate, useAdminText, useAppText } from "../shell/+lib.ts"
 import { useFormat, When as Ago } from "@spy4x/preact-ui/format"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import type { Translator } from "@spy4x/platform/universal/i18n"
-import { useAdminText, useAppText } from "../shell/i18n.ts"
 import { isolate } from "@spy4x/preact-ui/bdi"
 
 /** How the log is drawn: a dense table, or a timeline that reads like a story. */
@@ -133,6 +127,8 @@ const ACTIVITY_LABELS: Record<string, string> = {
   [FEEDBACK_AUDIT_KINDS.markedDone]: `AdminAuditEvent.feedbackMarkedDone`,
   [FEEDBACK_AUDIT_KINDS.markedNew]: `AdminAuditEvent.feedbackMarkedNew`,
   [FEEDBACK_AUDIT_KINDS.replied]: `AdminAuditEvent.feedbackReplied`,
+  [FEEDBACK_AUDIT_KINDS.testimonialApproved]: `AdminAuditEvent.testimonialApproved`,
+  [FEEDBACK_AUDIT_KINDS.testimonialWithdrawn]: `AdminAuditEvent.testimonialWithdrawn`,
   [CATALOG_AUDIT_KINDS.itemCreated]: `AdminAuditEvent.catalogItemCreated`,
   [CATALOG_AUDIT_KINDS.itemUpdated]: `AdminAuditEvent.catalogItemUpdated`,
   [CATALOG_AUDIT_KINDS.itemPublished]: `AdminAuditEvent.catalogItemPublished`,
@@ -250,7 +246,7 @@ export interface AdminAuditScreenProps {
   loadingMore: boolean
   /** Why the log could not be read, or `null`. */
   error: string | null
-  /** The address of the CSV of `filter`: the page's primary action downloads it. */
+  /** The address of the CSV of `filter`: the header's export downloads it. */
   exportHref: string
   /**
    * The operator searched, or changed or cleared a filter: the app reads the newest page of that.
@@ -268,7 +264,7 @@ export interface AdminAuditScreenProps {
  * The audit log: every entry across the product, newest first. The account trail of each
  * person, group activity and the operators' own actions are one list, filtered by event, person,
  * operator, UTC days and IP address. Each person links to their page. The table is dense; the
- * timeline reads like a story. The primary action downloads what the filter shows as CSV.
+ * timeline reads like a story. The header downloads what the filter shows as CSV.
  */
 export function AdminAuditScreen(props: AdminAuditScreenProps): JSX.Element {
   const { filter, entries, error, view, navigate } = props
@@ -514,20 +510,8 @@ function PersonLink(
   )
 }
 
-/** What an entry names besides its people: the group, the method or token, the job. */
-function detailOf(t: Translator<string>, entry: AdminAuditEntry): string | null {
-  const event = parseAuditEvent(entry.event)
-  const eventType = event?.source === "account" ? event.eventType : null
-  const parts = [
-    entry.group && t.t(`AdminAudit.detailGroup`, { name: isolate(entry.group.name) }),
-    // A link or picture row's title already says what the identifier would.
-    entry.identifier && !identifiedAuditTitle(eventType, entry.identifier) &&
-    auditDetail(t, eventType, entry.identifier),
-    entry.jobKind && t.t(`AdminAudit.detailJob`, { kind: entry.jobKind }),
-    entry.fileName && t.t(`AdminAudit.detailFile`, { name: isolate(entry.fileName) }),
-  ].filter(Boolean)
-  return parts.length > 0 ? parts.join(" · ") : null
-}
+// A gift expires automatically. The server puts the entry on the owner's trail.
+const GIFT_EXPIRED = accountAuditEvent(BILLING_AUDIT_EVENTS.giftExpired)
 
 /** Whether the person the entry is about is also who did it: then the log names them once. */
 function selfDone(entry: AdminAuditEntry): boolean {
@@ -598,46 +582,40 @@ function breakAfterAt(text: string): string | JSX.Element {
 
 /**
  * The people of an entry inside its Event cell on a phone, which hides the About and Done by
- * columns: "About Ada · by Olga", or only the name when they did it themselves. Plain text: the
- * links are the columns', which a phone hides.
+ * columns: "About Ada · by Olga", or only the name when they did it themselves.
  */
-function PhonePeople({ entry }: { entry: AdminAuditEntry }): JSX.Element | null {
+function PhonePeople(
+  { entry, navigate }: { entry: AdminAuditEntry; navigate?: Navigate },
+): JSX.Element | null {
   const t = useAdminText()
   const name = (person: AdminAuditPerson | null) =>
     person?.name ?? (entry.source === "account" ? t.t(`AdminAudit.deletedAccount`) : null)
   const who = (text: string) => (
     <bdi class="font-medium text-foreground" translate={false}>{breakAfterAt(text)}</bdi>
   )
-  // An operator's billing action is about a group, which no person stands for.
-  const about = entry.person === null && entry.group ? entry.group.name : name(entry.person)
-  const by = selfDone(entry) ? null : name(entry.actor)
+  const billing = isBilling(entry)
+  const about = billing
+    ? entry.group?.name ?? t.t(`AdminApiTokens.deletedGroup`)
+    : entry.person === null && entry.group
+    ? entry.group.name
+    : name(entry.person)
+  const subject = billing ? () => <AuditGroup group={entry.group} navigate={navigate} /> : who
+  const owner = entry.event === GIFT_EXPIRED && name(entry.person)
+  const by = owner ? "—" : selfDone(entry) ? null : name(entry.actor) ?? "—"
   if (!about && !by) return null
   return (
     <span class="text-muted wrap-break-word sm:hidden" data-e2e="admin-audit-people-phone">
-      {about && <Rich parts={t.parts(`AdminAudit.phoneAbout`, { about })} tags={{ who }} />}
+      {about && (
+        <Rich
+          parts={t.parts(`AdminAudit.phoneAbout`, { about })}
+          tags={{ who: subject }}
+        />
+      )}
+      {owner && " · "}
+      {owner && who(owner)}
       {about && by && " · "}
       {by && <Rich parts={t.parts(`AdminAudit.phoneBy`, { by })} tags={{ who }} />}
     </span>
-  )
-}
-
-/**
- * The Detail column: at most two lines of the detail and two of the browser, 7rem wide from `sm`,
- * each with its full text in the tooltip. A token's detail names three ids, which would otherwise
- * make the row tall and push the IP address column off the page.
- */
-function DetailCell({ entry }: { entry: AdminAuditEntry }): JSX.Element {
-  const t = useAdminText()
-  const detail = detailOf(t, entry)
-  return (
-    <div class="flex flex-col gap-1 text-sm sm:w-28" data-e2e="admin-audit-detail">
-      <span class="line-clamp-2 wrap-anywhere" title={detail ?? undefined}>{detail ?? "—"}</span>
-      {entry.userAgent && (
-        <span class="line-clamp-2 text-xs text-muted wrap-anywhere" title={entry.userAgent}>
-          {entry.userAgent}
-        </span>
-      )}
-    </div>
   )
 }
 
@@ -672,7 +650,10 @@ function AuditTable(
               <Badge text={t.t(`AdminAudit.operatorBadge`)} tone="info" variant="outline" />
             </span>
           )}
-          <PhonePeople entry={entry} />
+          <PhonePeople entry={entry} navigate={navigate} />
+          <div class="text-muted sm:hidden">
+            <DetailCell entry={entry} />
+          </div>
         </Cell>
       ),
     },
@@ -680,17 +661,14 @@ function AuditTable(
       id: "person",
       header: t.t(`AdminAudit.about`),
       render: (entry) =>
-        entry.person === null && entry.group
+        isBilling(entry) || (entry.person === null && entry.group)
           ? (
-            <Link
-              href={ADMIN_GROUP_PATHS.group(entry.group.id)}
-              navigate={navigate}
-              class="pc-link block w-36 truncate text-sm font-medium"
-              title={entry.group.name}
-              translate={false}
-            >
-              {entry.group.name}
-            </Link>
+            <div class="w-36 text-sm">
+              <AuditGroup group={entry.group} navigate={navigate} />
+              {entry.event === GIFT_EXPIRED && (
+                <PersonCell entry={entry} person={entry.person} navigate={navigate} address />
+              )}
+            </div>
           )
           : <PersonCell entry={entry} person={entry.person} navigate={navigate} address />,
     },
@@ -698,7 +676,9 @@ function AuditTable(
       id: "actor",
       header: t.t(`AdminAudit.doneBy`),
       render: (entry) =>
-        selfDone(entry)
+        entry.event === GIFT_EXPIRED
+          ? <span class="text-sm text-muted">—</span>
+          : selfDone(entry)
           ? <span class="text-sm text-muted">{t.t(`AdminAudit.themselves`)}</span>
           : <PersonCell entry={entry} person={entry.actor} navigate={navigate} />,
     },
@@ -738,12 +718,14 @@ function AuditTimeline(
   { entries, navigate }: { entries: readonly AdminAuditEntry[]; navigate?: Navigate },
 ): JSX.Element {
   const t = useAdminText()
+  const format = useFormat()
   return (
     <div class="rounded-xl border border-subtle bg-surface p-4" data-e2e="admin-audit-timeline">
       <Timeline
         label={t.t(`AdminAudit.caption`)}
         items={entries.map((entry) => {
-          const detail = detailOf(t, entry)
+          const billing = isBilling(entry)
+          const detail = detailOf(t, format, entry)
           return {
             id: entry.key,
             title: auditEventLabel(t, entry.event, entry.identifier),
@@ -753,7 +735,13 @@ function AuditTimeline(
             dataE2E: `admin-audit-entry-${entry.key}`,
             description: (
               <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
-                {selfDone(entry)
+                {billing && (
+                  <>
+                    <AuditGroup group={entry.group} navigate={navigate} />
+                    <span class="text-muted">·</span>
+                  </>
+                )}
+                {entry.event === GIFT_EXPIRED || selfDone(entry)
                   ? <PersonLink entry={entry} person={entry.person} navigate={navigate} />
                   : (
                     <>

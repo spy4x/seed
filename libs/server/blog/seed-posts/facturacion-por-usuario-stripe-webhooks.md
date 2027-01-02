@@ -4,10 +4,10 @@ language: es
 translationOf: per-seat-billing-stripe-webhooks-retries
 title: "Facturación por usuario con Stripe y webhooks que aguantan los reintentos"
 seoTitle: "Facturación por usuario con Stripe: webhooks seguros ante reintentos"
-description: "Cómo Seed cobra a un equipo por miembro con Stripe: el número de asientos sigue a la lista de miembros mediante una tarea que se reintenta, y cada webhook se aplica una sola vez y nunca hacia atrás."
+description: "Cómo Seed cobra a un equipo por miembro con Stripe: una tarea con reintentos ajusta los asientos, y cada webhook se aplica una vez, nunca hacia atrás."
 tldr:
   - "En Seed, la cantidad de la suscripción en Stripe es el número de miembros del grupo, propietario incluido. Stripe prorratea el cambio; la app no calcula dinero."
-  - "Primero entra el miembro y luego cambia la factura: una tarea del worker pide a Stripe la nueva cantidad y reintenta con la misma clave de idempotencia mientras Stripe no responde."
+  - "El miembro entra enseguida. En cada intento, el worker envía a Stripe el número actual de miembros con una clave de idempotencia nueva."
   - "El id de cada evento se guarda en la misma transacción que lo aplica: una repetición no cambia nada y un fallo deshace ambas cosas para que Stripe lo reintente."
   - "Un evento antiguo nunca devuelve un plan atrás, y una tarea nocturna corrige cualquier número de asientos que se haya desviado."
 topic: A fondo
@@ -71,8 +71,8 @@ if (members < 1 || row.quantity === members) return
 const result = await provider.updateQuantity({
   subscriptionId: row.providerSubscriptionId,
   quantity: members,
-  // A retry of this row asks for the same count with the same key; a later count gets its own.
-  idempotencyKey: `seats:${event.id}:${members}`,
+  // Stripe can replay a cached 500. Each attempt sets the total with a fresh key.
+  idempotencyKey: `seats:${event.id}:${members}:${uuidV7()}`,
 })
 if (!result.ok) {
   throw new Error(`seat sync of group ${groupId} failed: ${result.error.code} ...`)
@@ -83,9 +83,8 @@ Tres detalles sostienen todo:
 
 1. La tarea lee la cantidad cuando se ejecuta. Así, cada llamada envía la cantidad de ese momento,
    nunca una anterior.
-2. La clave de idempotencia nombra la tarea y la cantidad. Si Stripe aplicó el cambio y la respuesta
-   se perdió, el reintento envía la misma clave y Stripe devuelve el primer resultado sin volver a
-   aplicar el cambio.
+2. Si repites la clave, Stripe puede devolverte el error 500 que guardó. Por eso cada intento
+   lleva una clave nueva. Si fijas dos veces el total en cinco usuarios, sigues pagando por cinco.
 3. Un fallo lanza un error, y el sistema de tareas reintenta con este calendario
    ([jobs.md](https://github.com/spy4x/seed/blob/main/docs/jobs.md)):
 

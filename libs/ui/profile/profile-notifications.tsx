@@ -9,9 +9,8 @@ import { useFormat } from "@spy4x/preact-ui/format"
 import { TOUCH_TARGET } from "@spy4x/preact-ui/page-header"
 import { SettingList, SettingRow } from "@spy4x/preact-ui/setting-row"
 import type { UserPushTokenPublic } from "@domain/identity"
-import { ScreenForm } from "../shell/progressive.tsx"
+import { ScreenForm, useAppText } from "../shell/+lib.ts"
 import { Rich } from "@spy4x/preact-ui/i18n"
-import { useAppText } from "../shell/i18n.ts"
 
 /** What {@link PushDevicesSection} takes. */
 export interface PushDevicesSectionProps {
@@ -29,7 +28,7 @@ export interface PushDevicesSectionProps {
   pending: boolean
   /**
    * Registering a device needs the browser's push manager. Without it there is no "Add this
-   * device" button.
+   * device" button, and the section says this browser or app can't receive push.
    */
   onRegister?: () => void
   onRemove: (deviceId: string) => void
@@ -58,7 +57,9 @@ export function PushDevicesSection(
               title={t.t(`ProfileNotifications.emptyTitle`)}
               headingLevel={3}
               inset
-              description={t.t(`ProfileNotifications.emptyText`)}
+              description={t.t(
+                onRegister ? `ProfileNotifications.emptyText` : `ProfileNotifications.unsupported`,
+              )}
               action={onRegister && <AddDevice onClick={onRegister} busy={pending} />}
             />
           </Card>
@@ -116,6 +117,9 @@ export function PushDevicesSection(
               <div>
                 <AddDevice onClick={onAdd} busy={pending} />
               </div>
+            )}
+            {!onRegister && (
+              <p class="text-sm text-muted">{t.t(`ProfileNotifications.unsupported`)}</p>
             )}
           </>
         )}

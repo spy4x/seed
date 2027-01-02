@@ -1,3 +1,4 @@
+import { seedNote } from "./fixtures/notes.ts"
 import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
 import { gotoApp } from "./fixtures/app.ts"
 import { pay, signUpWithCode } from "./fixtures/sign-up.ts"
@@ -21,11 +22,7 @@ test("cancelling an upload removes the file and leaves the reopened note empty",
     const { groupId } = await selected.json()
     await pay(api, origin, groupId)
     const id = uuidV7()
-    const note = await api.post(`/api/groups/${groupId}/notes`, {
-      headers,
-      data: { id, title: "Scan", body: "" },
-    })
-    expect(note.status(), await note.text()).toBe(201)
+    await seedNote(api, headers, { groupId, id, title: "Scan", body: "" })
 
     const quota = page.locator("[data-e2e=note-attachments-quota]")
     await gotoApp(page, `/notes/${id}`, quota)

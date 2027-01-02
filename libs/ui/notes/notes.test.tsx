@@ -5,6 +5,7 @@
  */
 import { expect } from "@std/expect"
 import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { FakeTime } from "@std/testing/time"
 import { Window } from "happy-dom"
 import { render, type VNode } from "preact"
 import { act } from "preact/test-utils"
@@ -14,7 +15,7 @@ import { NoteEditorScreen, type NoteEditorScreenProps } from "./note-editor-scre
 import { type NoteRow, NotesScreen, type NotesScreenProps } from "./notes-screen.tsx"
 import { LIST_GLOBALS } from "../shell/list-testing.ts"
 import { NO_NOTE_FILTERS, type NoteFilters } from "./notes-filter.ts"
-import { GROUP_PATHS, NOTE_PATHS, SCREEN_PATHS } from "../shell/progressive.tsx"
+import { GROUP_PATHS, NOTE_PATHS, SCREEN_PATHS } from "../shell/+lib.ts"
 import { FormatContext } from "@spy4x/preact-ui/format"
 import { createFormatters } from "@spy4x/time/format"
 
@@ -486,48 +487,66 @@ describe("NotesScreen", () => {
 
 describe("NotesScreen in the browser", () => {
   const row = (note: { id: string }) => `[data-e2e=note-${note.id}]`
-  const wait = (ms: number) => act(() => new Promise((resolve) => setTimeout(resolve, ms)))
+
+  it("sets automatic direction on linked and selectable note titles", async () => {
+    await mount(<NotesScreen {...listDefaults} />)
+    const title = `${row(trip)} [data-e2e=note-item-title]`
+    expect(find(title).getAttribute("dir")).toBe("auto")
+    await click("[data-e2e=notes-menu]")
+    await click("[data-e2e=notes-select]")
+    expect(find(title).getAttribute("dir")).toBe("auto")
+  })
 
   it("says the notes are loading, with a skeleton, only after 300 ms", async () => {
+    using time = new FakeTime()
     await mount(<NotesScreen {...listDefaults} notes={[]} loading />)
     expect(find("[data-e2e=list-loading] [role=status]").textContent).toBe("")
     expect(count("[data-e2e=list-loading] .animate-pulse")).toBe(0)
-    await wait(200)
+    await act(() => time.tick(299))
     expect(find("[data-e2e=list-loading] [role=status]").textContent).toBe("")
     expect(count("[data-e2e=list-loading] .animate-pulse")).toBe(0)
-    await wait(150)
+    await act(() => time.tick(1))
     expect(find("[data-e2e=list-loading] [role=status]").textContent).toBe("Loading notes…")
     expect(count("[data-e2e=list-loading] [aria-hidden=true] .animate-pulse")).toBeGreaterThan(0)
   })
 
   it("never says the notes are loading when the read ends within 300 ms", async () => {
+    using time = new FakeTime()
     await mount(<NotesScreen {...listDefaults} notes={[]} loading />)
-    await wait(100)
+    await act(() => time.tick(299))
     expect(document.body.textContent).not.toContain("Loading notes…")
     expect(count(".animate-pulse")).toBe(0)
     await rerender(<NotesScreen {...listDefaults} />)
-    await wait(300)
+    await act(() => time.tick(300))
     expect(document.body.textContent).not.toContain("Loading notes…")
     expect(count("[data-e2e=list-loading]")).toBe(0)
     expect(count(".animate-pulse")).toBe(0)
   })
 
   it("waits another 300 ms when a list loads again after it loaded", async () => {
+    using time = new FakeTime()
     await mount(<NotesScreen {...listDefaults} notes={[]} loading />)
-    await wait(350)
+    await act(() => time.tick(300))
     expect(document.body.textContent).toContain("Loading notes…")
+    expect(count("[data-e2e=list-loading] [aria-hidden=true] .animate-pulse")).toBeGreaterThan(0)
     await rerender(<NotesScreen {...listDefaults} />)
     await rerender(<NotesScreen {...listDefaults} notes={[]} loading />)
     expect(find("[data-e2e=list-loading] [role=status]").textContent).toBe("")
-    await wait(200)
-    expect(document.body.textContent).not.toContain("Loading notes…")
+    expect(count("[data-e2e=list-loading] .animate-pulse")).toBe(0)
+    await act(() => time.tick(299))
+    expect(find("[data-e2e=list-loading] [role=status]").textContent).toBe("")
+    expect(count("[data-e2e=list-loading] .animate-pulse")).toBe(0)
+    await act(() => time.tick(1))
+    expect(find("[data-e2e=list-loading] [role=status]").textContent).toBe("Loading notes…")
+    expect(count("[data-e2e=list-loading] [aria-hidden=true] .animate-pulse")).toBeGreaterThan(0)
   })
 
   it("draws nothing late when the list goes away before 300 ms", async () => {
+    using time = new FakeTime()
     await mount(<NotesScreen {...listDefaults} notes={[]} loading />)
-    await wait(100)
+    await act(() => time.tick(299))
     await act(() => render(null, root!))
-    await wait(300)
+    await act(() => time.tick(300))
     expect(document.body.textContent).toBe("")
   })
 
@@ -725,10 +744,10 @@ describe("NotesScreen in the browser", () => {
     const add = () => find("[data-e2e=note-new]")
     await mount(<NotesScreen {...listDefaults} singleKeys />)
     expect(add().getAttribute("aria-keyshortcuts")).toBe("N")
-    expect(add().querySelector("[data-hotkey-hint]")?.textContent).toBe("N")
+    expect(add().nextElementSibling?.querySelector("[data-hotkey-hint]")?.textContent).toBe("N")
     await rerender(<NotesScreen {...listDefaults} singleKeys={false} />)
     expect(add().hasAttribute("aria-keyshortcuts")).toBe(false)
-    expect(add().querySelector("[data-hotkey-hint]")).toBe(null)
+    expect(document.querySelector("[data-hotkey-hint]")).toBe(null)
   })
 
   it("leaves focus where the person put it when a refused delete's note leaves the list later", async () => {
@@ -854,6 +873,54 @@ describe("NotesScreen filter bar", () => {
       <NotesScreen {...filtered} authors={[{ id: "1", name: "Anna Bell", isYou: true }]} />,
     )
     expect(count("[data-e2e=filter-author]")).toBe(0)
+  })
+
+  it("lets a solo member remove a missing author without losing the search, tags or order", async () => {
+    const change = spy<[NoteFilters]>()
+    const solo = {
+      ...filtered,
+      notes: [{ ...mine, tagIds: ["work"] }],
+      tags: [{ id: "work", name: "Work", color: "#1d4ed8" }],
+      authors: [{ id: "1", name: "Anna Bell", isYou: true }],
+      onFiltersChange: change.fn,
+    }
+    const filters: NoteFilters = {
+      ...NO_NOTE_FILTERS,
+      q: "Trip",
+      tagIds: ["work"],
+      sort: "title",
+      author: "7",
+    }
+    await mount(<NotesScreen {...solo} filters={filters} />)
+    expect(count(`[data-e2e=note-${mine.id}]`)).toBe(0)
+    const remove = '[aria-label="Remove the Unnamed member filter"]'
+    expect(count(remove)).toBe(1)
+    await click(remove)
+    expect(last(change)).toEqual({ ...filters, author: null })
+    await rerender(<NotesScreen {...solo} filters={last(change)} />)
+    expect(count("[data-e2e=filter-author]")).toBe(0)
+    expect(count(`[data-e2e=note-${mine.id}]`)).toBe(1)
+
+    await rerender(<NotesScreen {...solo} notes={[]} filters={filters} />)
+    await click(remove)
+    expect(change.calls.length).toBe(2)
+  })
+
+  it("labels a missing author until the roster arrives and keeps matching notes", async () => {
+    const filters = { ...NO_NOTE_FILTERS, author: "7" }
+    await mount(
+      <NotesScreen {...filtered} filters={filters} authors={[{ id: "9", name: "Zoe Park" }]} />,
+    )
+    expect(count(`[data-e2e=note-${maya.id}]`)).toBe(1)
+    expect(count('[aria-label="Remove the Unnamed member filter"]')).toBe(1)
+    await rerender(<NotesScreen {...filtered} filters={filters} />)
+    expect(count('[aria-label="Remove the Maya Chen filter"]')).toBe(1)
+    expect(find("[data-e2e=notes-filter-bar]").textContent).not.toContain("Unnamed member")
+
+    const author = "malformed".repeat(100)
+    await rerender(<NotesScreen {...filtered} filters={{ ...filters, author }} authors={[]} />)
+    expect(find("[data-e2e=notes-filter-bar]").textContent).not.toContain("malformed")
+    expect(count('[aria-label="Remove the Unnamed member filter"]')).toBe(1)
   })
 
   it("shows one chip for the person's own notes, also when the address names them as the author", async () => {
@@ -1011,6 +1078,11 @@ describe("NotesScreen deleted notes", () => {
     expect(html).not.toContain("Groceries")
     expect(html).toContain("stay here for 30 days")
     expect(html).not.toContain(`data-e2e="note-menu"`)
+  })
+
+  it("sets automatic direction on deleted note titles", async () => {
+    await mount(<NotesScreen {...deletedDefaults} />)
+    expect(find(`${row(plan)} [data-e2e=note-item-title]`).getAttribute("dir")).toBe("auto")
   })
 
   it("restores a note from its row", async () => {
@@ -1374,6 +1446,12 @@ describe("NoteEditorScreen", () => {
     expect(html).toMatch(/aria-describedby="note-title-error"/)
     expect(html).toContain("Enter a title")
     expect(html).toContain("The note was changed by someone else")
+    // In the header's second line, right under the title and above the group name.
+    expect(html).toMatch(
+      /data-e2e="notes-group"[^>]*><span id="note-title-error"[^>]*>Enter a title<\/span><span[^>]*>Team<\/span><\/p>/,
+    )
+    // The heading is named by the title alone.
+    expect(html.match(/<h1\b[\s\S]*?<\/h1>/)![0]).not.toContain("Enter a title")
     // The unsaved-text guard lets this link through: it acts on the page and leaves nothing.
     expect(html).toMatch(/<a\b[^>]*data-unsaved-ok="true"[^>]*>Load the latest version/)
   })
@@ -1396,6 +1474,23 @@ describe("NoteEditorScreen", () => {
 })
 
 describe("NoteEditorScreen in the browser", () => {
+  for (const field of ["title", "body"]) {
+    it(`sets automatic direction on the editable ${field}`, async () => {
+      await mount(<NoteEditorScreen {...editorDefaults} />)
+      expect(find(`#note-${field}`).getAttribute("dir")).toBe("auto")
+    })
+
+    it(`sets automatic direction on the ${field} after losing access`, async () => {
+      await mount(<NoteEditorScreen {...editing} group={null} lostAccess />)
+      expect(find(`#note-${field}`).getAttribute("dir")).toBe("auto")
+    })
+  }
+
+  it("sets automatic direction on the read-only note body", async () => {
+    await mount(<NoteEditorScreen {...editing} group={viewerOfTeam} />)
+    expect(find("[data-e2e=note-read-body]").getAttribute("dir")).toBe("auto")
+  })
+
   it("draws the form's footer in Tab order: Cancel then Save, stacked on a phone, a right-aligned row from sm up", async () => {
     await mount(<NoteEditorScreen {...editorDefaults} />)
 
@@ -1607,5 +1702,48 @@ describe("NoteEditorScreen in the browser", () => {
     await click("[data-e2e=note-menu]")
 
     expect(find<HTMLButtonElement>("[data-e2e=note-delete]").disabled).toBe(true)
+  })
+
+  it("links the blank-title error to the title, and drops it once a title is typed", async () => {
+    const errors = { title: "NoteMessages.titleRequired", form: null }
+    await mount(
+      <NoteEditorScreen {...editing} value={{ ...groceries, title: "  " }} errors={errors} />,
+    )
+    const title = find<HTMLTextAreaElement>("[data-e2e=note-title]")
+    const described = () =>
+      (title.getAttribute("aria-describedby") ?? "").split(" ")
+        .map((id) => document.getElementById(id)?.textContent ?? "").join("")
+    expect(title.hasAttribute("required")).toBe(false)
+    expect(title.getAttribute("aria-required")).toBe("true")
+    expect(title.getAttribute("aria-invalid")).toBe("true")
+    expect(described()).toBe("Enter a title.")
+    expect(focused()).toBe("note-title")
+
+    await rerender(<NoteEditorScreen {...editing} errors={errors} />)
+
+    expect(document.body.textContent).not.toContain("Enter a title.")
+    expect(title.getAttribute("aria-invalid")).toBeNull()
+    expect(title.getAttribute("aria-describedby")).toBeNull()
+  })
+
+  it("keeps a server's words about the title while the person types", async () => {
+    const errors = { title: "The server said no.", form: null }
+    await mount(<NoteEditorScreen {...editing} errors={errors} />)
+
+    expect(find("[data-e2e=note-title]").getAttribute("aria-invalid")).toBe("true")
+    expect(find("[data-e2e=note-title-error]").textContent).toBe("The server said no.")
+  })
+
+  it("moves focus to the title again on a second blank submit", async () => {
+    const save = spy<[]>()
+    const errors = { title: "NoteMessages.titleRequired", form: null }
+    await mount(<NoteEditorScreen {...editorDefaults} errors={errors} onSave={save.fn} />)
+    find("[data-e2e=note-save]").focus()
+    expect(focused()).toBe("note-save")
+
+    await submit("[data-e2e=note-title]")
+
+    expect(save.calls).toHaveLength(1)
+    expect(focused()).toBe("note-title")
   })
 })

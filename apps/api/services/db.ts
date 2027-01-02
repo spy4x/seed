@@ -2,7 +2,7 @@ import { logger } from "./log.ts"
 import postgres from "postgres"
 import { createSqlFromEnv, type Sql } from "@spy4x/server/db"
 import { publicAPICache } from "./cache.ts"
-import { AppDbBase } from "./db-base.ts"
+import { AppDbBase } from "@server/db/db-base.ts"
 import { config } from "./config.ts"
 import { listenPostgresEnv } from "./db-direct.ts"
 import { apiPoolOptions } from "./db-pool.ts"
@@ -36,7 +36,7 @@ export const listenSql: Sql = (() => {
 
 export class DbService extends AppDbBase {
   constructor() {
-    super({ sql, userCache: publicAPICache.user, notes: config.notes })
+    super({ sql, userCache: publicAPICache.user, notes: config.notes, demo: config.demo })
   }
 }
 

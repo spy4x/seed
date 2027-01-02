@@ -1,3 +1,4 @@
+import { seedGroup } from "./fixtures/commands.ts"
 import type { APIRequestContext, BrowserContext, Page } from "@playwright/test"
 import { expect, test } from "./fixtures/stack.ts"
 import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
@@ -57,11 +58,7 @@ test.describe("the admin app's API tokens", () => {
       // The person makes a group, an API token in it and registers a push device.
       await signUp(person, personEmail)
       const groupId = uuidV7()
-      const group = await person.post(`${appBase}/api/groups`, {
-        headers,
-        data: { id: groupId, name: "Family" },
-      })
-      expect(group.status(), await group.text()).toBe(201)
+      await seedGroup(person, headers, { id: groupId, name: "Family" })
       await payForGroup(person, appBase, groupId)
       const created = await person.post(`${appBase}/api/tokens`, {
         headers,

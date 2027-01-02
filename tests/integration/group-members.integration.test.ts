@@ -60,7 +60,7 @@ async function listenForMembershipLoss(sql: postgres.Sql, groupId: string) {
       const role = await memberRole(sql, groupId, loss.userIds[0])
       heard.push({ userIds: loss.userIds, stillMember: role !== null })
     })())
-  })
+  }, () => {})
   async function wait(count: number) {
     const deadline = Date.now() + 5_000
     while (heard.length < count && Date.now() < deadline) {

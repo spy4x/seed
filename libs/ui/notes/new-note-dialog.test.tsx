@@ -22,7 +22,7 @@ import {
   type NewNoteDialogProps,
   type NewNoteGroup,
 } from "./new-note-dialog.tsx"
-import { GROUP_PATHS, NOTE_PATHS } from "../shell/progressive.tsx"
+import { GROUP_PATHS, NOTE_PATHS } from "../shell/+lib.ts"
 
 const window = new Window({ url: "http://app.localhost/" })
 const own = {
@@ -177,6 +177,11 @@ const FULL: PlanRefusal = {
 }
 
 describe("the New note dialog", () => {
+  it("sets automatic direction on the new note title", async () => {
+    await draw()
+    expect(find("[data-e2e=new-note-title]").getAttribute("dir")).toBe("auto")
+  })
+
   it("opens with the title focused and names the one group in a hint", async () => {
     await draw()
     expect(focused()).toBe("new-note-title")

@@ -1,0 +1,1 @@
+CREATE INDEX CONCURRENTLY idx_billing_duplicate_subscriptions_group_id ON billing_duplicate_subscriptions (group_id);

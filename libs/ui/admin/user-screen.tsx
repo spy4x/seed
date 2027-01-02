@@ -13,21 +13,21 @@ import {
   ADMIN_PICTURE_PATH,
   type AdminUserDetail,
   canChangeRoles,
+  canOpenAdmin,
   pictureUrl,
   shownPictureId,
   type UserRole,
 } from "@domain/identity"
 import { ADMIN_PATHS } from "./frame.tsx"
 import { adminUserName, adminUserSubtitle, roleLabel, roleTone } from "./users-screen.tsx"
-import { type Navigate } from "../shell/progressive.tsx"
+import { type Navigate, SCROLLING_TABS, useAdminText } from "../shell/+lib.ts"
 import { When } from "@spy4x/preact-ui/format"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import type { Translator } from "@spy4x/platform/universal/i18n"
-import { useAdminText } from "../shell/i18n.ts"
-import { SCROLLING_TABS } from "../shell/tab-row.ts"
 import { type AdminPageCommand, adminPageCommand } from "./palette-commands.ts"
 import { Activity, Groups, Methods, Overview, Sessions, telegramOf } from "./user-tabs.tsx"
 import { ActionDialog } from "./user-dialog.tsx"
+import { TabLabel } from "./detail-parts.tsx"
 export {
   AUDIT_EVENTS,
   auditDetail,
@@ -45,9 +45,11 @@ export type AdminAction =
   | "end-session"
   | "change-role"
   | "password-reset"
+  | "reset-totp"
   | "delete-guest"
   | "unlink-telegram"
   | "remove-picture"
+  | "view-as"
 
 /** What an action needs besides its name: the session to end, or the role to give. */
 export interface AdminActionInput {
@@ -81,6 +83,31 @@ export function canActOn(operator: Pick<AdminOperator, "id" | "role">, user: {
   return operator.id !== user.id && user.role < operator.role
 }
 
+/** What decides "View as this person" besides the two people. */
+export interface ViewAsSetup {
+  /** Whether the API offers it: `GET /api/admin/modules` lists `view-as`. */
+  on: boolean
+  /** Whether the operator is the public demo's admin account. */
+  demo: boolean
+}
+
+/**
+ * Why the operator cannot open a read-only view of the person, or `null` when they can. `absent`
+ * hides the menu entry; any other answer is the catalog key of the reason under the disabled one.
+ * The API decides the same on its own; this only says so before the operator asks.
+ */
+export function viewAsBlock(
+  setup: ViewAsSetup | undefined,
+  operator: AdminOperator,
+  user: { id: number; role: UserRole; blockedAt: string | null },
+): string | null {
+  if (!setup?.on || !canActOn(operator, user)) return `absent`
+  if (canOpenAdmin(user.role)) return `AdminUser.viewAsOperator`
+  if (user.blockedAt) return `AdminUser.viewAsBlocked`
+  if (setup.demo) return `AdminUser.viewAsDemo`
+  return null
+}
+
 /** The person page's own tabs, in order. A module may add more after them. */
 export const ADMIN_USER_TABS = ["overview", "methods", "sessions", "groups", "activity"] as const
 
@@ -103,17 +130,18 @@ const USER_COMMAND_ALIASES: Readonly<Record<string, readonly string[]>> = {
   "end-sessions": [`sign out everywhere`, `log out`, `revoke sessions`, `завершить сеансы`],
   "change-role": [`role`, `promote`, `make admin`, `роль`, `сменить роль`],
   "password-reset": [`reset password`, `forgot password`, `сбросить пароль`],
+  "view-as": [`impersonate`, `read-only view`, `support view`, `открыть как`, `просмотр аккаунта`],
 }
 
 /**
  * The person page's commands for the admin palette: one per tab, the page's own and then the
- * modules' (`extraTabs`, each named by its catalog key), and the "More actions" menu's Block or
- * Unblock, End all sessions, Change role and Send password reset. Each runs what its tab or menu
- * entry runs, so an action only opens its confirmation dialog. The tabs come first, so an empty
- * query preselects a tab and Enter opens no confirmation. The actions follow the menu's own
- * rules: none for the operator themselves or a role at or above theirs, Change role for an
- * administrator only, and Send password reset only with an address to send it to. None while the
- * person is not shown.
+ * modules' (`extraTabs`, each named by its catalog key), and the "More actions" menu's View as this
+ * person, Block or Unblock, End all sessions, Change role and Send password reset. Each runs what
+ * its tab or menu entry runs, so an action only opens its confirmation dialog. The tabs come
+ * first, so an empty query preselects a tab and Enter opens no confirmation. The actions follow the
+ * menu's own rules: none for the operator themselves or a role at or above theirs, Change role for an
+ * administrator only, Send password reset only with an address to send it to, and View as this
+ * person only while its entry is enabled. None while the person is not shown.
  */
 export function adminUserPageCommands(
   t: Translator<string>,
@@ -121,6 +149,7 @@ export function adminUserPageCommands(
     detail: AdminUserDetail | null
     operator: AdminOperator
     extraTabs: readonly { id: string; key: string }[]
+    viewAs?: ViewAsSetup
   },
   ports: { onTab: (tab: string) => void; onOpenDialog: (action: AdminAction) => void },
 ): AdminPageCommand[] {
@@ -146,6 +175,9 @@ export function adminUserPageCommands(
   const { user } = detail
   const actions = canActOn(operator, user)
     ? [
+      ...(viewAsBlock(page.viewAs, operator, user) === null
+        ? [action(`view-as`, `AdminUser.viewAs`)]
+        : []),
       user.blockedAt ? action(`unblock`, `AdminUser.unblock`) : action(`block`, `AdminUser.block`),
       action(`end-sessions`, `AdminUser.endAllSessions`),
       ...(canChangeRoles(operator.role) ? [action(`change-role`, `AdminUser.changeRole`)] : []),
@@ -168,6 +200,8 @@ export interface AdminUserScreenProps {
   /** Why the person could not be read, or `null`. */
   error: string | null
   operator: AdminOperator
+  /** What decides "View as this person"; left out, the menu has no such entry. */
+  viewAs?: ViewAsSetup
   /** The tab shown: one of {@link ADMIN_USER_TABS} or an extra tab's id. */
   tab: string
   onTab: (tab: string) => void
@@ -194,10 +228,10 @@ export interface AdminUserScreenProps {
 /**
  * One person in the admin app: a header card with their avatar, name, badges and the one
  * "More actions" menu, then tabs for their account, how they sign in, their sessions, their groups
- * and their activity, plus any tab a module adds. The menu blocks, unblocks, ends every session,
- * sends a password-reset email and, for an administrator, changes the role; the Sessions tab
- * ends one session or all. Each is confirmed in a dialog. No password is asked: the audit trail
- * records who acted.
+ * and their activity, plus any tab a module adds. The menu opens a read-only view of the person's
+ * app, blocks, unblocks, ends every session, sends a password-reset email, turns off two-factor when
+ * it is on and, for an administrator, changes the role; the Sessions tab ends one session or all.
+ * Each is confirmed in a dialog. No password is asked: the audit trail records who acted.
  */
 export function AdminUserScreen(props: AdminUserScreenProps): JSX.Element {
   const { detail, error, operator, dialog, navigate } = props
@@ -222,8 +256,21 @@ export function AdminUserScreen(props: AdminUserScreenProps): JSX.Element {
   const { user } = detail
   const actOn = canActOn(operator, user)
   const address = resetAddress(detail)
+  const viewAsOff = viewAsBlock(props.viewAs, operator, user)
   const menu = actOn && (
     <>
+      {viewAsOff !== `absent` && (
+        <DropdownItem
+          dataE2E="admin-view-as-open"
+          disabled={viewAsOff !== null}
+          onClick={() => props.onOpenDialog("view-as")}
+        >
+          <span class="flex flex-col">
+            {t.t(`AdminUser.viewAs`)}
+            {viewAsOff !== null && <span class="text-xs text-muted">{t.t(viewAsOff)}</span>}
+          </span>
+        </DropdownItem>
+      )}
       {user.blockedAt
         ? (
           <DropdownItem dataE2E="admin-unblock-open" onClick={() => props.onOpenDialog("unblock")}>
@@ -253,6 +300,14 @@ export function AdminUserScreen(props: AdminUserScreenProps): JSX.Element {
           )}
         </span>
       </DropdownItem>
+      {detail.twoFactorOn && (
+        <DropdownItem
+          dataE2E="admin-reset-totp-open"
+          onClick={() => props.onOpenDialog("reset-totp")}
+        >
+          {t.t(`AdminUser.resetTotp`)}
+        </DropdownItem>
+      )}
       {telegramOf(detail) && (
         <DropdownItem
           dataE2E="admin-unlink-telegram-open"
@@ -422,18 +477,9 @@ export function AdminUserScreen(props: AdminUserScreenProps): JSX.Element {
           pending={props.pending}
           onAction={props.onAction}
           onCloseDialog={props.onCloseDialog}
+          navigate={navigate}
         />
       )}
     </Stack>
-  )
-}
-
-/** A tab's name with how many rows it holds. */
-function TabLabel({ text, count }: { text: string; count: number }): JSX.Element {
-  return (
-    <span class="inline-flex items-center gap-2">
-      {text}
-      <span class="rounded-full bg-canvas px-2 text-xs text-muted">{count}</span>
-    </span>
   )
 }

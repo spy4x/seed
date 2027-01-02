@@ -51,6 +51,12 @@ env file, then run `deno task init` again.
 5. Have the store answer with `X-Content-Type-Options: nosniff` where it can.
 6. If the store's origin differs from the app's, allow it in the SPA's `img-src` too. Otherwise
    every avatar shows initials.
+7. Deploy, or run `deno task compose up -d`. It stops and removes the running `garage` container
+   while keeping `.volumes/garage`. To stop it by hand:
+
+   ```sh
+   deno task compose --profile '*' rm --stop --force garage
+   ```
 
 The store's own backups replace Seed's ([backups.md](backups.md)).
 
@@ -60,6 +66,12 @@ A product that keeps no files can run without a store:
 
 1. Take `files` out of `COMPOSE_PROFILES`.
 2. Set `FILES=false`.
+3. Deploy, or run `deno task compose up -d`. It stops and removes the running `garage` container
+   while keeping `.volumes/garage`. To stop it by hand:
+
+   ```sh
+   deno task compose --profile '*' rm --stop --force garage
+   ```
 
 An empty `S3_ENDPOINT` cannot mean off: Compose fills it with the bundled Garage's address. With
 `FILES=false` the API and the worker start without any `S3_*` setting, and `/api/health` leaves the
@@ -75,7 +87,9 @@ leaves out `files`:
   delete card, no Attachments section in the note editor, and no "Change profile picture",
   "Download your data" or "Attach files" command in the palette.
 - **The admin app** shows no photo upload on a catalog item and no Files tab on a group's page.
-  Photos an item already has stay listed. Until the module list is read, it draws as with files on.
+  Photos an item already has stay listed. The blog editor hides "Insert image". Video and Short
+  keep the captions and thumbnail badges but hide uploads, replacements and thumbnail candidates.
+  Until the module list is read, the app draws as with files on.
 
 ## Settings
 
@@ -115,11 +129,20 @@ in the first hour from one address, and more as the accounts pile up.
 
 The plan's caps only limit what a group keeps ([attachments](attachments-and-pictures.md)).
 
+With the bundled Garage, Traefik checks every browser `PUT` against `/_internal/upload-auth` before
+it reaches the store. Each signed upload allows 3 `PUT` attempts so a dropped upload can retry, and
+stops once it is confirmed, cancelled, or spent. Blog video multipart part `PUT`s pass while their
+upload row stays open. Reads never pass through that check. With another S3 store (`S3_ENDPOINT`),
+browser `PUT`s go straight to that store and do not pass through Traefik's `forwardAuth` attempt
+check.
+
 ## How the bundled Garage runs
 
 - One node. Its data is in `.volumes/garage`, and `infra/configs/garage.toml` is its configuration.
 - Browsers reach it on the app's own host. Traefik sends `https://<DOMAIN>/<bucket>/…` to Garage
   and everything else to the SPA. So uploads are same-origin, and the bucket needs no CORS rules.
+  `PUT` requests pass through Traefik's `forwardAuth` check on the API first, while reads go
+  straight to Garage.
 - Every answer on that path carries `Content-Security-Policy: sandbox; default-src 'none'` and
   `X-Content-Type-Options: nosniff`. A browser then never runs a file as a page of the app.
 - The bucket is private: every request needs a signature, and only the API holds the key. Garage's

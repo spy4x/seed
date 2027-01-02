@@ -8,6 +8,7 @@ import {
   IconFolder,
   IconHome,
   IconKey,
+  IconLens,
   IconLightBulb,
   IconMail,
   IconPackage,
@@ -33,7 +34,7 @@ export interface AdminTourModule {
 
 /**
  * Every module of the admin app, in its rail's order: `/admin`'s cards, and the count that page and
- * `/features` state. `admin-modules.test.ts` fails when this list and the admin registry differ.
+ * `/features` state. `tests/admin-modules.test.ts` fails when this list and the admin registry differ.
  */
 export const ADMIN_TOUR_MODULES: readonly AdminTourModule[] = [
   { id: `dashboard`, name: `AdminTour.dashboard`, Icon: IconHome, text: `AdminTour.dashboardText` },
@@ -60,6 +61,12 @@ export const ADMIN_TOUR_MODULES: readonly AdminTourModule[] = [
     name: `AdminTour.feedback`,
     Icon: IconLightBulb,
     text: `AdminTour.feedbackText`,
+  },
+  {
+    id: `search`,
+    name: `AdminTour.search`,
+    Icon: IconLens,
+    text: `AdminTour.searchText`,
   },
   { id: `audit`, name: `AdminTour.audit`, Icon: IconShieldCheck, text: `AdminTour.auditText` },
   { id: `jobs`, name: `AdminTour.jobs`, Icon: IconClock, text: `AdminTour.jobsText` },

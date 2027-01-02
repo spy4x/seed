@@ -13,13 +13,12 @@ import {
 } from "@domain/groups"
 import { ADMIN_GROUP_PATHS, AdminGroupsListScreen } from "@ui/admin/groups-list.tsx"
 import { adminGroupPageCommands, AdminGroupScreen } from "@ui/admin/groups-detail.tsx"
-import { AdminGroupOverview } from "@ui/admin/group-overview.tsx"
+import { ADMIN_OVERVIEW_VIEWS, AdminGroupOverview } from "@ui/admin/group-overview.tsx"
 import { OVERVIEW_DEFAULT_PRESET } from "@ui/overview/overview-screen.tsx"
-import { OVERVIEW_VIEWS, overviewWidgets } from "@ui/overview/overview-widgets.ts"
 import type { DateRangeChoice } from "@spy4x/preact-ui/date-range-search"
 import { rangeForPreset } from "@spy4x/preact-ui/date-range"
 import { useFormat } from "@spy4x/preact-ui/format"
-import { createAdminOverviewState } from "./overview.ts"
+import { adminWidgets, createAdminOverviewState } from "./overview.ts"
 import { operatorOf } from "../../state.ts"
 import { usePageCommands } from "../../page-commands.ts"
 import { useAdminText } from "@ui/shell/i18n.ts"
@@ -107,7 +106,7 @@ function GroupView(
     [fileQuery],
   )
   // Whether the notes are on (`GET /api/admin/modules` lists `notes`), `null` until that list is
-  // read. Off, the API mounts no widget route, so none is asked for. Until it is read the page
+  // read. Off, the page asks for no note widgets. Until it is read the page
   // draws as with the notes on but asks for nothing, so neither setting sees a failed request and
   // the notes-on page does not change shape when the list arrives.
   // Attachments (a kind is served) and files (a store) the same way: off, there is no file route
@@ -116,9 +115,10 @@ function GroupView(
   const notes = moduleIds === null ? null : moduleIds.has(`notes`)
   const attachments = moduleIds === null ? null : moduleIds.has(`attachments`)
   const filesOn = moduleIds === null ? null : moduleIds.has(`files`)
-  const widgets = overviewWidgets(notes !== false)
+  const demoAdmin = context.demoAdmin?.value
+  const widgets = adminWidgets(notes !== false)
   useEffect(() => {
-    if (groupId !== null && attachments === true && filesOn === true) {
+    if (groupId !== null && attachments === true && filesOn === true && demoAdmin !== true) {
       state.loadFiles(groupId, fileFilter)
     }
   }, [groupId, fileFilter, attachments, filesOn])
@@ -145,7 +145,7 @@ function GroupView(
     goFiles({ query: page.query, page: Math.ceil(page.total / page.pageSize) }, true)
   }, [page])
   const overview = overviewState(context)
-  // The overview counts the group's days, in the group's zone, as its members see them.
+  // The group's zone sets the range. The API always counts token calls in UTC.
   const viewerTimeZone = useFormat().timeZone
   const shownGroup = current ? group.detail?.group : undefined
   const timeZone = shownGroup ? groupTimeZone(shownGroup, viewerTimeZone) : viewerTimeZone
@@ -196,6 +196,7 @@ function GroupView(
       operator={operatorOf(context.operator)}
       files={shownFiles?.files ?? null}
       filesError={shownFiles?.error ?? null}
+      filesRefused={demoAdmin === true || (shownFiles?.refused ?? false)}
       fileFilter={fileFilter}
       onFileFilter={(next) => goFiles(next)}
       onRetryFiles={() => {
@@ -228,7 +229,7 @@ function GroupView(
             operatorView: widget.operatorView,
             load: loads[widget.id] ?? { status: `loading` },
           }))}
-          views={OVERVIEW_VIEWS}
+          views={ADMIN_OVERVIEW_VIEWS}
           onRetry={overview.retry}
         />
       )}
@@ -237,7 +238,7 @@ function GroupView(
       filesOn={filesOn !== false}
       gift={billingOn && gift.groupId === groupId ? gift.gift : undefined}
       billingOn={billingOn}
-      demoAdmin={context.demoAdmin?.value}
+      demoAdmin={demoAdmin}
       navigate={context.navigate}
     />
   )

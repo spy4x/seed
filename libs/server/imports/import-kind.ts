@@ -13,6 +13,7 @@ import {
   type ImportField,
   type ImportInputRequest,
   type ImportMapping,
+  type ImportPlanLimits,
 } from "@domain/imports"
 import type { Result } from "@spy4x/platform/universal/result"
 
@@ -50,6 +51,14 @@ export interface ImportNeedsInput {
   needsInput: ImportInputRequest
 }
 
+/** What a kind's `readStream` read: the header's cells or `null`, a guessed mapping, and the rows. */
+export interface ImportStreamRead {
+  columns: string[] | null
+  mapping: ImportMapping
+  /** Every row in file order, read on demand. Throws `ImportError` at a fault further down. */
+  rows: AsyncIterable<ImportRow>
+}
+
 /** What a kind's `read` answers: the file read, why it cannot be read, or what it needs first. */
 export type ImportReadAnswer = Result<ImportRead, string> | ImportNeedsInput
 
@@ -80,6 +89,9 @@ export function checkInputRequest(kind: ImportKind, request: ImportInputRequest)
   return { reason: request.reason, payload: JSON.parse(payloadJson) }
 }
 
+/** Why a check or a save refuses a file whose read asks the person for something. */
+export const NEEDS_ANSWER = `The file needs an answer from you before it can be imported.`
+
 /**
  * Reads the file for a check or a save, which need its rows: a read that asks for input here is
  * refused in words, since the options it was read with are the ones the job read.
@@ -90,9 +102,7 @@ export async function readRows(
   context: ImportReadContext,
 ): Promise<Result<ImportRead, string>> {
   const read = await kind.read(bytes, context)
-  return `needsInput` in read
-    ? { ok: false, error: `The file needs an answer from you before it can be imported.` }
-    : read
+  return `needsInput` in read ? { ok: false, error: NEEDS_ANSWER } : read
 }
 
 /** Who uploads, for a kind's `readOptions`, in the upload's transaction. */
@@ -143,7 +153,10 @@ export interface ImportContext {
    * person's choices for that row. The kind checks them itself. Empty on an undo.
    */
   choices: readonly Readonly<Record<string, string>>[]
-  /** The group change recorded for this step; stamp every written row with it. */
+  /**
+   * The group change recorded for this step; stamp every written row with it. A kind of large rows
+   * gives each `LARGE_ROWS_PER_SEQUENCE` of them the next one, as `insertNoteRows` does.
+   */
   changeSequence: string
   /**
    * The group plan's caps, `null` for none: a kind whose records a plan counts checks its own. An
@@ -169,6 +182,11 @@ export interface ImportKind<V = unknown> {
   accept: readonly string[]
   /** The largest file it takes, at most {@link IMPORT_FILE_MAX_BYTES}. */
   maxBytes: number
+  /**
+   * The plan limits its records count against; none for a kind no plan limits. `commit` still
+   * asserts each one itself, against `allowances`.
+   */
+  planLimits?: ImportPlanLimits
   /** The fields a row can map to. A required one must be mapped before a check or a save. */
   fields: readonly ImportField[]
   /** Whether a member with `role` may create these records in the group. */
@@ -186,6 +204,21 @@ export interface ImportKind<V = unknown> {
     bytes: Uint8Array,
     context: ImportReadContext,
   ): ImportReadAnswer | Promise<ImportReadAnswer>
+  /**
+   * Optional. Reads a file sent in parts, of any size, where the installation takes them
+   * (`LARGE_IMPORTS`); a kind without it takes only files up to `maxBytes`. As `read`, but holding
+   * neither the file nor its rows in memory: `open` starts the bytes again from the first one, so
+   * a kind may look through the file before it answers. Throws `ImportError` (`IMPORT_REFUSED`) in
+   * words to refuse the file, here or while the rows are read.
+   *
+   * A save then calls `review` and `commit` once per batch of rows, in one transaction. A `review`
+   * must not count the records of earlier batches as saved before: `import_records` lists them
+   * under `context.importId`.
+   */
+  readStream?(
+    open: () => AsyncIterable<Uint8Array>,
+    context: ImportReadContext,
+  ): Promise<ImportStreamRead | ImportNeedsInput>
   /**
    * Checks one row under `mapping`: the value to write, or each problem in words. `options` is
    * what `readOptions` answered, `null` for none.
@@ -304,13 +337,14 @@ export function columnCount(read: Pick<ImportRead, "columns" | "rows">): number 
 /**
  * Checks every row with the kind's `check`: the values a save writes, in file order, and what the
  * person is shown, with at most {@link IMPORT_CHECK_ROWS_MAX} refused rows of at most
- * {@link IMPORT_ROW_ERRORS_MAX} errors each.
+ * {@link IMPORT_ROW_ERRORS_MAX} errors each. `before` is how many rows of the file precede `rows`.
  */
 export function checkRows(
   kind: ImportKind,
   rows: readonly ImportRow[],
   mapping: ImportMapping,
   options: unknown = null,
+  before = 0,
 ): { values: unknown[]; valueRows: number[]; result: ImportCheckResult } {
   const values: unknown[] = []
   const valueRows: number[] = []
@@ -320,12 +354,15 @@ export function checkRows(
     const checked = kind.check(row, mapping, options)
     if (checked.ok) {
       values.push(checked.value)
-      valueRows.push(index + 1)
+      valueRows.push(before + index + 1)
       return
     }
     withErrors++
     if (refused.length < IMPORT_CHECK_ROWS_MAX) {
-      refused.push({ row: index + 1, errors: checked.error.slice(0, IMPORT_ROW_ERRORS_MAX) })
+      refused.push({
+        row: before + index + 1,
+        errors: checked.error.slice(0, IMPORT_ROW_ERRORS_MAX),
+      })
     }
   })
   return {

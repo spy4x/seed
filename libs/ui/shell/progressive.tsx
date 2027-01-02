@@ -134,6 +134,19 @@ export const SCREEN_PATHS = {
   subscribe: "/subscribe",
 } as const
 
+/**
+ * The pages of the admin app (`apps/admin`) that its screens link to. It runs on a host of
+ * its own. Its routes and its links name these, never a string of their own; a module's own page
+ * names its path in its module (`apps/admin/src/modules/`).
+ */
+export const ADMIN_PATHS = {
+  dashboard: "/",
+  users: "/users",
+  user: (userId: number) => `/users/${userId}`,
+  signIn: "/sign-in",
+  oneTimeCode: "/one-time-code",
+} as const
+
 /** The profile's sections, in the order its navigation lists them. */
 export const PROFILE_SECTIONS = [
   "account",
@@ -163,6 +176,9 @@ export function profilePath(section: ProfileSectionId): string {
  * sign-in can return there.
  */
 export const NEXT_PARAM = "next"
+
+/** The query parameter in which a link from the website carries its page's language to the SPA. */
+export const LANGUAGE_PARAM = "lang"
 
 /**
  * The checked `next` value: `value` when it is a page of this app, `fallback` otherwise (the notes

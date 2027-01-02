@@ -1,8 +1,9 @@
 /// <reference lib="deno.ns" />
 /**
  * The one origin `deno task e2e:local` serves the app at, as Traefik does in the compose stack:
- * `/api` goes to the API, everything else to what serves the SPA at `SPA_PORT` (the Vite dev server
- * or the built SPA). Reads `FRONT_PORT`, `API_PORT` and `SPA_PORT` and listens on 127.0.0.1. With
+ * `/api/ws` goes to the API's socket port, the rest of `/api` to the API, everything else to what
+ * serves the SPA at `SPA_PORT` (the Vite dev server or the built SPA). Reads `FRONT_PORT`,
+ * `API_PORT`, `API_WS_PORT` and `SPA_PORT` and listens on 127.0.0.1. With
  * `FILES_PORT` and `S3_BUCKET` set, `/<bucket>/…` goes to the file store, as the store's own route
  * on the app's host does in the compose stack. With `CONFIG_FILE` set, it answers `/config.json`
  * itself with that file while the file is there, and passes the request on while it is not: the
@@ -90,9 +91,13 @@ export function forwardedHead(
   ].join("\r\n")
 }
 
-/** The ports the proxy routes to. `files` is the file store's, when there is one. */
+/**
+ * The ports the proxy routes to. `apiSocket` is the API's own for `/api/ws`, `files` the file
+ * store's, when there is one.
+ */
 export interface Upstreams {
   api: number
+  apiSocket: number
   spa: number
   files?: { port: number; bucket: string }
 }
@@ -101,6 +106,7 @@ export interface Upstreams {
 export function upstreamFor(path: string, upstreams: Upstreams): number {
   const under = (prefix: string) =>
     path === prefix || path.startsWith(`${prefix}/`) || path.startsWith(`${prefix}?`)
+  if (path.split("?")[0] === "/api/ws") return upstreams.apiSocket
   if (apiRequestTarget(path) !== null) return upstreams.api
   if (upstreams.files && under(`/${upstreams.files.bucket}`)) return upstreams.files.port
   return upstreams.spa
@@ -234,6 +240,7 @@ if (import.meta.main) {
   const bucket = Deno.env.get("S3_BUCKET")
   const upstreams: Upstreams = {
     api: port("API_PORT"),
+    apiSocket: port("API_WS_PORT"),
     spa: port("SPA_PORT"),
     ...(Deno.env.get("FILES_PORT") && bucket
       ? { files: { port: port("FILES_PORT"), bucket } }

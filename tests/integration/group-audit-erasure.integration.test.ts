@@ -5,8 +5,71 @@ import { GroupRole } from "@domain/groups"
 import { hardDeleteAccount, HardDeleteOutcome } from "@server/auth/account-deletion.ts"
 import { deleteGuest } from "@server/auth/guests.ts"
 import { purgeDeletedGroups } from "@server/groups/purge-deleted-groups.ts"
-import { insertUser, withSchema } from "./group-team.ts"
+import { PostgresGroupDataMover } from "@server/groups/postgres-group-data-mover.ts"
+import { noteMovable } from "@server/notes/note-movable.ts"
+import { PostgresNoteRepository } from "@server/notes/postgres-note-repository.ts"
+import { insertUser, team, withSchema } from "./group-team.ts"
 import { applyMigrations } from "./migrations.ts"
+
+for (const kind of ["note.moved_out", "group.data_moved_out"]) {
+  Deno.test(`${kind} keeps no private destination in source history after owner deletion`, async () => {
+    await withSchema(async (sql) => {
+      // Exercise the writer independently of the safeguard for older API versions.
+      await sql`DROP TRIGGER IF EXISTS omit_move_destination ON audit_events`
+      const { repository, groupId, onlyHere } = await team(sql)
+      const toGroupId = uuidV7()
+      await repository.create({ id: toGroupId, name: "Private" }, onlyHere)
+      const notes = new PostgresNoteRepository(sql)
+      const id = uuidV7()
+      await notes.create({ groupId, id, title: "Plan", body: "" }, onlyHere, null)
+      const move = { fromGroupId: groupId, toGroupId }
+      if (kind === "note.moved_out") {
+        await notes.move({ ...move, noteIds: [id] }, onlyHere, null)
+      } else {
+        await new PostgresGroupDataMover(sql, [noteMovable]).moveAll(move, onlyHere, {
+          maxNotes: null,
+        })
+      }
+      const deletion = uuidV7()
+      await sql`UPDATE users SET deleted_at = now() WHERE id = ${onlyHere}`
+      await sql`INSERT INTO account_deletions (id, user_id, delete_after)
+        VALUES (${deletion}, ${onlyHere}, now() - interval '1 second')`
+      expect(await hardDeleteAccount(sql, deletion)).toBe(HardDeleteOutcome.Deleted)
+      expect(await sql`SELECT id FROM groups WHERE id = ${toGroupId}`).toHaveLength(0)
+      const rows = await sql`SELECT details FROM audit_events
+        WHERE group_id = ${groupId} AND event_kind = ${kind}`
+      expect(rows.map((row) => row.details)).toEqual([
+        kind === "note.moved_out" ? { count: 1 } : { count: 1, notes: 1 },
+      ])
+    })
+  })
+}
+
+Deno.test("move cleanup removes only destination names and covers older writers", async () => {
+  await withSchema(async (sql) => {
+    const { groupId } = await team(sql)
+    await sql`DROP TRIGGER IF EXISTS omit_move_destination ON audit_events`
+    const write = () =>
+      sql`INSERT INTO audit_events (group_id, event_kind, details) VALUES
+      (${groupId}, 'note.moved_out', '{"groupName":"Private","count":2}'),
+      (${groupId}, 'group.data_moved_out', '{"groupName":"Home","count":3,"notes":2,"tags":1}'),
+      (${groupId}, 'note.moved_out', '{"count":4}'),
+      (${groupId}, 'note.created', '{"title":"Plan","groupName":"Other"}')`
+    await write()
+    const migration = "2027_02_10_0010_move_destinations.sql"
+    await applyMigrations(sql, [migration, migration])
+    await write()
+    const rows = await sql`SELECT details FROM audit_events
+      WHERE group_id = ${groupId} AND event_kind <> 'group.created' ORDER BY id`
+    const expected = [
+      { count: 2 },
+      { count: 3, notes: 2, tags: 1 },
+      { count: 4 },
+      { title: "Plan", groupName: "Other" },
+    ]
+    expect(rows.map((row) => row.details)).toEqual([...expected, ...expected])
+  })
+})
 
 Deno.test(`account deletion clears private audit details except in the group handed over until purge`, async () => {
   await withSchema(async (sql) => {

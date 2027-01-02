@@ -23,6 +23,11 @@ describe(`npmFileIds`, () => {
     expect(await resolveTo(id)).toEqual({ id, external: false })
   })
 
+  it(`keeps a linked checkout's JavaScript file on the Deno plugin`, async () => {
+    const id = `\0deno::JavaScript::/pc/ui/x.js::/pc/ui/x.js#deno`
+    expect(await resolveTo(id)).toEqual({ id, external: false })
+  })
+
   it(`keeps a linked checkout's TypeScript file on the Deno plugin`, async () => {
     const id = `\0deno::TypeScript::/pc/ui/button.tsx::/pc/ui/button.tsx#deno`
     expect(await resolveTo(id)).toEqual({ id, external: false })

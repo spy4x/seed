@@ -22,11 +22,13 @@ import { blogUploadTokenRows } from "@server/blog/upload-tokens.ts"
 import { operatorTokenRows } from "@server/api-tokens/operator-tokens.ts"
 import { API_TOKEN_CREATED_MAIL_JOB, apiTokenCreatedMailJob } from "@server/jobs/api-token-mail.ts"
 import { BOT_CHECK_OFF } from "../../apps/api/_testing/bot-check.ts"
-import { AppDbBase } from "../../apps/api/services/db-base.ts"
+import { MailTransport } from "@server/mail/mail.ts"
+import { AppDbBase } from "@server/db/db-base.ts"
 import { createSignIn } from "../../apps/api/services/sign-in.ts"
 import { createApiTokens, PASSWORD_NOT_SET_MESSAGE } from "../../apps/api/services/api-tokens.ts"
 import { createMcpGrants } from "../../apps/api/services/mcp-grants.ts"
 import { createMutationGuards } from "../../apps/api/middlewares/mutation-guards.ts"
+import { OpenReads } from "../../apps/api/middlewares/open-reads.ts"
 import { NOTES_ON } from "@server/notes/setup.ts"
 import { createSessionGate } from "../../apps/api/cqrs/session-gate.ts"
 import { tokenMessagesOf } from "../../apps/api/cqrs/token-scope.ts"
@@ -225,6 +227,7 @@ async function buildApp(sql: postgres.Sql) {
       signIn,
       emit: () => {},
       botCheck: BOT_CHECK_OFF,
+      mail: { transport: MailTransport.Console },
       mutationGuards: createMutationGuards(WEB_APP_URL),
       rateLimits: openAuthLimits,
       totpFailures: openLockout,
@@ -259,6 +262,7 @@ async function buildApp(sql: postgres.Sql) {
       queryBus: queries,
       limitByIp: passThrough,
       limitByToken: passThrough,
+      openReads: new OpenReads(),
       auditRefusal: (c, tokenId, reason) => tokens.auditRefusal(c, tokenId, reason),
       reportError: (_c, error) => {
         throw error

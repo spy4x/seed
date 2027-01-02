@@ -5,9 +5,12 @@ import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import type { Actor } from "@domain/identity"
 import { NOTES_OFF, NOTES_ON } from "@server/notes/setup.ts"
 import type { APIContext } from "../_types.ts"
+import { OPEN_READS } from "../middlewares/open-reads.ts"
 import { createTokenRateLimits } from "../middlewares/token-rate-limits.ts"
 import type { TokenApiContext, TokenApiResource } from "./token-api.ts"
-import { TEST_PLANS, testUsage } from "../../../libs/domain/billing/test-plans.ts"
+import { TEST_FREE_PLAN, TEST_PLANS, testUsage } from "../../../libs/domain/billing/test-plans.ts"
+import { apiError } from "../_testing/api-error.ts"
+import { MAX_JSON_BODY_BYTES } from "../services/json-body.ts"
 import {
   API,
   createNote,
@@ -120,6 +123,112 @@ describe("token API", () => {
       expect(response.status).toBe(409)
       expect(await errorCode(response)).toBe("ID_ALREADY_EXISTS")
     })
+
+    describe("when the note filled the plan's last slot", () => {
+      const NOTE_CAP = TEST_FREE_PLAN.entitlements.limits.maxNotes!
+
+      async function fillToCap() {
+        const built = buildApp()
+        for (let i = 0; i < NOTE_CAP - 1; i++) {
+          await built.notes.create(
+            { groupId, id: uuidV7(), title: `Note ${i}`, body: "" },
+            OWNER,
+            null,
+          )
+        }
+        expect((await send(built.app, "From a script")).status).toBe(201)
+        return built
+      }
+
+      it("answers 200 with the existing note and writes nothing on a retry without a key", async () => {
+        const { app, notes } = await fillToCap()
+        const writes = notes.writes
+
+        const retry = await send(app, "From a script")
+
+        expect(retry.status).toBe(200)
+        const { note } = (await retry.json()) as { note: { id: string; version: number } }
+        expect([note.id, note.version]).toEqual([id, 1])
+        expect(notes.notes.size).toBe(NOTE_CAP)
+        expect(notes.writes).toBe(writes)
+      })
+
+      it("refuses a new id, a deleted note's id and another group's note id with 402", async () => {
+        const { app, notes } = await fillToCap()
+        const deletedId = uuidV7()
+        await notes.create({ groupId, id: deletedId, title: "Gone", body: "" }, OWNER, null)
+        await notes.delete({ groupId, id: deletedId, expectedVersion: 1 }, OWNER)
+        const foreignId = uuidV7()
+        await notes.create(
+          { groupId: otherGroupId, id: foreignId, title: "Other", body: "" },
+          OWNER,
+          null,
+        )
+        const writes = notes.writes
+
+        for (const candidate of [uuidV7(), deletedId, foreignId]) {
+          const response = await app.request(`${API}/groups/${groupId}/notes`, {
+            method: "POST",
+            headers: headers(WRITER),
+            body: JSON.stringify({ id: candidate, title: "Over cap", body: "" }),
+          })
+          expect(response.status).toBe(402)
+          expect(await errorCode(response)).toBe("PLAN_LIMIT_REACHED")
+        }
+        expect(notes.writes).toBe(writes)
+      })
+
+      it("refuses an existing id with a changed title, body or creator with 409", async () => {
+        const { app, notes } = await fillToCap()
+        const changedTitle = await send(app, "Changed title")
+        expect(changedTitle.status).toBe(409)
+        expect(await errorCode(changedTitle)).toBe("ID_ALREADY_EXISTS")
+
+        const changedBody = await app.request(`${API}/groups/${groupId}/notes`, {
+          method: "POST",
+          headers: headers(WRITER),
+          body: JSON.stringify({ id, title: "From a script", body: "Changed body" }),
+        })
+        expect(changedBody.status).toBe(409)
+        expect(await errorCode(changedBody)).toBe("ID_ALREADY_EXISTS")
+
+        const otherCreatorId = uuidV7()
+        await notes.delete({ groupId, id, expectedVersion: 1 }, OWNER)
+        await notes.create(
+          { groupId, id: otherCreatorId, title: "From a script", body: "Same body" },
+          2,
+          null,
+        )
+        const otherCreator = await app.request(`${API}/groups/${groupId}/notes`, {
+          method: "POST",
+          headers: headers(WRITER),
+          body: JSON.stringify({ id: otherCreatorId, title: "From a script", body: "Same body" }),
+        })
+        expect(otherCreator.status).toBe(409)
+        expect(await errorCode(otherCreator)).toBe("ID_ALREADY_EXISTS")
+      })
+    })
+  })
+
+  it("refuses a note body over 64 KiB with 400 INVALID_REQUEST saying it is too large", async () => {
+    const { app, notes } = buildApp()
+    const response = await app.request(`${API}/groups/${groupId}/notes`, {
+      method: "POST",
+      headers: headers(WRITER),
+      body: JSON.stringify({
+        id: uuidV7(),
+        title: "Huge",
+        body: "a".repeat(MAX_JSON_BODY_BYTES),
+      }),
+    })
+
+    expect(response.status).toBe(400)
+    expect(await apiError(response)).toMatchObject({
+      code: "bad_request",
+      reason: "INVALID_REQUEST",
+      message: "Request body is too large",
+    })
+    expect(notes.writes).toBe(0)
   })
 
   it("accepts tag ids on a created note and ignores the ones the group does not have", async () => {
@@ -362,6 +471,53 @@ describe("token API resources", () => {
     })
     expect(response.status).toBe(418)
     expect(await response.json()).toEqual({ ping: `refused` })
+  })
+})
+
+describe("large answers of the token API", () => {
+  const get = async (app: Hono<APIContext>, token: string, path: string) =>
+    await app.request(`${API}/groups/${groupId}/${path}`, { headers: headers(token) })
+  const statusOf = async (app: Hono<APIContext>, token: string, path: string) =>
+    (await get(app, token, path)).status
+  /** Opens one answer less than the owner may have open, and reads none of them. */
+  const openAllButOne = async (app: Hono<APIContext>) => {
+    for (let i = 1; i < OPEN_READS.perPerson; i++) {
+      expect(await statusOf(app, READER, "notes")).toBe(200)
+    }
+  }
+
+  it("count for the token's owner, whichever token asks, until they were read", async () => {
+    for (const path of ["changes?after=0", "notes", "export"]) {
+      const { app } = buildApp()
+      await openAllButOne(app)
+      const last = await get(app, READER, path)
+      expect([path, last.status]).toEqual([path, 200])
+      expect([path, await statusOf(app, WRITER, path)]).toEqual([path, 429])
+      expect([path, await statusOf(app, WRITER, "members")]).toEqual([path, 200])
+
+      await last.text()
+
+      expect([path, await statusOf(app, WRITER, path)]).toEqual([path, 200])
+    }
+  })
+
+  it("count a list of notes that an assistant asks for, and no single note", async () => {
+    const { app } = buildApp()
+    await openAllButOne(app)
+    const last = await mcp(app, READER, call("list_notes"))
+
+    const refused = await toolResult(await mcp(app, WRITER, call("list_notes")))
+    expect(refused.isError).toBe(true)
+    expect(refused.value).toMatchObject({
+      error: "Too many large reads are open. Wait a moment",
+      code: "rate_limited",
+    })
+    expect(await statusOf(app, WRITER, "notes")).toBe(429)
+    const one = await toolResult(await mcp(app, WRITER, call("get_note", { id: noteId })))
+    expect(one.value).toMatchObject({ reason: "NOTE_NOT_FOUND" })
+
+    expect((await toolResult(last)).isError).toBe(false)
+    expect((await toolResult(await mcp(app, WRITER, call("list_notes")))).isError).toBe(false)
   })
 })
 

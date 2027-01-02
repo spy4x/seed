@@ -232,6 +232,12 @@ describe("the SPA with the notes off", () => {
     expect([keys(), keys(false)].map((rows) => rows.includes(`g t`))).toEqual([true, true])
   })
 
+  it("never registers token API calls for a member overview", () => {
+    for (const notes of [true, false]) {
+      expect(overviewWidgets(notes).map(({ id }) => id)).not.toContain(`api.calls`)
+    }
+  })
+
   it("registers no note widget on the overview", () => {
     const notes = new Set<string>(Object.values(NOTE_WIDGET_IDS))
 
@@ -387,8 +393,8 @@ describe("the data export with the notes off", () => {
         notes,
       }, () => {}).find((option) => option.id === `action-download-data`)?.detail
 
-    expect(detail()).toBe(`A ZIP of your profile, groups and notes`)
-    expect(detail(false)).toBe(`A ZIP of your profile and groups`)
+    expect(detail()).toBe(`A ZIP of your account data, including profile, groups and notes`)
+    expect(detail(false)).toBe(`A ZIP of your account data, including profile and groups`)
   })
 })
 
@@ -400,6 +406,7 @@ describe("the billing screen with the notes off", () => {
       status: null,
       currentPeriodEnd: null,
       cancelAtPeriodEnd: false,
+      cancelAt: null,
       trialEnd: null,
       notice: null,
       owned: false,
@@ -407,6 +414,8 @@ describe("the billing screen with the notes off", () => {
       subscribed: false,
       hasCustomer: false,
       seatPrice: null,
+      founding: false,
+      foundingOffer: null,
       period: null,
       gift: null,
       referralCode: null,

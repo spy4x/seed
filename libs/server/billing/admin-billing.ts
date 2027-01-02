@@ -26,16 +26,19 @@ import {
   type Money,
   monthlyRevenueOf,
   type Plan,
+  PLANS,
   readBillingAuditIdentifier,
 } from "@domain/billing"
 import type { UserRole } from "@domain/identity"
 import { likeContains } from "@spy4x/server/db"
 import { asPool } from "../db/as-pool.ts"
+import { PostgresFoundingPlaces } from "./founding-places.ts"
+import { hasPaid, joinReceipts, neverPaid } from "./payment-evidence.ts"
 
 const PASSWORD_METHOD = `password`
 /** A subscription that still runs: it may renew, bill again or be cancelled. */
 const LIVE = [BillingStatus.Trialing, BillingStatus.Active, BillingStatus.PastDue]
-/** A subscription that pays: its list price counts toward monthly revenue. */
+/** A subscription that bills now: it pays once it {@link hasPaid}. */
 const PAYING = [BillingStatus.Active, BillingStatus.PastDue]
 
 /**
@@ -54,17 +57,21 @@ export async function readAdminBillingFigures(
       status: BillingStatus
       quantity: number | null
       period: BillingPeriod | null
-      cancelAtPeriodEnd: boolean
+      ending: boolean
       endsSoon: boolean
+      founding: boolean
+      hasPaid: boolean
       count: number
     }[]
   >`
-    SELECT plan_id, status, quantity, billing_period AS period, cancel_at_period_end,
+    SELECT plan_id, status, quantity, billing_period AS period,
+      (cancel_at_period_end OR cancel_at IS NOT NULL) AS ending, founding,
       (status = ${BillingStatus.Trialing} AND trial_end > ${now} AND trial_end <= ${soon})
         AS ends_soon,
+      ${hasPaid(sql)} AS has_paid,
       COUNT(*)::int AS count
-    FROM subscriptions
-    GROUP BY 1, 2, 3, 4, 5, 6
+    FROM subscriptions s ${joinReceipts(sql)}
+    GROUP BY 1, 2, 3, 4, 5, 6, 7, 8
   `
   const revenue = new Map<string, number>()
   const figures: AdminBillingFigures = {
@@ -75,17 +82,30 @@ export async function readAdminBillingFigures(
     trialsEndingSoon: 0,
     ending: 0,
     lastEventAt: null,
+    foundingOffers: [],
+  }
+  const counts = await new PostgresFoundingPlaces(sql).counts()
+  for (const { id, founding } of plans ?? PLANS) {
+    if (!founding) continue
+    const { taken, reserved } = counts.get(id) ?? { taken: 0, reserved: 0 }
+    figures.foundingOffers.push({
+      planId: id,
+      places: founding.places,
+      taken,
+      reserved,
+      remaining: Math.max(0, founding.places - taken - reserved),
+    })
   }
   for (const row of rows) {
     const money = monthlyRevenueOf(row, plans)
     if (money !== null) {
       revenue.set(money.currency, (revenue.get(money.currency) ?? 0) + money.amount * row.count)
     }
-    if (PAYING.includes(row.status)) figures.paying += row.count
-    if (row.status === BillingStatus.PastDue) figures.pastDue += row.count
+    if (row.hasPaid && PAYING.includes(row.status)) figures.paying += row.count
+    if (row.hasPaid && row.status === BillingStatus.PastDue) figures.pastDue += row.count
     if (row.status === BillingStatus.Trialing) figures.trials += row.count
     if (row.endsSoon) figures.trialsEndingSoon += row.count
-    if (row.cancelAtPeriodEnd && LIVE.includes(row.status)) figures.ending += row.count
+    if (row.ending && LIVE.includes(row.status)) figures.ending += row.count
   }
   figures.monthlyRevenue = [...revenue].map(([currency, amount]): Money => ({ amount, currency }))
     .sort((a, b) => a.currency.localeCompare(b.currency))
@@ -96,17 +116,19 @@ export async function readAdminBillingFigures(
   return figures
 }
 
-/** The `WHERE` of one status chip over `subscriptions s`. */
+/** The `WHERE` of one status chip over `subscriptions s` and its receipts `r`. */
 function statusWhere(sql: postgres.Sql, status: AdminBillingStatusFilter) {
   switch (status) {
     case `paying`:
-      return sql`s.status IN ${sql(PAYING)}`
+      return sql`(s.status IN ${sql(PAYING)} AND ${hasPaid(sql)})`
     case `trial`:
       return sql`s.status = ${BillingStatus.Trialing}`
     case `past_due`:
       return sql`s.status = ${BillingStatus.PastDue}`
     case `ending`:
-      return sql`(s.cancel_at_period_end AND s.status IN ${sql(LIVE)})`
+      return sql`(
+        (s.cancel_at_period_end OR s.cancel_at IS NOT NULL) AND s.status IN ${sql(LIVE)}
+      )`
     case `cancelled`:
       return sql`s.status = ${BillingStatus.Canceled}`
     case `all`:
@@ -145,6 +167,7 @@ function searchWhere(sql: postgres.Sql, query: string) {
 }
 
 interface CustomerRowRaw {
+  founding: boolean
   groupId: string
   groupName: string
   groupDeletedAt: Date | null
@@ -157,9 +180,11 @@ interface CustomerRowRaw {
   period: BillingPeriod | null
   currentPeriodEnd: Date | null
   cancelAtPeriodEnd: boolean
+  cancelAt: Date | null
   trialEnd: Date | null
   pastDueSince: Date | null
   everActive: boolean
+  hasPaid: boolean
   updatedAt: Date
   providerSubscriptionId: string
   providerCustomerId: string | null
@@ -183,19 +208,22 @@ function emailOf(sql: postgres.Sql, userId: postgres.PendingQuery<postgres.Row[]
 
 /**
  * The columns of {@link CustomerRowRaw} over `subscriptions s`, `groups g`, the owner `o`, the
- * handover `h` and the previous owner `p`.
+ * handover `h`, the previous owner `p` and the receipts `r`.
  */
 function customerColumns(sql: postgres.Sql) {
   return sql`
     s.group_id, g.name AS group_name, g.deleted_at AS group_deleted_at,
     o.id AS owner_id, btrim(concat_ws(' ', o.first_name, o.last_name)) AS owner_name,
     ${emailOf(sql, sql`o.id`)} AS owner_email,
-    s.plan_id, s.status, s.quantity, s.billing_period AS period, s.current_period_end, s.cancel_at_period_end, s.trial_end,
+    s.plan_id, s.status, s.quantity, s.billing_period AS period, s.founding,
+    s.current_period_end, s.cancel_at_period_end, s.cancel_at, s.trial_end,
     s.past_due_since, s.ever_active, s.updated_at, s.provider_subscription_id,
+    ${hasPaid(sql)} AS has_paid,
     COALESCE(s.provider_customer_id, c.provider_customer_id) AS provider_customer_id,
     c.created_at AS customer_since,
     h.provider_customer_id IS NOT NULL AS handed_over,
-    p.id AS previous_owner_id, btrim(concat_ws(' ', p.first_name, p.last_name)) AS previous_owner_name,
+    p.id AS previous_owner_id,
+    btrim(concat_ws(' ', p.first_name, p.last_name)) AS previous_owner_name,
     ${emailOf(sql, sql`p.id`)} AS previous_owner_email
   `
 }
@@ -209,6 +237,7 @@ const FROM_CUSTOMERS = (sql: postgres.Sql) =>
   LEFT JOIN billing_handed_over_customers h
     ON h.provider_customer_id = COALESCE(s.provider_customer_id, c.provider_customer_id)
   LEFT JOIN users p ON p.id = h.previous_owner_user_id
+  ${joinReceipts(sql)}
 `
 
 function toCustomer(row: CustomerRowRaw): AdminBillingCustomer {
@@ -221,11 +250,14 @@ function toCustomer(row: CustomerRowRaw): AdminBillingCustomer {
     status: row.status,
     quantity: row.quantity,
     period: row.period,
+    founding: row.founding,
     currentPeriodEnd: row.currentPeriodEnd?.toISOString() ?? null,
     cancelAtPeriodEnd: row.cancelAtPeriodEnd,
+    cancelAt: row.cancelAt?.toISOString() ?? null,
     trialEnd: row.trialEnd?.toISOString() ?? null,
     pastDueSince: row.pastDueSince?.toISOString() ?? null,
     everActive: row.everActive,
+    hasPaid: row.hasPaid,
     handedOver: row.handedOver,
     previousOwner: row.previousOwnerId === null ? null : {
       id: row.previousOwnerId,
@@ -287,21 +319,17 @@ export async function listAdminBillingCustomers(
 }
 
 /**
- * One page of the groups that have never paid, newest first: not in the trash, and no subscription
- * of theirs ever went active. A trial that has not paid yet counts as never paid. With how many there
- * are in all.
+ * One page of the groups that have {@link neverPaid}, newest first and not in the trash. With how
+ * many there are in all.
  */
 export async function listNeverPaidGroups(
   sql: postgres.Sql,
   page: number,
   pageSize: number,
 ): Promise<{ groups: AdminNeverPaidGroup[]; total: number }> {
-  const neverPaid = sql`
-    g.deleted_at IS NULL
-    AND NOT EXISTS (SELECT 1 FROM subscriptions s WHERE s.group_id = g.id AND s.ever_active)
-  `
+  const listed = sql`g.deleted_at IS NULL AND ${neverPaid(sql)}`
   const [{ total }] = await sql<{ total: number }[]>`
-    SELECT COUNT(*)::int AS total FROM groups g WHERE ${neverPaid}
+    SELECT COUNT(*)::int AS total FROM groups g WHERE ${listed}
   `
   const rows = await sql<{
     groupId: string
@@ -323,7 +351,7 @@ export async function listNeverPaidGroups(
       ) AS owner_email
     FROM groups g
     JOIN users o ON o.id = g.owner_user_id
-    WHERE ${neverPaid}
+    WHERE ${listed}
     ORDER BY g.created_at DESC, g.id DESC
     LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}
   `
@@ -488,10 +516,10 @@ export const ADMIN_BILLING_CLAIM_LEASE_MS = 5 * 60 * 1000
 
 /**
  * Claims the key for this action before the provider is called, with a token that names this
- * request. A duplicate sent while the first try runs is `InFlight` and must not act, since the first
- * try may still be refused and give the key back. A retry of an audited key, or of a claim older
- * than the lease (which it takes over with a new token), goes on with the trial end the first try
- * stored, so the provider gets the same request and acts once for the key. A key reused for
+ * request. A duplicate sent while the first try runs is `InFlight` and must not act, since the
+ * first try may still be refused and give the key back. A retry of an audited key, or of a claim
+ * older than the lease (which it takes over with a new token), goes on with the trial end the first
+ * try stored, so the provider gets the same request and acts once for the key. A key reused for
  * anything else is refused, so it never acts without an audit row. The database's clock stamps and
  * ages every claim. First, in the same transaction, the operator is re-read live
  * ({@link operatorRefusal}): one demoted, blocked, deleted or now in the group gets `NotAllowed` or
@@ -508,7 +536,9 @@ export function claimAdminBillingAction(
   })
 }
 
-/** The claim's write once the operator may act, in {@link claimAdminBillingAction}'s transaction. */
+/**
+ * The claim's write once the operator may act, in {@link claimAdminBillingAction}'s transaction.
+ */
 async function claimKey(
   sql: postgres.TransactionSql,
   claim: AdminBillingClaim,

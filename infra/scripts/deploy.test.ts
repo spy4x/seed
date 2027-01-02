@@ -86,7 +86,7 @@ function excludedBeforeIncludes(args: string[], path: string): boolean {
   })
 }
 
-Deno.test("planDeploy's file copy excludes every env file and the web push keys", () => {
+Deno.test("planDeploy's file copy excludes env files, backups in infra/envs and web push keys", () => {
   const envFile = "infra/secrets/home-server"
   const [files] = planDeploy({ SSH_TO_SERVER: "h", PATH_ON_SERVER: "/srv/app" }, envFile)
   for (
@@ -97,6 +97,9 @@ Deno.test("planDeploy's file copy excludes every env file and the web push keys"
       "infra/envs/.env",
       "infra/envs/.env.prod",
       "infra/envs/home.env",
+      "infra/envs/env.prod.bak",
+      "infra/envs/.backup",
+      "infra/envs/old/credentials",
       "infra/secrets/home-server",
       "infra/configs/vapid.json",
     ]
@@ -104,23 +107,26 @@ Deno.test("planDeploy's file copy excludes every env file and the web push keys"
     expect({ path, excluded: excludedBeforeIncludes(files.args, path) })
       .toEqual({ path, excluded: true })
   }
-  for (const path of ["apps/api/index.ts", "infra/compose/compose.prod.yml", "deno.jsonc"]) {
+  const kept = ["apps/api/index.ts", "infra/compose/compose.prod.yml", "deno.jsonc", "infra/envs"]
+  for (const path of kept) {
     expect({ path, excluded: excludedBeforeIncludes(files.args, path) })
       .toEqual({ path, excluded: false })
   }
 })
+
+const REFRESH = /SEED_PACKAGE_REFRESH=[a-f0-9-]+ /
 
 Deno.test("planDeploy starts the app in the quoted path with the configured Deno", () => {
   const [, , , , , , start] = planDeploy(
     { SSH_TO_SERVER: "h", PATH_ON_SERVER: "/srv/my app", DENO_ON_SERVER: "/opt/deno/deno" },
     ENV_FILE,
   )
-  expect(start).toEqual({
+  expect({ ...start, args: start.args.map((arg) => arg.replace(REFRESH, ``)) }).toEqual({
     label: "Starting the app",
     command: "ssh",
     args: [
       "h",
-      `cd '/srv/my app' && PATH="$HOME/.deno/bin:$PATH" /opt/deno/deno task compose up -d`,
+      `cd '/srv/my app' && PATH="$HOME/.deno/bin:$PATH" /opt/deno/deno task compose up -d --deploy`,
     ],
   })
 })
@@ -132,8 +138,8 @@ Deno.test("planDeploy starts the app with the deployed commit as APP_COMMIT", ()
     ENV_FILE,
     commit,
   )
-  expect(start.args[1]).toBe(
-    `cd '/srv/app' && APP_COMMIT=${commit} PATH="$HOME/.deno/bin:$PATH" deno task compose up -d`,
+  expect(start.args[1].replace(REFRESH, ``)).toBe(
+    `cd '/srv/app' && APP_COMMIT=${commit} PATH="$HOME/.deno/bin:$PATH" deno task compose up -d --deploy`,
   )
 })
 
@@ -144,9 +150,9 @@ Deno.test("planDeploy starts the app without APP_COMMIT when there is no full co
       ENV_FILE,
       commit,
     )
-    expect({ commit, command: start.args[1] }).toEqual({
+    expect({ commit, command: start.args[1].replace(REFRESH, ``) }).toEqual({
       commit,
-      command: `cd '/srv/app' && PATH="$HOME/.deno/bin:$PATH" deno task compose up -d`,
+      command: `cd '/srv/app' && PATH="$HOME/.deno/bin:$PATH" deno task compose up -d --deploy`,
     })
   }
 })
@@ -157,7 +163,7 @@ Deno.test("planDeploy reads a leading ~/ in PATH_ON_SERVER as the home directory
     ENV_FILE,
   )
   expect(files.args.at(-1)).toBe("h:app.next")
-  expect(start.args[1]).toMatch(/^cd 'app' && .* deno task compose up -d$/)
+  expect(start.args[1]).toMatch(/^cd 'app' && .* deno task compose up -d --deploy$/)
 })
 
 Deno.test("planDeploy refuses an env file without SSH_TO_SERVER or PATH_ON_SERVER, or with it blank", () => {
@@ -662,21 +668,25 @@ Deno.test("the deploy command line takes the flag and an env file in either orde
     envFilePath: DEFAULT_ENV_FILE,
     allowDirty: false,
     allowMissing: false,
+    allowNoBackup: false,
   })
   expect(parseDeployArgs([ENV_FILE])).toEqual({
     envFilePath: ENV_FILE,
     allowDirty: false,
     allowMissing: false,
+    allowNoBackup: false,
   })
   expect(parseDeployArgs([ALLOW_DIRTY_FLAG, ENV_FILE])).toEqual({
     envFilePath: ENV_FILE,
     allowDirty: true,
     allowMissing: false,
+    allowNoBackup: false,
   })
   expect(parseDeployArgs([ENV_FILE, ALLOW_DIRTY_FLAG])).toEqual({
     envFilePath: ENV_FILE,
     allowDirty: true,
     allowMissing: false,
+    allowNoBackup: false,
   })
 })
 
@@ -708,7 +718,8 @@ async function inGitRepository(body: (dir: string) => Promise<void>): Promise<vo
   try {
     await git("init", "--quiet")
     await Deno.writeTextFile(`${dir}/tracked.txt`, "first\n")
-    await git("add", "tracked.txt")
+    await Deno.writeTextFile(`${dir}/deno.jsonc`, "{}")
+    await git("add", "tracked.txt", "deno.jsonc")
     await git("commit", "--quiet", "--no-gpg-sign", "-m", "first")
     await body(dir)
   } finally {
@@ -766,6 +777,8 @@ Deno.test("the deploy's entry point refuses a dirty checkout before planning any
     const approved = await prepareDeploy([flag, ENV_FILE], reader(files), dir)
     expect(approved.filter((step) => step.args[1].includes(flag)).map((step) => step.label))
       .toEqual(["Checking migrations", "Starting the app"])
+    const noBackup = await prepareDeploy(["--allow-no-backup", ENV_FILE], reader(files), dir)
+    expect(noBackup.filter((step) => step.args[1].includes("--allow-no-backup")).length).toBe(1)
 
     await Deno.writeTextFile(`${dir}/tracked.txt`, "changed\n")
     await expect(prepareDeploy([ENV_FILE], reader(files), dir)).rejects.toThrow("tracked.txt")

@@ -45,9 +45,8 @@ import {
 } from "./billing-list.tsx"
 import { useFormat, When } from "@spy4x/preact-ui/format"
 import type { Formatters } from "@spy4x/time/format"
-import { type Navigate } from "../shell/progressive.tsx"
+import { type Navigate, useAdminText } from "../shell/+lib.ts"
 import type { Translator } from "@spy4x/platform/universal/i18n"
-import { useAdminText } from "../shell/i18n.ts"
 import { isolate } from "@spy4x/preact-ui/bdi"
 import {
   ActionDialog,
@@ -239,7 +238,7 @@ export function AdminBillingCustomerScreen(props: AdminBillingCustomerScreenProp
   const { customer } = detail
   const view = adminBillingStatus(customer, props.now, detail.graceDays)
   const monthly = perMonth(t, customer, format, props.plans)
-  const annualPrice = customer.period === BillingPeriod.Yearly &&
+  const annualPrice = customer.hasPaid && customer.period === BillingPeriod.Yearly &&
       (customer.status === BillingStatus.Active || customer.status === BillingStatus.PastDue)
     ? billedPriceOf(customer, props.plans)
     : null
@@ -459,13 +458,14 @@ function planLine(
   customer: AdminBillingCustomer,
   plans?: readonly Plan[],
 ): string {
-  return t.t(`AdminBillingCustomer.planLine`, {
+  const line = t.t(`AdminBillingCustomer.planLine`, {
     plan: billingPlanName(t, customer.planId, plans),
     count: seatsOf(customer),
   })
+  return customer.founding ? t.t(`AdminBillingCustomer.founding`, { plan: line }) : line
 }
 
-/** `4 × €9.00 = €36.00`, or what a trial would pay. */
+/** `4 × €9.00 = €36.00`, what a trial would pay, or that nothing was paid yet. */
 function perMonthLine(
   t: Translator<string>,
   customer: AdminBillingCustomer,
@@ -473,12 +473,16 @@ function perMonthLine(
 ): string {
   if (amount === null) return t.t(`AdminBillingCustomer.unknownPrice`)
   if (amount.detail === null) return amount.amount
-  return t.t(
-    customer.status === BillingStatus.Trialing
-      ? `AdminBillingCustomer.duringTrial`
-      : `AdminBillingCustomer.seatsTotal`,
-    { amount: amount.amount, detail: amount.detail },
-  )
+  if (customer.status === BillingStatus.Trialing) {
+    return t.t(`AdminBillingCustomer.duringTrial`, {
+      amount: amount.amount,
+      detail: amount.detail,
+    })
+  }
+  if (!customer.hasPaid) {
+    return t.t(`AdminBillingCustomer.noPaymentYet`, { amount: amount.amount })
+  }
+  return t.t(`AdminBillingCustomer.seatsTotal`, { amount: amount.amount, detail: amount.detail })
 }
 
 /** The last payment line: loading, failed with a retry, none yet, or the amount and its date. */

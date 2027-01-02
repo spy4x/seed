@@ -243,11 +243,16 @@ const answer = (choice: "confirm" | "cancel") =>
 const leave = () => answer("confirm")
 const stay = () => answer("cancel")
 
-it("retries a failed file list without replacing the draft or queued file", async () => {
+it("refreshes files on reconnect and retries without replacing the draft or queued file", async () => {
   const { flush } = noteAttachmentsStore
+  const reasons: unknown[] = []
   let retries = 0
   try {
+    noteAttachmentsStore.flush = (reason) => Promise.resolve(void reasons.push(reason))
     await draw()
+    expect(reasons).toEqual([undefined])
+    dispatchEvent(new Event("online"))
+    expect(reasons).toEqual([undefined, "online"])
     await type("Socks and gloves")
     noteAttachmentsStore.flush = () => {
       retries++
@@ -515,8 +520,10 @@ describe("a group change in another tab (spy4x/seed#2695)", () => {
 })
 
 describe("the palette's Duplicate on the note page", () => {
-  it("copies at once when nothing is unsaved", async () => {
+  it("copies at once and ignores repeated Duplicate picks while the copy is pending", async () => {
     const { path } = await draw()
+    await duplicate()
+    expect(creates).toHaveLength(1)
     await duplicate()
     expect(asked()).toBe(false)
     expect(creates).toHaveLength(1)
@@ -534,22 +541,31 @@ describe("the palette's Duplicate on the note page", () => {
     expect([creates.length, typed(), path()]).toEqual([0, "Socks and a hat", EDITOR])
   })
 
-  it("copies the saved note after Leave and opens it without a second question", async () => {
+  it("keeps unsaved text on refusal and copies the saved note on retry after Leave", async () => {
     const { path } = await draw()
     await type("Socks and a hat")
     await duplicate()
+    expect(asked()).toBe(true)
     expect(creates).toHaveLength(0)
     await leave()
-    expect(creates.map((create) => create.input.body)).toEqual(["Socks"])
-    await creates[0].made()
+    expect(creates).toHaveLength(1)
+    await creates[0].refused()
+    expect([errors, typed(), path()]).toEqual([1, "Socks and a hat", EDITOR])
+    await duplicate()
+    expect(asked()).toBe(true)
+    await leave()
+    expect(creates.map((create) => create.input.body)).toEqual(["Socks", "Socks"])
+    await creates[1].made()
     expect(asked()).toBe(false)
     expect(path()).toBe(COPY)
   })
 
-  it("asks before the copy opens over text typed while it was made", async () => {
+  it("ignores another pick after an edit but asks before opening the copy", async () => {
     const { path } = await draw()
     await duplicate()
     await type("Socks and a hat")
+    await duplicate()
+    expect([asked(), creates.length]).toEqual([false, 1])
     await creates[0].made()
     expect(asked()).toBe(true)
     await stay()
@@ -605,16 +621,6 @@ describe("the palette's Duplicate on the note page", () => {
       expect(path()).toBe(COPY)
       await act(() => render(null, root!))
     }
-  })
-
-  it("keeps the page and the text when the create is refused after Leave", async () => {
-    const { path } = await draw()
-    await type("Socks and a hat")
-    await duplicate()
-    expect(asked()).toBe(true)
-    await leave()
-    await creates[0].refused()
-    expect([errors, typed(), path()]).toEqual([1, "Socks and a hat", EDITOR])
   })
 })
 

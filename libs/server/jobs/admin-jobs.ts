@@ -37,6 +37,7 @@ import { type CatalogText, catalogText } from "@domain/catalog"
 import { BillingNoticeKind } from "@domain/billing"
 import { GIFT_ENDING_MAIL_JOB } from "@server/billing/billing-gifts.ts"
 import { BILLING_NOTICE_JOBS } from "@server/billing/billing-notices.ts"
+import { IMAGE_PROCESS_JOB, IMAGE_WIDTHS_JOB } from "../files/images.ts"
 import { JOB_RETRY } from "./job-failures.ts"
 import { JOB_AGGREGATE, JOB_AGGREGATE_ID, LEGACY_JOB_AGGREGATE_ID } from "./jobs.ts"
 import { type JobDefinition, jobDefinition, JOBS } from "./registry.ts"
@@ -58,13 +59,21 @@ export interface AdminJobPage {
 }
 
 /**
- * A row a worker holds now. A claim sets `claimed_at` to now and `available_at` exactly one lease
- * later in one statement; a retry's back-off, a release or an operator's action writes
- * `available_at` alone, so the two never stay that far apart otherwise.
+ * A row a worker holds now. A claim and each lease renewal set `claimed_at` to now and
+ * `available_at` exactly one lease later in one statement; a retry's back-off, a release or an
+ * operator's action writes `available_at` alone, so the two never stay that far apart otherwise.
  */
 function running(sql: postgres.Sql | postgres.TransactionSql) {
   return sql`(claimed_at IS NOT NULL AND available_at > now()
     AND available_at = claimed_at + make_interval(secs => ${JOB_RETRY.leaseSeconds}::float8))`
+}
+
+/** decodeOnce writes a crash marker before decoding. It becomes evidence only after the lease. */
+export function visibleErrorCode(sql: postgres.Sql) {
+  return sql`CASE WHEN processed_at IS NULL AND cancelled_at IS NULL
+    AND event_kind IN (${IMAGE_PROCESS_JOB}, ${IMAGE_WIDTHS_JOB})
+    AND last_error_code IN ('ImageDecodeLost1', 'ImageDecodeLost2')
+    AND ${running(sql)} THEN NULL ELSE last_error_code END`
 }
 
 /** The row's {@link AdminJobState}, as SQL. */
@@ -104,7 +113,7 @@ function searchWhere(sql: postgres.Sql, match: AdminJobMatch | null) {
 const COLUMNS = (sql: postgres.Sql) =>
   sql`id, event_kind AS kind, aggregate_id::text AS aggregate_id, ${stateOf(sql)} AS state,
     attempt_count AS attempts, created_at, available_at AS due_at, claimed_at AS started_at,
-    processed_at AS finished_at, last_error_code AS error_code`
+    processed_at AS finished_at, ${visibleErrorCode(sql)} AS error_code`
 
 interface RecordRaw {
   id: string

@@ -12,9 +12,9 @@ You need:
 A delete keeps the row and sets `deleted_at`, so it can come back. Copy the notes files that
 mention `restore`.
 
-1. **Domain.** Add an empty restore request schema: nothing but a restore changes a deleted row, so
-   it needs no version. Add a socket payload with the group and the id, a command, a
-   `<kind>.restored` event, an audit and activity kind, and a `deleted` flag on the list query.
+1. **Domain.** Add a socket payload with the group and the id, and no version: nothing but a
+   restore changes a deleted row. Add a command, a `<kind>.restored` event, an audit and activity
+   kind, and a `deleted` flag on the list query.
 2. **Repository.** `restore` runs in one transaction. It checks the role on the locked membership
    row and clears `deleted_at` only where it is set; a live or missing row is `NOT_FOUND`. It raises
    the version, counts the plan's cap with the restored row, writes the audit row and records one
@@ -22,9 +22,9 @@ mention `restore`.
 3. **Handler and gate.** A restore needs edit rights, like a delete. `needsRoom` reserves room for
    one row, because a restore adds a live row as a create does.
 4. **Transports.** Add these:
-   - `POST /:id/restore` with an empty body.
-   - `?deleted=true` on the list.
+   - `?deleted=true` on the list route.
    - The socket command `<kind>.restore` and the `deleted` flag of `<kind>.list`.
+   - `POST /:id/restore` in the token API, for an aggregate it serves.
 5. **Purge.** The worker's nightly cleanup (`libs/server/jobs/cleanup.ts`) calls a
    `purgeDeleted<Kind>`. It hard-deletes rows deleted longer ago than the restore window, and takes
    `now` as a parameter so a test sets the clock. Notes keep 30 days (`NOTE_RESTORE_DAYS`).
@@ -43,9 +43,9 @@ behind.
 
 A note can move to another group (`NoteMoveCommand`). Copy the notes files that mention `move`.
 
-1. **Domain.** Add a request schema (`toGroupId` and 1 to `NOTE_MOVE_MAX` ids) and a socket payload
-   that adds the source `groupId`. `parseNoteMoveRequest` refuses repeats, and a move into the same
-   group with `SAME_GROUP`. Add the command and the `<kind>.moved_out` and `<kind>.moved_in` events.
+1. **Domain.** Add a socket payload: the source `groupId`, `toGroupId` and 1 to `NOTE_MOVE_MAX`
+   ids. `parseNoteMoveRequest` refuses repeats, and a move into the same group with `SAME_GROUP`.
+   Add the command and the `<kind>.moved_out` and `<kind>.moved_in` events.
 2. **Repository.** One transaction:
    - Lock both groups in id order, so two opposite moves wait instead of deadlocking.
    - Check the actor's role on both locked membership rows.
@@ -58,7 +58,7 @@ A note can move to another group (`NoteMoveCommand`). Copy the notes files that 
 3. **Handler and gate.** The handler asks for edit rights in the source, then in the target. The
    entitlement gate judges the target (`needsRoom` with `toGroupId`), but only for someone who can
    write in the source. So a viewer of the source gets 403, not 402.
-4. **Transports.** `POST /move`, registered before `POST /`, and the socket command `<kind>.move`.
+4. **Transports.** The socket command `<kind>.move`, which the call route serves too.
 5. **Screens.** The list gets a tick box per row and one move form. It sends
    `{ toGroupId, noteIds }` from the ticks the screen holds, since only the rows in view are in the
    page. The editor gets a form posting `{ toGroupId }`. Targets are the groups where the person
@@ -83,10 +83,13 @@ status), so a saved import's Undo works in the target.
 
 1. Write a `MovableAggregate` (`libs/server/groups/movable.ts`). It has a `kind`
    and `moveAll(sql, context)`. It moves the live rows inside the mover's transaction and returns
-   how many moved. Stamp the rows with `context.changeSequence`.
+   how many moved. Stamp the rows with `context.changeSequence`. An aggregate that can be large
+   splits them, as `moveNoteRows` does: each `LARGE_ROWS_PER_SEQUENCE` rows take the next sequence,
+   and `passRowSequences` moves the target group's counter past the last, so the changes pull can
+   page them.
 2. Reuse the repository's own move; never copy its SQL. `libs/server/notes/note-movable.ts` calls
    `moveNoteRows`, as `PostgresNoteRepository.move` does.
-3. Add it to `MOVABLE_AGGREGATES` in `apps/api/services/db-base.ts`. The list's order is the order
+3. Add it to `MOVABLE_AGGREGATES` in `libs/server/db/db-base.ts`. The list's order is the order
    of the moves.
 4. Add a case to `tests/integration/group-move-all.integration.test.ts`: the rows moved, and a
    failure after yours leaves nothing moved.
@@ -114,7 +117,7 @@ it is for a person to open.
    unknown fields (`"+": "reject"`).
 2. **Server.** Write a `PortableAggregate` (`libs/server/groups/portable.ts`) beside the
    repository, as `libs/server/notes/note-portable.ts` does. Its parts are in the table below.
-3. Add it to `PORTABLE_AGGREGATES` in `apps/api/services/db-base.ts`. The order is the order of
+3. Add it to `PORTABLE_AGGREGATES` in `libs/server/db/db-base.ts`. The order is the order of
    the writes, so tags come before the notes that point at them. With the notes off
    (`NOTES=false`), `portableAggregatesOf` leaves the notes out and keeps the tags: an export holds
    no notes, and an import skips a file's notes unread. Its check lists the tags only under `parts`;
@@ -128,34 +131,51 @@ it is for a person to open.
    leaves Seed's unedited.
 6. **Spreadsheet.** Give it a `csv` part with the columns of `CsvColumn`
    (`@spy4x/platform/universal/csv`), each a field of the entry. A column's `header` is an `app`
-   catalog key such as `NoteSpreadsheet.title`. Add the key to `i18n/app/*.ts` in every language
-   (`i18n/TRANSLATING.md`). A column has a `format` for a field that is not text: a date as its
-   ISO 8601 text, a list joined into one cell. The writer
+   catalog key such as `NoteSpreadsheet.title`. Add the key to `i18n/app/notes/en.ts`
+   ([Translating](../i18n/TRANSLATING.md)). A column has a `format` for a field that is not text: a
+   date as its ISO 8601 text, a list joined into one cell. The writer
    adds the byte order mark and guards every text cell against spreadsheet formulas; never write a
    second guard. Without a `csv` part the aggregate is listed in the ZIP's `README.txt` as not
    available as a spreadsheet. When the entry is not enough for a person to read, give the `csv`
    part its own `read(sql, groupId, { t })` that yields pages of its own row type: names instead of
    ids, values worked out at export time (a balance today, a converted amount), a fixed value in
    the person's language with `t`. Its columns then read that row, and the type requires the `read`.
+7. **Names on the import page.** Add to `i18n/errors/en.ts`
+   ([Translating](../i18n/TRANSLATING.md)): `ImportKind.<kind>` for the count (a plural message
+   with `{count}`),
+   and for a refusal `ImportPlace.<kind>` for the list and `ImportPlace.<kind>Entry` for one entry
+   (`{index}`).
 
-| Part                           | What it does                                                               |
-| ------------------------------ | -------------------------------------------------------------------------- |
-| `kind`                         | The key in the file. Never rename it: files people keep name it            |
-| `one`, `other`                 | The nouns the import page counts it with                                   |
-| `limit`                        | The plan cap it counts against, if any                                     |
-| `parse`, `check`               | One entry, and what is wrong across entries, such as a duplicate name      |
-| `read(sql, groupId)`           | The group's live rows, in keyset pages (after the last id), never OFFSET   |
-| `write(tx, entries, context)`  | Writes the rows with new ids, and returns the new id of each file id      |
-| `csv`                          | Its spreadsheet's columns, and its own row reader when the entry falls short |
+| Part                          | What it does                                                                 |
+| ----------------------------- | ---------------------------------------------------------------------------- |
+| `kind`                        | The key in the file. Never rename it: files people keep name it              |
+| `one`, `other`                | English nouns for the import page when the catalog lacks the kind            |
+| `limit`                       | The plan cap it counts against, if any                                       |
+| `parse`, `check`              | One entry, and what is wrong across entries, such as a duplicate name        |
+| `inBatches`                   | `write` may get the list in several calls, so a large upload is not held     |
+| `read(sql, groupId)`          | The group's live rows, in keyset pages (after the last id), never OFFSET     |
+| `write(tx, entries, context)` | Writes the rows with new ids, and returns the new id of each file id         |
+| `csv`                         | Its spreadsheet's columns, and its own row reader when the entry falls short |
 
-`write` gives every row a new `uuidV7()` id and stamps it with `context.changeSequence`. It maps
-what a row points at with `context.newIdOf(kind, fileId)`.
+A self-hosted installation imports files of any size (`LARGE_IMPORTS`,
+[Plans](billing-plans.md)). Set `inBatches: true` when `write` needs no other entry of the list: it
+is then called with at most 1,000 entries and about 4 MiB of the file at a time, and the list has no
+limit on its length. Without it, or with a `check`, the list is held whole and takes at most 50,000
+entries.
+
+For required references, use `check(entries, has)` and report the zero-based index of each row
+whose `has(kind, fileId)` is false. Both dry runs look up parsed ids in active lists, even later
+lists and lists read in batches. A missing or switched-off list supplies no ids.
+
+`write` gives every row a new `uuidV7()` id and stamps it with `context.changeSequence`. An
+aggregate that can be large splits its rows over the sequences from that one on, as
+`note-portable.ts` does. It maps what a row points at with `context.newIdOf(kind, fileId)`.
 
 `read` pages by keyset, never OFFSET, and each page is its own short query, so a download the
 person stopped or that stalls keeps no pool connection. The file is therefore not one snapshot of
 the group: each row appears at most once, as its page read it, and a row deleted before its page
-is read is missing. An id that points at a row the file lacks, such as a tag made during the
-download, is ignored on import. `tests/integration/group-files.integration.test.ts` pins this.
+is read is missing. A note's tags are optional, so import ignores a missing tag, such as one
+made during the download. `tests/integration/group-files.integration.test.ts` pins this.
 
 ## Put it in the person's data export
 

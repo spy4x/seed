@@ -14,7 +14,7 @@ import {
   type PostVideoThumbnailCandidate,
 } from "@domain/blog"
 import type { AdminBlogVideoAction } from "./blog-video.tsx"
-import { useAdminText } from "../shell/i18n.ts"
+import { useAdminText } from "../shell/+lib.ts"
 
 const ASSETS = [`captions`, `thumbnail`] as const
 
@@ -38,7 +38,7 @@ export interface AdminBlogVideoAssetsProps {
   errors: Partial<Record<PostVideoAsset, string>>
   /** The action on its way, if any: one at a time. */
   pending: AdminBlogVideoAction | null
-  onUpload: (asset: PostVideoAsset, file: File) => void
+  onUpload?: (asset: PostVideoAsset, file: File) => void
   /** The address of a thumbnail candidate's image. */
   candidateUrl: (name: PostVideoThumbnailCandidate) => string
   onChoose: (name: PostVideoThumbnailCandidate) => void
@@ -57,7 +57,7 @@ export function AdminBlogVideoAssets(
     video.sends.some((send) => send.status === PostVideoSendStatus.SENT)
   const hint = locked
     ? `AdminBlogVideo.assetsLockedHint`
-    : video.status === PostVideoStatus.APPROVED
+    : onUpload && video.status === PostVideoStatus.APPROVED
     ? `AdminBlogVideo.assetsApprovedHint`
     : null
   return (
@@ -82,7 +82,7 @@ export function AdminBlogVideoAssets(
                         tone={present ? `success` : `neutral`}
                       />
                     </span>
-                    {!locked && (
+                    {onUpload && !locked && (
                       <span data-e2e={`admin-blog-video-${asset}-upload`}>
                         <FileInput
                           id={id}
@@ -111,7 +111,7 @@ export function AdminBlogVideoAssets(
                   >
                     {error}
                   </p>
-                  {asset === `thumbnail` && video.thumbnailCandidates.length > 0 && (
+                  {onUpload && asset === `thumbnail` && video.thumbnailCandidates.length > 0 && (
                     <Candidates
                       video={video}
                       locked={locked}

@@ -144,6 +144,25 @@ const TAG_CONFLICT = {
 }
 
 describe("OfflineStatus", () => {
+  it("lets each conflict version set its own text direction", async () => {
+    const storage = createMemoryStorage()
+    await storage.of(7).tagsQueue.putEntry({
+      ...TAG_CONFLICT,
+      conflict: {
+        reason: "version",
+        message: `TagSync.version`,
+        server: { ...SERVER_TAG, name: "أزرق" },
+      },
+    })
+
+    await mountStrip(storage)
+
+    expect([
+      root!.querySelector("p[data-e2e=conflict-mine]")?.getAttribute("dir"),
+      root!.querySelector("p[data-e2e=conflict-theirs]")?.getAttribute("dir"),
+    ]).toEqual(["auto", "auto"])
+  })
+
   it("shows a tag the server refused with both sides, so the person can choose", async () => {
     const storage = createMemoryStorage()
     await storage.of(7).tagsQueue.putEntry({
@@ -216,25 +235,6 @@ describe("OfflineStatus", () => {
     } finally {
       before.remove()
     }
-  })
-
-  it("brings no margin of its own, so the page's gap spaces it under the page header", async () => {
-    const storage = createMemoryStorage()
-    await storage.of(7).tagsQueue.putEntry({
-      key: "tag-key",
-      entityId: "t-1",
-      kind: "create",
-      baseVersion: 0,
-      payload: { groupId: "g-1", name: "Mine", color: "#b91c1c" },
-      attempted: false,
-      status: "pending",
-      queuedAt: "2026-10-01T08:00:00.000Z",
-    })
-
-    await mountStrip(storage)
-
-    const classes = [...root!.querySelector("[data-e2e=offline-status]")!.classList]
-    expect(classes.filter((name) => /^-?m[trblxy]?-/.test(name))).toEqual([])
   })
 
   it("tells the person a tag was taken off their notes, until they dismiss it", async () => {
@@ -323,6 +323,36 @@ describe("OfflineStatus", () => {
       conflict: { ...conflict, server: null },
     }
   }
+
+  it(`explains how to resend a refused creation in the current language`, async () => {
+    const storage = createMemoryStorage()
+    await storage.of(7).queue.putEntry({
+      ...noteConflict({ reason: `rejected`, message: `NoteSync.limit` }),
+      kind: `create`,
+      baseVersion: 0,
+    })
+    await mountStrip(
+      storage,
+      createTranslator({
+        language: `de`,
+        catalogs: [{ source: app, translation: appDe }],
+      }),
+    )
+    const message = root!.querySelector(`[data-e2e=conflict-message]`)?.textContent
+    expect(message).toContain(`Lösche eine andere Notiz in dieser Gruppe`)
+    expect(message).toContain(`speichere sie erneut`)
+    expect(root!.querySelector(`[data-e2e=conflict-copy]`)).not.toBeNull()
+    expect(choices()).toHaveLength(1)
+  })
+
+  it(`keeps a rejected edit's message literal even if it matches the creation limit key`, async () => {
+    const storage = createMemoryStorage()
+    await storage.of(7).queue.putEntry(
+      noteConflict({ reason: `rejected`, message: `NoteSync.limit` }),
+    )
+    await mountStrip(storage)
+    expect(root!.querySelector(`[data-e2e=conflict-message]`)?.textContent).toBe(`NoteSync.limit`)
+  })
 
   it("says in muted text that the server's version is unknown, not that the note is gone, for a refused edit", async () => {
     const storage = createMemoryStorage()

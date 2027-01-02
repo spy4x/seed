@@ -10,7 +10,7 @@ import { Modal } from "@spy4x/preact-ui/modal"
 import { RadioGroup } from "@spy4x/preact-ui/radio"
 import { Stack } from "@spy4x/preact-ui/layout"
 import type { BlogRevision, BlogRevisionSummary } from "@domain/blog"
-import { useAdminText } from "../shell/i18n.ts"
+import { useAdminText } from "../shell/+lib.ts"
 
 /**
  * The blog editor's History: a post's earlier versions, newest first, and the one picked,

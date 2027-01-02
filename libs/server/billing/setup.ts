@@ -4,6 +4,7 @@ import {
   type BalanceCredit,
   BillingPeriod,
   type BillingProvider,
+  CheckoutStatus,
   createStripeBilling,
   type PaidPayment,
   type PlanRef,
@@ -19,6 +20,8 @@ import {
   CREDITS_PRODUCT_ID,
   DEFAULT_GRACE_DAYS,
   findPlan,
+  FOUNDING_OFFER,
+  isGroupPlan,
   PAID_PLANS,
   type Plan,
   PRO_PLAN_ID,
@@ -49,6 +52,10 @@ export const FAKE_PRO_YEARLY_PRICE_ID = "price_fake_pro_yearly"
 
 /** The price the development provider sells the credits on when `STRIPE_PRICE_CREDITS` is unset. */
 export const FAKE_CREDITS_PRICE_ID = "price_fake_credits"
+
+/** The development provider's founding prices, used while the settings are unset. */
+export const FAKE_PRO_FOUNDING_PRICE_ID = "price_fake_pro_founding"
+export const FAKE_PRO_FOUNDING_YEARLY_PRICE_ID = "price_fake_pro_founding_yearly"
 
 /** Which provider takes payments. */
 export enum BillingMode {
@@ -147,6 +154,7 @@ export function readBillingSetup(
 ): BillingSetup {
   // Two prices for one plan at one moment would leave the offer without a single answer.
   assertOneSalePerPlan(PRODUCTS)
+  assertFoundingRates(options.plans ?? PAID_PLANS)
   const graceDays = readGraceDays(env.get("BILLING_GRACE_DAYS"))
   const trialRequiresCard = readTrialRequiresCard(env.get("BILLING_TRIAL_REQUIRES_CARD"))
   const promotionCodes = readOffByDefault(
@@ -188,6 +196,11 @@ export function readBillingSetup(
           options.plans,
           env.get("STRIPE_PRICE_CREDITS") ?? FAKE_CREDITS_PRICE_ID,
           options.fakeFirstPayments,
+          {
+            monthly: env.get("STRIPE_PRICE_PRO_FOUNDING") ?? FAKE_PRO_FOUNDING_PRICE_ID,
+            yearly: env.get("STRIPE_PRICE_PRO_FOUNDING_YEARLY") ??
+              FAKE_PRO_FOUNDING_YEARLY_PRICE_ID,
+          },
         ),
         dashboardUrl: null,
         graceDays,
@@ -204,7 +217,23 @@ export function readBillingSetup(
           "STRIPE_PRICE_PRO_YEARLY is set, but Pro has no yearly price (see docs/billing.md)",
         )
       }
+      const rate = findPlan(PRO_PLAN_ID, options.plans ?? PAID_PLANS)?.founding
+      const founding = [
+        { name: "STRIPE_PRICE_PRO_FOUNDING", sold: rate !== undefined },
+        {
+          name: "STRIPE_PRICE_PRO_FOUNDING_YEARLY",
+          sold: (rate?.yearlyAmount ?? null) !== null,
+        },
+      ]
+      const unsold = founding.find(({ name, sold }) => !sold && env.get(name) !== undefined)
+      if (unsold) {
+        throw new BillingConfigError(
+          `${unsold.name} is set, but Pro has no such founding price; unset it or add ` +
+            `\`founding\` to the plan (see docs/billing.md)`,
+        )
+      }
       const required = [
+        ...founding.filter(({ sold }) => sold).map(({ name }) => name),
         ...(options.webhooks
           ? ["STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "STRIPE_PRICE_PRO"]
           : STRIPE_KEYS),
@@ -227,6 +256,10 @@ export function readBillingSetup(
           plans: planRefs(
             env.get("STRIPE_PRICE_PRO")!,
             yearly ? env.get("STRIPE_PRICE_PRO_YEARLY")! : null,
+            rate && {
+              monthly: env.get("STRIPE_PRICE_PRO_FOUNDING")!,
+              yearly: env.get("STRIPE_PRICE_PRO_FOUNDING_YEARLY") ?? null,
+            },
           ),
           products,
           managedPayments,
@@ -283,6 +316,36 @@ function readGraceDays(value: string | undefined): number {
   return days
 }
 
+/** Stops start-up on a founding rate the catalog cannot sell, whatever the provider. */
+function assertFoundingRates(plans: readonly Plan[]): void {
+  for (const plan of plans) {
+    const rate = plan.founding
+    if (!rate) continue
+    const refuse = (problem: string) => {
+      throw new BillingConfigError(
+        `The founding rate of the "${plan.id}" plan ${problem} (see docs/billing.md)`,
+      )
+    }
+    const cheaper = (amount: number, regular: number) =>
+      Number.isInteger(amount) && amount > 0 && amount < regular
+    if (!isGroupPlan(plan) || plan.id !== PRO_PLAN_ID) {
+      refuse("can only be on Pro, a plan a group pays for; remove `founding`")
+    }
+    if (!Number.isInteger(rate.places) || rate.places < 0) {
+      refuse("needs `places` to be a whole number, 0 or more")
+    }
+    if ((rate.yearlyAmount === null) !== (plan.yearlyAmount === null)) {
+      refuse("needs a `yearlyAmount` exactly when the plan has one")
+    }
+    if (
+      !cheaper(rate.amount, plan.amount) ||
+      (rate.yearlyAmount !== null && !cheaper(rate.yearlyAmount, plan.yearlyAmount!))
+    ) {
+      refuse("needs whole positive amounts below the regular ones")
+    }
+  }
+}
+
 /** Whether the catalog sells Pro yearly, so the provider needs its yearly price. */
 function sellsYearly(plans: readonly Plan[]): boolean {
   return (plans.find((plan) => plan.id === PRO_PLAN_ID)?.yearlyAmount ?? null) !== null
@@ -293,12 +356,24 @@ function sellsYearly(plans: readonly Plan[]): boolean {
  * subscription's period is always read from the price the provider reports, and checkout passes the
  * period it means, monthly included.
  */
-function planRefs(proPriceId: string, proYearlyPriceId: string | null): PlanRef[] {
+function planRefs(
+  proPriceId: string,
+  proYearlyPriceId: string | null,
+  founding?: { monthly: string; yearly: string | null },
+): PlanRef[] {
+  const foundingRef = (priceId: string, period: BillingPeriod): PlanRef => ({
+    planId: PRO_PLAN_ID,
+    priceId,
+    period,
+    offer: FOUNDING_OFFER,
+  })
   return [
     { planId: PRO_PLAN_ID, priceId: proPriceId, period: BillingPeriod.Monthly },
     ...(proYearlyPriceId === null
       ? []
       : [{ planId: PRO_PLAN_ID, priceId: proYearlyPriceId, period: BillingPeriod.Yearly }]),
+    ...(founding ? [foundingRef(founding.monthly, BillingPeriod.Monthly)] : []),
+    ...(founding?.yearly ? [foundingRef(founding.yearly, BillingPeriod.Yearly)] : []),
   ]
 }
 
@@ -324,7 +399,8 @@ function pricedProducts(refs: readonly ProductRef[]): Product[] {
  * payment comes from `payments` (one month of Pro for one member, paid now, without it), in Pro's
  * currency from `catalog`, refundable once per provider, and the subscription changes are only
  * answered. A customer's first payment comes from `firstPayments` (none without it), on no known
- * card. A retried refund or balance credit with the same idempotency key answers the same one. It
+ * card. A charge belongs to `cus_fake` and was made now. A retried refund or balance credit with the
+ * same idempotency key answers the same one. It
  * bills Pro monthly on `proPriceId` and yearly on `proYearlyPriceId`, and sells the credits once on
  * `creditsPriceId`: a purchase checkout returns to the app as if paid, and a signed purchase event
  * records it.
@@ -340,11 +416,17 @@ export function createFakeBilling(
   catalog: readonly Plan[] = PAID_PLANS,
   creditsPriceId: string = FAKE_CREDITS_PRICE_ID,
   firstPayments?: FakeFirstPayments,
+  foundingPrices = {
+    monthly: FAKE_PRO_FOUNDING_PRICE_ID,
+    yearly: FAKE_PRO_FOUNDING_YEARLY_PRICE_ID,
+  },
 ): Required<BillingProvider> {
   const pro = findPlan(PRO_PLAN_ID, catalog)
   if (!pro) throw new BillingConfigError(`The plan catalog has no "${PRO_PLAN_ID}" plan`)
   const money = { currency: pro.currency, decimals: currencyDecimals(pro.currency) }
-  const plans = planRefs(proPriceId, proYearlyPriceId)
+  const plans = planRefs(proPriceId, proYearlyPriceId, pro.founding && foundingPrices)
+  /** The checkouts opened on this provider, each with the moment it expires. */
+  const checkouts = new Map<string, Date | null>()
   const products = productRefs(creditsPriceId)
   const stripe = createStripeBilling({
     secretKey: "sk_test_fake",
@@ -398,15 +480,28 @@ export function createFakeBilling(
     createCheckout(request) {
       // The same answer as Stripe's adapter for a plan it has no price for. Pro is listed for both
       // periods here, so every period the checkout schema accepts has a price.
-      if (!plans.some((plan) => plan.planId === request.planId)) {
+      if (!plans.some((plan) => plan.planId === request.planId && plan.offer === request.offer)) {
         return Promise.resolve({
           ok: false,
           error: { code: "unknown_plan", message: "unknown plan", status: null },
         })
       }
+      const id = `cs_fake_${uuidV7()}`
+      checkouts.set(id, request.expiresAt ?? null)
+      return Promise.resolve({ ok: true, value: { id, url: request.successUrl } })
+    },
+    // Nobody pays here, so a checkout is open until its deadline. One another process opened is
+    // unknown here and reads as expired: only checkouts past their deadline are read.
+    readCheckout({ checkoutId }) {
+      const expiresAt = checkouts.get(checkoutId)
+      const open = expiresAt !== undefined && (expiresAt === null || expiresAt > new Date())
       return Promise.resolve({
         ok: true,
-        value: { id: `cs_fake_${uuidV7()}`, url: request.successUrl },
+        value: {
+          id: checkoutId,
+          status: open ? CheckoutStatus.Open : CheckoutStatus.Expired,
+          subscriptionId: null,
+        },
       })
     },
     // As Stripe's adapter does, a product with no price is `unknown_plan`.
@@ -469,6 +564,11 @@ export function createFakeBilling(
           : null,
       }
     },
+    readCharge: ({ chargeId }) =>
+      Promise.resolve({
+        ok: true,
+        value: { id: chargeId, customerId: "cus_fake", createdAt: new Date() },
+      }),
     creditBalance(request) {
       const currency = request.currency.toUpperCase()
       const credit = credits.get(request.idempotencyKey) ?? {

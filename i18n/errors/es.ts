@@ -151,6 +151,8 @@ export default {
   "Reason.ID_ALREADY_EXISTS": "Esto ya existe. Recarga la página y vuelve a intentarlo.",
   "Reason.IMPORT_BUSY": "Todavía estamos con esta importación. Vuelve a intentarlo en un momento.",
   "Reason.IMPORT_REFUSED": "No podemos importar este archivo. No se cambió nada.",
+  "Reason.IMPORT_UPLOAD_FINISHED": "Este archivo ya se importó. Busca el grupo en tu lista.",
+  "Reason.IMPORT_UPLOAD_INCOMPLETE": "El archivo no llegó completo. Vuelve a elegirlo.",
   "Reason.INTERNAL_ERROR": "Algo falló por nuestra parte. Vuelve a intentarlo.",
   "Reason.INVALID_CURSOR": "La lista cambió. Recarga la página.",
   "Reason.INVALID_REQUEST": "Hay algo que no es válido. Revísalo y vuelve a intentarlo.",
@@ -165,12 +167,15 @@ export default {
   "Reason.ITEM_NOT_FOUND": "Este artículo ya no existe.",
   "Reason.FREE_GROUP_LIMIT_REACHED":
     "Ya tienes todos los grupos que permite el plan Gratis. Mejora el plan de uno o elimina otro para crear uno nuevo.",
+  "Reason.FREE_IMPORT_LIMIT_REACHED":
+    "Ya importaste todos los grupos que permite el plan Gratis. Un grupo eliminado sigue contando durante 30 días. Elige un plan de pago para uno de ellos o vuelve a intentarlo más tarde.",
   "Reason.LAST_GROUP": "Necesitas al menos un grupo. Crea otro primero.",
   "Reason.LAST_OWNER":
     "Un grupo necesita un propietario. Primero cede la propiedad a otro miembro.",
   "Reason.LINK_NOT_FOUND": "Este enlace ya no existe.",
   "Reason.MEMBER_NOT_FOUND": "Esta persona no es miembro del grupo.",
   "Reason.MFA_REQUIRED": "Primero escribe tu código de un solo uso.",
+  "Reason.FOUNDING_SOLD_OUT": "No quedan plazas de fundador. Ahora se aplica el precio normal.",
   "Reason.PLAN_OWNED": "Este grupo ya es dueño de su plan, así que no hay nada más que pagar.",
   "Reason.PRODUCT_NOT_ON_SALE":
     "Ese precio no está a la venta ahora. Recarga la página para ver el actual.",
@@ -231,10 +236,14 @@ export default {
   "Reason.SHARE_NOT_FOUND": "Esta entrada ya no está compartida en ese canal.",
   "Reason.SIGN_UP_CLOSED":
     "En este servidor solo puedes registrarte con una invitación. Pide una a un miembro.",
+  "Reason.SIGN_UP_CODES_UNAVAILABLE":
+    "Ahora mismo no podemos enviar códigos de registro por correo. Inténtalo de nuevo más tarde.",
   "Reason.SLUG_LOCKED":
     "La dirección ya no se puede editar una vez publicada la entrada. Usa «Cambiar URL» para cambiarla.",
   "Reason.SLUG_TAKEN": "Esta dirección ya está en uso. Elige otra.",
   "Reason.SLUG_UNCHANGED": "Esa ya es la dirección actual.",
+  "Reason.SUBSCRIBE_TICKET_REFUSED":
+    "El formulario aún no estaba listo, así que no se ha enviado nada. Espera unos segundos y vuelve a intentarlo.",
   "Reason.SOURCE_NOT_FOUND": "Esta fuente ya no existe.",
   "Reason.TAG_LIMIT_REACHED": "Este grupo no admite más etiquetas. Elimina una primero.",
   "Reason.TAG_NAME_TAKEN": "Ya existe una etiqueta con este nombre.",
@@ -258,7 +267,7 @@ export default {
   "Reason.AI_OFF":
     "Para escribir publicaciones hace falta un modelo de lenguaje, y este servidor no tiene ninguno.",
   "Reason.AI_BUDGET_SPENT":
-    "Se agotaron los tokens de este mes para escribir publicaciones. Inténtalo más tarde.",
+    "El catálogo alcanzó el límite de redacción de publicaciones para 30 días. Inténtalo más tarde.",
   "Reason.AI_FAILED": "El modelo no escribió la publicación. Inténtalo más tarde.",
   "Reason.UNKNOWN_PLAN": "Este plan no existe.",
   "Reason.UNKNOWN_PRODUCT":

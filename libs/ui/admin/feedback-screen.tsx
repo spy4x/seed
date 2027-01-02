@@ -4,6 +4,9 @@ import { IconLightBulb } from "@spy4x/preact-icons"
 import { isolate, Isolated } from "@spy4x/preact-ui/bdi"
 import { Badge } from "@spy4x/preact-ui/badge"
 import { Button } from "@spy4x/preact-ui/button"
+import { DialogActions } from "@spy4x/preact-ui/dialog-actions"
+import { Modal } from "@spy4x/preact-ui/modal"
+import { ADMIN_PICTURE_PATH, pictureUrl } from "@domain/identity"
 import { ErrorState } from "@spy4x/preact-ui/error-state"
 import { When } from "@spy4x/preact-ui/format"
 import { Link } from "@spy4x/preact-ui/link"
@@ -16,27 +19,31 @@ import type {
   AdminFeedbackItem,
   AdminFeedbackListResponse,
   AdminFeedbackReply,
-  FeedbackStatus,
+  FeedbackFilter,
 } from "@domain/feedback"
 import {
   AdminFeedbackReplyDialog,
   type AdminFeedbackReplyDialogProps,
 } from "./feedback-reply-dialog.tsx"
 import { ADMIN_PATHS } from "./frame.tsx"
-import { ListCard, ListEmpty } from "../notes/notes-screen.tsx"
-import type { Navigate } from "../shell/progressive.tsx"
-import { useAdminText } from "../shell/i18n.ts"
+import { ListCard, ListEmpty } from "../notes/+lib.ts"
+import { type Navigate, useAdminText } from "../shell/+lib.ts"
 
 export interface AdminFeedbackScreenProps {
-  /** The list shown: the new items, or the ones marked done. */
-  status: FeedbackStatus
+  status: FeedbackFilter
+  preview: AdminFeedbackItem | null
+  onPreview: (item: AdminFeedbackItem | null) => void
+  onApproval: () => void
+  demo: boolean | undefined
+  saving: boolean
+  approvalError: string | null
   /** The page of items, or `null` while it loads or when it failed. */
   list: AdminFeedbackListResponse | null
   /** Set when the list could not be read or a mark was refused, or `null`. */
   error: string | null
   /** The item being marked, or `null`: its button waits. */
   marking: string | null
-  onStatus: (status: FeedbackStatus) => void
+  onStatus: (status: FeedbackFilter) => void
   onPage: (page: number) => void
   /** Marks the item done, or new again when `done` is `false`. */
   onMark: (item: AdminFeedbackItem, done: boolean) => void
@@ -59,7 +66,7 @@ export interface AdminFeedbackScreenProps {
  * the count, else the empty state.
  */
 export function AdminFeedbackScreen(props: AdminFeedbackScreenProps): JSX.Element {
-  const { status, list, navigate } = props
+  const { status, list, navigate, preview, saving } = props
   const t = useAdminText()
   const page = useRef<HTMLDivElement>(null)
   const count = useRef<HTMLHeadingElement>(null)
@@ -67,6 +74,22 @@ export function AdminFeedbackScreen(props: AdminFeedbackScreenProps): JSX.Elemen
   // Where focus goes once the list is read again: the index of the item that left, or the count
   // after a page turn or retry.
   const focusAt = useRef<number | null>(null)
+  const approval = useRef<HTMLButtonElement>(null)
+  const removed = useRef<number | null>(null)
+  function closePreview() {
+    removed.current = null
+    props.onPreview(null)
+  }
+  useEffect(() => {
+    if (props.approvalError) approval.current?.focus()
+    if (preview || saving || removed.current === null) return
+    const index = removed.current
+    removed.current = null
+    if (status !== `approved`) return
+    const buttons = page.current?.querySelectorAll<HTMLElement>(`[data-e2e=admin-feedback-preview]`)
+    const target = buttons?.[index] ?? buttons?.[index - 1] ?? empty.current
+    target?.focus()
+  }, [preview, saving, props.approvalError, status])
   useEffect(() => {
     if (focusAt.current === null || props.marking !== null || list === null) return
     const buttons = page.current?.querySelectorAll<HTMLElement>(`[data-e2e=admin-feedback-mark]`)
@@ -89,11 +112,12 @@ export function AdminFeedbackScreen(props: AdminFeedbackScreenProps): JSX.Elemen
           options={[
             { value: `new`, label: t.t(`AdminFeedback.new`) },
             { value: `done`, label: t.t(`AdminFeedback.done`) },
+            { value: `approved`, label: t.t(`AdminFeedback.approved`) },
           ]}
           value={status}
           onChange={props.onStatus}
           ariaLabel={t.t(`AdminFeedback.show`)}
-          class="self-start"
+          class="max-w-full self-start [&>button]:min-w-0 [&>button]:wrap-anywhere [&>button]:whitespace-normal"
         />
         {props.error && (
           <div class="flex flex-col items-center gap-3" data-e2e="admin-feedback-error">
@@ -132,7 +156,13 @@ export function AdminFeedbackScreen(props: AdminFeedbackScreenProps): JSX.Elemen
             <div ref={empty} tabIndex={-1} data-e2e="admin-feedback-empty">
               <ListEmpty
                 icon={<IconLightBulb class="size-8" aria-hidden="true" />}
-                title={t.t(status === `new` ? `AdminFeedback.noneNew` : `AdminFeedback.noneDone`)}
+                title={t.t(
+                  status === `approved`
+                    ? `AdminFeedback.noneApproved`
+                    : status === `new`
+                    ? `AdminFeedback.noneNew`
+                    : `AdminFeedback.noneDone`,
+                )}
               />
             </div>
           )
@@ -145,6 +175,8 @@ export function AdminFeedbackScreen(props: AdminFeedbackScreenProps): JSX.Elemen
                   marking={props.marking}
                   now={props.now}
                   navigate={navigate}
+                  showStatus={status === `approved`}
+                  onPreview={() => props.onPreview(item)}
                   onReply={() => props.onReply(item)}
                   onMark={() => {
                     focusAt.current = index
@@ -168,6 +200,71 @@ export function AdminFeedbackScreen(props: AdminFeedbackScreenProps): JSX.Elemen
         )}
       </Stack>
       <AdminFeedbackReplyDialog {...props.reply} />
+      <Modal
+        open={!!preview?.mayQuote}
+        onClose={closePreview}
+        title={t.t(`AdminFeedback.previewTitle`)}
+        cancelLabel={t.t(`AdminFeedback.replyCancel`)}
+        dataE2E="admin-feedback-testimonial"
+        class="mt-16 sm:mt-auto sm:max-w-120"
+      >
+        {preview?.mayQuote && (
+          <Stack>
+            <figure class="flex min-w-0 flex-col gap-3" translate={false}>
+              <blockquote
+                tabIndex={0}
+                dir="auto"
+                class="max-h-[40dvh] overflow-y-auto border-s-2 border-subtle ps-3 whitespace-pre-wrap wrap-anywhere"
+              >
+                {preview.message}
+              </blockquote>
+              {(preview.quotePictureId || preview.quoteName) && (
+                <figcaption class="flex items-center gap-3 font-medium wrap-anywhere">
+                  {preview.quotePictureId && (
+                    <img
+                      class="size-10 shrink-0 rounded-full object-cover"
+                      alt=""
+                      src={pictureUrl(preview.quotePictureId, ADMIN_PICTURE_PATH)}
+                    />
+                  )}
+                  {preview.quoteName && <bdi>{preview.quoteName}</bdi>}
+                </figcaption>
+              )}
+            </figure>
+            {props.demo && <p class="text-sm text-muted">{t.t(`AdminFeedback.demo`)}</p>}
+            <ErrorState message={props.approvalError ?? undefined} />
+            <DialogActions>
+              <Button variant="secondary" onClick={closePreview}>
+                {t.t(`AdminFeedback.replyCancel`)}
+              </Button>
+              {props.demo === false && (
+                <Button
+                  ref={approval}
+                  busy={saving}
+                  data-e2e="admin-feedback-approval"
+                  busyLabel={t.t(
+                    preview.testimonialApproved
+                      ? `AdminFeedback.withdrawing`
+                      : `AdminFeedback.approving`,
+                  )}
+                  onClick={() => {
+                    if (status === `approved` && list) {
+                      removed.current = list.items.findIndex((item) => item.id === preview.id)
+                    }
+                    props.onApproval()
+                  }}
+                >
+                  {t.t(
+                    preview.testimonialApproved
+                      ? `AdminFeedback.withdraw`
+                      : `AdminFeedback.approve`,
+                  )}
+                </Button>
+              )}
+            </DialogActions>
+          </Stack>
+        )}
+      </Modal>
     </div>
   )
 }
@@ -177,7 +274,9 @@ export function AdminFeedbackScreen(props: AdminFeedbackScreenProps): JSX.Elemen
  * its actions.
  */
 function FeedbackRow(
-  { item, marking, now, navigate, onReply, onMark }: {
+  { item, marking, now, navigate, onReply, onMark, showStatus, onPreview }: {
+    showStatus: boolean
+    onPreview: () => void
     item: AdminFeedbackItem
     marking: string | null
     now?: number
@@ -229,10 +328,17 @@ function FeedbackRow(
           data-e2e="admin-feedback-quote"
         >
           <Badge text={t.t(`AdminFeedback.mayQuote`)} tone="neutral" variant="outline" />
+          {item.testimonialApproved && (
+            <Badge text={t.t(`AdminFeedback.approved`)} tone="success" />
+          )}
+          {showStatus && (
+            <Badge text={t.t(done ? `AdminFeedback.done` : `AdminFeedback.new`)} tone="neutral" />
+          )}
           <span class="min-w-0 wrap-anywhere">
             {item.quoteName === null ? t.t(`AdminFeedback.noQuoteName`) : (
               <Isolated
-                message={(name) => t.t(`AdminFeedback.quoteName`, { name })}
+                message={(name) =>
+                  t.t(`AdminFeedback.quoteName`, { name })}
                 value={item.quoteName}
               />
             )}
@@ -240,6 +346,14 @@ function FeedbackRow(
           <span>
             {t.t(item.quotePictureId ? `AdminFeedback.withPicture` : `AdminFeedback.noPicture`)}
           </span>
+          <Button
+            variant="secondary"
+            class="sm:ms-auto"
+            onClick={onPreview}
+            data-e2e="admin-feedback-preview"
+          >
+            {t.t(`AdminFeedback.preview`)}
+          </Button>
         </div>
       )}
       {item.replies.map((reply) => <ReplyRow key={reply.id} reply={reply} now={now} />)}

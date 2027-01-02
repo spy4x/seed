@@ -4,9 +4,9 @@ import { ImportStatus } from "@domain/imports"
 import { GroupRole } from "@domain/groups"
 import { UserRole } from "@domain/identity"
 import { DEV_ADMIN_EMAIL } from "@server/auth/demo-accounts.ts"
-import { WELCOME_NOTE_TITLE } from "@server/jobs/starter-data.ts"
+import { STARTER_DATA_JOB, starterDataJob } from "@server/jobs/starter-data.ts"
+import type { OutboxEvent } from "@spy4x/server/outbox"
 import { readOnboarding } from "@server/auth/onboarding.ts"
-import { AppDbBase } from "../../apps/api/services/db-base.ts"
 import {
   FAKE_COUNTS,
   FAKE_PASSKEYS,
@@ -14,12 +14,12 @@ import {
   fakePeople,
   fakeWorkspace,
 } from "../../apps/worker/demo/fake-data.ts"
-import { seedDemo, SeedRefusedError } from "../../apps/worker/demo/seed.ts"
+import { seedDemo, SeedRefusedError, seedWorkspace } from "../../apps/worker/demo/seed.ts"
 import { apiCallRows, fakeApiCalls } from "../../apps/worker/demo/api-calls.ts"
 import { FAKE_FEEDBACK } from "../../apps/worker/demo/feedback.ts"
 import { fakePurchases } from "../../apps/worker/demo/purchases.ts"
 import { fakeReferrals } from "../../apps/worker/demo/referrals.ts"
-import { BILLING_AUDIT_EVENTS, ReferralStatus } from "@domain/billing"
+import { BILLING_AUDIT_EVENTS, findPlan, PRO_PLAN_ID, ReferralStatus } from "@domain/billing"
 import { AuthAuditEventType } from "@domain/identity"
 import { readLastBackup } from "@server/jobs/admin-system.ts"
 import { BLOG_PUBLISH_JOB } from "@domain/blog"
@@ -47,11 +47,11 @@ import {
 
 /** The public demo's seed and a visitor's sample groups (docs/demo.md), against a real Postgres. */
 
-const withDemo = populatedOnce((sql) => seedDemo(new AppDbBase({ sql }), sql, OPTIONS))
+const withDemo = populatedOnce((sql) => seedDemo(sql, OPTIONS))
 
 Deno.test("a null adminPassword skips the seed administrator, operator history and backup", async () => {
   await withSchema(async (sql) => {
-    expect(await seedDemo(new AppDbBase({ sql }), sql, OPTIONS)).toBe(true)
+    expect(await seedDemo(sql, OPTIONS)).toBe(true)
 
     // The public demo creates its public and optional private administrators outside seedDemo.
     const done = await sql`SELECT done_by AS "doneBy" FROM feedback WHERE done_at IS NOT NULL`
@@ -70,7 +70,7 @@ Deno.test("a null adminPassword skips the seed administrator, operator history a
 
 Deno.test("the development seed adds an administrator", async () => {
   await withSchema(async (sql) => {
-    expect(await seedDemo(new AppDbBase({ sql }), sql, DEV_OPTIONS)).toBe(true)
+    expect(await seedDemo(sql, DEV_OPTIONS)).toBe(true)
 
     expect(await canSignIn(sql, DEV_ADMIN_EMAIL, PASSWORD)).toBe(true)
     expect(await canSignIn(sql, DEV_ADMIN_EMAIL, `${PASSWORD}x`)).toBe(false)
@@ -83,7 +83,7 @@ Deno.test("the development seed adds an administrator", async () => {
 
 Deno.test("the seeded administrator revoked the demo's revoked referral, on the audit trail", async () => {
   await withSchema(async (sql) => {
-    await seedDemo(new AppDbBase({ sql }), sql, DEV_OPTIONS)
+    await seedDemo(sql, DEV_OPTIONS)
 
     const [revoked] = await sql<{ id: string; groupId: string; reason: string }[]>`
       SELECT id, referrer_group_id AS group_id, status_reason AS reason FROM referrals
@@ -120,7 +120,7 @@ Deno.test("the demo seed fills the database with the fake data", async () => {
     )
     const welcomes = await sql<{ late: number }[]>`
       SELECT COUNT(*)::int AS late FROM notes n JOIN users u ON u.id = n.created_by_user_id
-      WHERE n.title = ${WELCOME_NOTE_TITLE} AND n.created_at <> u.created_at
+      WHERE n.title = 'Welcome' AND n.created_at <> u.created_at
     `
     expect(welcomes[0].late).toBe(0)
     expect(counts.tags).toBe(data.groups.reduce((sum, group) => sum + group.tags.length, 0))
@@ -273,10 +273,18 @@ Deno.test("the demo seed fills the database with the fake data", async () => {
     const times = purchases.map(({ at }) => at.getTime())
     expect(times).toEqual(times.toSorted((a, b) => a - b))
     // Both sides of the rewarded one have their credit; the friend's of the revoked one failed.
+    const pro = findPlan(PRO_PLAN_ID)!
     const credits = await sql<
-      { status: number; side: number; granted: boolean; failed: boolean; waited: boolean }[]
+      {
+        status: number
+        side: number
+        amount: number
+        granted: boolean
+        failed: boolean
+        waited: boolean
+      }[]
     >`
-      SELECT r.status, c.side, c.credited_at IS NOT NULL AS granted,
+      SELECT r.status, c.side, c.amount::int AS amount, c.credited_at IS NOT NULL AS granted,
         c.failed_at IS NOT NULL AS failed,
         c.started_at > r.first_paid_at + interval '31 days' AS waited
       FROM referral_credits c
@@ -287,10 +295,17 @@ Deno.test("the demo seed fills the database with the fake data", async () => {
     `
     const { Rewarded, Revoked } = ReferralStatus
     expect([...credits]).toEqual([
-      { status: Rewarded, side: 1, granted: true, failed: false, waited: false },
-      { status: Rewarded, side: 2, granted: true, failed: false, waited: true },
-      { status: Revoked, side: 1, granted: false, failed: true, waited: false },
-      { status: Revoked, side: 2, granted: true, failed: false, waited: true },
+      {
+        status: Rewarded,
+        side: 1,
+        amount: pro.amount,
+        granted: true,
+        failed: false,
+        waited: false,
+      },
+      { status: Rewarded, side: 2, amount: pro.amount, granted: true, failed: false, waited: true },
+      { status: Revoked, side: 1, amount: pro.amount, granted: false, failed: true, waited: false },
+      { status: Revoked, side: 2, amount: pro.amount, granted: true, failed: false, waited: true },
     ])
 
     // The sample search counts: queries that found nothing, and picks in every position bucket.
@@ -307,18 +322,80 @@ Deno.test("the demo seed fills the database with the fake data", async () => {
 
 Deno.test("the demo seed run again writes nothing but the administrator's role", async () => {
   await withSchema(async (sql) => {
-    const db = new AppDbBase({ sql })
-    await seedDemo(db, sql, DEV_OPTIONS)
+    await seedDemo(sql, DEV_OPTIONS)
     const seeded = await count(sql)
     await sql`UPDATE users SET role = ${UserRole.VIEWER}`
     await sql`UPDATE auth_keys SET proven_at = NULL WHERE email = ${DEV_ADMIN_EMAIL}`
 
-    expect(await seedDemo(db, sql, DEV_OPTIONS)).toBe(false)
+    expect(await seedDemo(sql, DEV_OPTIONS)).toBe(false)
 
     expect(await count(sql)).toEqual(seeded)
     const admin = await accountOf(sql, DEV_ADMIN_EMAIL)
     expect(admin.role).toBe(UserRole.ADMIN)
     expect(admin.provenAt).not.toBeNull()
+  })
+})
+
+Deno.test("a failed starter upload leaves no sample files and a retry seeds the visitor", async () => {
+  await withDemo(async (sql) => {
+    const userId = await signUpVisitor(sql, "retry@example.net")
+    const files = fakeFiles()
+    const broken = {
+      ...files,
+      async put(key: string, bytes: Uint8Array) {
+        await files.put(key, bytes)
+        throw new Error("Upload failed")
+      },
+    }
+    await expect(seedWorkspace(sql, userId, OPTIONS.dataSeed, NOW, broken))
+      .rejects.toThrow("Upload failed")
+    expect(files.stored.size).toBe(0)
+    expect((await workspaceOf(sql, userId)).groups).toHaveLength(1)
+    await seedWorkspace(sql, userId, OPTIONS.dataSeed, NOW, files)
+    expect((await workspaceOf(sql, userId)).groups).toHaveLength(
+      1 + fakeWorkspace(OPTIONS.dataSeed).length,
+    )
+  })
+})
+
+Deno.test("two starter jobs give a visitor one set of sample groups", async () => {
+  await withDemo(async (sql) => {
+    const userId = await signUpVisitor(sql, "race@example.net")
+    const [request] = await sql`SELECT id FROM starter_data_requests WHERE user_id = ${userId}`
+    const event = {
+      aggregateType: JOB_AGGREGATE,
+      aggregateId: request.id,
+      eventKind: STARTER_DATA_JOB,
+    } as OutboxEvent
+    const job = starterDataJob(sql, {
+      sampleData: (id) => seedWorkspace(sql, id, OPTIONS.dataSeed, NOW),
+    })
+    // Hold the first group insert until both jobs are blocked. Without serialization both
+    // have now counted the same single membership and will write the entire workspace.
+    const jobs: Promise<void>[] = []
+    try {
+      await sql.begin(async (tx) => {
+        await tx`LOCK TABLE groups IN SHARE MODE`
+        jobs.push(job(event), job(event))
+        const deadline = Date.now() + 15000
+        while (Date.now() < deadline) {
+          const waiting = await tx`
+            SELECT pid FROM pg_stat_activity
+            WHERE datname = current_database() AND wait_event_type = 'Lock'
+          `
+          if (waiting.length === 2) return
+          await tx`SELECT pg_stat_clear_snapshot(), pg_sleep(0.05)`
+        }
+        throw new Error("Both starter jobs must reach the lock before releasing the inserts")
+      })
+    } finally {
+      await Promise.all(jobs)
+    }
+    const workspace = await workspaceOf(sql, userId)
+    expect(workspace.groups.map((g) => g.name)).toEqual([
+      "Personal",
+      ...fakeWorkspace(OPTIONS.dataSeed).map((g) => g.name),
+    ])
   })
 })
 
@@ -366,7 +443,7 @@ Deno.test("a visitor who signs up to the demo gets sample groups once and opens 
     expect(onboarding?.steps.noteCreated).toBe(false)
     expect(onboarding?.steps.memberInvited).toBe(false)
     const welcome = await sql`
-      SELECT 1 FROM notes WHERE title = ${WELCOME_NOTE_TITLE} AND created_by_user_id = ${userId}
+      SELECT 1 FROM notes WHERE title = 'Welcome' AND created_by_user_id = ${userId}
     `
     expect(welcome).toHaveLength(1)
     // The sample notes' files: stored, and on the notes of the visitor's groups.
@@ -423,7 +500,7 @@ Deno.test("a visitor gets tags and notes in the group they own when its first me
   // write tags. Day 2's and day 3's: an editor, who may not invite.
   for (const today of [2, 5]) {
     await withSchema(async (sql) => {
-      await seedDemo(new AppDbBase({ sql }), sql, { ...OPTIONS, dataSeed: today })
+      await seedDemo(sql, { ...OPTIONS, dataSeed: today })
       const userId = await signUpVisitor(sql, "late@example.net")
       await drainJobs(sql, today + 1)
 
@@ -442,7 +519,7 @@ Deno.test("the demo seed fails when sign-up refuses an account that does not exi
     // Longer than the password hasher takes, so sign-up answers `null` as for a taken address.
     const refused = { ...OPTIONS, adminPassword: "x".repeat(100_000) }
 
-    await expect(seedDemo(new AppDbBase({ sql }), sql, refused)).rejects.toThrow(SeedRefusedError)
+    await expect(seedDemo(sql, refused)).rejects.toThrow(SeedRefusedError)
 
     expect((await count(sql)).users).toBe(0)
   })
@@ -450,7 +527,7 @@ Deno.test("the demo seed fails when sign-up refuses an account that does not exi
 
 Deno.test("the demo seed shows feedback, some new, some done by the administrator, one quotable", async () => {
   await withSchema(async (sql) => {
-    await seedDemo(new AppDbBase({ sql }), sql, DEV_OPTIONS)
+    await seedDemo(sql, DEV_OPTIONS)
     const admin = await sql`SELECT id FROM users WHERE role = ${UserRole.ADMIN}`
     const rows = await sql<{ done: boolean; doneBy: number | null; mayQuote: boolean }[]>`
       SELECT done_at IS NOT NULL AS done, done_by AS "doneBy", may_quote AS "mayQuote"

@@ -15,6 +15,7 @@ import {
 import { BillingStatus } from "@domain/billing"
 import { apiTokenRows } from "@server/api-tokens/api-tokens.ts"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
+import { auditText } from "./audit.ts"
 import { GroupNotActiveError, lockActorRole, recordAccessChange } from "./group-change-log.ts"
 import {
   accountFirstGroupName,
@@ -73,6 +74,11 @@ async function createInCurrentTransaction(
   if (
     existing?.group.createdByUserId === actorId &&
     existing.group.name === input.name &&
+    existing.group.description === (input.description ?? ``) &&
+    existing.group.color === (input.color ?? null) &&
+    existing.group.emoji === (input.emoji ?? null) &&
+    // An omitted zone took the creator's preference, which may have changed since: not compared.
+    (input.timeZone === undefined || existing.group.timeZone === input.timeZone) &&
     existing.role === GroupRole.OWNER
   ) {
     return {
@@ -217,7 +223,7 @@ export async function renameGroup(
     )[0]
     if (!renamed) return null
     await auditGroupEvent(transaction, groupId, actorId, GROUP_RENAMED_EVENT, requestId, {
-      details: { from: before.name.slice(0, 100), to: renamed.name.slice(0, 100) },
+      details: { from: auditText(before.name), to: auditText(renamed.name) },
     })
     const sequence = await recordTxGroupChange(transaction, groupId, actorId, GROUP_RENAMED_EVENT)
     return { ...renamed, role, changeSequence: sequence }

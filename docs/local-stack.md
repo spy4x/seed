@@ -34,9 +34,9 @@ placeholder secret with a random one. It also creates the web push keys in
 ([Start a product](products.md#start-a-product)). It is safe to run again: a value you changed and
 a file that exists stay as they are.
 
-| Flag            | What it does                                     |
-| --------------- | ------------------------------------------------ |
-| `--name <name>` | Sets `PROJECT` without asking                    |
+| Flag            | What it does                                      |
+| --------------- | ------------------------------------------------- |
+| `--name <name>` | Sets `PROJECT` without asking                     |
 | `--yes`         | Takes the folder's name as `PROJECT`, no question |
 
 Both flags apply only when `init` creates the env file.
@@ -61,15 +61,15 @@ named `proxy`, which `dev` creates when it is missing.
 `COMPOSE_PROFILES` in `infra/envs/.env` lists the optional services, separated by commas. The
 example file starts `monitoring,files`.
 
-| Profile           | What it adds                                                                     |
-| ----------------- | -------------------------------------------------------------------------------- |
-| `monitoring`      | VictoriaMetrics, VictoriaLogs and Grafana, at http://localhost:3000              |
-| `telemetry`       | Only the shippers, vmagent and Vector, which send to another monitoring server   |
-| `files`           | Garage, the file store ([files](files.md))                                       |
-| `host-monitoring` | node-exporter and cAdvisor. They watch the whole machine, so they are off        |
-| `errors`          | GlitchTip, the error tracker ([error tracking](stack.md#error-tracking))         |
-| `backup`          | A daily restic backup of the database and the files ([backups](backups.md))      |
-| `admin`, `mpa`    | The admin app and the public website ([the three apps](apps.md))                 |
+| Profile           | What it adds                                                                   |
+| ----------------- | ------------------------------------------------------------------------------ |
+| `monitoring`      | VictoriaMetrics, VictoriaLogs and Grafana, at http://localhost:3000            |
+| `telemetry`       | Only the shippers, vmagent and Vector, which send to another monitoring server |
+| `files`           | Garage, the file store ([files](files.md))                                     |
+| `host-monitoring` | node-exporter and cAdvisor. They watch the whole machine, so they are off      |
+| `errors`          | GlitchTip, the error tracker ([error tracking](stack.md#error-tracking))       |
+| `backup`          | A daily restic backup of the database and the files ([backups](backups.md))    |
+| `admin`, `mpa`    | The admin app and the public website ([the three apps](apps.md))               |
 
 Use `telemetry` instead of `monitoring` to send metrics and logs to a monitoring server you
 already have. Then set `VM_REMOTE_WRITE_URL` and `VLOGS_URL`; with neither, nothing is collected.
@@ -102,10 +102,15 @@ ENV=dev DB_HOST=127.0.0.1 DB_PORT=5432 DB_USER=<user> DB_PASS=<password> DB_NAME
 ```
 
 `SEED_PASSWORD` is the administrator's password. For the product itself, sign up with your own
-address. Run again, the seed only puts the administrator's role and proven address right. When it
+address. Running the seed again restores the administrator's role and proven address. When it
 cannot create an account, it says so and exits with 1.
 
-The public demo runs the same seed every night, without the administrator ([demo](demo.md)).
+`db:seed` requires `ENV=dev` even with `DEMO_MODE=true`. The [public demo](demo.md) worker
+creates a new population every night. Development always uses the same population.
+
+If the first fake person's address already exists, `db:seed` skips the entire population, even
+when an older seed left it incomplete. To rebuild it, save anything you need first.
+[Run `db:reset`](#reset-the-database) only if you can lose **all data in the development database**.
 
 ## Reset the database
 
@@ -118,9 +123,9 @@ ENV=dev DB_HOST=127.0.0.1 DB_PORT=5432 DB_USER=<user> DB_PASS=<password> DB_NAME
   deno task db:reset
 ```
 
-| Flag              | What it does                                                    |
-| ----------------- | --------------------------------------------------------------- |
-| `--yes`           | Skips the question                                              |
+| Flag              | What it does                                                      |
+| ----------------- | ----------------------------------------------------------------- |
+| `--yes`           | Skips the question                                                |
 | `--no-prod-check` | Skips the production-name check, on a machine without `.env.prod` |
 
 It refuses, before it drops anything, unless all of these hold:

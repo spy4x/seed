@@ -6,7 +6,13 @@ import {
   type OfflineStorage,
   type OfflineTransport,
 } from "./index.ts"
-import { countQueueOnce, type QueueDatabases, sendQueueOnce } from "./send-once.ts"
+import {
+  browserDatabases,
+  countQueueOnce,
+  type QueueDatabases,
+  sendQueueOnce,
+  warnRefused,
+} from "./send-once.ts"
 import {
   countUnsent,
   type UnsentWait,
@@ -24,6 +30,7 @@ export interface WatchUnsentContext {
   online: ReadonlySignal<boolean>
   canSend: () => boolean
   isCurrent: () => boolean
+  discard?: () => void
   forgetting: Promise<void>
 }
 
@@ -43,8 +50,8 @@ export async function watchUnsentSession(context: WatchUnsentContext): Promise<U
   if (running?.userId !== userId) return await watchLeftQueue(context)
   const read = await within(running.loaded.then(() => true), deadlineMs, false)
   if (!isCurrent() || offlineLayer() !== running) return null
-  if (!read) return await watchUnreadLayer(context, running)
-  if (running.entries.value.length + running.tagEntries.value.length === 0) return null
+  if (!read || !running.queueRead.value) return await watchUnreadLayer(context, running)
+  if (running.queued.value.length === 0) return null
   return watchLayerUnsent({
     layer: running,
     online,
@@ -67,8 +74,8 @@ export async function checkGuestWrites(
     }
     const layer = offlineLayer()
     if (layer?.userId !== userId) {
-      const count = await within(countQueueOnce(context), deadlineMs, undefined)
-      if (!isCurrent() || offlineLayer() !== layer || count === undefined) return `blocked`
+      const count = await countDeviceQueue(context)
+      if (!isCurrent() || offlineLayer() !== layer || typeof count !== `number`) return `blocked`
       if (count === 0) return `empty`
       return action === `inspect` ? `pending` : `blocked`
     }
@@ -100,20 +107,18 @@ function within<T, L>(work: Promise<T>, ms: number, late: L): Promise<T | L> {
   return Promise.race([work, timeout]).finally(() => clearTimeout(timer))
 }
 
-/**
- * How many writes the queue of `userId` holds on the device, read without a layer: `0` when the
- * device cannot read it within `deadlineMs`. A queue the device cannot read cannot be sent either.
- */
-async function countDeviceQueue(context: WatchUnsentContext): Promise<number> {
-  const { userId, storage, databases, deadlineMs } = context
+/** An unknown database list keeps the deadline policy. A known queue must be proven empty. */
+async function countDeviceQueue(
+  context: Omit<WatchUnsentContext, `transport`>,
+): Promise<number | `unlisted` | `unreadable`> {
+  const { databases = browserDatabases, deadlineMs } = context
   try {
-    const count = await within(countQueueOnce({ userId, storage, databases }), deadlineMs, null)
-    if (count !== null) return count ?? 0
-    console.warn(`The offline queue could not be read in time.`)
-  } catch (error) {
-    console.warn(`The offline queue could not be read.`, error)
+    const names = await within(databases.list(), deadlineMs, undefined)
+    if (!names) return `unlisted`
+    return await within(countQueueOnce(context, names), deadlineMs, `unreadable` as const)
+  } catch {
+    return `unreadable`
   }
-  return 0
 }
 
 /**
@@ -127,11 +132,11 @@ async function watchUnreadLayer(
 ): Promise<UnsentWait | null> {
   const known = await countDeviceQueue(context)
   if (known === 0 || !context.isCurrent() || offlineLayer() !== layer) return null
-  const read = signal(false)
-  void layer.loaded.then(() => read.value = true)
   return watchQueue({
     counts: () =>
-      read.value ? countUnsent(layer) : { unsent: known, conflicts: 0, reviewGroupId: null },
+      layer.queueRead.value
+        ? countUnsent(layer)
+        : { unsent: typeof known === `number` ? known : 1, conflicts: 0, reviewGroupId: null },
     runner: layer.runner,
     online: context.online,
     canSend: context.canSend,
@@ -147,12 +152,15 @@ async function watchUnreadLayer(
 async function watchLeftQueue(context: WatchUnsentContext): Promise<UnsentWait | null> {
   const { userId, transport, storage, databases, online, canSend, isCurrent } = context
   const count = await countDeviceQueue(context)
-  if (count === 0 || !isCurrent()) return null
-  const unsent = signal(count)
+  if (count === 0 || count === `unlisted` || !isCurrent()) return null
+  // Keep one unresolved change in the dialog until the queue can be read.
+  const unsent = signal(count === `unreadable` ? 1 : count)
   const runner = createSyncRunner({
     async flush() {
       const result = await sendQueueOnce({ userId, transport, storage, databases })
       if (!result.done) return `unreachable`
+      // This warning stays visible on the signed-out page. Never put private titles in it.
+      warnRefused(result.refused.length)
       unsent.value = 0
     },
   })
@@ -164,7 +172,9 @@ async function watchLeftQueue(context: WatchUnsentContext): Promise<UnsentWait |
   })
   return {
     view: wait.view,
+    discard: context.discard,
     send() {
+      if (!isCurrent()) return
       wait.send()
       // Starting runs it once at once, then on reconnect and with backoff.
       runner.start()

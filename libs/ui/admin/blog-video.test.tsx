@@ -238,10 +238,14 @@ describe("AdminBlogVideoScreen", () => {
     const calls: unknown[][] = []
     await mount(<AdminBlogVideoScreen {...props(calls)} />)
     const tabs = [...document.querySelectorAll("[data-e2e=admin-blog-video-tab]")]
-    // Each tab's text ends with its hotkey hint.
-    expect(tabs.map((tab) => [tab.textContent, tab.getAttribute("aria-selected")])).toEqual([
-      ["Video1", "true"],
-      ["Short2", "false"],
+    expect(tabs.map((tab) => [
+      tab.textContent,
+      tab.getAttribute("aria-selected"),
+      tab.getAttribute("aria-keyshortcuts"),
+      tab.nextElementSibling?.querySelector("[data-hotkey-hint]")?.textContent,
+    ])).toEqual([
+      ["Video", "true", "1", "1"],
+      ["Short", "false", "2", "2"],
     ])
     await act(() => {
       tabs[1]!.dispatchEvent(
@@ -249,6 +253,14 @@ describe("AdminBlogVideoScreen", () => {
       )
     })
     expect(calls).toContainEqual(["kind", PostVideoKind.SHORT])
+    await mount(<AdminBlogVideoScreen {...props(calls, { kind: PostVideoKind.SHORT })} />)
+    expect(find("[role=tab][aria-selected=true]").textContent).toBe("Short")
+    await act(() => {
+      window.document.body.dispatchEvent(
+        new window.KeyboardEvent("keydown", { key: "1", bubbles: true }),
+      )
+    })
+    expect(calls).toContainEqual(["kind", PostVideoKind.VIDEO])
   })
 
   it("says it is loading while the cuts are read", async () => {
@@ -604,6 +616,15 @@ describe("AdminBlogVideoScreen", () => {
     { name: "thumb-2-text", chosen: false },
   ]
   const tile = (name: string) => `[data-e2e=admin-blog-video-candidate-${name}]`
+
+  it(`keeps badges without the replacement warning or candidate images when Files is off`, async () => {
+    const cut = { ...approved, captions: true, thumbnail: false, thumbnailCandidates: candidates }
+    await mount(<AdminBlogVideoScreen {...read(cut, { onUpload: undefined })} />)
+    expect(find("[data-e2e=admin-blog-video-captions-state]").textContent).toBe("Added")
+    expect(find("[data-e2e=admin-blog-video-thumbnail-state]").textContent).toBe("Missing")
+    expect(find("[data-e2e=admin-blog-video-assets]").textContent).not.toContain("draft again")
+    expect(has("[data-e2e=admin-blog-video-candidates]")).toBe(false)
+  })
 
   it("shows each thumbnail candidate of the cut, the chosen one pressed", async () => {
     await mount(

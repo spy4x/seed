@@ -55,12 +55,13 @@ apps/android  Capacitor 8 wrapper that opens the hosted SPA (docs/android.md). I
               package.json and lockfile, outside the Deno workspace; not in compose.
 apps/ios      The same wrapper for iOS (docs/ios.md), built on macOS with Xcode only.
 
-libs/platform  what the SPA and the admin app share: error-reporting.ts (starts the error
-               reporter), i18n.ts (the interface language and its catalogs), leave.ts (asks
-               before unsaved changes are dropped), palette-recent.ts (the search palette's
-               recent picks) and shortcuts.ts (keyboard shortcuts). Every other primitive comes
-               from spy4x/ts-libs on JSR (@spy4x/platform, @spy4x/server, @spy4x/realtime and
-               the rest).
+libs/platform  what the SPA and the admin app share: automatic-locale.ts (the region format
+               when none is pinned, which the mails use too), error-reporting.ts (starts the
+               error reporter), i18n.ts (the interface language and its catalogs), leave.ts (asks
+               before unsaved changes are dropped), owed-sign-out.ts (stores, settles, and retries
+               an owed sign-out on `online`), palette-recent.ts (the search palette's recent picks)
+               and shortcuts.ts (keyboard shortcuts). Every other primitive comes from
+               spy4x/ts-libs on JSR (@spy4x/platform, @spy4x/server, @spy4x/realtime and the rest).
 libs/domain    one member per aggregate (enums, policy, commands and queries): api-tokens,
                attachments, billing, blog, catalog, contact-links, feedback, groups, imports,
                notes, notifications, search-insights, subscribers, tags. Plus identity (people,
@@ -129,15 +130,15 @@ ADR 002 reverses part of ADR 001. In short:
 
 Documentation drifts here, so check status before believing anything.
 
-| Document                                            | Status                                                                                                                               |
-| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `docs/decisions/001-deno-platform-template.md`      | Authoritative, except transport and sync rules, which ADR 002 replaced                                                               |
-| `docs/decisions/002-realtime-transport-and-sync.md` | Authoritative, except "Transport per app", which ADR 003 amended |
-| `docs/decisions/003-swappable-transport-and-local-data.md` | Authoritative. Most recent decision |
-| `docs/archive/`                                     | Superseded designs. Each says on its first line what replaced it and what still stands                                               |
-| `docs/stack.md`                                     | Current. What is actually running and deployed                                                                                       |
-| `docs/principles.md`                                | Current, general                                                                                                                     |
-| `docs/woodpecker-ci-setup.md`                       | Current. The one list of CI's steps                                                                                                  |
+| Document                                                   | Status                                                                                 |
+| ---------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `docs/decisions/001-deno-platform-template.md`             | Authoritative, except transport and sync rules, which ADR 002 replaced                 |
+| `docs/decisions/002-realtime-transport-and-sync.md`        | Authoritative, except "Transport per app", which ADR 003 amended                       |
+| `docs/decisions/003-swappable-transport-and-local-data.md` | Authoritative. Most recent decision                                                    |
+| `docs/archive/`                                            | Superseded designs. Each says on its first line what replaced it and what still stands |
+| `docs/stack.md`                                            | Current. What is actually running and deployed                                         |
+| `docs/principles.md`                                       | Current, general                                                                       |
+| `docs/woodpecker-ci-setup.md`                              | Current. The one list of CI's steps                                                    |
 
 A new ADR supersedes rather than rewrites: ADR 001 keeps its text and carries a
 pointer. Do not edit accepted decisions in place.
@@ -191,7 +192,9 @@ key's `subject` is the username and its `email` is `NULL`. Code must not assume 
 address; such an account cannot ask for a reset code until it adds one. The rest of sign-in
 (password reset, sign-in codes, proving and changing an address, Google and GitHub, passkeys,
 wrong-password counts) is described at the top of each sign-in service in `apps/api/services/` and
-in the auth routes (`apps/api/routes/auth*.ts`). How mail is sent, or not, without SMTP:
+in the auth routes (`apps/api/routes/auth*.ts`). After a reset, the account keeps its other ways in
+and the SPA asks the person to keep or remove them all: `libs/server/auth/sign-in-review.ts` says
+which count. How mail is sent, or not, without SMTP:
 `libs/server/mail/mail.ts`.
 
 ### 9. A full-stack e2e spec loads pages through the stack fixture
@@ -269,6 +272,17 @@ WHERE event_kind = 'files.image-widths' AND processed_at IS NULL;
 
 The older worker then finishes them and deletes their originals. Going forward is safe.
 
+### 15. A rollback past encrypted authenticator secrets refuses every authenticator code
+
+Since PR spy4x/seed#4066, `user_totp.secret` is encrypted (`sealed:…`) with a key derived from
+`AUTH_PEPPER`, and the API encrypts the older rows when it starts
+(`apps/api/services/totp-secret.ts`). Older code takes the encrypted value for the secret itself, so
+after a rollback no code works for anyone who had set two-factor up, and a new set-up stores a
+readable secret again. Nothing is lost: the codes work again once the newer version runs, which also
+encrypts what the older one stored. Until then people sign in with a recovery code, and an operator
+cannot pass the admin app's sign-in with two-factor on. Before a rollback, prefer a fix that goes
+forward; if you must roll back, tell people to have their recovery codes ready.
+
 ## Running it
 
 ```sh
@@ -296,9 +310,17 @@ Against a Postgres and Valkey of your own, set `DB_*` and `KV_*`, then run
 Before switching files or stopping the old release, `deno task deploy` checks staged migrations
 against the live database without applying pending SQL. Only a first install skips this check.
 Missing recorded files stop the deploy by name. To target an older revision, restore its app
-and migration files on a branch with the current deployment tools. Review traps 10, 11 and 14
+and migration files on a branch with the current deployment tools. Review traps 10, 11, 14 and 15
 and each schema change before using `--allow-missing-migrations` for that deploy
 ([Roll back](deploy-updates.md#roll-back)). Edits and renames still fail.
+
+When files are pending, the same check first saves a backup, and a failed one stops the deploy.
+With `backup` off it stops too, unless you pass `--allow-no-backup` for that deploy: check first
+that your own tool's last copy is recent
+([Pending migrations](deploy-updates.md#pending-migrations-need-a-backup)). Other deploys to the
+same directory wait meanwhile, up to 30 minutes. To find that copy and go back to it, which loses
+every write made since, see
+[Restore the copy](deploy-updates.md#restore-the-copy-from-before-the-migrations).
 
 Compose checks again under the migration lock and applies migrations itself. The one-shot
 `migrate` service runs `deno task db:migrate` on every `up`. The new API and worker start only
@@ -320,9 +342,18 @@ fails the start when the file is missing; `deno task deploy` generates it on the
 
 Live updates between tabs need the worker too: without it a group created in one tab shows in
 another only after a reconnect or a reload, and the e2e test "a group created in one tab appears in
-the other tab without a reload or reconnect" fails. Compose runs it as `worker`; outside compose,
-start it with `deno run --allow-sys -E -N apps/worker/+main.ts` and the API's `DB_*`, `ENV` and
-`DOMAIN` values. It also sends the password reset mails.
+the other tab without a reload or reconnect" fails. Compose runs it as `worker`. Outside Compose,
+export the API's `DB_*`, `ENV`, `DOMAIN` and `DEV_EMAIL` values and use the same web push keys
+as above. From the repository root, with the keys in `./vapid.json`, run:
+
+```sh
+deno run --allow-sys --allow-env --allow-net \
+  --allow-read=/tmp/images,libs/server/blog/seed-posts,vapid.json \
+  --allow-write=/tmp/images --allow-run=vips,vipsheader apps/worker/+main.ts
+```
+
+If you set `VAPID_KEYS_PATH`, replace `vapid.json` in `--allow-read` with that path.
+Image jobs need `vips` and `vipsheader` on `PATH`. The worker also sends password reset mail.
 
 ## Where to find a pattern
 

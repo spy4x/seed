@@ -1,10 +1,14 @@
 import { type } from "arktype"
 import { ONE_DAY_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constants"
+import type { FoundingCount, FoundingOffer } from "./founding.ts"
 import { BillingPeriod, type Plan, PLANS, priceOf } from "./plans.ts"
 import {
   accessEndsAt,
   BillingStatus,
+  cancellationEndsAt,
+  endsWithinPeriod,
   graceEndsAt,
+  isEnding,
   type StoredSubscription,
 } from "./subscription.ts"
 import type { AdminBillingGift } from "./gift.ts"
@@ -73,7 +77,7 @@ export const BILLING_AUDIT_EVENT_TYPES: readonly BillingAuditEvent[] = Object.va
   BILLING_AUDIT_EVENTS,
 ).sort((a, b) => a - b)
 
-/** The list's status chips. `paying` (active and past due) is the default. */
+/** The list's status chips. `paying` (active or past due, and has paid) is the default. */
 export type AdminBillingStatusFilter =
   | "paying"
   | "trial"
@@ -156,11 +160,21 @@ export interface AdminBillingCustomer {
   quantity: number | null
   /** How often the subscription bills, or `null` for a price no plan maps to. */
   period: BillingPeriod | null
+  /** The subscription is on the founding rate, which prices it. */
+  founding: boolean
   currentPeriodEnd: string | null
   cancelAtPeriodEnd: boolean
+  /** The date the subscription ends on by itself, or `null` when none is set. */
+  cancelAt: string | null
   trialEnd: string | null
   pastDueSince: string | null
+  /** The provider once reported it active, which decides the group's plan, not whether it paid. */
   everActive: boolean
+  /**
+   * The subscription has paid, by its receipts. One from before receipts were kept counts as paid
+   * once it was ever active.
+   */
+  hasPaid: boolean
   /**
    * The subscription's customer was handed over by a transfer of ownership, so the subscription
    * belongs to, and is paid by, the group's previous owner.
@@ -216,9 +230,9 @@ export type AdminBillingListResponse =
 
 /** The figures above the list. */
 export interface AdminBillingFigures {
-  /** List price × seats of every active and past-due subscription, one entry per currency. */
+  /** List price × seats of every subscription in {@link paying}, one entry per currency. */
   monthlyRevenue: Money[]
-  /** Active and past-due subscriptions. */
+  /** Active and past-due subscriptions that have paid. */
   paying: number
   /** The past-due ones among {@link paying}. */
   pastDue: number
@@ -226,10 +240,12 @@ export interface AdminBillingFigures {
   trials: number
   /** The trials among {@link trials} that end in the next 7 days. */
   trialsEndingSoon: number
-  /** Live subscriptions set to end at the end of their period. */
+  /** Live subscriptions set to end by themselves (`isEnding`). */
   ending: number
   /** When the last provider event arrived, or `null` when none has. */
   lastEventAt: string | null
+  /** Each plan's founding rate: how many places it has, and how many are used and left. */
+  foundingOffers: (FoundingOffer & FoundingCount & { planId: string })[]
 }
 
 /** `GET /api/admin/billing/figures`. */
@@ -341,7 +357,9 @@ export function seatsOf(customer: Pick<AdminBillingCustomer, "quantity">): numbe
 }
 
 /** The fields of a customer its price is read from. */
-type PricedCustomer = Pick<AdminBillingCustomer, "planId" | "quantity" | "period">
+type PricedCustomer = Pick<AdminBillingCustomer, "planId" | "quantity" | "period"> & {
+  founding?: boolean
+}
 
 /**
  * What the subscription's plan costs for one of its periods at its list price, a month or a year:
@@ -356,7 +374,7 @@ export function billedPriceOf(
 ): Money | null {
   const plan = catalog.find((candidate) => candidate.id === customer.planId) ?? null
   if (plan === null || plan.amount === 0) return null
-  const price = priceOf(plan, customer.period ?? BillingPeriod.Monthly)
+  const price = priceOf(plan, customer.period ?? BillingPeriod.Monthly, customer.founding)
   if (price === null) return null
   const seats = plan.perSeat ? seatsOf(customer) : 1
   return { amount: price * seats, currency: plan.currency }
@@ -377,24 +395,24 @@ export function listPriceOf(
 }
 
 /**
- * What the subscription adds to monthly recurring revenue: its list price while active or past due,
- * zero during a trial (time at no charge is a trial too) and after it ends. `null` for a price no
- * plan maps to.
+ * What the subscription adds to monthly recurring revenue: its list price while active or past due
+ * once it has paid, whatever the discount. Zero before its first payment, during a trial (time at
+ * no charge is a trial too) and after it ends. `null` for a price no plan maps to.
  */
 export function monthlyRevenueOf(
-  customer: PricedCustomer & Pick<AdminBillingCustomer, "status">,
+  customer: PricedCustomer & Pick<AdminBillingCustomer, "status" | "hasPaid">,
   catalog: readonly Plan[] = PLANS,
 ): Money | null {
   const price = listPriceOf(customer, catalog)
   if (price === null) return null
-  const counts = customer.status === BillingStatus.Active ||
-    customer.status === BillingStatus.PastDue
+  const counts = customer.hasPaid &&
+    (customer.status === BillingStatus.Active || customer.status === BillingStatus.PastDue)
   return counts ? price : { amount: 0, currency: price.currency }
 }
 
 /** Monthly recurring revenue over `customers`, one sum per currency, never mixed, by currency. */
 export function monthlyRevenue(
-  customers: readonly (PricedCustomer & Pick<AdminBillingCustomer, "status">)[],
+  customers: readonly (PricedCustomer & Pick<AdminBillingCustomer, "status" | "hasPaid">)[],
   catalog: readonly Plan[] = PLANS,
 ): Money[] {
   const sums = new Map<string, number>()
@@ -443,6 +461,7 @@ function storedOf(customer: AdminBillingCustomer): StoredSubscription {
       ? null
       : new Date(customer.currentPeriodEnd),
     cancelAtPeriodEnd: customer.cancelAtPeriodEnd,
+    cancelAt: customer.cancelAt === null ? null : new Date(customer.cancelAt),
     pastDueSince: customer.pastDueSince === null ? null : new Date(customer.pastDueSince),
     trialEnd: customer.trialEnd === null ? null : new Date(customer.trialEnd),
     quantity: customer.quantity,
@@ -453,8 +472,8 @@ function storedOf(customer: AdminBillingCustomer): StoredSubscription {
 
 /**
  * When the subscription stops keeping its plan by itself, by the rule `effectivePlanId` applies:
- * the earliest of the grace end of a failed payment and the access end (a trial's end, or the period
- * end of a subscription cancelled at its end). `null` when it keeps renewing.
+ * the earliest of the grace end of a failed payment and the access end (a trial's end, or the end of
+ * a cancelled subscription). `null` when it keeps renewing.
  */
 function planEndsAt(subscription: StoredSubscription, graceDays: number): Date | null {
   const ends = [graceEndsAt(subscription, graceDays), accessEndsAt(subscription)]
@@ -477,7 +496,7 @@ export function planEndsIfCancelledAt(
 
 /**
  * A customer's status word and key date: "Past due, plan kept until Oct 23", "Trial, ends Oct 30",
- * "Active, renews Nov 12", "Active, ends Nov 12" for a cancellation waiting for the period's end.
+ * "Active, renews Nov 12", "Active, ends Nov 12" for a cancellation waiting for its date.
  */
 export function adminBillingStatus(
   customer: AdminBillingCustomer,
@@ -486,21 +505,21 @@ export function adminBillingStatus(
 ): AdminBillingStatusView {
   switch (customer.status) {
     case BillingStatus.Trialing: {
-      const end = customer.cancelAtPeriodEnd && customer.currentPeriodEnd !== null
-        ? customer.currentPeriodEnd
-        : customer.trialEnd
+      const end = customer.cancelAtPeriodEnd
+        ? cancellationEndsAt(customer)?.toISOString() ?? customer.trialEnd
+        : accessEndsAt(storedOf(customer))?.toISOString() ?? customer.trialEnd
       return {
         state: AdminBillingState.Trial,
         date: end === null ? null : { kind: `trial_ends`, at: end },
       }
     }
-    case BillingStatus.Active:
+    case BillingStatus.Active: {
+      const at = cancellationEndsAt(customer)?.toISOString() ?? customer.currentPeriodEnd
       return {
         state: AdminBillingState.Active,
-        date: customer.currentPeriodEnd === null
-          ? null
-          : { kind: customer.cancelAtPeriodEnd ? `ends` : `renews`, at: customer.currentPeriodEnd },
+        date: at === null ? null : { kind: isEnding(customer) ? `ends` : `renews`, at },
       }
+    }
     case BillingStatus.PastDue: {
       const end = planEndsAt(storedOf(customer), graceDays)
       if (end === null) return { state: AdminBillingState.PastDue, date: null }
@@ -533,7 +552,10 @@ export const ADMIN_BILLING_SUPERVISOR_ACTIONS: ReadonlySet<AdminBillingActionKin
 /** Why an action cannot run on a subscription in its current state, or `null` when it can. */
 export function adminBillingActionRefusal(
   action: AdminBillingActionKind,
-  customer: Pick<AdminBillingCustomer, "status" | "cancelAtPeriodEnd" | "handedOver">,
+  customer: Pick<
+    AdminBillingCustomer,
+    "status" | "cancelAtPeriodEnd" | "cancelAt" | "currentPeriodEnd" | "handedOver"
+  >,
 ): string | null {
   const cancelled = customer.status === BillingStatus.Canceled
   switch (action) {
@@ -551,7 +573,7 @@ export function adminBillingActionRefusal(
         : `Only a trial, an active or a past-due subscription can get time at no charge.`
     case "cancel_period_end":
       if (cancelled) return `This subscription is already cancelled.`
-      if (customer.cancelAtPeriodEnd) return `This subscription already ends at its period's end.`
+      if (endsWithinPeriod(customer)) return `This subscription already ends at its period's end.`
       return null
     case "cancel_now":
       return cancelled ? `This subscription is already cancelled.` : null
@@ -561,7 +583,10 @@ export function adminBillingActionRefusal(
         return `This subscription belongs to the group's previous owner, so it cannot be restarted. ` +
           `The new owner checks out with a plan of their own.`
       }
-      return customer.cancelAtPeriodEnd ? null : `No cancellation is waiting to be undone.`
+      if (customer.cancelAtPeriodEnd) return null
+      return customer.cancelAt !== null
+        ? `This subscription ends on a date set in Stripe. Remove the date in the Stripe dashboard.`
+        : `No cancellation is waiting to be undone.`
   }
 }
 

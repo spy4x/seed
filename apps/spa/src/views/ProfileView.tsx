@@ -1,4 +1,5 @@
-import { useEffect, useState } from "preact/hooks"
+import { useEffect, useRef, useState } from "preact/hooks"
+import { downloadResponseAsFile } from "@spy4x/platform/browser/download"
 import { Redirect, useLocation, useSearch } from "wouter-preact"
 import {
   PROFILE_FAILURES,
@@ -25,8 +26,9 @@ import {
   totpConnectStart,
   totpDisconnect,
 } from "../state/auth.ts"
-import { sessionState } from "../state/session.ts"
+import { currentSignIn, sessionState } from "../state/session.ts"
 import { emailStore } from "../state/email.ts"
+import { signInReviewStore } from "../state/sign-in-review.ts"
 import { profileStore } from "../state/profile.ts"
 import { toasts } from "../state/toasts.ts"
 import {
@@ -43,19 +45,21 @@ import {
   UserMFAStatus,
   userProfileBaseSchema,
 } from "@domain/identity"
-import { rowName } from "@ui/tokens/api-tokens.tsx"
+import { leaveGuard } from "../state/leave.ts"
+import { messageText } from "@ui/shell/message.ts"
+import { rowName, tokenMessage } from "@ui/tokens/api-tokens.tsx"
 import { credentialsName } from "@ui/tokens/app-credentials.tsx"
 import { SESSIONS_FAILURE } from "@ui/profile/signed-in-devices.tsx"
 import { SIGN_IN_METHODS_FAILURE, signInMethodName } from "@ui/auth/sign-in-methods.tsx"
 import { apiTokensHttp, createApiTokensStore } from "../state/api-tokens.ts"
 import { appCredentialsHttp, createAppCredentialsStore } from "../state/app-credentials.ts"
-import { siteOrigin } from "../state/demo.ts"
+import { demoMode, demoSignUpUrl, siteOrigin } from "../state/demo.ts"
 import { apiDocsHref } from "./api-docs-href.ts"
 import { createDataExportStore, DATA_EXPORT_DOWNLOAD_PATH } from "../state/data-export.ts"
 import { notificationsStore } from "../state/notifications.ts"
 import { createPictureStore, pictureCalls } from "../state/profile-picture.ts"
 import { createTelegramStore, telegramHttp } from "../state/telegram.ts"
-import { createWeeklyDigestStore, weeklyDigestCalls } from "../state/weekly-digest.ts"
+import { weeklyDigestStore } from "../state/weekly-digest.ts"
 import { passwordChangedMessage } from "./password-changed-message.ts"
 import { isProviderProofFresh, withPasskeyProof } from "./provider-proof-fresh.ts"
 import { supportsPasskeys } from "@spy4x/platform/browser/passkey"
@@ -88,12 +92,19 @@ export function ProfileView({ section }: { section?: string }) {
   if (section !== undefined && !isProfileSection(section)) {
     return <Redirect to={SCREEN_PATHS.profile} replace />
   }
-  return <ProfileSections section={section} />
+  return <ProfileSections key={sessionState.value.user?.id} section={section} />
 }
 
 function ProfileSections({ section }: { section?: ProfileSectionId }) {
   const [path, navigate] = useLocation()
   const search = useSearch()
+  const mounted = useRef(true)
+  const onApiTokens = useRef(section === `api-tokens`)
+  onApiTokens.current = section === `api-tokens`
+  useEffect(() => () => {
+    mounted.current = false
+    onApiTokens.current = false
+  }, [])
   const session = sessionState.value
   const preferences = usePreferencesProps()
   const t = useAppText()
@@ -129,15 +140,18 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
   const [picture] = useState(() => createPictureStore(pictureCalls))
   const [telegram] = useState(() =>
     createTelegramStore(telegramHttp, {
-      onLinked: () =>
+      onLinked: () => {
+        // A review of the ways in that still waits lists the chat too.
+        void signInReviewStore.refresh()
         toasts.success({
           title: t.t(`ProfileView.telegramLinked`),
           body: t.t(`ProfileView.telegramLinkedBody`),
           dataE2E: `telegram-linked`,
-        }),
+        })
+      },
     })
   )
-  const [weeklyDigest] = useState(() => createWeeklyDigestStore(weeklyDigestCalls))
+  const weeklyDigest = weeklyDigestStore
   // The wait for the bot stops with the page.
   useEffect(() => () => telegram.closeCode(), [])
   const groups = groupsStore.groups.value
@@ -192,8 +206,10 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
     // With files off the export answers `FILES_OFF`: its row is not drawn, so nothing to read.
     if (filesOn()) void dataExport.load()
     void telegram.load()
-    void weeklyDigest.load()
-  }, [session.user?.id, session.isMfaRequired])
+    void weeklyDigest.open()
+    return () => weeklyDigest.close()
+    // Answering the review above the page may remove methods and sign devices out.
+  }, [session.user?.id, session.isMfaRequired, signInReviewStore.review.value === null])
 
   // While the file is prepared: the inbox notice the worker writes moves the bell's count, which
   // reads the export again; a slow read every half minute covers a page without its socket.
@@ -228,6 +244,7 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
     if (result === `failed`) return
     // The devices that signed in with it were signed out.
     void loadDevices()
+    void signInReviewStore.refresh()
     toasts.success({
       title: method
         ? t.t(`ProfileView.unlinked`, { method: signInMethodName(t, method.kind) })
@@ -402,22 +419,33 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
     }
     setEnrolment(null)
     setValue(`otp`, ``)
+    return result.recoveryCodes
   }
 
   const disableTotp = async (proof: TwoFactorProof) => {
     setTotpError(null)
     const typed = values.twoFactorProof
-    // The API calls them `password` and `otp`; the dialog has one field for either.
-    const problems = proof === TwoFactorProof.Code
-      ? refusedFields(t, authOTPSchema, { otp: typed })?.otp
-      : refusedFields(t, authPasswordSchema, { password: typed })?.password
+    let body: Parameters<typeof totpDisconnect>[0]
+    let problems: string | undefined
+    switch (proof) {
+      case TwoFactorProof.Code:
+        body = { otp: typed }
+        problems = refusedFields(t, authOTPSchema, body)?.otp
+        break
+      case TwoFactorProof.Password:
+        body = { password: typed }
+        problems = refusedFields(t, authPasswordSchema, body)?.password
+        break
+      case TwoFactorProof.Passkey:
+        // The server checks the recent sign-in on this session.
+        body = {}
+        break
+    }
     if (!fieldsPass(problems ? { twoFactorProof: problems } : null)) return
     setTotpBusy(true)
     let result
     try {
-      result = await totpDisconnect(
-        proof === TwoFactorProof.Code ? { otp: typed } : { password: typed },
-      )
+      result = await totpDisconnect(body)
     } finally {
       setTotpBusy(false)
     }
@@ -430,6 +458,8 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
 
   return (
     <ProfileScreen
+      demo={demoMode.value}
+      signUpUrl={demoSignUpUrl.value}
       section={section ?? null}
       user={session.user}
       guest={deletion.guest}
@@ -516,17 +546,38 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
           deletingIds: credentials.deletingIds.value,
           deleteFailures: credentials.deleteFailures.value,
           onDelete: (one) => {
+            if (credentials.deletingIds.value.has(one.id)) return
+            const signIn = currentSignIn()
             const name = credentialsName(one, credentials.credentials.value ?? [])
             void credentials.remove(one).then((deleted) => {
+              if (currentSignIn() !== signIn) return
               // The app's access ended with its credentials, so its row must go too, also when they
               // turn out to be deleted already.
-              void tokens.load()
+              if (mounted.current) void tokens.load()
               if (deleted) {
                 toasts.success({
                   title: t.t(`ProfileView.credentialsDeleted`),
                   body: t.t(`ProfileView.credentialsDeletedBody`, { name }),
                   dataE2E: `app-credentials-deleted`,
                 })
+              } else if (!onApiTokens.current) {
+                const failure = credentials.deleteFailures.value.find((f) => f.id === one.id)
+                if (failure && failure.message !== null) {
+                  toasts.error({
+                    title: ``,
+                    body: t.t(`AppCredentials.deleteFailed`, {
+                      name: failure.name,
+                      reason: messageText(t, failure.message) ?? ``,
+                    }),
+                    duration: 0,
+                    action: {
+                      label: t.t(`ApprovalPage.openTokens`),
+                      onAction: () =>
+                        leaveGuard.navigate(() => navigate(profilePath(`api-tokens`))),
+                    },
+                    dataE2E: `app-credentials-delete-failed`,
+                  })
+                }
               }
             })
           },
@@ -539,8 +590,11 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
         navigate,
         docsHref: apiDocsHref(siteOrigin.value, notesOn()),
         onRevoke: (token) => {
+          if (tokens.revokingIds.value.has(token.id)) return
+          const signIn = currentSignIn()
           const name = rowName(token, tokens.tokens.value ?? [])
           void tokens.revoke(token).then((revoked) => {
+            if (currentSignIn() !== signIn) return
             if (revoked) {
               toasts.success({
                 title: t.t(token.app ? `ProfileView.appRevoked` : `ProfileView.tokenRevoked`),
@@ -549,6 +603,23 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
                   : t.t(`ProfileView.tokenRevokedBody`, { name }),
                 dataE2E: `api-token-revoked`,
               })
+            } else if (!onApiTokens.current) {
+              const failure = tokens.revokeFailures.value.find((f) => f.id === token.id)
+              if (failure && failure.message !== null) {
+                toasts.error({
+                  title: ``,
+                  body: t.t(`ApiTokens.revokeFailed`, {
+                    name: failure.name,
+                    reason: tokenMessage(t, failure.message) ?? ``,
+                  }),
+                  duration: 0,
+                  action: {
+                    label: t.t(`ApprovalPage.openTokens`),
+                    onAction: () => leaveGuard.navigate(() => navigate(profilePath(`api-tokens`))),
+                  },
+                  dataE2E: `api-token-revoke-failed`,
+                })
+              }
             }
           })
         },
@@ -560,6 +631,13 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
         setValue(`totpPassword`, ``)
       }}
       onFinishTotp={finishTotp}
+      onDownloadCodes={async (codes) => {
+        try {
+          await downloadResponseAsFile(new Response(codes.join(`\n`)), `recovery-codes.txt`)
+        } catch {
+          toasts.error({ body: t.t(`ProfileExport.failed`) })
+        }
+      }}
       onCancelTotp={() => {
         setEnrolment(null)
         setTotpError(null)
@@ -616,7 +694,7 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
         pending: telegram.pending.value,
         onLink: () => void telegram.link(),
         onCloseCode: telegram.closeCode,
-        onUnlink: () => void telegram.unlink(),
+        onUnlink: () => void telegram.unlink().then(() => signInReviewStore.refresh()),
       }}
       accountDeletion={deletion.accountDeletion}
       navigate={navigate}

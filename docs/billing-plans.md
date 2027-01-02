@@ -47,17 +47,19 @@ A plan's `subject` says who pays for it, and so whom it lifts:
   page does not list it, and a group whose subscription or gift names it is on Free. A plan a person
   pays for is never per member: a test fails for any plan in `PLANS` that is both.
 
+A personal plan blocks both the request to delete an account and permanent deletion after the
+waiting period. Cancel the plan first. If it runs until the end of the period, the API shows the
+end date when known. Deletion can proceed once the provider reports the plan as cancelled.
+
 Do not sell a plan a person pays for yet. The API takes the payment and stores the plan, but these
 parts are missing:
 
-- Groups still use only their own plans. The
-  [owner lookup](https://github.com/spy4x/seed/issues/3084),
-  [API checks](https://github.com/spy4x/seed/issues/3085),
-  [jobs](https://github.com/spy4x/seed/issues/3086)
-  and [billing view](https://github.com/spy4x/seed/issues/3087) still need wiring.
+- API checks (commands, invitations, attachments and admin file caps) and background writes
+  (imports and starter data) read the group's own plan and its current owner's live personal plan
+  through `groupPlans`, while group payment identity (Free group caps, stored Free import caps,
+  restoring a Free group and per-member billing) keeps using only the group's own plan. The
+  [billing view](https://github.com/spy4x/seed/issues/3087) still needs wiring.
 - No screen offers it or shows it ([#2247](https://github.com/spy4x/seed/issues/2247)).
-- Deleting an account does not stop for a live personal plan, so Stripe goes on charging
-  ([#2790](https://github.com/spy4x/seed/issues/2790)).
 - The person gets no mail about their trial, a failed payment or a cancellation
   ([#3117](https://github.com/spy4x/seed/issues/3117)).
 
@@ -67,7 +69,7 @@ the family with `maxMembers`, such as 6. It needs no `subject`.
 ## Replace the catalog in a product
 
 A product sells its own plans: edit `PLANS` and its price variables, as above, and Seed's tests keep
-passing. They do not read `PLANS`:
+passing. Most of them use a fixed catalog instead of `PLANS`:
 
 - Unit and integration tests run on a fixed catalog of their own, `TEST_PLANS` in
   `libs/domain/billing/test-plans.ts`, a copy of Seed's Free and Pro. A function that reads the
@@ -100,6 +102,9 @@ passing. They do not read `PLANS`:
 Keep the ids `free` and `pro` (`FREE_PLAN_ID` and `PRO_PLAN_ID`): the code names the free plan and
 the development provider maps its prices to `pro`. To rename the paid plan, change its `name`.
 
+Sign-up tells people they start on the free plan. A product that starts them otherwise
+[replaces that sentence](start-a-product.md#seeds-own-pages-and-copy).
+
 A plan can also be sold for one payment, through a product:
 [A plan for one payment](billing.md#a-plan-for-one-payment).
 
@@ -115,14 +120,15 @@ no seat; accepting it does.
 - **Stripe prorates.** By its default, the rest of the period is added to, or credited on, the next
   invoice. Nothing is charged at once, and the app computes no money.
 - **Stripe is down.** The member is added all the same. The outbox retries the sync with backoff
-  and the same idempotency key, so Stripe applies it once.
+  and a fresh idempotency key each time so Stripe won’t replay a cached 500. Each attempt sets
+  the total to the current member count, so a repeated update adds no extra seats.
 - **The webhook** stores the quantity Stripe reports. When it differs from the member count, it
   queues a seat sync in the same transaction.
 - **The nightly cleanup** queues a seat sync for every group whose stored quantity differs from its
   count. That catches a sync the outbox gave up on, and a count that moved without a group change,
   such as a deleted account.
 
-**The owner confirms the price.** In a group billed per member, the invitation form shows what one
+**The inviter confirms the price.** In a group billed per member, the invitation form shows what one
 more member adds to the bill, with a box to accept it. A create without `acceptSeatPrice: true` is
 refused with `SEAT_PRICE_NOT_ACCEPTED`, so the rule holds without JavaScript too. Only the owner and
 admins create invitations, so nobody else learns about the bill.
@@ -135,11 +141,11 @@ Accepting it still adds a seat.
 A plan's `entitlements` hold feature flags and numeric limits. No handler names a plan: a command
 says what it needs, and the plan answers.
 
-| Key              | Free    | Pro    | Checked when                                                 |
-| ---------------- | ------- | ------ | ------------------------------------------------------------ |
-| `memberRoles`    | no      | yes    | A member is promoted (`GroupMemberRoleCommand`)              |
-| `maxNotes`       | 10      | no cap | A note is created, or notes move into the group              |
-| `maxMembers`     | 3       | 50     | An invitation is created or accepted                         |
+| Key              | Free    | Pro    | Checked when                                                                                           |
+| ---------------- | ------- | ------ | ------------------------------------------------------------------------------------------------------ |
+| `memberRoles`    | no      | yes    | A member is promoted (`GroupMemberRoleCommand`)                                                        |
+| `maxNotes`       | 10      | no cap | A note is created, or notes move into the group                                                        |
+| `maxMembers`     | 3       | 50     | An invitation is created or accepted                                                                   |
 | `maxAttachments` | 100     | no cap | An attachment is signed or confirmed, or notes carrying files move into the group: files of every kind |
 | `storageBytes`   | 200 MiB | 10 GiB | The same: the bytes of those files                                                                     |
 
@@ -158,6 +164,10 @@ group back on Free can still demote an admin it made on Pro.
 
 **Downgrade deletes nothing.** Everything over a cap stays readable, editable and deletable. Only a
 write that adds to the count is refused, until the group is under the cap or upgrades.
+
+**The group page shows the member cap.** Its header counts members against `maxMembers` ("49 of 50
+members", or "5 of 3 members" after a downgrade). Without a cap, with billing off or while the plan
+cannot be read, it shows the count alone.
 
 **A cap of 0 leaves the action out.** In the SPA, a group whose plan has `maxNotes` 0 gets no New
 note (no header button, no `n`, no button in the empty list, no first step to write a note, no row
@@ -182,10 +192,20 @@ invitation is refused; with `SIGN_UP=invite` a refused invitation makes no accou
 An import from a file always makes a new group on Free, so there the caps would refuse every file,
 a paying owner's own export included. Instead the import skips the plan's caps on the file's rows
 (`importLimitsOf` in `libs/domain/billing/plans.ts`), and the group arrives like one that stopped
-paying: it can be read, edited and exported, and adding anything asks for the plan. The caps on
+paying: it can be read, edited and exported, and adding anything asks for the plan. Unlike a
+lapsed group, it never had a subscription, so `needsFirstPlan` holds for its owner. The caps on
 uploaded files (`maxAttachments`, `storageBytes`) still hold, as do the file's size limit
-(`GROUP_IMPORT_MAX_BYTES`) and the free groups per person. A free plan with any cap above 0 refuses
-a file over its caps, and the import page names the cap.
+and the limits on free groups and stored imports per person. A free plan with any cap above 0
+refuses a file over its caps, and the import page names the cap.
+
+The file's size limit is `GROUP_IMPORT_MAX_BYTES` (5 MiB) where large imports are off. They are on
+when `LARGE_IMPORTS=true`, off when `false`, and by default on only with billing and the demo off. A
+large file arrives in 1 MiB parts (`/api/groups/import/uploads`). Postgres keeps the parts until
+import and saves the preview and result for retries. Nightly cleanup removes uploads and results
+after a day of inactivity. The server reads the file as a stream. One value, such as a note, takes
+at most 5 MiB. One person stages one file, and each API process reads one at a time. The same
+setting lets an import into a group take a file in parts
+([imports.md](imports.md#staging-files-in-parts)).
 
 **Billing off.** With `BILLING_PROVIDER=off` nobody can pay to lift a cap, so every group gets every
 feature with no cap (`UNLIMITED`). The settings page still shows the group as Free.
@@ -199,6 +219,14 @@ groups do not count, and restoring one skips this check. A person's first group,
 transfer and an accepted invitation are not checked. With billing off there is no such cap. The
 count runs outside the write's transaction, so two requests at the same moment can both take the
 last place.
+
+**Stored imports per person.** A deleted group leaves that count at once, but its rows stay until it
+is purged after 30 days, so importing, deleting and importing again would fill the disk. An import
+is therefore also refused with **402** `FREE_IMPORT_LIMIT_REACHED` when the person already has
+`FREE_IMPORTS_STORED_MAX` (10, in the same file) imported groups on Free still stored. A deleted
+group counts until its purge, and so does one the person transferred away. Paid and gifted groups
+and groups made by hand do not count. Only an import checks this, after the free groups per person,
+and it shares that check's rules on billing off and on requests at the same moment.
 
 ## The refusal
 
@@ -243,12 +271,12 @@ group. When the read fails, no notice shows and the server still refuses.
    for it in every plan and in `UNLIMITED`.
 2. Give it a refusal message: its wording in `REFUSAL_KEYS` (`libs/ui/billing/plan-refusal.tsx`),
    for a limit also the wording at a cap of 0 in `NONE_KEYS`, and those keys in the app's catalogs
-   in `i18n/app/`. TypeScript asks for the entries; without them the app cannot say why the plan
-   refused.
+   in `i18n/app/billing/`. TypeScript asks for the entries so the app can explain the refusal.
 3. List each command that needs it in `ENTITLEMENT_NEEDS` (`apps/api/cqrs/entitlement-needs.ts`),
    with `needsFeature` or `needsRoom`.
-4. For a limit, add a usage count to `usage` in `apps/api/cqrs/entitlements.ts`. The gate refuses
-   to start without one.
+4. For a limit, add a usage count to `LIMIT_USAGE` in `libs/server/billing/limit-usage.ts`. The
+   gate refuses to start without one, and so does the API's import setup when a kind counts
+   against the limit (`planLimits`, [Imports](imports.md#plan-limits)).
 5. For a limit, count again inside the write's transaction, as the note repository does.
 6. For a limit on an aggregate that "move all of a group's data" moves, its `MovableAggregate`
    counts what it moves against `context.allowances.<key>`, every cap of the target's plan, which

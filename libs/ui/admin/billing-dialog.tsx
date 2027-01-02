@@ -24,6 +24,8 @@ import {
   billedPriceOf,
   BillingPeriod,
   BillingStatus,
+  cancellationEndsAt,
+  endsWithinPeriod,
   noChargeUntil,
   planEndsIfCancelledAt,
 } from "@domain/billing"
@@ -31,10 +33,9 @@ import { UserRole } from "@domain/identity"
 import { billingDate, billingPlanName, money } from "./billing-list.tsx"
 import { useFormat } from "@spy4x/preact-ui/format"
 import type { Formatters } from "@spy4x/time/format"
-import { ScreenForm } from "../shell/progressive.tsx"
+import { ScreenForm, useAdminText } from "../shell/+lib.ts"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import type { Translator } from "@spy4x/platform/universal/i18n"
-import { useAdminText } from "../shell/i18n.ts"
 import { isolate, Isolated } from "@spy4x/preact-ui/bdi"
 import type { AdminBillingCustomerScreenProps, AdminBillingDialogKind } from "./billing-detail.tsx"
 
@@ -78,7 +79,7 @@ function periodEndHelp(
   plan: string,
   keptUntil: Date | null,
   periodEnd: string | null,
-  now: Date,
+  alreadyFree: boolean,
   format: Pick<Formatters, "date">,
 ): ComponentChildren {
   const sentence = (key: string, date?: string) => (
@@ -86,11 +87,11 @@ function periodEndHelp(
       <Rich
         parts={t.parts(key, { group, plan, date: date ?? `` })}
         tags={{ group: groupName }}
-      />{" "}
-      {t.t(`AdminBillingCustomer.renewHint`)}
+      />
+      {!alreadyFree && ` ${t.t(`AdminBillingCustomer.renewHint`)}`}
     </>
   )
-  if (keptUntil !== null && keptUntil.getTime() <= now.getTime()) {
+  if (alreadyFree) {
     return sentence(`AdminBillingCustomer.alreadyFree`)
   }
   if (keptUntil === null || (periodEnd !== null && keptUntil.getTime() === Date.parse(periodEnd))) {
@@ -156,19 +157,29 @@ export function ActionDialog(
   const periodEnd = customer.currentPeriodEnd
     ? billingDate(customer.currentPeriodEnd, format)
     : null
-  const keptUntil = planEndsIfCancelledAt(customer, detail.graceDays)
+  // A past period only ended access if cancellation was already scheduled.
+  const stalePeriod = !endsWithinPeriod(customer) && customer.currentPeriodEnd !== null &&
+    Date.parse(customer.currentPeriodEnd) <= props.now.getTime()
+  const keptUntil = planEndsIfCancelledAt(
+    stalePeriod ? { ...customer, currentPeriodEnd: null } : customer,
+    detail.graceDays,
+  )
+  const alreadyFree = keptUntil !== null && keptUntil.getTime() <= props.now.getTime()
   const payment = props.payment.payment ?? null
 
   const [length, setLength] = useState<AdminBillingTimeLength>(`1m`)
   const nowAllowed = mayRun(operator.role, `cancel_now`)
   const periodAllowed = adminBillingActionRefusal(`cancel_period_end`, customer) === null
+  const cancelEndsAt = cancellationEndsAt(customer)
   const [when, setWhen] = useState<`period_end` | `now`>(periodAllowed ? `period_end` : `now`)
 
   let copy: DialogCopy
   let body: ComponentChildren
   switch (dialog) {
     case `refund`: {
-      const amount = payment ? paymentAmount(payment) : ``
+      const amount = payment
+        ? formatMoney(payment.amount - payment.amountRefunded, payment.currency)
+        : ``
       copy = {
         title: (
           <Isolated
@@ -258,7 +269,7 @@ export function ActionDialog(
               disabled: !periodAllowed,
               label: (
                 <OptionLabel
-                  title={periodEnd
+                  title={periodEnd && !stalePeriod
                     ? t.t(`AdminBillingCustomer.atPeriodEndOn`, { date: periodEnd })
                     : t.t(`AdminBillingCustomer.atPeriodEnd`)}
                   help={periodAllowed
@@ -268,9 +279,14 @@ export function ActionDialog(
                       plan,
                       keptUntil,
                       customer.currentPeriodEnd,
-                      props.now,
+                      alreadyFree,
                       format,
                     )
+                    : cancelEndsAt !== null && customer.currentPeriodEnd !== null &&
+                        cancelEndsAt.getTime() < Date.parse(customer.currentPeriodEnd)
+                    ? t.t(`AdminBilling.ends`, {
+                      date: billingDate(cancelEndsAt.toISOString(), format),
+                    })
                     : t.t(`AdminBillingCustomer.alreadySet`)}
                 />
               ),
@@ -282,7 +298,12 @@ export function ActionDialog(
                 <OptionLabel
                   title={t.t(`AdminBillingCustomer.now`)}
                   help={nowAllowed
-                    ? t.t(`AdminBillingCustomer.nowHelp`, { group: isolate(group) })
+                    ? t.t(
+                      alreadyFree
+                        ? `AdminBillingCustomer.nowAlreadyFree`
+                        : `AdminBillingCustomer.nowHelp`,
+                      { group: isolate(group) },
+                    )
                     : t.t(NEEDS_SUPERVISOR)}
                 />
               ),

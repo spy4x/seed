@@ -92,6 +92,7 @@ const billingJson = {
   status: 2,
   currentPeriodEnd: "2026-11-01T00:00:00.000Z",
   cancelAtPeriodEnd: false,
+  cancelAt: null,
   trialEnd: null,
   notice: null,
   owned: false,
@@ -99,6 +100,8 @@ const billingJson = {
   subscribed: true,
   hasCustomer: true,
   seatPrice: { seats: 3, amount: 900, currency: "EUR", period: 1 },
+  founding: false,
+  foundingOffer: null,
   period: 1,
   gift: null,
   referralCode: null,
@@ -139,6 +142,7 @@ describe("billing store", () => {
     expect(store.current.value).toEqual({
       groupId,
       billing: { ...billingJson, currentPeriodEnd: new Date("2026-11-01T00:00:00Z") },
+      stale: false,
     })
   })
 

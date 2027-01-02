@@ -2,6 +2,7 @@ import type { ComponentChildren, JSX } from "preact"
 import { useState } from "preact/hooks"
 import { IconChevronDown } from "@spy4x/preact-icons"
 import { Checkbox } from "@spy4x/preact-ui/checkbox"
+import { Combobox } from "@spy4x/preact-ui/combobox"
 import { Field } from "@spy4x/preact-ui/field"
 import { useFormat } from "@spy4x/preact-ui/format"
 import { Rich } from "@spy4x/preact-ui/i18n"
@@ -9,6 +10,8 @@ import { Input, Select, Textarea } from "@spy4x/preact-ui/input"
 import { languageName } from "@spy4x/preact-ui/language-picker"
 import { Link } from "@spy4x/preact-ui/link"
 import { ListField } from "@spy4x/preact-ui/list-field"
+import { Button } from "@spy4x/preact-ui/button"
+import { textDirection } from "@spy4x/platform/universal/i18n"
 import {
   BLOG_AUTHOR_URL_MAX_LENGTH,
   BLOG_COVER_ALT_MAX_LENGTH,
@@ -24,6 +27,7 @@ import {
   type BlogField,
   blogPostPath,
   isHttpsUrl,
+  isNewsletterHeld,
 } from "@domain/blog"
 import { type Language, SITE_LANGUAGES } from "@domain/identity"
 import {
@@ -37,7 +41,7 @@ import {
 } from "./blog-draft.ts"
 import type { AdminBlogEditorScreenProps } from "./blog-editor.tsx"
 import { ADMIN_BLOG_PATHS } from "./blog-list.tsx"
-import { useAdminText } from "../shell/i18n.ts"
+import { useAdminText } from "../shell/+lib.ts"
 
 /** A field's counter: `112 of 155`, in the warning colour past what search results show. */
 function Counter({ length, shown, id }: { length: number; shown: number; id: string }) {
@@ -67,6 +71,19 @@ export function BlogEditorSettings(
   const movedTo = locked && post && value.language !== post.language
     ? blogPostPath({ language: value.language, slug: post.slug })
     : null
+  const selectedOriginal = value.translationOf === ``
+    ? null
+    : props.selectedOriginal?.id === value.translationOf
+    ? props.selectedOriginal
+    : props.originals.find((entry) => entry.id === value.translationOf) ?? null
+  const matchedInList = selectedOriginal === null
+    ? null
+    : props.originals.find((entry) => entry.id === selectedOriginal.id) ?? null
+  const comboboxValue = value.translationOf === `` ? null : matchedInList ?? selectedOriginal
+  const comboboxItems = comboboxValue !== null && matchedInList === null
+    ? [comboboxValue, ...props.originals]
+    : props.originals
+  const languageMismatch = selectedOriginal !== null && selectedOriginal.language === value.language
   return (
     <aside
       aria-label={t.t(`AdminBlogEditor.settings`)}
@@ -158,29 +175,92 @@ export function BlogEditorSettings(
               onChange={(e) => edit({ language: e.currentTarget.value as Language })}
             />
           </Field>
-          <Field
-            id={blogFieldId(`translationOf`)}
-            label={t.t(`AdminBlogEditor.translationOf`)}
-            hint={t.t(`AdminBlogEditor.translationOfHint`)}
-            error={message(`translationOf`)}
-          >
-            <Select
-              data-e2e="admin-blog-translation-of"
-              value={value.translationOf}
-              options={[
-                { value: ``, label: t.t(`AdminBlogEditor.translationNone`) },
-                ...props.originals
-                  .filter((original) =>
-                    original.language !== value.language || original.id === value.translationOf
-                  )
-                  .map((original) => ({
-                    value: original.id,
-                    label: `${original.title} (${languageName(original.language)})`,
-                  })),
-              ]}
-              onChange={(e) => edit(translationPatch(e.currentTarget.value, props.originals))}
-            />
-          </Field>
+          <div class="flex flex-col gap-2">
+            <Field
+              id={blogFieldId(`translationOf`)}
+              label={t.t(`AdminBlogEditor.translationOf`)}
+              hint={languageMismatch
+                ? t.t(`AdminBlogEditor.translationLanguageMismatch`)
+                : t.t(`AdminBlogEditor.translationOfHint`)}
+              error={message(`translationOf`)}
+            >
+              {(wiring) => (
+                <div data-e2e="admin-blog-translation-of">
+                  <Combobox
+                    id={wiring.id}
+                    aria-describedby={wiring[`aria-describedby`]}
+                    aria-invalid={message(`translationOf`) !== undefined || undefined}
+                    ariaLabel={t.t(`AdminBlogEditor.translationOf`)}
+                    items={comboboxItems}
+                    value={comboboxValue}
+                    onChange={(next) =>
+                      props.onSelectOriginal
+                        ? props.onSelectOriginal(next)
+                        : edit(translationPatch(next?.id ?? ``, next ? [next] : []))}
+                    getLabel={(item) => `${item.title} (${languageName(item.language)})`}
+                    filter={(all, q) => {
+                      if (q.trim() === ``) return [...all]
+                      return comboboxValue !== null && matchedInList === null
+                        ? all.filter((entry) => entry !== comboboxValue)
+                        : [...all]
+                    }}
+                    renderOption={(item) => (
+                      <span class="flex min-w-0 items-baseline gap-1">
+                        <bdi
+                          class="min-w-0 truncate"
+                          lang={item.language}
+                          dir={textDirection(item.language)}
+                          translate={false}
+                        >
+                          {item.title}
+                        </bdi>
+                        <span class="shrink-0 text-muted">({languageName(item.language)})</span>
+                      </span>
+                    )}
+                    isItemDisabled={(item) => item.language === value.language}
+                    placeholder={t.t(`AdminBlogEditor.translationNone`)}
+                    showClearButton
+                    clearLabel={t.t(`AdminBlogEditor.translationClear`)}
+                    loading={props.originalsPending ?? false}
+                    loadingMessage={t.t(`AdminBlogEditor.translationLoading`)}
+                    emptyMessage={(q) =>
+                      props.originalsError
+                        ? t.t(`AdminBlogEditor.translationSearchError`)
+                        : q.trim() === ``
+                        ? t.t(`AdminBlogEditor.translationEmpty`)
+                        : t.t(`AdminBlogEditor.translationNoMatch`, { query: q.trim() })}
+                    countMessage={(count) => t.t(`AdminBlogEditor.translationCount`, { count })}
+                    query={props.originalsQuery}
+                    onQueryChange={props.onOriginalsQueryChange}
+                    inputClass="text-ellipsis"
+                    listboxClass="max-h-60"
+                  />
+                </div>
+              )}
+            </Field>
+            {props.originalsError && (
+              <div
+                class="mt-2 flex flex-wrap items-center gap-2"
+                data-e2e="admin-blog-originals-error"
+              >
+                <p class="text-sm text-muted">
+                  {t.t(`AdminBlogEditor.translationSearchError`)}
+                </p>
+                {props.onRetryOriginals && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    class="min-h-11 sm:min-h-9"
+                    data-e2e="admin-blog-originals-retry"
+                    onClick={props.onRetryOriginals}
+                  >
+                    {t.t(`AdminBlogEditor.retry`)}
+                  </Button>
+                )}
+              </div>
+            )}
+          </div>
           <Field
             id={blogFieldId(`topic`)}
             label={t.t(`AdminBlogEditor.topic`)}
@@ -330,10 +410,13 @@ function SettingsGroup(
   )
 }
 
+const fileCoverSrc = (file: string | null): string | null =>
+  file !== null ? `/api/admin/blog/covers/${encodeURIComponent(file)}` : null
+
 /**
- * The cover group: the address, its description and a 16:9 thumbnail, or "This picture did not
- * load." for an address that answers no picture. A translation shows its original's cover
- * instead, read-only.
+ * The cover group: the address, its description and a 16:9 thumbnail (or "This picture did not
+ * load." when one fails). A translation keeps its own editable cover and notes the original's
+ * cover separately when they differ.
  */
 function CoverSettings(props: AdminBlogEditorScreenProps): JSX.Element {
   const { value, onChange } = props
@@ -341,97 +424,159 @@ function CoverSettings(props: AdminBlogEditorScreenProps): JSX.Element {
   const message = (field: BlogField) => blogErrorText(t, props.errors[field])
   const edit = (patch: Partial<BlogDraft>) => onChange({ ...value, ...patch })
   const cover = value.coverUrl.trim()
-  // The address that failed, so a new address gets a fresh try.
-  const [broken, setBroken] = useState<string | null>(null)
+  const draftFile = props.post?.coverFile ?? null
+  const draftSrc = cover !== `` ? (isHttpsUrl(cover) ? cover : null) : fileCoverSrc(draftFile)
+  const showAlt = cover !== `` || draftFile !== null
+  const showHosted = cover === `` && draftFile !== null
+  const showPrivacy = cover !== ``
+  // Each failed address is tracked separately so one broken image never hides the other.
+  const [broken, setBroken] = useState<ReadonlySet<string>>(() => new Set())
+  const markBroken = (src: string) =>
+    setBroken((prev) => prev.has(src) ? prev : new Set([...prev, src]))
   const original = value.translationOf === ``
     ? null
-    : props.originals.find((entry) => entry.id === value.translationOf)
-  const thumbnail = isHttpsUrl(cover) && (
-    broken === cover
-      ? (
-        <p class="text-sm text-muted" role="status" data-e2e="admin-blog-cover-broken">
-          {t.t(`AdminBlogEditor.coverBroken`)}
-        </p>
-      )
-      : (
-        <img
-          key={cover}
-          src={cover}
-          alt=""
-          class="aspect-video w-full rounded-primary border border-subtle bg-hover object-cover"
-          loading="lazy"
-          referrerpolicy="no-referrer"
-          data-e2e="admin-blog-cover-thumbnail"
-          onError={() => setBroken(cover)}
-        />
-      )
-  )
+    : props.selectedOriginal?.id === value.translationOf
+    ? props.selectedOriginal
+    : props.originals.find((entry) => entry.id === value.translationOf) ?? null
+  const originalHasCover = original !== null &&
+    (original.coverFile !== null ||
+      (original.coverUrl !== null && original.coverUrl.trim() !== ``))
+  const originalSrc = original === null
+    ? null
+    : original.coverFile !== null
+    ? fileCoverSrc(original.coverFile)
+    : (original.coverUrl !== null && isHttpsUrl(original.coverUrl.trim())
+      ? original.coverUrl.trim()
+      : null)
+  const sameCover = originalHasCover &&
+    ((draftSrc !== null && draftSrc === originalSrc) ||
+      (cover === `` && draftFile !== null && draftFile === original.coverFile))
+  const titleTags = {
+    title: (text: string) => <bdi translate={false}>{text}</bdi>,
+  }
   return (
     <SettingsGroup title={t.t(`AdminBlogEditor.groupCover`)} data-e2e="admin-blog-group-cover">
-      {value.translationOf !== ``
-        ? (
-          <>
-            <p class="text-sm text-muted" data-e2e="admin-blog-cover-of">
-              {t.t(`AdminBlogEditor.coverOf`, { title: original?.title ?? `` })}
+      <Field
+        id={blogFieldId(`coverUrl`)}
+        label={t.t(`AdminBlogEditor.coverUrl`)}
+        hint={t.t(`AdminBlogEditor.coverUrlHint`)}
+        error={message(`coverUrl`)}
+      >
+        <Input
+          type="url"
+          inputMode="url"
+          dir="ltr"
+          data-e2e="admin-blog-cover-url"
+          maxLength={BLOG_COVER_URL_MAX_LENGTH}
+          autocomplete="off"
+          value={value.coverUrl}
+          onInput={(e) => edit({ coverUrl: e.currentTarget.value })}
+        />
+      </Field>
+      {sameCover && (
+        <p class="text-sm text-muted wrap-anywhere" data-e2e="admin-blog-cover-of">
+          <Rich
+            parts={t.parts(`AdminBlogEditor.coverCopiedFrom`, { title: original.title })}
+            tags={titleTags}
+          />
+        </p>
+      )}
+      {draftSrc !== null && (
+        broken.has(draftSrc)
+          ? (
+            <p class="text-sm text-muted" role="status" data-e2e="admin-blog-cover-broken">
+              {t.t(`AdminBlogEditor.coverBroken`)}
             </p>
-            {thumbnail}
-          </>
-        )
-        : (
-          <>
-            <Field
-              id={blogFieldId(`coverUrl`)}
-              label={t.t(`AdminBlogEditor.coverUrl`)}
-              hint={t.t(`AdminBlogEditor.coverUrlHint`)}
-              error={message(`coverUrl`)}
-            >
-              <Input
-                type="url"
-                inputMode="url"
-                data-e2e="admin-blog-cover-url"
-                maxLength={BLOG_COVER_URL_MAX_LENGTH}
-                autocomplete="off"
-                value={value.coverUrl}
-                onInput={(e) => edit({ coverUrl: e.currentTarget.value })}
-              />
-            </Field>
-            {cover !== `` && (
-              <>
-                {thumbnail}
-                <Field
-                  id={blogFieldId(`coverAlt`)}
-                  label={t.t(`AdminBlogEditor.coverAlt`)}
-                  hint={t.t(`AdminBlogEditor.coverAltHint`)}
-                  error={message(`coverAlt`)}
-                >
-                  <Input
-                    data-e2e="admin-blog-cover-alt"
-                    maxLength={BLOG_COVER_ALT_MAX_LENGTH}
-                    autocomplete="off"
-                    value={value.coverAlt}
-                    onInput={(e) => edit({ coverAlt: e.currentTarget.value })}
-                  />
-                </Field>
-                <p class="text-xs text-muted">{t.t(`AdminBlogEditor.coverPrivacy`)}</p>
-              </>
-            )}
-          </>
+          )
+          : (
+            <img
+              key={draftSrc}
+              src={draftSrc}
+              alt=""
+              class="aspect-video w-full rounded-primary border border-subtle bg-hover object-cover"
+              loading="lazy"
+              referrerpolicy="no-referrer"
+              data-e2e="admin-blog-cover-thumbnail"
+              onError={() => markBroken(draftSrc)}
+            />
+          )
+      )}
+      {showAlt && (
+        <Field
+          id={blogFieldId(`coverAlt`)}
+          label={t.t(`AdminBlogEditor.coverAlt`)}
+          hint={t.t(`AdminBlogEditor.coverAltHint`)}
+          error={message(`coverAlt`)}
+        >
+          <Input
+            data-e2e="admin-blog-cover-alt"
+            {...postText(value.language)}
+            maxLength={BLOG_COVER_ALT_MAX_LENGTH}
+            autocomplete="off"
+            value={value.coverAlt}
+            onInput={(e) => edit({ coverAlt: e.currentTarget.value })}
+          />
+        </Field>
+      )}
+      {showPrivacy
+        ? <p class="text-xs text-muted">{t.t(`AdminBlogEditor.coverPrivacy`)}</p>
+        : showHosted && (
+          <p class="text-xs text-muted" data-e2e="admin-blog-cover-hosted">
+            {t.t(`AdminBlogEditor.coverHosted`)}
+          </p>
         )}
+      {originalHasCover && !sameCover && (
+        <div
+          class="flex flex-col gap-3 border-t border-subtle pt-4"
+          data-e2e="admin-blog-cover-of"
+        >
+          <p class="text-sm text-muted wrap-anywhere">
+            <Rich
+              parts={t.parts(`AdminBlogEditor.coverOriginalOf`, { title: original.title })}
+              tags={titleTags}
+            />
+          </p>
+          {originalSrc !== null && (
+            broken.has(originalSrc)
+              ? (
+                <p class="text-sm text-muted" role="status" data-e2e="admin-blog-cover-of-broken">
+                  {t.t(`AdminBlogEditor.coverBroken`)}
+                </p>
+              )
+              : (
+                <img
+                  key={originalSrc}
+                  src={originalSrc}
+                  alt=""
+                  class="aspect-video w-full rounded-primary border border-subtle bg-hover object-cover"
+                  loading="lazy"
+                  referrerpolicy="no-referrer"
+                  data-e2e="admin-blog-cover-of-thumbnail"
+                  onError={() => markBroken(originalSrc)}
+                />
+              )
+          )}
+        </div>
+      )}
     </SettingsGroup>
   )
 }
 
 /**
  * Where publishing stands: when a scheduled post goes live, when a published one did, its last
- * significant update and the checkbox that sets the next, and the newsletter send.
+ * significant update and the checkbox that sets the next, and the newsletter queue time.
  */
 function PublishingFacts(props: AdminBlogEditorScreenProps): JSX.Element | null {
   const { post } = props
   const format = useFormat()
   const t = useAdminText()
-  // A post settled as never emailed has a send time and no list: nothing went.
-  const emailedAt = post?.newsletterList != null ? post.newsletterSentAt : null
-  if (!post || post.status === `draft` && emailedAt === null) return null
+  // A post settled without a list has a timestamp even though no email was queued.
+  const queuedAt = post?.newsletterList != null ? post.newsletterSentAt : null
+  const skipped = post && `newsletterSkipped` in post && post.newsletterSkipped === true
+  if (!post || post.status === `draft` && queuedAt === null && !skipped) return null
+  const outcome = post.newsletterOutcome
+  const count = (value: number | null) =>
+    value === null ? t.t(`AdminBlogEditor.unknownCount`) : format.number(value)
   return (
     <section
       aria-label={t.t(`AdminBlogEditor.publishing`)}
@@ -451,15 +596,18 @@ function PublishingFacts(props: AdminBlogEditorScreenProps): JSX.Element | null 
             : t.t(`AdminBlogEditor.publishedOn`, { date: format.date(post.publishedAt) })}
         </p>
       )}
-      {emailedAt !== null
+      {skipped && <p>{t.t(`AdminBlogEditor.newsletterSkipped`)}</p>}
+      {queuedAt !== null
         ? (
           <p data-e2e="admin-blog-emailed">
-            {t.t(`AdminBlogEditor.emailedTo`, {
+            {t.t(`AdminBlogEditor.emailQueued`, {
               count: post.newsletterRecipients ?? 0,
-              date: format.date(emailedAt),
+              date: format.dateTime(queuedAt),
             })}
           </p>
         )
+        : isNewsletterHeld(post, props.now.getTime())
+        ? <p data-e2e="admin-blog-held">{t.t(`AdminBlogEditor.newsletterHeld`)}</p>
         : post.newsletterList !== null && (
           <p class="text-muted" data-e2e="admin-blog-will-email">
             <Rich
@@ -468,6 +616,29 @@ function PublishingFacts(props: AdminBlogEditorScreenProps): JSX.Element | null 
             />
           </p>
         )}
+      {queuedAt !== null && (outcome
+        ? (
+          <div>
+            <p>
+              {outcome.completedAt === null
+                ? t.t(`AdminBlogEditor.deliverySoFar`)
+                : t.t(`AdminBlogEditor.processingFinished`)}
+            </p>
+            <p>
+              {t.t(`AdminBlogEditor.deliveryCounts`, {
+                sent: count(outcome.sent),
+                skipped: count(outcome.skipped),
+                failed: count(outcome.failed),
+              })}
+            </p>
+            <p>
+              {t.t(`AdminBlogEditor.lastAttemptFailed`, {
+                failures: count(outcome.lastAttemptFailed),
+              })}
+            </p>
+          </div>
+        )
+        : <p>{t.t(`AdminBlogEditor.noReport`)}</p>)}
       {post.status === `published` && props.sharing && props.sharing.total > 0 && (
         <p class="flex flex-wrap gap-x-2" data-e2e="admin-blog-shared">
           <span>

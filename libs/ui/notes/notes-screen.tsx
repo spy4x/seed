@@ -1,5 +1,5 @@
 import type { ComponentChildren, JSX, Ref } from "preact"
-import { useEffect, useMemo, useRef, useState } from "preact/hooks"
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks"
 import { Button } from "@spy4x/preact-ui/button"
 import { Card } from "@spy4x/preact-ui/card"
 import { DropdownItem } from "@spy4x/preact-ui/dropdown"
@@ -13,20 +13,21 @@ import { NOTE_IMPORT_KIND, NOTE_RESTORE_DAYS } from "@domain/notes"
 import { PageAction, PageHeader } from "@spy4x/preact-ui/page-header"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import { isolate } from "@spy4x/preact-ui/bdi"
-import { PlanRefusalNotice } from "../billing/plan-refusal.tsx"
-import { useAppText } from "../shell/i18n.ts"
-import { type Message, messageText } from "../shell/message.ts"
-import type { TagRow } from "./tag-parts.tsx"
-import { NotesList } from "./notes-list.tsx"
-import type { VirtualListHandle } from "@spy4x/preact-ui/virtual-list"
+import { PlanRefusalNotice } from "../billing/+lib.ts"
 import {
   IMPORT_PATHS,
+  type Message,
+  messageText,
   type Navigate,
   NOTE_PATHS,
   SCREEN_PATHS,
   ScreenForm,
   TAG_PATHS,
-} from "../shell/progressive.tsx"
+  useAppText,
+} from "../shell/+lib.ts"
+import type { TagRow } from "./tag-parts.tsx"
+import { NotesList } from "./notes-list.tsx"
+import type { VirtualListHandle } from "@spy4x/preact-ui/virtual-list"
 import {
   filterNotes,
   NO_NOTE_FILTERS,
@@ -82,6 +83,11 @@ export interface NotesScreenProps {
   group: NotesGroup | null
   notes: readonly NoteRow[]
   loading: boolean
+  offlineUnavailable?: boolean
+  /** The app observes this marker to request another page as the list ends. */
+  endRef?: Ref<HTMLDivElement>
+  /** Request another page even when the filtered results do not fill the screen. */
+  nextPage?: { cursor: string; load: () => void }
   /** The error of the list itself, such as a failed read. */
   listError: Message | null
   /**
@@ -135,7 +141,7 @@ export interface NotesScreenProps {
   onFiltersChange?: (filters: NoteFilters) => void
   /** Clears the tags, author and "Created by me" filters at once, as one change of the address. */
   onClearFilters?: () => void
-  /** The members the "Author" menu offers. Left out or empty, there is no "Author" menu. */
+  /** The "Author" menu also includes the selected author when absent from these members. */
   authors?: readonly NoteAuthor[]
   /** The person's own id, for "Created by me". Left out, there is no such toggle. */
   youId?: string | null
@@ -190,7 +196,7 @@ export function NoGroup(
  * can restore.
  */
 export function NotesScreen(props: NotesScreenProps): JSX.Element {
-  const { group, loading, navigate } = props
+  const { group, loading, navigate, nextPage } = props
   const t = useAppText()
   const allNotes = props.notes
   const tags = props.tags ?? []
@@ -231,6 +237,23 @@ export function NotesScreen(props: NotesScreenProps): JSX.Element {
     // The list draws the row in a microtask, so this runs after it, once.
     setTimeout(focus)
   }
+
+  // A page can insert matches anywhere in the chosen order. Only move focus if the person
+  // stayed on Load more, which disappears on the last page.
+  const paging = useRef<{ button: HTMLElement; before: typeof positions } | null>(null)
+  useLayoutEffect(() => {
+    const request = paging.current
+    paging.current = null
+    if (!request) return
+    const { button, before } = request
+    const { activeElement, body } = button.ownerDocument
+    if (activeElement !== button && (button.isConnected || activeElement !== body)) return
+    const first = rows.find((note) => !before.has(note.id))
+    if (first) focusRow(first.id, "a")
+    else if (!nextPage) {
+      page.current?.querySelector<HTMLElement>("[data-e2e=filter-search]")?.focus()
+    }
+  }, [nextPage?.cursor])
 
   // A finished move with no refusal ends the selection: the ticked notes have left the list.
   const wasMoving = useRef(props.moving)
@@ -294,7 +317,7 @@ export function NotesScreen(props: NotesScreenProps): JSX.Element {
     setFocusAfter({ id: note.id, index: positions.get(note.id) ?? -1 })
   const change = (next: Partial<NoteFilters>) => props.onFiltersChange?.({ ...filters, ...next })
   const showBar = !deletedMode && !selecting && props.onFiltersChange !== undefined &&
-    allNotes.length > 0
+    (allNotes.length > 0 || filters.author !== null)
 
   const list = (
     <NotesList
@@ -342,7 +365,9 @@ export function NotesScreen(props: NotesScreenProps): JSX.Element {
           class={`flex min-h-14 items-center gap-3 px-4 py-3 sm:px-6 ${place.class}`}
         >
           <div class="flex min-w-0 flex-1 flex-col gap-1">
-            <h2 class={ROW_TITLE} data-e2e="note-item-title" translate={false}>{note.title}</h2>
+            <h2 class={ROW_TITLE} data-e2e="note-item-title" dir="auto" translate={false}>
+              {note.title}
+            </h2>
             {note.updatedAt && (
               <p class="text-sm text-muted">
                 <Rich
@@ -519,6 +544,13 @@ export function NotesScreen(props: NotesScreenProps): JSX.Element {
           ? emptyList
           : notes.length === 0 && loading
           ? <ListLoading label={t.t(`Notes.loading`)} />
+          : notes.length === 0 && props.offlineUnavailable
+          ? (
+            <ListEmpty
+              title={t.t(`Notes.offlineUnavailable`)}
+              description={t.t(`Notes.offlineHint`)}
+            />
+          )
           : notes.length === 0
           ? (
             <ListEmpty
@@ -575,6 +607,22 @@ export function NotesScreen(props: NotesScreenProps): JSX.Element {
             </ScreenForm>
           )
           : list}
+        {!deletedMode && props.endRef && <div ref={props.endRef} aria-hidden="true" />}
+        {!deletedMode && nextPage && (
+          <div class="flex justify-center">
+            <Button
+              variant="secondary"
+              class="min-h-11 sm:min-h-9"
+              onClick={(event) => {
+                paging.current = { button: event.currentTarget, before: positions }
+                nextPage.load()
+              }}
+              data-e2e="notes-more"
+            >
+              {t.t(`Notes.loadMore`)}
+            </Button>
+          </div>
+        )}
       </Stack>
       {moving && (
         <MoveNoteDialog

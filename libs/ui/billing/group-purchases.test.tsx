@@ -193,6 +193,25 @@ describe("GroupPurchases", () => {
     expect(root!.querySelector("[data-e2e=purchase-confirming]")).toBeNull()
   })
 
+  it("keeps focus in purchases when the waiting line disappears without a product on sale", async () => {
+    const billing = { ...BUYER, products: [], purchases: [purchase(1)] }
+    await mount({ confirming: true, billing })
+    await mount({ billing: { ...billing, purchases: [THREE_PACKS, purchase(1)] } })
+    expect(section()!.contains(document.activeElement)).toBe(true)
+    const live = section()!.querySelectorAll('[role="status"], [role="alert"], [aria-live]')
+    expect(live.length).toBe(0)
+  })
+
+  it("leaves focus on Buy through a refresh and confirmation after the owner moves there", async () => {
+    await mount({ confirming: true })
+    const buy = buyButton()!
+    buy.focus()
+    await mount({ confirming: true })
+    expect(document.activeElement === buy).toBe(true)
+    await mount({ billing: { ...BUYER, purchases: [purchase(1)] } })
+    expect(document.activeElement === buy).toBe(true)
+  })
+
   it("says the list stops at the newest 20 only once it holds that many", async () => {
     const rows = (count: number) => Array.from({ length: count }, (_, i) => purchase(count - i))
     await mount({ billing: { ...BUYER, purchases: rows(PURCHASE_LIST_LIMIT - 1) } })
@@ -216,6 +235,23 @@ describe("GroupPurchases", () => {
     const [gold, method] = texts("[data-e2e=purchase]")
     expect(gold).toContain("gold-2024")
     expect(method).toContain("toString")
+  })
+
+  it("shows no admin duplicate warning or Stripe refund note for repeated plan purchases", async () => {
+    await mount({
+      billing: {
+        ...BUYER,
+        purchases: [
+          purchase(2, { productId: "pro-once", grantsPlan: "pro", boughtTwice: true }),
+          purchase(1, { productId: "pro-once", grantsPlan: "pro" }),
+        ],
+      },
+    })
+
+    expect(root!.querySelectorAll("[data-e2e=admin-purchase-already-owned]").length).toBe(0)
+    expect(root!.querySelectorAll("[data-e2e=admin-purchase-refund-note]").length).toBe(0)
+    expect(section()?.textContent).not.toContain("Already owned")
+    expect(section()?.textContent).not.toContain("Refund this purchase in Stripe")
   })
 
   it("leaves no English behind in another language", async () => {

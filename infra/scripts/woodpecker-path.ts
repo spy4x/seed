@@ -1,6 +1,6 @@
 /**
- * A Woodpecker `path` condition, evaluated as Woodpecker does. The CI tests
- * (`tests/woodpecker-when.ts`) and `browser-plan.ts` share it.
+ * A Woodpecker `path` condition, evaluated as Woodpecker does, for the CI tests
+ * (`tests/woodpecker-when.ts`).
  *
  * @module
  */

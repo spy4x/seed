@@ -3,7 +3,7 @@ import { expect } from "@std/expect"
 import { Hono } from "hono"
 import postgres from "postgres"
 import { GroupRole } from "@domain/groups"
-import { AppDbBase } from "../../apps/api/services/db-base.ts"
+import { AppDbBase } from "@server/db/db-base.ts"
 import { createSignIn, type SignIn } from "../../apps/api/services/sign-in.ts"
 import { createDevRoute } from "../../apps/api/routes/dev.ts"
 import type { APIContext } from "../../apps/api/_types.ts"
@@ -82,6 +82,7 @@ function buildApp(sql: postgres.Sql, isDev: boolean) {
     "/test",
     createDevRoute({
       isDev,
+      expectedOrigin: "http://local",
       db,
       sql,
       closeSockets: () => 0,

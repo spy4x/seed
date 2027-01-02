@@ -17,7 +17,7 @@ describe(`catalogItemUrls`, () => {
     const pages = { itemPath: DEFAULT_ITEM_PATH, languages: [`vi`, `de`, `en`] }
     expect(catalogItemUrls(ITEM, pages, SITE)).toEqual([
       `${SITE}/jackets/zip-jacket`,
-      `${SITE}/de/jackets/zip-jacket`,
+      ...(SITE_LANGUAGES.includes(`de`) ? [`${SITE}/de/jackets/zip-jacket`] : []),
     ])
   })
 

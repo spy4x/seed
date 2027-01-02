@@ -1,5 +1,5 @@
 import { expect } from "@std/expect"
-import { it } from "@std/testing/bdd"
+import { describe, it } from "@std/testing/bdd"
 import type { ByteRange } from "@spy4x/server/http/range"
 import { BlogVideoError, PostVideoKind } from "@domain/blog"
 import { createBlogVideoApproval } from "./blog-video-approval.ts"
@@ -123,4 +123,71 @@ it(`a candidate is refused for an unknown name, the Short, one not stored and a 
     expect(await reasonOf(candidates().chooseThumbnail(POST_ID, VIDEO, `thumb-1`, bad, actor)))
       .toBe(`INVALID_REQUEST`)
   }
+})
+
+describe(`replaceAsset`, () => {
+  const ACTOR = { userId: 7, requestId: null }
+  const VTT = { bytes: new TextEncoder().encode(`WEBVTT\n`), contentType: `text/vtt` }
+
+  function setup(options: {
+    refused?: string
+    beginError?: Error
+    failDelete?: boolean
+  } = {}) {
+    const stored = new Map<string, Uint8Array>()
+    const deleted: string[] = []
+    const queued: string[] = []
+    const approval = createBlogVideoApproval({
+      db: {
+        postVideos: { postExists: () => Promise.resolve(true) },
+        begin: <T>(run: (tx: unknown) => Promise<T>) =>
+          options.beginError ? Promise.reject(options.beginError) : run({
+            postVideoSends: {
+              replaceAsset: () =>
+                Promise.resolve(options.refused ? { refused: options.refused } : { id: `v` }),
+            },
+          }),
+      } as never,
+      sql: ((_strings: unknown, key: string) => (queued.push(key), Promise.resolve([]))) as never,
+      files: {
+        put: (key: string, bytes: Uint8Array) => (stored.set(key, bytes), Promise.resolve()),
+        delete: (key: string) => {
+          if (options.failDelete) return Promise.reject(new Error(`delete down`))
+          stored.delete(key)
+          deleted.push(key)
+          return Promise.resolve()
+        },
+        readRange: () => Promise.resolve(null),
+      },
+    })
+    return { approval, stored, deleted, queued }
+  }
+
+  for (const refusal of [`VIDEO_NOT_FOUND`, `VIDEO_ALREADY_SENT`] as const) {
+    it(`deletes the stored asset when replaceAsset refuses with ${refusal}`, async () => {
+      const { approval, stored, deleted, queued } = setup({ refused: refusal })
+
+      expect(
+        await reasonOf(
+          approval.replaceAsset(POST_ID, PostVideoKind.VIDEO, `captions`, VTT, ACTOR),
+        ),
+      ).toBe(refusal)
+      expect(deleted).toHaveLength(1)
+      expect(stored.size).toBe(0)
+      expect(queued).toEqual([])
+    })
+  }
+
+  it(`keeps the stored asset when db.begin throws an ambiguous database error`, async () => {
+    const { approval, stored, deleted, queued } = setup({
+      beginError: new Error(`connection lost`),
+    })
+
+    await expect(
+      approval.replaceAsset(POST_ID, PostVideoKind.VIDEO, `captions`, VTT, ACTOR),
+    ).rejects.toThrow(`connection lost`)
+    expect(deleted).toEqual([])
+    expect(queued).toEqual([])
+    expect(stored.size).toBe(1)
+  })
 })

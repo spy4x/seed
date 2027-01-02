@@ -4,6 +4,7 @@ import { Hono } from "hono"
 import { drainMicrotasks, FakeClock, FakeSocket } from "@spy4x/realtime/testing"
 import { CommandBus } from "@spy4x/platform/cqrs"
 import {
+  GroupBusyError,
   type GroupDataMover,
   GroupMoveAllCommand,
   type GroupMoveAllInput,
@@ -82,7 +83,7 @@ function stack(
   commands.use(createEntitlementGate({
     billingEnabled,
     plans: catalog,
-    planOf: (groupId) => Promise.resolve(plans[groupId]),
+    planOf: (groupId) => Promise.resolve({ planId: plans[groupId], ownerPlanId: null }),
     roleOf: (groupId, userId) => Promise.resolve(ROLES[groupId]?.[userId] ?? null),
     usage: testUsage({
       maxNotes: () => Promise.reject(new Error("the move counts in its own transaction")),
@@ -165,6 +166,21 @@ function socket(buses: GroupsRouteDependencies, userId: number) {
 }
 
 describe("moving all of a group's data over REST", () => {
+  it(`answers a busy group with a retryable timeout and hides other failures`, async () => {
+    const { buses, mover } = stack()
+    mover.moveAll = () => Promise.reject(new GroupBusyError())
+    const request = rest(buses, EDITOR)
+    const response = await request(`/${FROM}/move-all`, { toGroupId: TO })
+    expect(response.status).toBe(504)
+    expect(await apiError(response)).toEqual({
+      code: `timeout`,
+      message: `The group is busy. Try again in a few seconds.`,
+      requestId: `req-move-all`,
+    })
+    mover.moveAll = () => Promise.reject(Object.assign(new Error(`other lock`), { code: `55P03` }))
+    expect((await request(`/${FROM}/move-all`, { toGroupId: TO })).status).toBe(500)
+  })
+
   it("moves it for an editor of both groups and returns what moved", async () => {
     const { buses, calls } = stack()
 
@@ -326,6 +342,21 @@ describe("moving all of a group's data over REST", () => {
 })
 
 describe("moving all of a group's data over the socket", () => {
+  it(`answers a busy group with a retryable timeout`, async () => {
+    const { buses, mover } = stack()
+    mover.moveAll = () => Promise.reject(new GroupBusyError())
+    const ws = socket(buses, EDITOR)
+    try {
+      expect(await ws.command({ groupId: FROM, toGroupId: TO })).toMatchObject({
+        kind: `server.error`,
+        code: `timeout`,
+        message: `The group is busy. Try again in a few seconds.`,
+      })
+    } finally {
+      ws.shutdown()
+    }
+  })
+
   it("moves it for an editor of both groups with the same answer as REST", async () => {
     const { buses, calls } = stack()
     const ws = socket(buses, EDITOR)

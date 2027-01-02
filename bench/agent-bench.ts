@@ -223,22 +223,29 @@ async function prepareIn(task: BenchTask, dir: string): Promise<Prepared> {
 }
 
 /**
- * Stops every process that carries the marker of `dir`: SIGTERM, then SIGKILL after 10 s. It asks
- * `grep` for the processes whose environment has exactly that entry, because Deno reads `/proc`
- * only with `--allow-all`. Without `/proc` grep finds nothing and this does nothing.
+ * The processes that carry the marker of `dir`. It asks `grep` for the processes whose environment
+ * has exactly that entry, because Deno reads `/proc` only with `--allow-all`. Without `/proc` grep
+ * finds nothing. A process that is replacing itself (`exec`) has no environment for a moment, so
+ * one scan can miss it.
  */
-export async function stopRun(dir: string) {
-  const find = async () => {
-    const { stdout } = await runCommand([
-      `sh`,
-      `-c`,
-      `grep -lazxF -- "$1" /proc/[0-9]*/environ 2>/dev/null`,
-      `sh`,
-      `${MARKER}=${dir}`,
-    ])
-    return [...stdout.matchAll(/\/proc\/(\d+)\/environ/g)].map((match) => Number(match[1]))
-      .filter((pid) => pid !== Deno.pid)
-  }
+export async function processesOf(dir: string): Promise<number[]> {
+  const { stdout } = await runCommand([
+    `sh`,
+    `-c`,
+    `grep -lazxF -- "$1" /proc/[0-9]*/environ 2>/dev/null`,
+    `sh`,
+    `${MARKER}=${dir}`,
+  ])
+  return [...stdout.matchAll(/\/proc\/(\d+)\/environ/g)].map((match) => Number(match[1]))
+    .filter((pid) => pid !== Deno.pid)
+}
+
+/**
+ * Stops every process that carries the marker of `dir`: SIGTERM, then SIGKILL after 100 scans.
+ * After five empty scans, check whether a previously seen process could still be running.
+ * It gives up after 150 scans, even if a process is left.
+ */
+export async function stopRun(dir: string, find = processesOf) {
   const send = (pids: number[], signal: Deno.Signal) => {
     for (const pid of pids) {
       try {
@@ -246,12 +253,31 @@ export async function stopRun(dir: string) {
       } catch { /* already gone */ }
     }
   }
-  send(await find(), `SIGTERM`)
-  for (let wait = 0; wait < 100; wait++) {
+  const initial = await find(dir)
+  const seen = new Set(initial)
+  send(initial, `SIGTERM`)
+  for (let scan = 1, empty = 0; scan <= 150; scan++) {
     await new Promise((resolve) => setTimeout(resolve, 100))
-    if ((await find()).length === 0) return
+    const pids = await find(dir)
+    for (const pid of pids) seen.add(pid)
+    if (scan > 100) send(pids, `SIGKILL`)
+    empty = pids.length === 0 ? empty + 1 : 0
+    if (empty < 5) continue
+    if (!seen.size) break
+    // A reused PID may prolong the search, but only a fresh marker match may receive a signal.
+    const { code } = await runCommand([
+      `sh`,
+      `-c`,
+      `for file do
+         if [ -e "$file" ] && ! grep -qs '^State:[[:space:]]*Z' "$file"; then exit 0; fi
+       done
+       exit 1`,
+      `sh`,
+      ...Array.from(seen, (pid) => `/proc/${pid}/status`),
+    ])
+    if (code === 1) break // Every PID has disappeared or is a zombie.
+    empty = 0
   }
-  send(await find(), `SIGKILL`)
 }
 
 /** The copies that exist now, so a signal can clean them up. */

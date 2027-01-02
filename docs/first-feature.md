@@ -54,7 +54,7 @@ deno task test tests/migration-names.test.ts
 1. Copy `libs/server/notes/postgres-note-repository.ts` and `note-list-cursor.ts` to
    `libs/server/projects/`. Copy the package's `deno.json` too.
 2. Register it like the domain package: `workspace`, an `@server/projects/` alias and a `COPY` line.
-3. Add a `project` getter to `AppDbBase` in `apps/api/services/db-base.ts`. Build it per access,
+3. Add a `project` getter to `AppDbBase` in `libs/server/db/db-base.ts`. Build it per access,
    like the `note` getter.
 
 ## 4. The handlers
@@ -101,7 +101,7 @@ deno task test apps/api/features/projects
 2. Copy `views/NotesView.tsx` and `views/NoteEditorView.tsx`.
 3. Add the routes to `views/spa-paths.ts`, and say what each draws in `PAGES` in `app.tsx`.
 4. Add the list to the icon rail, next to the notes entry in `libs/ui/shell/frame.tsx`. Its label is
-   a key in every `i18n/app/*.ts`.
+   a key in `i18n/app/<feature>/en.ts` ([Translating](../i18n/TRANSLATING.md)).
 
 Check it:
 

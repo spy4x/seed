@@ -11,7 +11,7 @@ import { OAuthOutcome, type OAuthSignInResult } from "@spy4x/server/auth/oauth"
 import { PASSWORD_METHOD } from "@spy4x/server/auth/password"
 import { type AuthAuditBase, AuthAuditEventType } from "@domain/identity"
 import type { SignInMethodChange } from "@server/jobs/sign-in-method-mail.ts"
-import type { AppDbBase } from "./db-base.ts"
+import type { AppDbBase } from "@server/db/db-base.ts"
 
 /** Builds an `auth_audits` row for the request context `c`. */
 export type AuditRowBuilder = (
@@ -30,6 +30,29 @@ export function notingFoundKeys(store: AuthStore, found: AuthKey[]): AuthStore {
           const key = await target.findKey(method, subject)
           if (key) found.push(key)
           return key
+        }
+      }
+      const value = Reflect.get(target, name, receiver)
+      return typeof value === "function" ? value.bind(target) : value
+    },
+  })
+}
+
+/**
+ * `store`, running `lock` before each read of a user. A link reads its user once the provider has
+ * answered and before it touches a key or an address. A lock taken here is therefore never held
+ * while the provider answers, and comes before the rows a removal takes after the account's.
+ */
+export function lockingBeforeUser(
+  store: AuthStore,
+  lock: (userId: number) => Promise<void>,
+): AuthStore {
+  return new Proxy(store, {
+    get(target, name, receiver) {
+      if (name === "findUser") {
+        return async (userId: number) => {
+          await lock(userId)
+          return await target.findUser(userId)
         }
       }
       const value = Reflect.get(target, name, receiver)

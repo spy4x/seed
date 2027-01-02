@@ -13,6 +13,7 @@ import { signUpWithCode } from "./fixtures/sign-up.ts"
 const appBase = "http://app.localhost"
 const adminBase = "http://admin.localhost"
 const headers = { origin: appBase, "sec-fetch-site": "same-origin" }
+const userAgent = `AuditBrowser/${"1234567890".repeat(10)}`
 const password = "Passw0rd!"
 const OPERATOR = 2
 
@@ -30,7 +31,7 @@ async function cleanup(request: APIRequestContext, email: string) {
 /** Creates `email`'s account over the API and signs that request out again. */
 async function signUp(request: APIRequestContext, email: string) {
   const response = await signUpWithCode(request, `${appBase}/api/auth/password/sign-up`, {
-    headers,
+    headers: { ...headers, "user-agent": userAgent },
     data: { email, password },
   })
   expect(response.ok(), await response.text()).toBe(true)
@@ -58,6 +59,13 @@ async function chooseDays(page: Page, from: string, to: string) {
   await page.locator("[data-e2e=date-range-from]").fill(from)
   await page.locator("[data-e2e=date-range-to]").fill(to)
   await page.locator("[data-e2e=date-range-apply]").click()
+}
+
+/** Whether every line of a detail cell shows whole, none of it cut off. */
+function fits(box: Element): boolean {
+  return [...box.children].every((line) =>
+    line.scrollHeight <= line.clientHeight && line.scrollWidth <= line.clientWidth
+  )
 }
 
 test.describe("the admin audit log", () => {
@@ -96,11 +104,78 @@ test.describe("the admin audit log", () => {
       await chooseEvent(ops, "signed up")
       await expect(ops).toHaveURL(/[?&]event=account%3A1(&|$)/)
       const lastDay = utcDay()
-      await chooseDays(ops, firstDay, lastDay)
+      const [response] = await Promise.all([
+        ops.waitForResponse(/\/api\/admin\/audit\?.*&from=/),
+        chooseDays(ops, firstDay, lastDay),
+      ])
       await expect(ops).toHaveURL(new RegExp(`[?&]from=${firstDay}&to=${lastDay}(&|$)`))
       const rows = ops.locator("[data-e2e=admin-audit-table] tbody tr")
       await expect(rows).toHaveCount(1)
       await expect(rows.first()).toContainText("Signed up")
+
+      // The full address and browser fit in the visible cell without hovering or scrolling.
+      for (const width of [390, 1440]) {
+        await ops.setViewportSize({ width, height: 800 })
+        const cells = rows.first().getByRole("cell")
+        await expect(cells).toHaveCount(width === 390 ? 2 : 6)
+        const detail = cells.nth(width === 390 ? 1 : 4).locator("[data-e2e=admin-audit-detail]")
+        await expect(detail).toBeVisible()
+        await expect(detail).toContainText(targetEmail)
+        await expect(detail).toContainText(userAgent)
+        expect(await detail.evaluate(fits)).toBe(true)
+      }
+
+      // The longest address wraps inside its column: all of it shows, and the detail beside it
+      // keeps the wider share. The sign-up came from this machine, so the log's answer is
+      // rewritten to carry the address.
+      // Reuse Chromium's filtered response because the runner cannot resolve admin.localhost.
+      const auditList = response.url()
+      const log = await response.json()
+      const showAddress = async (ip: string) => {
+        await ops.unroute(auditList)
+        for (const entry of log.entries) entry.ip = ip
+        await ops.route(auditList, (route) => route.fulfill({ json: log }))
+        await ops.reload()
+      }
+      /** How the address cell's text is drawn: its lines, whether any is cut, and the room. */
+      const measureAddress = () =>
+        rows.first().evaluate((row) => {
+          const [detail, cell] = [...row.querySelectorAll("td")].slice(-2)
+          const text = cell.querySelector("span")!
+          const range = document.createRange()
+          range.selectNodeContents(text)
+          const scroller = row.closest("table")!.parentElement!
+          return {
+            lines: range.getClientRects().length,
+            cut: text.scrollWidth > text.clientWidth || text.scrollHeight > text.clientHeight,
+            width: text.getBoundingClientRect().width,
+            detailWidth: detail.getBoundingClientRect().width,
+            scrollsSideways: scroller.scrollWidth > scroller.clientWidth,
+          }
+        })
+      const ipv6 = "2001:0db8:85a3:1234:5678:8a2e:0370:7334"
+      const addressCell = rows.first().getByRole("cell").nth(5)
+      await showAddress(ipv6)
+      await expect(addressCell).toHaveText(ipv6)
+      const long = await measureAddress()
+      expect(long.width).toBeLessThan(long.detailWidth)
+      expect(long.lines).toBeGreaterThan(1)
+      expect(long.cut).toBe(false)
+      expect(long.scrollsSideways).toBe(false)
+      expect(
+        await rows.first().getByRole("cell").nth(4).locator("[data-e2e=admin-audit-detail]")
+          .evaluate(fits),
+      ).toBe(true)
+
+      // An IPv4 address stays on one line on a tablet-width screen (768 px).
+      await ops.setViewportSize({ width: 768, height: 800 })
+      await showAddress("192.0.2.123")
+      await expect(addressCell).toHaveText("192.0.2.123")
+      expect((await measureAddress()).lines).toBe(1)
+      await ops.setViewportSize({ width: 1440, height: 800 })
+      await ops.unroute(auditList)
+      await ops.reload()
+      await expect(rows).toHaveCount(1)
 
       // The timeline shows the same entry; the view is part of the address too.
       await ops.locator("[data-e2e=admin-audit-view]").getByRole("button", { name: "Timeline" })
@@ -157,7 +232,7 @@ test.describe("the admin audit log", () => {
       await rows.first().getByRole("link", { name: targetEmail }).first().click()
       await expect(ops.locator("[data-e2e=admin-user-title]")).toContainText(targetEmail)
 
-      // On a phone the page itself never scrolls sideways; the table does.
+      // On a phone the page and the row fit without scrolling sideways.
       await ops.goBack()
       await expect(rows.first()).toBeVisible()
       await ops.setViewportSize({ width: 390, height: 800 })

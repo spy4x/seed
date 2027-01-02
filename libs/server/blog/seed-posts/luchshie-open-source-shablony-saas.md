@@ -4,7 +4,7 @@ language: ru
 translationOf: best-open-source-saas-boilerplates
 title: "Лучшие open-source шаблоны SaaS в 2026 году"
 seoTitle: "Лучшие open-source шаблоны и boilerplate для SaaS, 2026"
-description: "Десять open-source шаблонов SaaS, проверенных 19 декабря 2026: лицензия, стек, звёзды, последний коммит и какой подойдёт команде на Next.js, Rails, Laravel или Django."
+description: "Десять open-source шаблонов SaaS, проверенных 19 декабря 2026: лицензия, стек, последний коммит и какой подойдёт для Next.js, Rails, Laravel или Django."
 tldr:
   - Единственного лучшего open-source шаблона SaaS нет. Лучший тот, что жив и написан на стеке, который вы уже знаете.
   - Rails — Bullet Train. Laravel — Wave. Django — Apptension. React Router — Epic Stack. Wasp — Open SaaS. SAML SSO на Next.js — BoxyHQ.
@@ -112,8 +112,10 @@ LiteFS, деплой на Fly.io, права по ролям ([возможно�
 
 **Wasp: Open SaaS.** React, Node.js и Prisma под фреймворком Wasp, со Stripe, Polar или Lemon
 Squeezy, админ-панелью и деплоем на Railway или Fly.io одной командой ([README][os-r]). Выбор, если
-вы продаёте одиночным пользователям и вам нравится Wasp. [Seed и Open SaaS](/ru/compare/open-saas),
-а ещё [альтернативы Open SaaS](/ru/blog/alternativy-open-saas).
+вы продаёте одиночным пользователям и вам нравится Wasp. Lemon Squeezy больше не
+регистрирует новых пользователей и [закроется 31 марта 2027 года][lemon].
+[Seed и Open SaaS](/ru/compare/open-saas), а ещё
+[альтернативы Open SaaS](/ru/blog/alternativy-open-saas).
 
 **Корпоративные клиенты, которым нужен SSO: BoxyHQ SaaS Starter Kit.** Next.js, Prisma и Postgres,
 с SAML SSO и синхронизацией каталога, вебхуками, журналом аудита и Stripe ([README][boxy-r]).
@@ -158,6 +160,7 @@ Seed — для продукта, за который платят команд�
 [t3-c]: https://github.com/t3-oss/create-t3-app/commits/main
 [os]: https://github.com/wasp-lang/open-saas
 [os-r]: https://github.com/wasp-lang/open-saas#readme
+[lemon]: https://www.lemonsqueezy.com/
 [os-c]: https://github.com/wasp-lang/open-saas/commits/main
 [next]: https://github.com/nextjs/saas-starter
 [next-r]: https://github.com/nextjs/saas-starter#readme

@@ -234,6 +234,21 @@ export const WALK_STATES: Record<string, WalkState> = {
       return { params: { group } }
     },
   },
+  unpaid: {
+    description: `the account owns a group whose first charge failed; :group is its id`,
+    async setup(ctx) {
+      const { BILLING_WEBHOOK_PATH, subscriptionWebhook } = await import(`./billing.ts`)
+      const group = await newGroup(ctx.request, ctx.appBase, `Studio Nord`)
+      await ok(
+        ctx.request.post(
+          `${ctx.appBase}${BILLING_WEBHOOK_PATH}`,
+          await subscriptionWebhook(group, `past_due`),
+        ),
+        `failed first charge for ${group}`,
+      )
+      return { params: { group } }
+    },
+  },
   member: {
     description: `the account is an editor of another new account's group; :group is its id`,
     async setup(ctx) {
@@ -321,12 +336,10 @@ async function newGroup(
   name: string,
   look: { color?: string; emoji?: string } = {},
 ) {
+  const { seedGroup } = await import(`./commands.ts`)
   const id = uuidV7()
   const data = { id, name, ...look }
-  await ok(
-    request.post(`${appBase}/api/groups`, { headers: sameOrigin(appBase), data }),
-    `create group ${name}`,
-  )
+  await seedGroup(request, sameOrigin(appBase), data)
   return id
 }
 

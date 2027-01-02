@@ -72,6 +72,9 @@ Next.js. В README перечислены:
 | Оплата             | Stripe, одна на команду | Stripe, за каждого участника    | Stripe, Polar, Lemon Squeezy | Stripe или Polar; фиксированная, за место или по расходу | Stripe, Polar, Creem, Dodo Payments; за место                |
 | Хостинг            | Vercel                  | Docker Compose на вашем сервере | Fly.io или Railway           | Советует Vercel; Cloudflare, Docker, VPS                 | Vercel, Docker, Coolify и другие                             |
 
+Lemon Squeezy больше не регистрирует новых пользователей и
+[закроется 31 марта 2027 года](https://www.lemonsqueezy.com/).
+
 Факты взяты из репозиториев [Next.js SaaS Starter](https://github.com/nextjs/saas-starter) и
 [Open SaaS](https://github.com/wasp-lang/open-saas), со
 [страницы цен Makerkit](https://makerkit.dev/pricing) и из его

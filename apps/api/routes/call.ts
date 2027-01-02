@@ -6,9 +6,10 @@ import {
   type Operations,
 } from "@spy4x/realtime/operations"
 import { createSameOriginMutationGuard } from "@spy4x/server/http/same-origin"
-import { actorFromAuth } from "../cqrs/actor.ts"
+import { actorFromAuth, rememberConnection } from "../cqrs/actor.ts"
 import type { APIContext } from "../_types.ts"
 import { errorResponse } from "../services/error-response.ts"
+import { visitorRequestInfo } from "@server/http/client-ip.ts"
 import { signUpClient } from "../middlewares/auth-rate-limits.ts"
 import type { OperationCaller } from "../middlewares/operation-rate-limits.ts"
 
@@ -71,9 +72,13 @@ export function createCallRoute(dependencies: CallRouteDependencies): Hono<APICo
           retryAfterMs = ms
         },
       }
-      actors.set(c.req.raw, dependencies.identify?.(actor, caller) ?? actor)
+      const identified = dependencies.identify?.(actor, caller) ?? actor
+      rememberConnection(identified, visitorRequestInfo(c))
+      actors.set(c.req.raw, identified)
     }
     const response = await handle(c.req.raw)
+    const requestId = c.get("requestId")
+    if (requestId) response.headers.set("X-Request-Id", requestId)
     if (retryAfterMs !== undefined) {
       response.headers.set(`Retry-After`, String(Math.ceil(retryAfterMs / 1000)))
     }

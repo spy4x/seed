@@ -89,6 +89,7 @@ import {
   createGroupMembersHandler,
 } from "../features/groups/handlers.ts"
 import { createTokenApiResources } from "../features/token-api-resources.ts"
+import { OpenReads } from "../middlewares/open-reads.ts"
 import { createTokenRateLimits } from "../middlewares/token-rate-limits.ts"
 import {
   createTokenApiRoute,
@@ -262,6 +263,9 @@ function buildApp(
     attachments: () => attachments,
     groups,
     files: files.store,
+    recordFileAccess: () => {
+      throw new Error(`A personal token cannot act as an operator`)
+    },
     plans: {
       of: () =>
         Promise.resolve({
@@ -296,7 +300,7 @@ function buildApp(
     entitlements: createEntitlementGate({
       billingEnabled: true,
       plans,
-      planOf: () => Promise.resolve(FREE_PLAN_ID),
+      planOf: () => Promise.resolve({ planId: FREE_PLAN_ID, ownerPlanId: null }),
       roleOf: (group, user) => groups.roleOf(group, user),
       usage: usage({
         maxNotes: (group) =>
@@ -304,6 +308,7 @@ function buildApp(
             [...notes.notes.values()].filter((note) => note.groupId === group).length,
           ),
       }),
+      exists: { maxNotes: async (group, id) => (await notes.get(group, id)) !== null },
     }, ENTITLEMENT_NEEDS),
   })
   commands.register(NoteCreateCommand, createNoteCreateHandler(dependencies))
@@ -369,13 +374,13 @@ function buildApp(
     GroupChangesQuery,
     inGroup((repository) =>
       createGroupChangesHandler(repository, {
-        // `current` echoes the window, so a test can see the route passed it on.
-        read: (_group, after, window) =>
+        // Echo the optional paging inputs so tests can see which reached the reader.
+        read: (_group, after, window, fullReadSince) =>
           Promise.resolve({
             status: `changes`,
             after,
             through: after,
-            current: window ?? after,
+            current: fullReadSince ?? window ?? after,
             more: false,
             upserts: {},
             tombstones: [],
@@ -440,6 +445,7 @@ function buildApp(
     queryBus: queries,
     limitByIp: limits.failuresByIp,
     limitByToken: limits.byToken,
+    openReads: new OpenReads(),
     auditRefusal: (_c, tokenId, reason) => (
       refusals.push(`${tokenId} ${reason}`), Promise.resolve()
     ),

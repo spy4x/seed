@@ -1,6 +1,13 @@
 import { Fragment, type JSX } from "preact"
 import { asset, type Context, Head } from "@spy4x/preact-server"
-import type { BlogTranslation, PublicBlogPost, PublicBlogPostSummary } from "@domain/blog"
+import {
+  type BlogTranslation,
+  isoVideoDuration,
+  type PublicBlogPost,
+  type PublicBlogPostSummary,
+  type PublicBlogPostVideo,
+} from "@domain/blog"
+import { IconChevronDown } from "@spy4x/preact-icons"
 import { Breadcrumbs } from "@spy4x/preact-ui/breadcrumbs"
 import { Button } from "@spy4x/preact-ui/button"
 import { languageName } from "@spy4x/preact-ui/language-picker"
@@ -18,10 +25,12 @@ import {
   blogId,
   postAddress,
   postPath,
+  postVideoThumbnailPath,
   readComments,
   readPost,
   TOC_MIN_MINUTES,
 } from "../../../blog.ts"
+import { YouTubeVideo } from "../../../islands/youtube-video.tsx"
 import { coverImage, listCoverImage, ogCard } from "../../../blog-covers.ts"
 import { postShotSizes, sizePictures } from "../../../body-pictures.ts"
 import { CtaBand } from "../../../components/cta-band.tsx"
@@ -44,7 +53,7 @@ import {
   resolveBody,
   type ResolvedBody,
   warnHiddenFigures,
-} from "../../../post-figures.tsx"
+} from "@ui/blog/post-figures.tsx"
 import { PostComments } from "../../../components/post-comments.tsx"
 import { PostSegments } from "../../../components/post-segments.tsx"
 import { useSite } from "../../../use-site.tsx"
@@ -124,7 +133,7 @@ export const handler = define.handlers({
         {ctx.state.formTicket ? <NewsletterBand ticket={ctx.state.formTicket} /> : (
           <CtaBand
             title={t.t(`Blog.ctaTitle`, { site: SITE_NAME })}
-            demoHref={spaLinks(ctx.state).try}
+            {...spaLinks(ctx.state).cta}
           />
         )}
         <ReadNext posts={readNext} />
@@ -144,12 +153,12 @@ function shareImage(origin: string, post: PublicBlogPost): SitePageHead[`image`]
   return cover ? { url: absolute(origin, cover.src), alt: post.coverAlt ?? `` } : undefined
 }
 
-/** The post's structured data: the `BlogPosting` and its trail, Home › Blog › the post. */
+/** The post's structured data: the `BlogPosting`, its trail, and `VideoObject` when it has one. */
 function postJsonLd(t: Translator<string>, origin: string, post: PublicBlogPost): unknown[] {
   const cover = coverImage(post)
   const url = `${origin}${postAddress(post)}`
   const blog = `${origin}${localePath(post.language, BLOG_PATH)}`
-  return [
+  const nodes: unknown[] = [
     blogPostingJsonLd({
       url,
       headline: post.title,
@@ -177,6 +186,29 @@ function postJsonLd(t: Translator<string>, origin: string, post: PublicBlogPost)
       { name: post.title },
     ]),
   ]
+  if (post.video) {
+    const thumbnailUrl = post.video.hasThumbnail
+      ? `${origin}${postVideoThumbnailPath(post.slug)}`
+      : cover
+      ? absolute(origin, cover.src)
+      : `${origin}${asset(`/og/home.png`)}`
+    nodes.push({
+      "@type": `VideoObject`,
+      "@id": `${url}#video`,
+      name: post.video.title,
+      description: post.video.description,
+      inLanguage: post.language,
+      thumbnailUrl,
+      uploadDate: post.video.uploadDate,
+      embedUrl: `https://www.youtube-nocookie.com/embed/${post.video.youtubeId}`,
+      contentUrl: `https://www.youtube.com/watch?v=${post.video.youtubeId}`,
+      ...(post.video.durationSeconds !== null
+        ? { duration: isoVideoDuration(post.video.durationSeconds) }
+        : {}),
+      ...(post.video.transcript !== null ? { transcript: post.video.transcript } : {}),
+    })
+  }
+  return nodes
 }
 
 /**
@@ -258,7 +290,6 @@ function PostBody(
                   : []),
               ]}
             />
-            {post.topic && <p class="font-mono text-sm font-medium text-primary">{post.topic}</p>}
             <h1 class="text-3xl font-semibold tracking-tight text-balance lg:text-4xl">
               {post.title}
             </h1>
@@ -313,21 +344,23 @@ function PostBody(
             )}
           </header>
           <TldrBox items={post.tldr} />
-          {cover && (
-            <img
-              src={cover.src}
-              srcset={cover.srcset}
-              sizes={cover.srcset && COVER_SIZES}
-              alt={post.coverAlt ?? ``}
-              width={cover.width}
-              height={cover.height}
-              loading="eager"
-              fetchpriority="high"
-              decoding="async"
-              class="blog-cover aspect-video w-full rounded-card border border-subtle bg-surface object-cover"
-              data-e2e="blog-post-cover"
-            />
-          )}
+          {post.video
+            ? <PostVideo slug={post.slug} video={post.video} cover={cover} />
+            : cover && (
+              <img
+                src={cover.src}
+                srcset={cover.srcset}
+                sizes={cover.srcset && COVER_SIZES}
+                alt={post.coverAlt ?? ``}
+                width={cover.width}
+                height={cover.height}
+                loading="eager"
+                fetchpriority="high"
+                decoding="async"
+                class="blog-cover aspect-video w-full rounded-card border border-subtle bg-surface object-cover"
+                data-e2e="blog-post-cover"
+              />
+            )}
           {toc && (
             <div class="xl:hidden" data-e2e="blog-post-toc-inline">
               <OnThisPage links={links} openFrom="xl" />
@@ -345,6 +378,83 @@ function PostBody(
           </aside>
         )}
       </div>
+    </div>
+  )
+}
+
+/**
+ * The post's published YouTube video with a local poster (thumbnail, cover fallback, or external
+ * link when neither exists) and an optional collapsed transcript disclosure.
+ */
+function PostVideo(
+  { slug, video, cover }: {
+    slug: string
+    video: PublicBlogPostVideo
+    cover: ReturnType<typeof coverImage>
+  },
+): JSX.Element {
+  const { t } = useSite()
+  const poster = video.hasThumbnail
+    ? { src: postVideoThumbnailPath(slug), width: 1280, height: 720 }
+    : cover
+    ? {
+      src: cover.src,
+      ...(cover.srcset ? { srcset: cover.srcset, sizes: COVER_SIZES } : {}),
+      width: cover.width,
+      height: cover.height,
+    }
+    : null
+  return (
+    <div class="flex flex-col gap-3" data-e2e="blog-post-video">
+      {poster
+        ? (
+          <YouTubeVideo
+            videoId={video.youtubeId}
+            poster={poster}
+            title={video.title}
+            playLabel={t.t(`Blog.videoPlay`)}
+            eager
+            class="aspect-video rounded-card border border-subtle bg-surface"
+            data-e2e="blog-post-video-player"
+          />
+        )
+        : (
+          <a
+            href={`https://www.youtube.com/watch?v=${video.youtubeId}`}
+            rel="noopener noreferrer"
+            class="inline-flex min-h-11 items-center rounded-card border border-subtle bg-surface px-4 py-3 text-sm font-medium text-primary underline underline-offset-4 hover:bg-surface/80 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus"
+            data-e2e="blog-post-video-link"
+          >
+            {t.t(`Blog.videoWatch`)}: {video.title}
+          </a>
+        )}
+      {video.transcript && (
+        <details
+          id="video-transcript"
+          class="group/transcript rounded-card border border-subtle bg-surface"
+          data-e2e="blog-post-video-transcript"
+        >
+          <summary class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 rounded-card px-4 py-3 text-sm font-medium text-foreground group-open/transcript:rounded-b-none [&::-webkit-details-marker]:hidden focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus">
+            <span id="video-transcript-label" class="min-w-0">{t.t(`Blog.videoTranscript`)}</span>
+            <IconChevronDown
+              class="size-5 shrink-0 text-muted motion-safe:transition-transform motion-safe:duration-200 group-open/transcript:rotate-180"
+              aria-hidden="true"
+            />
+          </summary>
+          <div
+            role="region"
+            tabindex={0}
+            aria-labelledby="video-transcript-label"
+            class="max-h-96 space-y-3 overflow-y-auto rounded-b-[var(--radius-card)] border-t border-subtle px-4 py-4 text-sm leading-6 text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
+          >
+            {video.transcript.split(/\n{2,}/).map((paragraph, index) => (
+              <p key={index} dir="auto" class="break-words [overflow-wrap:anywhere]">
+                {paragraph}
+              </p>
+            ))}
+          </div>
+        </details>
+      )}
     </div>
   )
 }

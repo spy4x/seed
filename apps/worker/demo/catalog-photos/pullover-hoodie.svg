@@ -1,0 +1,119 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1200" viewBox="0 0 900 1200">
+  <defs>
+    <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#eceae6" />
+      <stop offset="0.72" stop-color="#dedbd5" />
+      <stop offset="1" stop-color="#cfcbc4" />
+    </linearGradient>
+    <radialGradient id="light" cx="0.42" cy="0.34" r="0.6">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.65" />
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="floor">
+      <stop offset="0" stop-color="#3a342c" stop-opacity="0.3" />
+      <stop offset="1" stop-color="#3a342c" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="sides" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#2a1f45" stop-opacity="0.34" />
+      <stop offset="0.28" stop-color="#2a1f45" stop-opacity="0" />
+      <stop offset="0.42" stop-color="#fff" stop-opacity="0.12" />
+      <stop offset="0.72" stop-color="#2a1f45" stop-opacity="0" />
+      <stop offset="1" stop-color="#2a1f45" stop-opacity="0.36" />
+    </linearGradient>
+    <filter id="blur" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="11" />
+    </filter>
+    <filter id="drop" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="18" />
+    </filter>
+    <path id="body"
+      d="M350 300 C388 334 512 334 550 300 L664 340 C690 390 684 450 664 500 C656 620 660 720 666 800 L668 866 L656 938 C560 958 340 958 244 938 L232 866 L234 800 C240 720 244 620 236 500 C216 450 210 390 236 340 Z" />
+    <path id="right"
+      d="M652 336 C702 352 732 390 744 444 C764 560 780 700 786 850 C780 876 764 882 746 884 L704 886 C692 872 686 858 684 842 C676 730 666 640 646 560 C628 480 630 390 652 336 Z" />
+    <path id="left"
+      d="M248 336 C270 390 272 480 254 560 C234 640 224 730 216 842 C214 858 208 872 196 886 L154 884 C136 882 120 876 114 850 C120 700 136 560 156 444 C168 390 198 352 248 336 Z" />
+    <path id="hood"
+      d="M330 324 C280 236 318 134 450 130 C582 134 620 236 570 324 C530 356 370 356 330 324 Z" />
+    <clipPath id="clip">
+      <use href="#body" />
+      <use href="#left" />
+      <use href="#right" />
+      <use href="#hood" />
+    </clipPath>
+  </defs>
+
+  <rect width="900" height="1200" fill="url(#wall)" />
+  <rect width="900" height="1200" fill="url(#light)" />
+  <ellipse cx="450" cy="990" rx="320" ry="30" fill="url(#floor)" />
+  <g fill="#4a4238" opacity="0.28" transform="translate(12 20)" filter="url(#drop)">
+    <use href="#body" />
+    <use href="#left" />
+    <use href="#right" />
+    <use href="#hood" />
+  </g>
+
+  <use href="#hood" fill="#a596bd" />
+  <path d="M362 316 C336 244 368 182 450 180 C532 182 564 244 538 316 C506 360 394 360 362 316 Z"
+    fill="#665780" />
+  <g fill="#a596bd">
+    <use href="#left" />
+    <use href="#right" />
+    <use href="#body" />
+  </g>
+  <g clip-path="url(#clip)">
+    <rect x="105" y="115" width="690" height="850" fill="url(#sides)" />
+    <g filter="url(#blur)" fill="none" stroke-linecap="round">
+      <path d="M238 504 C272 590 294 660 290 730" stroke="#3a2d5c" stroke-width="20"
+        opacity="0.28" />
+      <path d="M662 504 C628 590 608 660 614 730" stroke="#3a2d5c" stroke-width="20"
+        opacity="0.26" />
+      <path d="M130 700 C166 736 196 742 232 730" stroke="#3a2d5c" stroke-width="16"
+        opacity="0.3" />
+      <path d="M770 700 C734 736 704 742 668 730" stroke="#3a2d5c" stroke-width="16"
+        opacity="0.3" />
+      <path d="M140 790 C170 812 190 814 222 802" stroke="#3a2d5c" stroke-width="12"
+        opacity="0.28" />
+      <path d="M760 790 C730 812 710 814 678 802" stroke="#3a2d5c" stroke-width="12"
+        opacity="0.28" />
+      <path d="M228 370 C188 470 162 620 150 780" stroke="#fff" stroke-width="20" opacity="0.2" />
+      <path d="M340 208 C374 158 416 146 450 146" stroke="#fff" stroke-width="20" opacity="0.26" />
+      <path d="M300 430 C340 500 400 540 440 556" stroke="#fff" stroke-width="18" opacity="0.14" />
+      <path d="M580 420 C570 480 540 530 510 560" stroke="#3a2d5c" stroke-width="16"
+        opacity="0.16" />
+    </g>
+    <!-- dropped shoulder seams -->
+    <g fill="none" stroke="#5e4f7d" stroke-width="3" opacity="0.8">
+      <path d="M656 340 C632 408 640 490 660 548" />
+      <path d="M244 340 C268 408 260 490 240 548" />
+      <path d="M232 872 C330 890 570 890 668 872" />
+    </g>
+    <!-- front pocket -->
+    <path
+      d="M344 668 L556 668 C570 738 592 778 632 806 L632 862 C560 874 340 874 268 862 L268 806 C308 778 330 738 344 668 Z"
+      fill="#ad9fc4" stroke="#5e4f7d" stroke-width="3" />
+    <path d="M348 678 L552 678 M556 682 C570 744 590 786 626 812 M344 682 C330 744 310 786 274 812"
+      fill="none" stroke="#efeaf7" stroke-width="1.5" stroke-dasharray="7 5" opacity="0.7" />
+    <g fill="none" stroke="#3a2d5c" opacity="0.3">
+      <path d="M228 912 C330 930 570 930 672 912" stroke-width="60" stroke-dasharray="3 7" />
+      <path d="M108 862 L214 866" stroke-width="44" stroke-dasharray="3 7" />
+      <path d="M792 862 L686 866" stroke-width="44" stroke-dasharray="3 7" />
+    </g>
+  </g>
+  <path d="M362 316 C336 244 368 182 450 180 C532 182 564 244 538 316" fill="none" stroke="#b3a5ca"
+    stroke-width="14" />
+  <!-- the crossed hood front -->
+  <path d="M550 298 C530 346 476 372 420 384" fill="none" stroke="#9a8ab3" stroke-width="28"
+    stroke-linecap="round" />
+  <path d="M350 298 C370 346 424 372 484 386" fill="none" stroke="#b0a2c8" stroke-width="28"
+    stroke-linecap="round" />
+  <g fill="none" stroke="#f3eff9" stroke-width="8" stroke-linecap="round">
+    <path d="M418 374 C406 440 424 500 408 580" />
+    <path d="M482 374 C496 434 474 494 490 556" />
+  </g>
+  <g fill="#7d6d9b">
+    <rect x="402" y="576" width="12" height="30" rx="4" />
+    <rect x="484" y="552" width="12" height="30" rx="4" />
+    <circle cx="419" cy="372" r="8" />
+    <circle cx="481" cy="372" r="8" />
+  </g>
+</svg>

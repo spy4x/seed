@@ -1,6 +1,5 @@
 import { type Context, Hono } from "hono"
 import type { MiddlewareHandler } from "hono"
-import type { ContentfulStatusCode } from "hono/utils/http-status"
 import { type } from "arktype"
 import type postgres from "postgres"
 import { isUuid } from "@spy4x/platform/universal/uuid"
@@ -8,10 +7,9 @@ import {
   type AdminFeedbackListResponse,
   adminFeedbackQuerySchema,
   FeedbackError,
-  type FeedbackErrorCode,
+  type FeedbackFilter,
   type FeedbackReplyRequest,
   feedbackReplySchema,
-  type FeedbackStatus,
   parseFeedbackReply,
 } from "@domain/feedback"
 import { type FeedbackActor, PostgresFeedback } from "@server/feedback/postgres-feedback.ts"
@@ -25,15 +23,21 @@ import {
   validationResponse,
 } from "../../services/error-response.ts"
 import { readFeatureJson } from "../../services/json-body.ts"
+import { FEEDBACK_ERROR_DEFINITIONS } from "../../features/feedback/errors.ts"
 
 /** What the feedback routes call. Who may call it is the route's business. */
 export interface AdminFeedbackService {
   list(
-    status: FeedbackStatus,
+    status: FeedbackFilter,
     page: number,
     seededOnly: boolean,
   ): Promise<AdminFeedbackListResponse>
   mark(id: string, done: boolean, actor: FeedbackActor): Promise<{ changed: boolean }>
+  setTestimonialApproval(
+    id: string,
+    approved: boolean,
+    actor: FeedbackActor,
+  ): Promise<{ changed: boolean }>
   reply(id: string, reply: FeedbackReplyRequest, actor: FeedbackActor): Promise<void>
 }
 
@@ -44,13 +48,6 @@ export interface AdminFeedbackRouteDependencies {
   feedback: AdminFeedbackService
   /** Whether this is a demo, which mails nobody: a reply is refused. */
   demo: boolean
-}
-
-/** The status of each refusal; any other is a 400. */
-const STATUSES: Partial<Record<FeedbackErrorCode, ContentfulStatusCode>> = {
-  FEEDBACK_NOT_FOUND: 404,
-  FEEDBACK_NO_ADDRESS: 409,
-  FEEDBACK_REPLY_ID_TAKEN: 409,
 }
 
 /** The operator behind the request, for the audit row. */
@@ -64,7 +61,10 @@ function actorOf(c: Context<APIContext>): FeedbackActor {
  * same-origin guard. The public demo's admin account is refused the writes (`demo-guard.ts`) and
  * reads only seeded feedback.
  *
- * - `GET /feedback?status=new|done&page=n` answers one page, newest first; `new` by default.
+ * - `GET /feedback?status=new|done|approved&page=n` answers one page, newest first; `new` by
+ *   default. Approved testimonials include both new and done feedback.
+ * - `POST /feedback/:id/approve` and `/withdraw` answer `{ changed }`. Approval without consent
+ *   answers 400, a malformed or unknown id 404. Only a change writes an audit row.
  * - `POST /feedback/:id/done` marks an item done, `POST /feedback/:id/new` new again. Each answers
  *   `{ changed }`: marking an item what it already is changes nothing and writes no audit row. A
  *   change writes one on the operator. An unknown id answers 404.
@@ -83,11 +83,13 @@ export function createAdminFeedbackRoutes(
   }
   const mark = (done: boolean) => async (c: Context<APIContext>) =>
     c.json(await feedback.mark(idOf(c), done, actorOf(c)))
+  const approval = (approved: boolean) => async (c: Context<APIContext>) =>
+    c.json(await feedback.setTestimonialApproval(idOf(c), approved, actorOf(c)))
 
   const route = new Hono<APIContext>()
   route.onError((error, c) => {
     if (!(error instanceof FeedbackError)) throw error
-    const status = STATUSES[error.code] ?? 400
+    const { status } = FEEDBACK_ERROR_DEFINITIONS[error.code]
     return errorResponse(c, codeForStatus(status), {
       message: error.message,
       reason: error.code,
@@ -108,6 +110,8 @@ export function createAdminFeedbackRoutes(
     })
     .post(`/feedback/:id/done`, limit, mark(true))
     .post(`/feedback/:id/new`, limit, mark(false))
+    .post(`/feedback/:id/approve`, limit, approval(true))
+    .post(`/feedback/:id/withdraw`, limit, approval(false))
     .post(`/feedback/:id/reply`, limit, async (c) => {
       if (demo) {
         return errorResponse(c, `forbidden`, { message: DEMO_REFUSED, reason: `DEMO_REFUSED` })
@@ -125,12 +129,7 @@ export function createAdminFeedbackRoutes(
 
 /** The service over the app's database. */
 export function createAdminFeedback(sql: postgres.Sql): AdminFeedbackService {
-  const repository = new PostgresFeedback(sql)
-  return {
-    list: (status, page, seededOnly) => repository.list(status, page, seededOnly),
-    mark: (id, done, actor) => repository.mark(id, done, actor),
-    reply: (id, reply, actor) => repository.reply(id, reply, actor),
-  }
+  return new PostgresFeedback(sql)
 }
 
 /** The feedback module: what signed-in people sent from the app, for an operator to handle. */

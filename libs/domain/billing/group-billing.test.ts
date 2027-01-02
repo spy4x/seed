@@ -13,6 +13,7 @@ import {
   plansMayRefuse,
   PRO_PLAN_ID,
   readGroupBilling,
+  roomRefusalOf,
   toGroupBilling,
   toPlanRefusal,
 } from "@domain/billing"
@@ -38,6 +39,7 @@ describe("handover trial days in group billing", () => {
     status: BillingStatus.Active,
     currentPeriodEnd: new Date("2026-10-15T10:01Z"),
     cancelAtPeriodEnd: true,
+    cancelAt: null,
     pastDueSince: null,
     trialEnd: null,
     quantity: 1,
@@ -162,6 +164,36 @@ describe("the refusal of one more note", () => {
     expect(noteCapRefusalOf({ ...group, planId: PRO_PLAN_ID, notesUsed: 99 }, TEN)).toBeNull()
     expect(noteCapRefusalOf({ ...group, enabled: false, notesUsed: 99 }, TEN)).toBeNull()
     expect(noteCapRefusalOf({ ...group, notesUsed: null }, TEN)).toBeNull()
+  })
+})
+
+describe("the refusal of one more record under several limits", () => {
+  const group = {
+    enabled: true,
+    planId: FREE_PLAN_ID,
+    canManage: true,
+    notesUsed: 10,
+    membersUsed: 1,
+  }
+  const CAPS = plansWithFree(testLimits(null, { maxNotes: 10, maxMembers: 3, storageBytes: 5 }))
+
+  it("names the first limit with no room, and none while each has room", () => {
+    expect(roomRefusalOf(group, ["maxMembers", "maxNotes"], CAPS)).toEqual({
+      code: "PLAN_LIMIT_REACHED",
+      entitlement: "maxNotes",
+      limit: 10,
+      canUpgrade: true,
+    })
+    expect(roomRefusalOf({ ...group, notesUsed: 9 }, ["maxMembers", "maxNotes"], CAPS)).toBeNull()
+    expect(roomRefusalOf(group, [], CAPS)).toBeNull()
+    expect(roomRefusalOf({ ...group, enabled: false }, ["maxNotes"], CAPS)).toBeNull()
+  })
+
+  it("needs no count for a cap of 0, and refuses nothing for a count it does not know", () => {
+    const unknown = { ...group, notesUsed: null }
+    expect(roomRefusalOf(unknown, ["maxNotes"], NOTHING)).toMatchObject({ limit: 0 })
+    expect(roomRefusalOf(unknown, ["maxNotes"], CAPS)).toBeNull()
+    expect(roomRefusalOf(group, ["storageBytes"], CAPS)).toBeNull()
   })
 })
 

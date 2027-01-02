@@ -1,3 +1,5 @@
+import { seedGroup } from "./fixtures/commands.ts"
+import { seedNote } from "./fixtures/notes.ts"
 import { type APIRequestContext, type Page } from "@playwright/test"
 import { expect, test } from "./fixtures/stack.ts"
 import { signIn } from "./fixtures/app.ts"
@@ -65,11 +67,7 @@ test.describe("moving notes to another group", () => {
 
       const groups = { Source: uuidV7(), Target: uuidV7() }
       for (const [name, id] of Object.entries(groups)) {
-        const created = await ownerPage.request.post(`${apiBase}/api/groups`, {
-          headers,
-          data: { id, name },
-        })
-        expect(created.status(), await created.text()).toBe(201)
+        await seedGroup(ownerPage.request, headers, { id, name })
         await payForGroup(ownerPage.request, apiBase, id)
       }
       for (const [member, groupId] of [[inSource, groups.Source], [inTarget, groups.Target]]) {
@@ -79,11 +77,12 @@ test.describe("moving notes to another group", () => {
         expect(added.status(), await added.text()).toBe(200)
       }
       for (const title of ["One", "Two", "Three", "Four"]) {
-        const created = await ownerPage.request.post(
-          `${apiBase}/api/groups/${groups.Source}/notes`,
-          { headers, data: { id: uuidV7(), title, body: "" } },
-        )
-        expect(created.status(), await created.text()).toBe(201)
+        await seedNote(ownerPage.request, headers, {
+          groupId: groups.Source,
+          id: uuidV7(),
+          title,
+          body: "",
+        })
       }
 
       await signInOnline(sourcePage, inSource)

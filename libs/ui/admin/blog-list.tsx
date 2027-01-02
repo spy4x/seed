@@ -23,9 +23,8 @@ import {
   type BlogPostStatus,
 } from "@domain/blog"
 import { ADMIN_SEARCH_DELAY } from "./frame.tsx"
-import type { Navigate } from "../shell/progressive.tsx"
+import { type Navigate, useAdminText } from "../shell/+lib.ts"
 import type { Translator } from "@spy4x/platform/universal/i18n"
-import { useAdminText } from "../shell/i18n.ts"
 
 /** The blog module's pages in the admin app. */
 export const ADMIN_BLOG_PATHS = {
@@ -456,7 +455,7 @@ function TitleCell(
       >
         {post.title}
       </Link>
-      {/* A path, no language changes it. The rule knows only translate="no", which Preact cannot set. */}
+      {/* A path, no language changes it. */}
       {/* Its one line would set the title column's least width; the column sets the line's instead. */}
       <span
         class="font-mono text-xs text-muted max-sm:break-all sm:truncate sm:contain-inline-size"

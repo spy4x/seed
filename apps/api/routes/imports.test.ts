@@ -2,7 +2,8 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { Hono } from "hono"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
-import { GroupRole } from "@domain/groups"
+import { assertRoomFor, readPlanRefusal } from "@domain/billing"
+import { GROUP_IMPORT_PART_BYTES, GroupRole } from "@domain/groups"
 import type { Actor } from "@domain/identity"
 import {
   IMPORT_FILE_MAX_BYTES,
@@ -18,6 +19,8 @@ import { noteImportKind } from "@server/notes/note-import.ts"
 import type { APIContext } from "../_types.ts"
 import { buildAuthData } from "../_testing/fake-auth.ts"
 import { apiError } from "../_testing/api-error.ts"
+import { slowBody } from "../_testing/slow-bodies.ts"
+import { OpenUploads } from "../middlewares/open-uploads.ts"
 import {
   createImportCancelHandler,
   createImportCheckHandler,
@@ -25,8 +28,13 @@ import {
   createImportCreateHandler,
   createImportGetHandler,
   createImportListHandler,
+  createImportMayCreateHandler,
   createImportOptionsHandler,
   createImportUndoHandler,
+  createImportUploadCompleteHandler,
+  createImportUploadDeleteHandler,
+  createImportUploadPartHandler,
+  createImportUploadStartHandler,
   type ImportHandlerDependencies,
   importReadLimit,
 } from "../features/imports/handlers.ts"
@@ -58,6 +66,8 @@ const READ_CONTEXT = {
   actorId: STARTER,
   options: null,
 } as unknown as ImportReadContext
+const NO_OPTIONS = { ...noteImportKind, readOptions: undefined }
+
 /** The notes kind, taking one `account` option, as a kind that asks for input would. */
 const ASKING = importKind({
   ...noteImportKind,
@@ -76,7 +86,13 @@ function readImport(): ImportSummary {
     fileName: `notes.csv`,
     fileSize: FILE.byteLength,
     fields: [...noteImportKind.fields],
-    preview: { columns: [`title`, `body`], sample: [], mapping: { title: 0, body: 1 } },
+    preview: {
+      columns: [`title`, `body`],
+      sample: [],
+      mapping: { title: 0, body: 1 },
+      choices: {},
+      keep: [],
+    },
     rowCount: 2,
     savedCount: null,
     errorCount: null,
@@ -84,6 +100,8 @@ function readImport(): ImportSummary {
     options: null,
     input: null,
     failure: null,
+    refusal: null,
+    keptUntil: at,
     createdAt: at,
     readAt: at,
     failedAt: null,
@@ -99,6 +117,7 @@ function app(
   kind = noteImportKind,
   readLimit = importReadLimit(),
   refuseCreate?: ImportError,
+  { uploads = new OpenUploads(), guest = false, noRoom = false, largeImports = true } = {},
 ) {
   const writes: string[] = []
   const stored = readImport()
@@ -106,12 +125,32 @@ function app(
     roleOf: (groupId, user) => Promise.resolve(groupId === GROUP_ID ? ROLES[user] ?? null : null),
     kinds: [kind],
     readLimit,
+    uploads: {
+      start: (_userId, byteSize) => {
+        writes.push(`start ${byteSize}`)
+        return Promise.resolve({ id: IMPORT_ID, partBytes: GROUP_IMPORT_PART_BYTES })
+      },
+      putPart: (_userId, _id, part, bytes) => {
+        writes.push(`part ${part} ${bytes.byteLength}`)
+        return Promise.resolve()
+      },
+      remove: () => Promise.resolve(),
+    },
+    largeImports: () => largeImports,
     imports: {
+      assertRoom: (_kind, _groupId, role) => {
+        if (noRoom) assertRoomFor(`maxNotes`, 10, 10, role)
+        return Promise.resolve()
+      },
       create: (input) => {
         if (refuseCreate) return Promise.reject(refuseCreate)
         writes.push(`create ${input.fileName} ${input.file.byteLength}`)
         return Promise.resolve({ ...stored, id: input.id, status: ImportStatus.READING })
       },
+      // The files here are stored whole; tests/integration/import-uploads sends one in parts.
+      completeUpload: () => Promise.reject(new Error(`no upload`)),
+      uploadColumns: () => Promise.resolve(null),
+      readUpload: () => Promise.reject(new Error(`no upload`)),
       get: (groupId, id) =>
         Promise.resolve(groupId === GROUP_ID && id === IMPORT_ID ? stored : null),
       listForUser: (_groupId, user) => Promise.resolve(user === STARTER ? [stored] : []),
@@ -148,6 +187,9 @@ function app(
   hono.route(
     `/groups/:groupId/imports`,
     createImportsRoute({
+      isGuest: () => Promise.resolve(guest),
+      uploads,
+      mayCreate: createImportMayCreateHandler(dependencies),
       create: createImportCreateHandler(dependencies),
       list: createImportListHandler(dependencies),
       get: createImportGetHandler(dependencies),
@@ -156,6 +198,10 @@ function app(
       options: createImportOptionsHandler(dependencies),
       undo: createImportUndoHandler(dependencies),
       cancel: createImportCancelHandler(dependencies),
+      startUpload: createImportUploadStartHandler(dependencies),
+      putPart: createImportUploadPartHandler(dependencies),
+      completeUpload: createImportUploadCompleteHandler(dependencies),
+      deleteUpload: createImportUploadDeleteHandler(dependencies),
     }),
   )
   return { hono, writes }
@@ -174,6 +220,96 @@ describe("uploading a file", () => {
     expect(response.status).toBe(201)
     expect((await response.json()).status).toBe(ImportStatus.READING)
     expect(writes).toEqual([`create notes.csv ${FILE.byteLength}`])
+  })
+
+  it("refuses who may not upload before the file is read", async () => {
+    const viewer = { ...noteImportKind, canCreate: () => false }
+    const cases: [ReturnType<typeof app>, number, string][] = [
+      [app(STRANGER), 404, `GROUP_NOT_FOUND`],
+      [app(STARTER, viewer), 403, `ROLE_INSUFFICIENT`],
+      [
+        app(STARTER, noteImportKind, importReadLimit(), undefined, { guest: true }),
+        403,
+        `GUEST_NEEDS_SIGN_IN_METHOD`,
+      ],
+    ]
+    for (const [{ hono, writes }, status, reason] of cases) {
+      const file = slowBody(FILE)
+      const response = await hono.request(`${base}?kind=notes&name=notes.csv`, {
+        method: `POST`,
+        headers: origin,
+        body: file.body,
+      })
+      expect(response.status).toBe(status)
+      expect((await apiError(response)).reason).toBe(reason)
+      expect(file.wasRead()).toBe(false)
+      expect(writes).toEqual([])
+    }
+  })
+
+  it("answers 402 with the plan's refusal before the file is read", async () => {
+    const { hono, writes } = app(STARTER, noteImportKind, importReadLimit(), undefined, {
+      noRoom: true,
+    })
+    const file = slowBody(FILE)
+    const response = await hono.request(`${base}?kind=notes&name=notes.csv`, {
+      method: `POST`,
+      headers: origin,
+      body: file.body,
+    })
+    expect(response.status).toBe(402)
+    const error = await apiError(response)
+    expect(error.reason).toBe(`PLAN_LIMIT_REACHED`)
+    expect(readPlanRefusal(error.details)).toEqual({
+      code: `PLAN_LIMIT_REACHED`,
+      entitlement: `maxNotes`,
+      limit: 10,
+      canUpgrade: false,
+    })
+    expect(file.wasRead()).toBe(false)
+    expect(writes).toEqual([])
+  })
+
+  it("answers a stranger and a viewer about their role, never about the group's plan", async () => {
+    const viewer = { ...noteImportKind, canCreate: () => false }
+    const cases: [number, typeof noteImportKind, string][] = [
+      [STRANGER, noteImportKind, `GROUP_NOT_FOUND`],
+      [STARTER, viewer, `ROLE_INSUFFICIENT`],
+    ]
+    for (const [user, kind, reason] of cases) {
+      const { hono } = app(user, kind, importReadLimit(), undefined, { noRoom: true })
+      const response = await hono.request(`${base}?kind=notes&name=notes.csv`, {
+        method: `POST`,
+        headers: origin,
+        body: FILE,
+      })
+      expect((await apiError(response)).reason).toBe(reason)
+    }
+  })
+
+  it("gives up a file that is still arriving at the deadline, and takes the next one", async () => {
+    const { hono, writes } = app(STARTER, noteImportKind, importReadLimit(), undefined, {
+      uploads: new OpenUploads(100),
+    })
+    const upload = (body: BodyInit) =>
+      hono.request(`${base}?kind=notes&name=notes.csv`, { method: `POST`, headers: origin, body })
+    const late = await upload(slowBody(FILE, 2000).body)
+    expect(late.status).toBe(422)
+    expect((await apiError(late)).reason).toBe(`IMPORT_REFUSED`)
+    expect(writes).toEqual([])
+    expect((await upload(FILE)).status).toBe(201)
+  })
+
+  it("refuses a second file while the person's first still arrives", async () => {
+    const { hono } = app()
+    const upload = (body: BodyInit) =>
+      hono.request(`${base}?kind=notes&name=notes.csv`, { method: `POST`, headers: origin, body })
+    const first = slowBody(FILE)
+    const pending = upload(first.body)
+    await first.read
+    expect((await upload(FILE)).status).toBe(429)
+    first.finish()
+    expect((await pending).status).toBe(201)
   })
 
   it("refuses a body declared larger than the cap with 413", async () => {
@@ -230,7 +366,7 @@ describe("uploading a file", () => {
   })
 
   it("refuses options for a kind that reads none, and options past their limits, storing nothing", async () => {
-    const { hono, writes } = app()
+    const { hono, writes } = app(STARTER, NO_OPTIONS)
     const many = Object.fromEntries(Array.from({ length: 21 }, (_, i) => [`k${i}`, `v`]))
     for (
       const options of [
@@ -256,6 +392,62 @@ describe("uploading a file", () => {
         .toEqual([options, 400, `INVALID_REQUEST`])
     }
     expect(writes).toEqual([])
+  })
+
+  it("refuses wrong file ending, unsupported options, or malformed name/options before reading the body", async () => {
+    const cases: [string, typeof noteImportKind, number, string][] = [
+      [`kind=notes&name=notes.xlsx`, noteImportKind, 422, `IMPORT_REFUSED`],
+      [
+        `kind=notes&name=notes.csv&options=${encodeURIComponent(JSON.stringify({ account: "a" }))}`,
+        NO_OPTIONS,
+        400,
+        `INVALID_REQUEST`,
+      ],
+      [`kind=notes&name=`, noteImportKind, 400, `INVALID_REQUEST`],
+      [
+        `kind=notes&name=notes.csv&options=${encodeURIComponent("{bad")}`,
+        noteImportKind,
+        400,
+        `INVALID_REQUEST`,
+      ],
+    ]
+    for (const [query, kind, status, reason] of cases) {
+      const { hono, writes } = app(STARTER, kind)
+      const file = slowBody(FILE)
+      const response = await hono.request(`${base}?${query}`, {
+        method: `POST`,
+        headers: origin,
+        body: file.body,
+      })
+      expect([query, response.status, (await apiError(response)).reason]).toEqual([
+        query,
+        status,
+        reason,
+      ])
+      expect(file.wasRead()).toBe(false)
+      expect(writes).toEqual([])
+    }
+  })
+
+  it("answers a stranger and a viewer about their role before checking the file ending", async () => {
+    const viewer = { ...noteImportKind, canCreate: () => false }
+    const cases: [number, typeof noteImportKind, number, string][] = [
+      [STRANGER, noteImportKind, 404, `GROUP_NOT_FOUND`],
+      [STARTER, viewer, 403, `ROLE_INSUFFICIENT`],
+    ]
+    for (const [user, kind, status, reason] of cases) {
+      const { hono, writes } = app(user, kind)
+      const file = slowBody(FILE)
+      const response = await hono.request(`${base}?kind=notes&name=notes.xlsx`, {
+        method: `POST`,
+        headers: origin,
+        body: file.body,
+      })
+      expect(response.status).toBe(status)
+      expect((await apiError(response)).reason).toBe(reason)
+      expect(file.wasRead()).toBe(false)
+      expect(writes).toEqual([])
+    }
   })
 
   it("asks for a session first", async () => {
@@ -317,7 +509,7 @@ describe("answering what a read asked for", () => {
       expect([body, response.status, (await apiError(response)).reason])
         .toEqual([body, 400, `INVALID_REQUEST`])
     }
-    const notes = app(STARTER)
+    const notes = app(STARTER, NO_OPTIONS)
     const response = await answer(notes.hono, { options: { account: `Main` } })
     expect([response.status, (await apiError(response)).reason]).toEqual([400, `INVALID_REQUEST`])
     expect([...writes, ...notes.writes]).toEqual([])
@@ -465,6 +657,95 @@ describe("cancelling an unsaved import", () => {
   })
 })
 
+describe("sending a file in parts", () => {
+  const query = `kind=notes&name=notes.csv`
+  const start = (hono: Hono<APIContext>, search = query, headers: HeadersInit = json) =>
+    hono.request(`${base}/uploads?${search}`, {
+      method: `POST`,
+      headers,
+      body: JSON.stringify({ byteSize: IMPORT_FILE_MAX_BYTES * 10 }),
+    })
+  const put = (hono: Hono<APIContext>, body: BodyInit) =>
+    hono.request(`${base}/uploads/${IMPORT_ID}/parts/3`, {
+      method: `PUT`,
+      headers: { ...origin, "content-type": `application/octet-stream` },
+      body,
+    })
+  const complete = (hono: Hono<APIContext>) =>
+    hono.request(`${base}/uploads/${IMPORT_ID}/complete?${query}`, {
+      method: `POST`,
+      headers: origin,
+    })
+
+  it("starts a file past every cap of a whole one, and stores a part", async () => {
+    const { hono, writes } = app()
+    const started = await start(hono)
+    expect(started.status).toBe(201)
+    expect(await started.json()).toEqual({ id: IMPORT_ID, partBytes: GROUP_IMPORT_PART_BYTES })
+    expect((await put(hono, FILE)).status).toBe(204)
+    expect(writes).toEqual([`start ${IMPORT_FILE_MAX_BYTES * 10}`, `part 3 ${FILE.byteLength}`])
+  })
+
+  it("is refused at every step where large imports are off, and to a kind that cannot stream", async () => {
+    const hosted = app(undefined, undefined, undefined, undefined, { largeImports: false })
+    const buffered = app(STARTER, { ...noteImportKind, readStream: undefined })
+    for (
+      const response of [
+        await start(hosted.hono),
+        await put(hosted.hono, FILE),
+        await complete(hosted.hono),
+        await start(buffered.hono),
+        await complete(buffered.hono),
+      ]
+    ) {
+      expect(response.status).toBe(413)
+      expect((await apiError(response)).reason).toBe(`FILE_TOO_LARGE`)
+    }
+    expect([...hosted.writes, ...buffered.writes]).toEqual([])
+  })
+
+  it("starts nothing for a stranger, a guest, a full plan, a wrong ending or another site", async () => {
+    const guest = app(STARTER, noteImportKind, importReadLimit(), undefined, { guest: true })
+    const full = app(STARTER, noteImportKind, importReadLimit(), undefined, { noRoom: true })
+    const stranger = app(STRANGER)
+    const own = app()
+    const other = { ...json, origin: `http://evil.example`, "sec-fetch-site": `cross-site` }
+    const cases: [Response, number, string][] = [
+      [await start(stranger.hono), 404, `GROUP_NOT_FOUND`],
+      [await start(guest.hono), 403, `GUEST_NEEDS_SIGN_IN_METHOD`],
+      [await put(guest.hono, FILE), 403, `GUEST_NEEDS_SIGN_IN_METHOD`],
+      [await complete(guest.hono), 403, `GUEST_NEEDS_SIGN_IN_METHOD`],
+      [await start(full.hono), 402, `PLAN_LIMIT_REACHED`],
+      [await start(own.hono, `kind=notes&name=notes.xlsx`), 422, `IMPORT_REFUSED`],
+      [await start(own.hono, query, other), 403, `REQUEST_ORIGIN_INVALID`],
+    ]
+    for (const [response, status, reason] of cases) {
+      expect(response.status).toBe(status)
+      expect((await apiError(response)).reason).toBe(reason)
+    }
+    for (const { writes } of [stranger, guest, full, own]) expect(writes).toEqual([])
+  })
+
+  it("shares the one-upload-at-a-time limit with whole files", async () => {
+    const { hono } = app()
+    const first = slowBody(FILE)
+    const pending = put(hono, first.body)
+    await first.read
+    expect((await put(hono, FILE)).status).toBe(429)
+    expect((await start(hono)).status).toBe(429)
+    first.finish()
+    expect((await pending).status).toBe(204)
+  })
+
+  it("refuses a part longer than one part", async () => {
+    const { hono, writes } = app()
+    const response = await put(hono, new Uint8Array(GROUP_IMPORT_PART_BYTES + 1))
+    expect(response.status).toBe(400)
+    expect((await apiError(response)).reason).toBe(`INVALID_REQUEST`)
+    expect(writes).toEqual([])
+  })
+})
+
 describe("a check of a kind with a review", () => {
   it("reviews and answers only the first valid rows, numbered as in the file", async () => {
     const rows = [[``], ...Array.from({ length: IMPORT_REVIEW_ROWS_MAX + 1 }, (_, i) => [`T${i}`])]
@@ -479,6 +760,7 @@ describe("a check of a kind with a review", () => {
       kinds: [kind],
       readLimit: importReadLimit(),
       imports: {
+        uploadColumns: () => Promise.resolve(null),
         get: () => Promise.resolve(readImport()),
         read: (kind: Parameters<typeof readRows>[0]) => readRows(kind, FILE, READ_CONTEXT),
         review: (_kind: unknown, values: readonly unknown[]) => {

@@ -34,7 +34,9 @@
  *   adds the provider to that user whatever the provider's address, and never touches another
  *   account's methods. A provider account another user already signs in with is refused, and the
  *   page says so. Its `state` has a cookie of its own; the callback, which both kinds of flow
- *   share, runs the connect when that cookie holds the callback's `state`. A provider key carries
+ *   share, runs the connect when that cookie holds the callback's `state`. The cookie also names
+ *   the session that started the link, signed like the sign-up's, and only that session finishes
+ *   it: signing out, a password reset or another device ends the link. A provider key carries
  *   its address only when the provider vouches for it and nobody else has proven it; adding such
  *   a key deletes another user's unproven claim to that address, as a sign-up does, and that
  *   user gets the same audit row.
@@ -63,8 +65,10 @@
 
 import type { Context } from "hono"
 import { deleteCookie, getCookie, setCookie } from "hono/cookie"
+import type { CookieOptions } from "hono/utils/cookie"
 import { type Type, type } from "arktype"
 import { validate } from "@spy4x/validation"
+import { createSignedPayloadCodec } from "@spy4x/platform/signed-payload"
 import type { AuthKey, AuthSessionRecord, AuthStore, AuthUser } from "@spy4x/server/auth"
 import {
   type ConfirmableOAuthSignIn,
@@ -82,6 +86,7 @@ import {
   type SessionCookie,
   type SessionDevice,
   type SessionManager,
+  SessionStatus,
   type SessionStore,
 } from "@spy4x/server/sign-in"
 import {
@@ -93,24 +98,28 @@ import {
   oauthProviderId,
   type PendingSignUp,
   type SignInMethodsResponse,
+  type SignInReview,
+  type SignInReviewAnswer,
   type User,
 } from "@domain/identity"
 import { safeRedirectPath } from "@spy4x/net/redirect-path"
-import type { AppDbBase } from "./db-base.ts"
+import type { AppDbBase } from "@server/db/db-base.ts"
 import type { AppAuthState, SignedIn } from "./sign-in.ts"
+import type { SignInParts } from "./sign-in-parts.ts"
 import type { StartInGroup } from "./sign-up-gate.ts"
 import type { GuestKeeper, KeptGuest } from "./guest-sign-in.ts"
 import {
+  lockingBeforeUser,
   notingFoundKeys,
   recordMethodChange,
   reportingTakenClaims,
   writeSignInAudit,
   writeTakenClaims,
 } from "./oauth-audit.ts"
-import { createOAuthMethods, UnlinkOutcome } from "./oauth-methods.ts"
+import { createOAuthMethods, ReviewOutcome, UnlinkOutcome } from "./oauth-methods.ts"
 import { createPendingSignUp } from "./oauth-pending-sign-up.ts"
 
-export { UnlinkOutcome }
+export { ReviewOutcome, UnlinkOutcome }
 
 /** How long a started flow and its cookie live: the package's default, in seconds. */
 const FLOW_SECONDS = 600
@@ -121,13 +130,29 @@ const FLOW_SECONDS = 600
  */
 const STATE_COOKIE_CHARS = 3_800
 
+/**
+ * The most characters all started sign-ins' cookies take together, names included: two of the
+ * longest. They go with every auth call until they expire, and a proxy may refuse a request whose
+ * `Cookie` header is over 8 KB, so a start drops the oldest ones past this.
+ */
+const STATE_COOKIES_CHARS = 2 * (STATE_COOKIE_CHARS + 64)
+
 /** The cookies below go only to the auth routes. */
 const COOKIE_PATH = "/api/auth"
 
-/** Holds the `state` of a started sign-in, and the page to return to. */
-const stateCookie = (id: OAuthProviderId) => `oauth_state_${id}`
+/**
+ * Holds the `state` of a started sign-in, and the page to return to. Named after the `state` too,
+ * so sign-ins started in two tabs keep a cookie each.
+ */
+const stateCookie = (id: OAuthProviderId, state: string) => `oauth_state_${id}_${state}`
 
-/** Holds the `state` of a link started on the profile: a flow of its own kind, so a cookie of its own. */
+/** The name of any started sign-in's cookie, as {@link stateCookie} writes it. */
+const STATE_COOKIE_NAME = /^oauth_state_(google|github)_[\w-]+$/
+
+/**
+ * Holds the `state` of a link started on the profile and the session that started it, signed: a
+ * flow of its own kind, so a cookie of its own.
+ */
 const connectCookie = (id: OAuthProviderId) => `oauth_connect_${id}`
 
 const stateCookieSchema = type({
@@ -138,7 +163,10 @@ const stateCookieSchema = type({
   "app?": appSignInChallengeSchema,
 })
 
-const connectCookieSchema = type({ state: "string > 0" })
+/** The signing purpose of {@link connectCookie}, so no other signed cookie passes for one. */
+const CONNECT_COOKIE_PURPOSE = "oauth.connect"
+
+const connectCookieSchema = type({ state: "string > 0", session: "number.integer" })
 
 /**
  * `next` when it is a page of the web app, else `null`: `safeRedirectPath`'s rules, and no `/api`
@@ -160,6 +188,30 @@ function readJsonCookie<T>(c: Context, name: string, schema: Type<T>): T | null 
     return null
   }
   return (validate(schema, parsed).data as T | undefined) ?? null
+}
+
+/**
+ * What this browser's cookie holds of the sign-in the callback `c` comes back from, or `null` when
+ * this browser did not start it with `id`.
+ */
+function startedSignIn(
+  c: Context,
+  id: OAuthProviderId,
+): typeof stateCookieSchema.infer | null {
+  const state = new URL(c.req.url).searchParams.get("state")
+  const kept = readJsonCookie(c, stateCookie(id, state ?? ""), stateCookieSchema)
+  return kept?.state === state ? kept : null
+}
+
+/** Deletes the oldest started sign-ins' cookies that do not fit beside a new one of `size`. */
+function makeRoomFor(c: Context, size: number, options: CookieOptions): void {
+  let room = STATE_COOKIES_CHARS - size
+  // A browser sends the cookies of one path oldest first (RFC 6265, 5.4).
+  for (const [name, value] of Object.entries(getCookie(c)).reverse()) {
+    if (!STATE_COOKIE_NAME.test(name)) continue
+    room -= name.length + encodeURIComponent(value).length
+    if (room < 0) deleteCookie(c, name, options)
+  }
 }
 
 /** What `createSignIn` is given to turn provider sign-in on. */
@@ -193,8 +245,8 @@ export interface OAuthInternals {
   endReplaced(tx: AppDbBase, previous: AppAuthState, next: AuthSessionRecord): Promise<void>
   cookie: SessionCookie
   /**
-   * The secret that signs the session cookie, at least 32 characters. The sign-up cookie is signed
-   * with it too, under a purpose of its own.
+   * The secret that signs the session cookie, at least 32 characters. The sign-up cookie and the
+   * cookie of a link are signed with it too, each under a purpose of its own.
    */
   cookieSecret: string
   secureCookie: boolean
@@ -204,6 +256,7 @@ export interface OAuthInternals {
     eventType: AuthAuditEventType,
     identifier?: string | null,
   ): AuthAuditBase
+  unlinkTelegramOf: SignInParts["unlinkTelegramOf"]
   deviceOf(c: Context): SessionDevice
   /**
    * The second factor a provider sign-in of an existing user owes, restoring an account that waits
@@ -263,6 +316,11 @@ export interface OAuthOperations {
     id: OAuthProviderId,
     current: AppAuthState | null,
   ): Promise<OAuthCallbackResult>
+  /**
+   * The page the sign-in that comes back in this callback was started for, checked again, or
+   * `null`. Uses nothing up: for a callback that ends before {@link callback} answers.
+   */
+  wantedPage(c: Context, id: OAuthProviderId): string | null
   /** The sign-up this browser may confirm, or `null` when none waits or it has expired. */
   pendingSignUp(c: Context): Promise<PendingSignUp | null>
   /**
@@ -302,6 +360,21 @@ export interface OAuthOperations {
   confirmedByPasskey(state: AppAuthState): Promise<boolean>
   /** Removes provider method `keyId` of the user, with its sessions, unless it is the last way in. */
   unlink(c: Context, state: AppAuthState, keyId: number): Promise<UnlinkOutcome>
+  /**
+   * The passkeys and linked providers added up to the last password reset, a provider that is off
+   * too, or `null` when none waits for the user's review.
+   */
+  review(state: AppAuthState): Promise<SignInReview | null>
+  /**
+   * Ends the review in one transaction: `keep` leaves every way in as it is, `remove` removes
+   * everything {@link review} lists at this moment, with its sessions and their push
+   * subscriptions. The password stays; without one nothing is removed.
+   */
+  answerReview(
+    c: Context,
+    state: AppAuthState,
+    answer: SignInReviewAnswer["answer"],
+  ): Promise<ReviewOutcome>
 }
 
 /** Builds the provider sign-in over the sign-in's own parts. Without `options` every provider is off. */
@@ -400,6 +473,13 @@ export function createOAuthOperations(
     signInWith,
   })
 
+  const linkCookie = createSignedPayloadCodec({
+    secret: own.cookieSecret,
+    purpose: CONNECT_COOKIE_PURPOSE,
+    version: 1,
+    schema: connectCookieSchema,
+  })
+
   const accountMethods = createOAuthMethods({
     db,
     enabled,
@@ -409,6 +489,7 @@ export function createOAuthOperations(
     cookie,
     clock,
     auditRow: own.auditRow,
+    unlinkTelegramOf: own.unlinkTelegramOf,
     signInWith,
   })
 
@@ -424,7 +505,8 @@ export function createOAuthOperations(
       })
       if (linking) {
         const { url, state } = await provider.connectUrl(linking.user.id)
-        setCookie(c, connectCookie(id), JSON.stringify({ state }), {
+        const started = await linkCookie.sign({ state, session: linking.session.id })
+        setCookie(c, connectCookie(id), started, {
           ...cookieOptions,
           maxAge: FLOW_SECONDS,
         })
@@ -435,24 +517,31 @@ export function createOAuthOperations(
       if (pageOrNull(next)) kept.next = pageOrNull(next)!
       if (app) kept.app = app
       if (encodeURIComponent(JSON.stringify(kept)).length > STATE_COOKIE_CHARS) delete kept.next
-      setCookie(c, stateCookie(id), JSON.stringify(kept), {
+      const name = stateCookie(id, state)
+      const size = name.length + encodeURIComponent(JSON.stringify(kept)).length
+      makeRoomFor(c, size, cookieOptions)
+      setCookie(c, name, JSON.stringify(kept), {
         ...cookieOptions,
         maxAge: FLOW_SECONDS,
       })
       return url.href
     },
 
+    wantedPage: (c, id) => pageOrNull(startedSignIn(c, id)?.next),
+
     async callback(c, id, current) {
       const query = new URL(c.req.url).searchParams
       // Both kinds of flow come back here. The one whose cookie holds this `state` is the one
       // that started it, and only that cookie is used up.
-      const connect = readJsonCookie(c, connectCookie(id), connectCookieSchema)
+      const raw = getCookie(c, connectCookie(id))
+      const read = raw ? await linkCookie.verify(raw) : null
+      const connect = read?.ok ? read.value : null
       const linking = connect !== null && connect.state === query.get("state")
-      const kept = linking ? null : readJsonCookie(c, stateCookie(id), stateCookieSchema)
-      deleteCookie(c, linking ? connectCookie(id) : stateCookie(id), cookieOptions)
+      const kept = linking ? null : startedSignIn(c, id)
+      if (linking) deleteCookie(c, connectCookie(id), cookieOptions)
+      if (kept) deleteCookie(c, stateCookie(id, kept.state), cookieOptions)
       const app = kept?.app ?? null
-      // Another tab's flow may have replaced the cookie: its page is not this one's.
-      const next = kept?.state === query.get("state") ? pageOrNull(kept?.next) : null
+      const next = pageOrNull(kept?.next)
       const failed = (notice: OAuthNotice = "failed"): OAuthCallbackResult => ({
         kind: "notice",
         notice,
@@ -463,37 +552,63 @@ export function createOAuthOperations(
       if (!enabled.has(id)) return failed()
 
       if (linking) {
-        // A link needs the person who started it, fully signed in; the package checks that it is
+        // A link needs the session that started it, fully signed in; the package checks that it is
         // the same user.
-        if (!current || current.session.secondFactor === SecondFactorStatus.Pending) {
-          return failed()
-        }
-        let added: boolean | KeptGuest
+        if (
+          current?.session.id !== connect.session ||
+          current.session.secondFactor === SecondFactorStatus.Pending
+        ) return failed()
+        const link: { added: boolean | KeptGuest } = { added: false }
         // The keys the link looked up, to find the other account when the identity is taken.
         const found: AuthKey[] = []
         try {
-          added = await db.begin(async (tx) => {
-            const taken: AuthKey[] = []
-            const { key, outcome } = await signInWith(id, {
-              store: reportingTakenClaims(notingFoundKeys(tx.authStore, found), taken),
-              sessions: own.sessionsOver(tx.sessionStore),
-              secondFactorFor: (user) => own.secondFactorAtSignUp(tx, user),
-            }).handleConnectCallback({
-              query,
-              browserState: connect.state,
-              userId: current.user.id,
-            })
-            if (outcome !== OAuthOutcome.Connected) return false
-            await recordMethodChange(
-              c,
-              tx,
-              key.userId,
-              AuthAuditEventType.SIGN_IN_METHOD_LINKED,
-              key.method,
-              own.auditRow,
-            )
-            await writeTakenClaims(c, tx, taken, key.method, own.auditRow)
-            return await own.guests?.keep(c, tx, key.userId, key.id, key.method) ?? true
+          await signInWith(id, {
+            store: db.authStore,
+            sessions,
+            secondFactorFor: own.secondFactorFor(c),
+          }).handleConnectCallback({
+            query,
+            browserState: connect.state,
+            userId: current.user.id,
+            withTransaction: (connect) =>
+              db.begin(async (tx) => {
+                const taken: AuthKey[] = []
+                // The order an unlink and a reset take the account's rows in, before any key or address.
+                const store = lockingBeforeUser(tx.authStore, async (userId) => {
+                  await tx.lockAuthUser(userId)
+                  await tx.lockUser(userId)
+                })
+                const result = await connect(
+                  reportingTakenClaims(notingFoundKeys(store, found), taken),
+                )
+                if (result.outcome !== OAuthOutcome.Connected) {
+                  link.added = false
+                  return result
+                }
+                // The provider took its time: a reset that finished before the link locked the account
+                // ended this session, and one that comes later waits and lists the new key for review.
+                const session = await tx.sessionStore.findById(current.session.id)
+                if (session?.status !== SessionStatus.Active) {
+                  throw new OAuthSignInError("invalid-state")
+                }
+                await recordMethodChange(
+                  c,
+                  tx,
+                  result.key.userId,
+                  AuthAuditEventType.SIGN_IN_METHOD_LINKED,
+                  result.key.method,
+                  own.auditRow,
+                )
+                await writeTakenClaims(c, tx, taken, result.key.method, own.auditRow)
+                link.added = await own.guests?.keep(
+                  c,
+                  tx,
+                  result.key.userId,
+                  result.key.id,
+                  result.key.method,
+                ) ?? true
+                return result
+              }),
           })
         } catch (error) {
           if (error instanceof OAuthSignInError) {
@@ -511,12 +626,18 @@ export function createOAuthOperations(
           }
           throw error
         }
-        if (typeof added === "object") {
+        if (typeof link.added === "object") {
           // The guest's sessions ended with the keep: this browser goes on with the new one.
-          await own.cookie.set(c, added.session, added.cookieValue)
+          await own.cookie.set(c, link.added.session, link.added.cookieValue)
           return { kind: "notice", notice: "kept", linking, next, app }
         }
-        return { kind: "notice", notice: added ? "linked" : "link-exists", linking, next, app }
+        return {
+          kind: "notice",
+          notice: link.added ? "linked" : "link-exists",
+          linking,
+          next,
+          app,
+        }
       }
 
       let held = ""
@@ -551,9 +672,6 @@ export function createOAuthOperations(
     pendingSignUp: pending.pendingSignUp,
     confirmSignUp: pending.confirmSignUp,
     cancelSignUp: pending.cancelSignUp,
-    methods: accountMethods.methods,
-    proofUntil: accountMethods.proofUntil,
-    confirmedByPasskey: accountMethods.confirmedByPasskey,
-    unlink: accountMethods.unlink,
+    ...accountMethods,
   }
 }

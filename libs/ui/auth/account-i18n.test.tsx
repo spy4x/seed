@@ -33,20 +33,23 @@ import { ConfirmSignUpScreen } from "./confirm-sign-up-screen.tsx"
 import { SignUpCodeScreen } from "./sign-up-code-screen.tsx"
 import { CodeStep, DeadCode, SignInCodeScreen } from "./sign-in-code-screen.tsx"
 import { ForgotPasswordScreen, ResetPasswordScreen } from "./password-reset-screen.tsx"
-import { ProfileScreen, type ProfileScreenProps } from "../profile/profile-screen.tsx"
-import {
-  GuestBanner,
-  GuestSignOutDialog,
-  GuestTakenScreen,
-  KeepScreen,
-  type KeepScreenProps,
-  TryScreen,
-} from "./guest-screens.tsx"
+import { SignInReviewDialog, SignInReviewNotice } from "./sign-in-review.tsx"
 import {
   GuestAccountDelete,
   GuestRefusalDialog,
   GuestSignInMethods,
-} from "../profile/guest-profile.tsx"
+  ProfileScreen,
+  type ProfileScreenProps,
+} from "../profile/+lib.ts"
+import {
+  GuestBanner,
+  GuestSignOutDialog,
+  GuestTakenScreen,
+  type GuestTakenScreenProps,
+  KeepScreen,
+  type KeepScreenProps,
+  TryScreen,
+} from "./guest-screens.tsx"
 
 const window = new Window({ url: "http://app.localhost/" })
 const own = {
@@ -116,6 +119,9 @@ const DATA = [
   `Firefox on Linux`,
   `Safari on iPhone`,
   `ada@example.com`,
+  // MethodDetails allows a line break before the domain.
+  `ada@`,
+  `example.com`,
   `a***@example.com`,
   `Ada Lovelace`,
   `Personal`,
@@ -190,8 +196,22 @@ const profile: ProfileScreenProps = {
   },
   methods: {
     methods: [
-      { id: 1, kind: `password`, email: `ada@example.com`, current: false, canUnlink: false },
-      { id: 2, kind: `google`, email: `ada@example.com`, current: true, canUnlink: true },
+      {
+        id: 1,
+        kind: `password`,
+        email: `ada@example.com`,
+        current: false,
+        canUnlink: false,
+        createdAt: `2026-10-01T09:00:00.000Z`,
+      },
+      {
+        id: 2,
+        kind: `google`,
+        email: `ada@example.com`,
+        current: true,
+        canUnlink: true,
+        createdAt: `2026-10-12T09:00:00.000Z`,
+      },
     ],
     available: [`github`],
     pending: false,
@@ -255,6 +275,17 @@ const TAKEN: GuestSwitchState = {
   notes: 3,
 }
 
+const taken: GuestTakenScreenProps = {
+  state: TAKEN,
+  busy: false,
+  error: null,
+  confirming: null,
+  onSwitch: nothing,
+  onConfirm: nothing,
+  onCancel: nothing,
+  onKeep: nothing,
+}
+
 const keep: KeepScreenProps = {
   isGuest: true,
   providers: [`google`, `github`],
@@ -288,6 +319,8 @@ const screens: Record<string, VNode> = {
       busy={false}
       error={null}
       providers={[`google`]}
+      legal={{ terms: `https://www.example.com/terms`, privacy: `https://www.example.com/privacy` }}
+      price={{ href: `https://www.example.com/pricing` }}
     />
   ),
   "one-time code": (
@@ -297,6 +330,30 @@ const screens: Record<string, VNode> = {
     <SignUpCodeScreen
       isSignedIn={false}
       pending={{ email: `ada@example.com`, expiresAt: `2026-10-17T12:15:00.000Z`, label: `🐢🍉🍌` }}
+      loadError={null}
+      loading={false}
+      onRetry={nothing}
+      exists={null}
+      minutes={10}
+      busy={false}
+      error={null}
+      resending={false}
+      resendError={null}
+      onSubmit={nothing}
+      onResend={nothing}
+      onDifferentAddress={nothing}
+      onSignInInstead={nothing}
+      onForgotPassword={nothing}
+    />
+  ),
+  "sign-up code, not loaded": (
+    <SignUpCodeScreen
+      isSignedIn={false}
+      pending={undefined}
+      // The app passes the words in the person's language already.
+      loadError="500"
+      loading={false}
+      onRetry={nothing}
       exists={null}
       minutes={10}
       busy={false}
@@ -314,6 +371,9 @@ const screens: Record<string, VNode> = {
     <SignUpCodeScreen
       isSignedIn={false}
       pending={{ email: `ada@example.com`, expiresAt: `2026-10-17T12:15:00.000Z`, label: `🐢🍉🍌` }}
+      loadError={null}
+      loading={false}
+      onRetry={nothing}
       exists={{ email: `ada@example.com`, password: true, providers: [`google`] }}
       minutes={10}
       busy={false}
@@ -456,31 +516,74 @@ const screens: Record<string, VNode> = {
       onStartOver={nothing}
     />
   ),
+  "sign-in review": (
+    <>
+      <SignInReviewNotice onReview={nothing} />
+      <SignInReviewDialog
+        open
+        review={{
+          resetAt: `2026-12-26T09:00:00.000Z`,
+          methods: [
+            {
+              id: 1,
+              kind: `google`,
+              email: `ada@example.com`,
+              current: true,
+              createdAt: `2026-12-26T09:00:00.000Z`,
+            },
+            {
+              id: 2,
+              kind: `passkey`,
+              email: null,
+              current: false,
+              createdAt: `2026-12-26T09:00:00.000Z`,
+              passkey: {
+                name: `ada@example.com`,
+                createdAt: `2026-12-26T09:00:00.000Z`,
+                lastUsedAt: null,
+              },
+            },
+            { id: 3, kind: `telegram`, current: false, createdAt: `2026-12-26T09:00:00.000Z` },
+          ],
+        }}
+        loading={false}
+        loadFailed={false}
+        pending={null}
+        error={`SignInReview.failed`}
+        onRetry={nothing}
+        onAnswer={nothing}
+        onClose={nothing}
+      />
+    </>
+  ),
   "profile account": <ProfileScreen {...profile} />,
   "profile security": <ProfileScreen {...profile} section="security" />,
   "profile notifications": <ProfileScreen {...profile} section="notifications" />,
   "profile danger zone": <ProfileScreen {...profile} section="danger-zone" />,
-  "try, failed": <TryScreen state={{ kind: `failed` }} onRetry={nothing} />,
-  "try, signed in": <TryScreen state={{ kind: `signed-in` }} onRetry={nothing} />,
-  "try, off": <TryScreen state={{ kind: `off` }} onRetry={nothing} />,
+  "try, notice": <TryScreen state={{ kind: `notice` }} onStart={nothing} />,
+  "try, failed": <TryScreen state={{ kind: `failed` }} onStart={nothing} />,
+  "try, signed in": <TryScreen state={{ kind: `signed-in` }} onStart={nothing} />,
+  "try, off": <TryScreen state={{ kind: `off` }} onStart={nothing} />,
   keep: <KeepScreen {...keep} />,
   "keep, kept": <KeepScreen {...keep} kept="passkey" />,
   "keep, not a guest": <KeepScreen {...keep} isGuest={false} />,
-  "keep, taken": (
-    <GuestTakenScreen state={TAKEN} busy={false} error={null} onSwitch={nothing} onKeep={nothing} />
-  ),
+  "keep, taken": <GuestTakenScreen {...taken} />,
   "keep, taken by Google": (
     <GuestTakenScreen
+      {...taken}
       state={{ ...TAKEN, method: `google`, groups: [TAKEN.groups[0]] }}
-      busy={false}
-      error={null}
-      onSwitch={nothing}
-      onKeep={nothing}
     />
   ),
-  "keep, nothing waits": (
-    <GuestTakenScreen state={null} busy={false} error={null} onSwitch={nothing} onKeep={nothing} />
+  "keep, taken, sends first": (
+    <GuestTakenScreen {...taken} confirming={{ choice: `move`, queue: `pending` }} />
   ),
+  "keep, taken, deletes unsent edits": (
+    <GuestTakenScreen {...taken} confirming={{ choice: `delete`, queue: `pending` }} />
+  ),
+  "keep, taken, deletes unchecked edits": (
+    <GuestTakenScreen {...taken} confirming={{ choice: `delete`, queue: `blocked` }} />
+  ),
+  "keep, nothing waits": <GuestTakenScreen {...taken} state={null} />,
   "guest banner": (
     <GuestBanner wipeAt={NOW} signUpUrl="https://app.example.com/sign-up" onDismiss={nothing} />
   ),
@@ -488,6 +591,15 @@ const screens: Record<string, VNode> = {
     <GuestBanner wipeAt={null} signUpUrl={null} onDismiss={nothing} />
   ),
   "guest sign-out": <GuestSignOutDialog onKeep={nothing} onSignOut={nothing} onCancel={nothing} />,
+  "demo guest sign-out": (
+    <GuestSignOutDialog
+      demo
+      signUpUrl="https://app.example.com/sign-up"
+      onKeep={nothing}
+      onSignOut={nothing}
+      onCancel={nothing}
+    />
+  ),
   "guest refusal": <GuestRefusalDialog action="invite" onClose={nothing} />,
   "guest profile": (
     <>

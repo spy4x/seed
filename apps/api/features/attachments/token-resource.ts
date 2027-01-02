@@ -21,6 +21,8 @@
 
 import { Hono } from "hono"
 import type { Context } from "hono"
+import { HTTPException } from "hono/http-exception"
+import { IdempotencyError } from "@spy4x/server/idempotency"
 import {
   AttachmentCancelCommand,
   attachmentCancelPayloadSchema,
@@ -46,7 +48,14 @@ import {
   type TokenApiContext,
   type TokenApiResource,
 } from "../../routes/token-api.ts"
-import { errorResponse, unhandledErrorResponse } from "../../services/error-response.ts"
+import {
+  DemoResetError,
+  errorResponse,
+  IDEMPOTENCY_ERROR_DEFINITIONS,
+  idempotencyReason,
+  UNEXPECTED_ERROR_MESSAGE,
+  unhandledErrorResponse,
+} from "../../services/error-response.ts"
 import { readFeatureJson } from "../../services/json-body.ts"
 import { toRequestError } from "../../services/realtime.ts"
 
@@ -76,14 +85,28 @@ export const NOTE_ATTACHMENTS_TOKEN_RESOURCE: TokenApiResource = {
   messages: ATTACHMENT_TOKEN_MESSAGES,
   errorResponse: (c, error) => {
     const typed = toRequestError(error)
-    if (!typed) return unhandledErrorResponse(c, error)
+    if (!typed) {
+      if (error instanceof DemoResetError || error instanceof HTTPException) {
+        return unhandledErrorResponse(c, error)
+      }
+      return errorResponse(c, `internal`, {
+        message: UNEXPECTED_ERROR_MESSAGE,
+        reason: `INTERNAL_ERROR`,
+      })
+    }
+    const reason = error instanceof IdempotencyError ? idempotencyReason(error) : null
+    const status = error instanceof PlanError
+      // A plan refusal is 402 on every token route, as a note's (`features/notes/errors.ts`).
+      ? 402
+      : reason
+      ? IDEMPOTENCY_ERROR_DEFINITIONS[reason].status
+      : undefined
     return errorResponse(c, typed.code, {
       message: typed.message,
       reason: typed.reason as ErrorReason | undefined,
       fields: typed.fields,
       details: typed.details,
-      // A plan refusal is 402 on every token route, as a note's (`features/notes/errors.ts`).
-      status: error instanceof PlanError ? 402 : undefined,
+      status,
     })
   },
   routes: ({ commandBus, queryBus }) =>

@@ -7,7 +7,7 @@ seoTitle: "Stripeのユーザー数課金と、再送に耐えるWebhookの作�
 description: "SeedがStripeでチームをメンバー数ぶん課金する仕組みです。席数は再試行されるジョブでメンバー一覧に追従し、Webhookは一度だけ適用され、決して巻き戻りません。"
 tldr:
   - "SeedではStripeのサブスクリプション数量がグループのメンバー数（オーナーを含む）です。日割りはStripeが計算し、アプリは金額を計算しません。"
-  - "先にメンバーが参加し、請求は後から追いつきます。ワーカーのジョブが新しい人数をStripeに送り、Stripeが落ちている間は同じ冪等キーで再試行します。"
+  - "メンバーはすぐに参加できます。ワーカーは毎回、新しい冪等キーを使って現在のメンバー数をStripeに送ります。"
   - "各イベントのIDは、それを適用するのと同じトランザクションで保存されます。再送は何も変えず、失敗すれば両方が取り消されてStripeが再送します。"
   - "古いイベントがプランを巻き戻すことはなく、ずれた席数は夜間ジョブが直します。"
 topic: 詳しく
@@ -53,8 +53,8 @@ if (members < 1 || row.quantity === members) return
 const result = await provider.updateQuantity({
   subscriptionId: row.providerSubscriptionId,
   quantity: members,
-  // A retry of this row asks for the same count with the same key; a later count gets its own.
-  idempotencyKey: `seats:${event.id}:${members}`,
+  // Stripe can replay a cached 500. Each attempt sets the total with a fresh key.
+  idempotencyKey: `seats:${event.id}:${members}:${uuidV7()}`,
 })
 if (!result.ok) {
   throw new Error(`seat sync of group ${groupId} failed: ${result.error.code} ...`)
@@ -64,7 +64,7 @@ if (!result.ok) {
 支えているのは三つの点です。
 
 1. ジョブは実行するときに人数を読みます。そのため、どの呼び出しもその時点の人数を送り、古い人数を送ることはありません。
-2. 冪等キーにはジョブと人数が入っています。Stripeが変更を適用したのに応答が失われた場合、再試行は同じキーを送り、Stripeは変更をもう一度適用せず最初の結果を返します。
+2. 同じキーを使うと、Stripeが保存していた500エラーを再び返すことがあります。そこで、試行ごとにキーを変えます。席数を2回続けて5席に設定しても、5席のままです。
 3. 失敗すると例外を投げ、ジョブの仕組みが次の間隔で再試行します（[jobs.md](https://github.com/spy4x/seed/blob/main/docs/jobs.md)）。
 
 | 再試行       | 値             |

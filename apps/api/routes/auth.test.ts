@@ -20,13 +20,14 @@ import { createAuthRateLimits } from "../middlewares/auth-rate-limits.ts"
 import { createLockout } from "@spy4x/server/lockout"
 import { MemoryLockoutStore } from "@spy4x/server/lockout/memory-store"
 import { PASSWORD_LOCK_POLICY } from "../services/password-failures.ts"
-import { PasswordLockedError } from "../services/password-locked.ts"
+import { PasswordLockedError } from "@server/auth/password-locked.ts"
 import type { RateLimitStore } from "@spy4x/platform/rate-limit"
 import { createAuthRoute } from "./auth.ts"
 import { DEMO_ADMIN_ELSEWHERE } from "../middlewares/admin-host.ts"
 import { PUBLIC_DEMO_ADMIN } from "@server/auth/demo-accounts.ts"
 import { apiError } from "../_testing/api-error.ts"
 import { BOT_CHECK_OFF } from "../_testing/bot-check.ts"
+import { MailTransport } from "@server/mail/mail.ts"
 import {
   anonymousRoutes,
   brokenStore,
@@ -133,7 +134,7 @@ describe("auth routes rate-limit", () => {
     onStoreError: () => {},
   }
 
-  const otpPaths = ["/auth/totp/check", "/auth/totp/connect/finish"]
+  const otpPaths = ["/auth/totp/check", "/auth/totp/recover", "/auth/totp/connect/finish"]
   const strictByIpRoutes = anonymousRoutes.filter((route) => route.body)
   const otpRoutes = sessionRoutes.filter((route) => otpPaths.includes(route.path))
   const strictByUserRoutes = sessionRoutes.filter((route) =>
@@ -273,6 +274,7 @@ describe("auth routes rate-limit", () => {
         emailCodeFailures: fakeTotpFailures([]),
         requestEmailCode: () => Promise.resolve(),
         botCheck: BOT_CHECK_OFF,
+        mail: { transport: MailTransport.Console },
       }),
       buildAuthData(),
     )
@@ -285,14 +287,14 @@ describe("auth routes rate-limit", () => {
     expect(statuses).toEqual([401, 401, 200, 401, 200, 401, 401, 429, 429])
   })
 
-  it("counts totp/check and totp/connect/finish against one one-time-code budget", async () => {
+  it("counts every one-time-code route against one one-time-code budget", async () => {
     const { app, calls } = buildApp(undefined, {
       rateLimits: createAuthRateLimits(tightLimits),
       succeed: false,
     })
     const statuses = []
     for (let attempt = 0; attempt < 6; attempt++) {
-      statuses.push((await send(app, otpRoutes[attempt % 2], sameOriginHeaders)).status)
+      statuses.push((await send(app, otpRoutes[attempt % 3], sameOriginHeaders)).status)
     }
 
     expect(statuses.slice(5)).toEqual([429])

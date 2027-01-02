@@ -13,7 +13,8 @@ import type { Translator } from "@spy4x/platform/universal/i18n"
 import { searchEntries } from "@spy4x/platform/universal/text"
 import { type GroupRole } from "@domain/groups"
 import type { ThemePreference } from "@domain/identity"
-import { roleName } from "../groups/groups-screen.tsx"
+import type { SearchEvent } from "@domain/search-insights"
+import { roleName } from "../groups/+lib.ts"
 import type { ShortcutRow } from "./shortcuts.tsx"
 import {
   groupRow,
@@ -62,11 +63,17 @@ export interface SearchPaletteProps {
   /**
    * The notes for a query of at least {@link NOTE_QUERY_MIN} characters, best first; for the empty
    * query, the current group's most recent ones. `signal` aborts when the answer is no longer
-   * wanted. A rejection for a typed query shows a dimmed error row under Notes, announced to a
-   * screen reader, and the rest of the list stays; for the empty query nothing shows: the recent
-   * notes are left out and the commands list as usual.
+   * wanted. For a typed query, `show` may be called before the promise settles to list early
+   * matches (for example, from this device while the server answers); empty early answers and calls
+   * after settlement or abort are ignored. A rejection for a typed query shows a dimmed error row
+   * under Notes, announced to a screen reader, and the rest of the list stays; for the empty query
+   * nothing shows: the recent notes are left out and the commands list as usual.
    */
-  searchNotes: (query: string, signal: AbortSignal) => Promise<SearchNotesAnswer>
+  searchNotes: (
+    query: string,
+    signal: AbortSignal,
+    show?: (answer: SearchNotesAnswer) => void,
+  ) => Promise<SearchNotesAnswer>
   /** Every group the person belongs to now. */
   groups: readonly SearchGroup[]
   /** The group the notes pages show, and whether the person may add notes and tags to it. */
@@ -80,6 +87,12 @@ export interface SearchPaletteProps {
    * theme picked in the Theme submenu.
    */
   onSelect: (choice: SearchChoice) => void
+  /**
+   * Called once per opening with a typed query, on its first pick or on dismissal, so the app can
+   * count the search. `results` leaves out the quick-create and hint rows, which any text gets.
+   * Nothing is reported for a blank query, or for a dismissal before the query was answered.
+   */
+  onSearched?: (event: SearchEvent) => void
   /** The theme chosen now, shown on the Theme command. Defaults to `"system"`. */
   theme?: ThemePreference
   /** The app's keyboard shortcuts: a command shows the keys of its row. */
@@ -95,11 +108,9 @@ export interface SearchPaletteProps {
    * single-key shortcuts off on this device. Ctrl K (⌘K) always does.
    */
   slashKey?: boolean
-  /**
-   * The person is a guest: "Keep your account" leads the actions, found by the words a
-   * person would try ("sign up", "register", "save").
-   */
+  /** Only guests outside the demo can keep their account. */
   guest?: boolean
+  demo?: boolean
   /** Whether "Open benchmark" is listed: development builds and the public demo only. */
   benchmark?: boolean
   /** Whether two-factor sign-in is on: "Turn off two-factor sign-in" is listed only then. */
@@ -155,6 +166,7 @@ export function paletteContext(
     billingGroupId: props.billingGroupId ?? null,
     pageCommands: props.pageCommands ?? [],
     guest: props.guest ?? false,
+    demo: props.demo ?? false,
     benchmark: props.benchmark ?? false,
     canInstall: props.canInstall ?? false,
     twoFactor: props.twoFactor ?? false,
@@ -222,6 +234,9 @@ export const EMPTY_COMMANDS = 3
 
 /** How many commands a typed query lists under "Commands", best first. */
 export const TYPED_COMMANDS = 6
+
+/** The longest query `searchEventSchema` accepts. */
+const SEARCH_EVENT_QUERY_MAX = 256
 
 /** How many recent picks `CommandPalette` pins under "Recent" (its own `RECENT_SHOWN`). */
 const RECENT_SHOWN = 5
@@ -296,10 +311,11 @@ export function recentExtras<T extends { id: string }>(
  * and last Create: its commands that match, then the quick-create rows ({@link quickCreateRows}),
  * where Enter opens the create form with the text filled in and Ctrl Enter (⌘Enter) creates the
  * item and opens it. Each section is ranked by the palette's matcher (`matchOptions`: aliases, word
- * order, one typo, the other keyboard layout and alphabet). Everything is listed in one answer,
- * once the notes are found, so an Enter pressed before it waits for the notes. A query that starts
- * with ">" lists only the commands: every one under its section for ">" alone, else those that
- * match the rest.
+ * order, one typo, the other keyboard layout and alphabet). For a typed query, non-empty early
+ * matches passed to `show` list at once, and the final note answer replaces them (preserving the
+ * highlight by option id); until any match arrives, an Enter pressed before the notes settle waits
+ * for them. A query that starts with ">" lists only the commands: every one under its section for
+ * ">" alone, else those that match the rest.
  *
  * When the notes come from the device, their heading says so, and when none of them matched, a
  * dimmed row says that only this device was searched; a query too short to search notes gets a
@@ -326,6 +342,9 @@ export function SearchPalette(props: SearchPaletteProps): JSX.Element {
   // The recent picks as storage held them when the palette opened, which is when `CommandPalette`
   // reads them for its Recent heading too.
   const recentIds = useRef<string[]>([])
+  // The last query answered in this opening: how many rows it got, how many of them are the
+  // quick-create and hint rows that `onSearched` does not count, and whether its note search failed.
+  const answered = useRef<{ query: string; total: number; extra: number; failed?: boolean }>()
   // The palette's own status line says nothing for a failed note search, since the rest of the
   // list is still answered, so this line says it. It sits inside the palette's dialog: the page
   // outside an open modal dialog is inert, and a screen reader would not hear a change there.
@@ -338,7 +357,11 @@ export function SearchPalette(props: SearchPaletteProps): JSX.Element {
     latest.current.onSelect(pickedChoice(choice, details.alternative))
   const runnable = (option: PaletteOption) => withRun(option, pick)
 
-  const search = async (query: string, signal: AbortSignal): Promise<PaletteOption[]> => {
+  const search = async (
+    query: string,
+    signal: AbortSignal,
+    show: (options: readonly PaletteOption[]) => void,
+  ): Promise<PaletteOption[]> => {
     const { groups, currentGroup } = latest.current
     const t = words.current
     const text = query.trim()
@@ -366,9 +389,17 @@ export function SearchPalette(props: SearchPaletteProps): JSX.Element {
       ...matchCommands(create, needle, create.length),
     ]
 
+    /** `options`, noted for `onSearched` unless the palette no longer wants them. */
+    const listing = (options: PaletteOption[], extra = 0, failed = false) => {
+      if (!signal.aborted) {
+        answered.current = { query: text, total: options.length, extra, failed }
+      }
+      return options
+    }
+
     if (text.startsWith(`>`)) {
       const rest = text.slice(1).trim()
-      return rest === `` ? commands : matched(rest)
+      return listing(rest === `` ? commands : matched(rest))
     }
 
     const notesOn = latest.current.notes ?? true
@@ -376,12 +407,22 @@ export function SearchPalette(props: SearchPaletteProps): JSX.Element {
     // A failed note search shows under Notes and keeps the rest of the list. A stale answer,
     // failed or not, the palette drops.
     let failed = ``
-    const notesFound = async (): Promise<SearchNotesAnswer> => {
+    const notesFound = async (
+      showEarly?: (answer: SearchNotesAnswer) => void,
+    ): Promise<SearchNotesAnswer> => {
       if (!asksNotes) return { notes: [], onDevice: false }
-      const answer = await latest.current.searchNotes(text, signal).catch((error) => {
+      let settled = false
+      const answer = await latest.current.searchNotes(
+        text,
+        signal,
+        showEarly && ((early) => {
+          if (!settled && !signal.aborted) showEarly(early)
+        }),
+      ).catch((error) => {
         failed = searchFailure(t, error)
         return { notes: [], onDevice: false }
       })
+      settled = true
       // Said only when the error row is listed: for the empty query it is not.
       if (!signal.aborted) setNotesError(text !== `` ? failed : ``)
       return answer
@@ -409,20 +450,27 @@ export function SearchPalette(props: SearchPaletteProps): JSX.Element {
         ...notes,
         ...create.slice(0, EMPTY_COMMANDS),
       ]
-      return [...listed, ...recentExtras(recentIds.current, listed, [...others, ...groupRows])]
+      const recent = recentExtras(recentIds.current, listed, [...others, ...groupRows])
+      return listing([...listed, ...recent])
     }
 
+    // Built from the query, so they list for any text; under Create, after its commands.
+    const quickCreate = quickCreateRows(registry, text)
     const rest = [
       ...matchCommands(groupRows, text, groupRows.length),
       ...underCommands(t, matchCommands(others, text, TYPED_COMMANDS)),
       ...recordRows(latest.current.records ?? [], text),
       ...matchCommands(create, text, create.length),
-      // Built from the query, so they list for any text; under Create, after its commands.
-      ...quickCreateRows(registry, text),
+      ...quickCreate,
     ]
-    // One answer, notes included: an Enter pressed before it waits for it, so it never picks a
-    // quick-create row while the note it was meant for is still on its way.
-    const answer = await notesFound()
+    // Early non-empty note matches list at once and are replaced when the final answer settles.
+    // With none, Enter keeps waiting so it never picks quick-create before the server answers.
+    const answer = await notesFound((early) => {
+      const notes = noteRows(early)
+      if (notes.length === 0) return
+      setNotesError(``)
+      show(listing([...notes, ...rest], quickCreate.length))
+    })
     const notes = noteRows(answer)
     const hint = notesHint(
       t,
@@ -431,7 +479,7 @@ export function SearchPalette(props: SearchPaletteProps): JSX.Element {
       asksNotes && answer.onDevice && notes.length === 0,
       failed,
     )
-    return [...notes, ...rest, ...hint]
+    return listing([...notes, ...rest, ...hint], quickCreate.length + hint.length, failed !== ``)
   }
   /** A pick made inside a submenu, with the palette still open. */
   const select = (choice: SearchChoice) => latest.current.onSelect(choice)
@@ -442,12 +490,37 @@ export function SearchPalette(props: SearchPaletteProps): JSX.Element {
     <div ref={root} data-e2e="search-root">
       <CommandPalette<PaletteOption>
         search={search}
+        // The shell rebuilds these objects on every render. Refresh only when their values change.
+        searchKey={JSON.stringify([
+          props.currentGroup?.id,
+          props.currentGroup?.name,
+          props.currentGroup?.canWrite,
+          props.online,
+          props.activityGroupId,
+          props.pageCommands?.map((command) => command.id) ?? [],
+        ])}
         // Notes and records: every command runs itself.
         onSelect={(option, details) =>
           option.choice && props.onSelect(pickedChoice(option.choice, details.alternative))}
         onOpenChange={(open) => {
-          if (open) recentIds.current = storedRecent(latest.current.recent)
+          if (!open) return
+          recentIds.current = storedRecent(latest.current.recent)
+          answered.current = undefined
         }}
+        onSearched={props.onSearched &&
+          (({ query, results, selected, chosenPosition, correction }) => {
+            const last = answered.current
+            const picked = selected !== undefined && selected.choice?.kind !== "quick-create"
+            // A dismissal before this query was answered, or after its note search failed: the
+            // real count is unknown.
+            if (!picked && (last?.query !== query || results < last.total || last.failed)) return
+            latest.current.onSearched?.({
+              query: query.slice(0, SEARCH_EVENT_QUERY_MAX),
+              results: Math.max(0, results - (last?.extra ?? 0)),
+              ...(picked && { chosenPosition, chosenKind: selected.choice?.kind ?? `command` }),
+              ...(correction && { correction }),
+            })
+          })}
         recent={props.recent}
         // Bound above, so they work while the trigger is hidden.
         hotkeys={[]}

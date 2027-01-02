@@ -3,7 +3,7 @@ slug: hono-saas-starter
 language: en
 title: "Hono SaaS starter: what to use once you have picked Hono"
 seoTitle: "Hono SaaS starter: free boilerplates and templates compared"
-description: "Hono is a web framework without sign-in, teams or billing. Here are the free Hono SaaS starters that add them, each fact sourced, and when another fits better."
+description: "Hono is a web framework without sign-in, teams or billing. The free Hono SaaS starters that add them, each fact sourced, and when another fits better."
 tldr:
   - Hono is a web framework. create-hono gives you a server without sign-in, teams or billing.
   - On Cloudflare Workers, React Starter Kit is the biggest free Hono SaaS starter, MIT, with organizations and Stripe.

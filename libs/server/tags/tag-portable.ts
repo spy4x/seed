@@ -1,3 +1,4 @@
+import { GroupImportError } from "@domain/groups"
 import { parseTagExportEntry, type TagExportEntry, tagExportProblems } from "@domain/tags"
 import { portable } from "@server/groups/portable.ts"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
@@ -41,7 +42,24 @@ export const tagPortable = portable<TagExportEntry>({
       }
     })
     for (let start = 0; start < rows.length; start += WRITE_BATCH) {
-      await sql`INSERT INTO tags ${sql(rows.slice(start, start + WRITE_BATCH))}`
+      try {
+        await sql`INSERT INTO tags ${sql(rows.slice(start, start + WRITE_BATCH))}`
+      } catch (error) {
+        const pg = error as { code?: unknown; constraint_name?: unknown; constraint?: unknown }
+        if (
+          typeof error === "object" && error !== null && pg.code === "23505" &&
+          (pg.constraint_name || pg.constraint) === "idx_tags_group_name"
+        ) {
+          throw new GroupImportError([{
+            kind: "invalid",
+            where: "Tags",
+            problem: "another tag in the file is called this",
+            place: { part: "tags" },
+            issue: { code: "duplicateTagName" },
+          }])
+        }
+        throw error
+      }
     }
     return ids
   },

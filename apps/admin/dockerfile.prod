@@ -4,13 +4,10 @@ ARG DENO_VERSION=2.9.7
 ARG BASE_IMAGE=localhost/app/deno-base:${DENO_VERSION}
 FROM ${BASE_IMAGE} AS build
 
-# The base supplies the workspace manifests and lock. The editor also previews the site's figures.
+# The base supplies the workspace manifests and lock.
 USER root
 COPY --chown=1000:1000 libs libs
 COPY --chown=1000:1000 i18n i18n
-COPY --chown=1000:1000 apps/mpa/post-figures.tsx apps/mpa/post-figures.tsx
-COPY --chown=1000:1000 apps/mpa/components/post-figure.tsx apps/mpa/components/post-figure.tsx
-COPY --chown=1000:1000 apps/mpa/islands/post apps/mpa/islands/post
 COPY --chown=1000:1000 apps/admin apps/admin
 USER 1000:1000
 
@@ -22,6 +19,7 @@ RUN deno task admin:build \
 # Keep this stage identical in both web apps. The weekly scan builds it from the SPA.
 FROM ghcr.io/nginx/nginx-unprivileged:1.30.9-alpine@sha256:b21a4fb0c5ab736b3f6f6f268d1b99880a1e5b3d45bab58791280ec317aaa25d AS nginx-runtime
 USER root
+ARG SEED_PACKAGE_REFRESH
 RUN timeout 300 apk upgrade --no-cache \
   || { sleep 10; timeout 300 apk upgrade --no-cache; } \
   || { sleep 30; timeout 300 apk upgrade --no-cache; }

@@ -4,9 +4,20 @@ import {
   BillingPurchaseCommand,
   PersonalBillingCheckoutCommand,
 } from "@domain/billing"
-import { GroupImportCommand, GroupInvitationCreateCommand } from "@domain/groups"
+import {
+  GroupImportCommand,
+  GroupImportUploadImportCommand,
+  GroupImportUploadPartCommand,
+  GroupImportUploadStartCommand,
+  GroupInvitationCreateCommand,
+} from "@domain/groups"
 import { type GuestLimitedAction, GuestRefusalError } from "@domain/identity"
-import { ImportCreateCommand } from "@domain/imports"
+import {
+  ImportCreateCommand,
+  ImportUploadCompleteCommand,
+  ImportUploadPartCommand,
+  ImportUploadStartCommand,
+} from "@domain/imports"
 import { PushRegisterCommand } from "./commands.ts"
 import { actorIdOf } from "./entitlement-gate.ts"
 
@@ -18,7 +29,13 @@ const GUEST_LIMITED_COMMANDS: ReadonlyMap<
   [PushRegisterCommand, "push"],
   [GroupInvitationCreateCommand, "invite"],
   [GroupImportCommand, "upload"],
+  [GroupImportUploadStartCommand, "upload"],
+  [GroupImportUploadPartCommand, "upload"],
+  [GroupImportUploadImportCommand, "upload"],
   [ImportCreateCommand, "upload"],
+  [ImportUploadStartCommand, "upload"],
+  [ImportUploadPartCommand, "upload"],
+  [ImportUploadCompleteCommand, "upload"],
   [BillingCheckoutCommand, "billing"],
   [BillingPurchaseCommand, "billing"],
   [PersonalBillingCheckoutCommand, "billing"],

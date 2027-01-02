@@ -32,15 +32,17 @@ export const OFFLINE_SPECS = [
 
 /**
  * The specs that skip some or all of their tests unless the stack starts with these variables. CI
- * runs each with them (`e2e-switched.ts`): nightly, and on a pull request that changes the spec.
+ * runs each with them (`e2e-switched.ts`): on schedules, and on a pull request that changes the spec
+ * (in Seed itself, a high-risk one only: `browser-plan.ts`).
  */
 export const SWITCHED_SPECS: Record<string, Record<string, string>> = {
   "notes-off.e2e.ts": { NOTES: `false`, SPA_NOTES: `false` },
   "blog-comment-write.e2e.ts": { E2E_SITE: `1` },
+  "i18n.e2e.ts": { E2E_SITE: `1` },
 }
 
 /**
- * The smoke set: the specs CI runs on every pull request (`.woodpecker/ci-browser.yml`, step
+ * The smoke set: the specs CI runs on a pull request (`.woodpecker/ci-browser.yml`, step
  * `e2e-smoke`, which adds the specs the pull request changes: {@link changedSpecs}),
  * and `deno task e2e:local --smoke` here. The whole suite runs nightly on `main`. A spec
  * joins the set with one line here; before you add one, run it ten times in a row

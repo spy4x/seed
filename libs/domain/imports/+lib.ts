@@ -1,10 +1,12 @@
 import { type Type, type } from "arktype"
 import { encodeHex } from "@std/encoding/hex"
 import type { Command, Query } from "@spy4x/platform/cqrs"
+import { ONE_DAY_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constants"
 import { hasUnsafeTextCharacters } from "@spy4x/platform/universal/text"
 import { type FieldErrors, fieldErrors } from "@spy4x/validation"
+import type { LimitKey, PlanRefusal } from "@domain/billing"
 import type { Actor } from "@domain/identity"
-import { canRead, GroupRole } from "@domain/groups"
+import { canRead, type GroupImportUpload, GroupRole } from "@domain/groups"
 
 /**
  * Imports: records brought into a group from a file a person uploads (`docs/imports.md`). The
@@ -62,6 +64,12 @@ export const IMPORT_FILE_MAX_BYTES = 5 * 1024 * 1024
  */
 export const IMPORT_PENDING_MAX = 5
 
+/**
+ * How long an unsaved import and its file are kept, from the last save asked for, or from the
+ * upload before one. The nightly cleanup then deletes them.
+ */
+export const IMPORT_STALE_MS = ONE_DAY_IN_MILLISECONDS
+
 /** The most bytes the waiting imports of one group may hold, the new file included. */
 export const IMPORT_PENDING_BYTES_MAX = 20 * 1024 * 1024
 
@@ -105,6 +113,8 @@ export const IMPORT_EVENTS = {
   failed: "import.failed",
   committing: "import.committing",
   committed: "import.committed",
+  /** The group's plan refused the save: the import is ready again, with its file. */
+  refused: "import.refused",
   undone: "import.undone",
   needsInput: "import.needs-input",
   /** New options were given and the file is read again. */
@@ -114,9 +124,17 @@ export const IMPORT_EVENTS = {
 } as const
 
 /**
- * What the apps know of a kind before a file is chosen: its id and the files it takes. The server
- * kind reads its own limits from the same value, so the picker refuses exactly what the API
- * would.
+ * The plan limits a kind's records count against, each with the first moment it can refuse an
+ * import: `upload` before the file is taken, `save` only at the save, for records that some files
+ * make and others do not. A kind that names none never meets a plan (`docs/imports.md`, "Plan
+ * limits").
+ */
+export type ImportPlanLimits = Readonly<Partial<Record<LimitKey, "upload" | "save">>>
+
+/**
+ * What the apps know of a kind before a file is chosen: its id, the files it takes and the plan
+ * limits it counts against. The server kind reads its own limits from the same value, so the picker
+ * refuses exactly what the API would.
  */
 export interface ImportKindLimits {
   /** The kind's id in the upload, such as `notes`. */
@@ -127,6 +145,7 @@ export interface ImportKindLimits {
   maxBytes: number
   /** The most rows a file may hold, the header not counted. */
   maxRows: number
+  planLimits?: ImportPlanLimits
 }
 
 /** One field a row of a kind can map to. */
@@ -161,6 +180,22 @@ export interface ImportPreview {
   sample: string[][]
   /** The guessed mapping, or the one the person saved. */
   mapping: ImportMapping
+  /** The per-row choices of the last save asked for; empty before the first. */
+  choices: ImportChoices
+  /** The skipped rows the last save asked to keep; empty before the first. */
+  keep: number[]
+}
+
+/** What the plan refused a save for, as `imports.refusal` stores it. The rows it wrote are gone. */
+export interface StoredImportRefusal extends Pick<PlanRefusal, "code" | "entitlement" | "limit"> {
+  /** Some of the rows would have fitted: the group still has room, only not for all of them. */
+  tooMany: boolean
+}
+
+/** A stored refusal, as an answer carries it. */
+export interface ImportRefusal extends StoredImportRefusal {
+  /** The plan the group has now no longer refuses it, so another save may go through. */
+  cleared: boolean
 }
 
 /** One import, as its starter and the group's admins see it. Never the file's bytes. */
@@ -175,7 +210,7 @@ export interface ImportSummary {
   fileSize: number
   /** The fields a row can map to, from the kind. */
   fields: ImportField[]
-  /** `null` until the file is read. */
+  /** `null` until the file is read, and in every answer but a read of this one import. */
   preview: ImportPreview | null
   /** Rows in the file without the header; `null` until it is read. */
   rowCount: number | null
@@ -191,6 +226,10 @@ export interface ImportSummary {
   input: ImportInputRequest | null
   /** Why reading or saving failed, in words. */
   failure: string | null
+  /** What the plan refused the last save for, while the import waits for another; else `null`. */
+  refusal: ImportRefusal | null
+  /** Until when an unsaved import and its file are kept; `null` once it is saved or failed. */
+  keptUntil: Date | null
   createdAt: Date
   readAt: Date | null
   failedAt: Date | null
@@ -245,6 +284,8 @@ export type ImportErrorCode =
   | "ROLE_INSUFFICIENT"
   | "IMPORT_BUSY"
   | "UPLOADS_PENDING"
+  | "UPLOAD_NOT_FOUND"
+  | "IMPORT_UPLOAD_INCOMPLETE"
 
 export class ImportError extends Error {
   constructor(
@@ -264,6 +305,11 @@ export class ImportError extends Error {
 export const importUploadQuerySchema = type({
   kind: `/^[a-z][a-z0-9-]{0,63}$/`,
   name: `string > 0`,
+})
+
+/** The body that starts an upload in parts: the whole file's size. */
+export const importUploadStartBodySchema = type({
+  byteSize: `1 <= number.integer <= ${Number.MAX_SAFE_INTEGER}`,
 })
 
 const FIELD_KEY = `/^[a-zA-Z][a-zA-Z0-9_]*$/`
@@ -415,6 +461,48 @@ export class ImportCreateCommand implements Command<ImportCreatePayload, ImportS
   constructor(public data: ImportCreatePayload) {}
 }
 
+export interface ImportUploadStartPayload
+  extends Pick<ImportCreatePayload, "actor" | "groupId" | "kind" | "fileName" | "options"> {
+  /** The whole file's size in bytes, which says how many parts are due. */
+  byteSize: number
+}
+
+/** Starts a file sent in parts, replacing the person's unfinished one. */
+export class ImportUploadStartCommand
+  implements Command<ImportUploadStartPayload, GroupImportUpload> {
+  __resultType?: GroupImportUpload
+  constructor(public data: ImportUploadStartPayload) {}
+}
+
+/** Stores one part of the actor's own unfinished upload. Sending it again replaces it. */
+export class ImportUploadPartCommand
+  implements Command<{ actor: Actor; uploadId: string; part: number; bytes: Uint8Array }, void> {
+  __resultType?: void
+  constructor(public data: { actor: Actor; uploadId: string; part: number; bytes: Uint8Array }) {}
+}
+
+export interface ImportUploadCompletePayload
+  extends Omit<ImportCreatePayload, "file" | "idempotencyKey"> {
+  uploadId: string
+}
+
+/**
+ * Makes the import of a whole upload and queues its read. The import takes the upload's id, so
+ * completing again answers the same import.
+ */
+export class ImportUploadCompleteCommand
+  implements Command<ImportUploadCompletePayload, ImportSummary> {
+  __resultType?: ImportSummary
+  constructor(public data: ImportUploadCompletePayload) {}
+}
+
+/** Drops the actor's own unfinished upload. One an import took is cancelled with the import. */
+export class ImportUploadDeleteCommand
+  implements Command<{ actor: Actor; uploadId: string }, void> {
+  __resultType?: void
+  constructor(public data: { actor: Actor; uploadId: string }) {}
+}
+
 export interface ImportRef {
   actor: Actor
   groupId: string
@@ -481,6 +569,20 @@ export class ImportCancelCommand implements Command<ImportCancelPayload, void> {
   constructor(public data: ImportCancelPayload) {}
 }
 
+export interface ImportMayCreatePayload {
+  actor: Actor
+  groupId: string
+  kind: string
+  fileName?: string
+  options?: Record<string, string>
+}
+
+/** Throws unless the actor may upload a file of `kind` to the group; asked before it is read. */
+export class ImportMayCreateQuery implements Query<ImportMayCreatePayload, void> {
+  __resultType?: void
+  constructor(public data: ImportMayCreatePayload) {}
+}
+
 /** One import, its preview and counts. */
 export class ImportGetQuery implements Query<ImportRef, ImportSummary> {
   __resultType?: ImportSummary
@@ -507,6 +609,7 @@ export type AdminImportStatusFilter =
   | `needs-input`
   | `reading`
   | `ready`
+  | `refused`
   | `committing`
   | `committed`
   | `undone`
@@ -518,12 +621,13 @@ export const ADMIN_IMPORT_STATUS_FILTERS: readonly AdminImportStatusFilter[] = [
   `needs-input`,
   `reading`,
   `ready`,
+  `refused`,
   `committing`,
   `committed`,
   `undone`,
 ]
 
-/** The status each chip holds; `all` holds every one. */
+/** Ready and refused share a stored status. The last save's refusal tells them apart. */
 export const ADMIN_IMPORT_FILTER_STATUS: Readonly<
   Record<AdminImportStatusFilter, ImportStatus | null>
 > = {
@@ -532,6 +636,7 @@ export const ADMIN_IMPORT_FILTER_STATUS: Readonly<
   "needs-input": ImportStatus.NEEDS_INPUT,
   reading: ImportStatus.READING,
   ready: ImportStatus.READY,
+  refused: ImportStatus.READY,
   committing: ImportStatus.COMMITTING,
   committed: ImportStatus.COMMITTED,
   undone: ImportStatus.UNDONE,
@@ -585,6 +690,8 @@ export interface AdminImportRow {
   failure: string | null
   /** The kind's reason code while it waits for the person; never its payload, the group's data. */
   inputReason: string | null
+  /** The plan limit that refused the last save, while the import waits for another. */
+  refusedLimit: string | null
   createdAt: string
   readAt: string | null
   failedAt: string | null

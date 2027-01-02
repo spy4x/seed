@@ -56,7 +56,8 @@ Only for an aggregate a person must change with no network. It costs a conflict 
    group scope, the calls).
 2. Give it a cache: `AggregateCache<Item>` from `offline/aggregate-cache.ts`, with its own read in
    `device-copy.ts` and `createMemoryCache` for the tests. A kind that needs more extends the
-   interface.
+   interface. The optional `readOne` answers one row without reading the group; leave it out when a
+   row depends on the whole group, as a tag's count of notes does.
 3. Add it to the `collections` list in `offline/index.ts`.
 4. Wrap the store's dependencies with `aggregateOps`, as `offlineNotes` and `offlineTags` do: it
    submits a create, an update and a delete and answers with the row as the person sees it. The
@@ -75,8 +76,14 @@ part; copy them.
 
 1. **Server.** Write a `ChangesAggregate` beside the repository, as
    `libs/server/notes/note-changes.ts` does. It has a `kind` and two queries. `sequences` reads the
-   live rows' `change_sequence` after the cursor. `rows` reads the rows in `(after, through]`, in
-   the list's shape. Add it to `CHANGES_AGGREGATES` in `apps/api/services/db-base.ts`.
+   live rows' `change_sequence` after the cursor, as `sequence`, and the size of their long texts,
+   as `bytes`, which ends a page at 1 MiB. Rows without long texts select `0 AS bytes`, as
+   `tag-changes.ts` does. A product that wrote its `sequences` before `bytes` existed adds the
+   column when it takes this change; without it every pull fails. `rows` reads the rows in
+   `(after, through]`, in the list's shape. Add it to `CHANGES_AGGREGATES` in
+   `libs/server/db/db-base.ts`. A write of many rows with long texts gives each
+   `LARGE_ROWS_PER_SEQUENCE` of them the next sequence, then calls `passRowSequences`, as
+   `insertNoteRows` does.
 2. **Tombstones.** A write that makes a row leave the group, such as a delete or a move away, calls
    `recordTombstones` (`libs/server/groups/group-changes.ts`) in its own transaction. A write that
    moves every row at once calls `forgetChangesBefore` instead. A deleted row's content never

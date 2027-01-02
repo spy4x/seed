@@ -7,7 +7,7 @@ import {
 } from "@spy4x/platform/rate-limit/hono"
 import { BLOG_COMMENT_RATE_WINDOW_MS, BLOG_COMMENTS_PER_USER } from "@domain/blog"
 import type { APIContext } from "../_types.ts"
-import { userThenVisitor } from "../services/client-ip.ts"
+import { userThenVisitor } from "@server/http/client-ip.ts"
 import type { AppAuthState } from "../services/sign-in.ts"
 
 export interface BlogCommentRateLimitSettings {

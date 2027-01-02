@@ -4,7 +4,7 @@ language: ar
 translationOf: seed-runs-on-deno-node-and-bun
 title: "Seed يعمل الآن على Deno وNode وBun"
 seoTitle: "قالب SaaS يعمل على Node.js وBun وDeno: Seed يدعم الثلاثة"
-description: "قالب SaaS المجاني Seed يعمل الآن دون تعديل على Deno وNode.js وBun: كيف تبدأ على بيئة التشغيل التي تختارها، وكيف تنقل منتجًا قائمًا، وما الذي لا يزال يحتاج إلى Deno."
+description: "قالب SaaS المجاني Seed يعمل الآن دون تعديل على Deno وNode.js وBun: كيف تبدأ على بيئة التشغيل التي تختارها، وتنقل منتجًا قائمًا، وما لا يزال يحتاج إلى Deno."
 tldr:
   - الواجهة البرمجية والعامل الخلفي وترحيل قاعدة البيانات والموقع في Seed تعمل الآن دون تعديل على Deno وNode وBun، ويختبرها التكامل المستمر على الثلاثة في كل طلب دمج.
   - سطر واحد في ملف البيئة، APP_RUNTIME=node أو bun، ينقل خوادم منتجك. بدونه يبقى Deno، فالمنتج الذي لا يغيّر شيئًا يستمر في العمل.
@@ -76,13 +76,8 @@ Bun 1.4، كل منها من صورة Docker خاصة به. المنافذ وم�
 
 ## لديّ منتج يعمل على Seed. ماذا أفعل؟
 
-خذ التغيير كالمعتاد، كما يشرح [دليل المنتجات](/ar/docs/products): اجلب Seed، وطبّق الرقعة، وسجّل
-الالتزام.
-
-```sh
-git fetch https://github.com/spy4x/seed main
-git diff --binary "$(cat .seed/commit)" FETCH_HEAD -- . ':!AGENTS.md' $(sed '/^$/d; s/^/:!/' .seed/skip) | git apply --3way && git rev-parse FETCH_HEAD > .seed/commit
-```
+خذ التغيير كالمعتاد، كما يشرح [دليل المنتجات](/ar/docs/products#manual-sync): اجلب Seed، وطبّق
+الرقعة، وسجّل الالتزام.
 
 ثم شغّل `deno task check` قبل أن تفتح طلب الدمج. جرّبت هذه المزامنة على نسخة من Seed من قبيل
 تغيير بيئة التشغيل مباشرة، فطُبّقت الرقعة دون أي تعارض. قد يظهر تعارض في منتجك حيث غيّرت ملفات

@@ -1,5 +1,7 @@
-import { useEffect, useLayoutEffect, useState } from "preact/hooks"
+import type { Signal } from "@preact/signals"
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks"
 import {
+  type LimitKey,
   NO_REFUSALS,
   noteCapRefusalOf,
   type Plan,
@@ -8,13 +10,14 @@ import {
   planRefusalsOf,
   PLANS,
   plansMayRefuse,
+  roomRefusalOf,
 } from "@domain/billing"
+import type { ImportPlanLimits } from "@domain/imports"
 import { readBillingNow, refusalsBillingStore } from "../state/billing.ts"
 import { groupsStore } from "../state/groups.ts"
 
 /**
- * Where {@link usePlanRefusals} and {@link useNoteCapRefusal} read; tests pass their own catalog,
- * billing store and read.
+ * Where the hooks of this file read; tests pass their own catalog, billing store and read.
  */
 export interface PlanRefusalSources {
   plans?: readonly Plan[]
@@ -90,4 +93,47 @@ export function useNoteCapRefusal(
     }
   }, [groupId, version])
   return refusal
+}
+
+/**
+ * Why the plan of the group `groupId` refuses an import whose kind names `planLimits`: what it
+ * would answer an upload now, or, `refused`, what it answered the last one (`uploaded`). `null`
+ * while there is room, until the group's billing is read and when that fails, as the server still
+ * refuses. Billing is read again when the group's change sequence moves, as a new plan or a deleted
+ * record does; until the new answer arrives the old one stands, so the page does not flicker.
+ * Nothing is read when no plan of the catalog caps those limits.
+ */
+export function useImportRefusal(
+  groupId: string | null,
+  planLimits: ImportPlanLimits | undefined,
+  uploaded: Signal<PlanRefusal | null>,
+  { plans = PLANS, read = readBillingNow }: PlanRefusalSources = {},
+): { refusal: PlanRefusal; refused: boolean } | null {
+  const limits = (Object.keys(planLimits ?? {}) as LimitKey[])
+    .filter((key) => planLimits?.[key] === `upload`)
+  const [refusal, setRefusal] = useState<PlanRefusal | null>(null)
+  const asked = `${groupId} ${limits.join(` `)}`
+  /** The group and limits of the last answer. */
+  const answered = useRef<string | null>(null)
+  const changeSequence = groupsStore.groups.value.find((group) => group.id === groupId)
+    ?.changeSequence
+  // Before the page is painted, so one group's refusal never shows under another group's name.
+  useLayoutEffect(() => {
+    if (answered.current !== asked) setRefusal(null)
+    if (groupId === null) return
+    if (plans.every((plan) => limits.every((key) => plan.entitlements.limits[key] === null))) return
+    let live = true
+    void read(groupId).then((billing) => {
+      if (!live || !billing) return
+      // Read again since the upload: this answer is the newer one.
+      if (answered.current === asked) uploaded.value = null
+      answered.current = asked
+      setRefusal(roomRefusalOf(billing, limits, plans))
+    })
+    return () => {
+      live = false
+    }
+  }, [asked, changeSequence])
+  if (uploaded.value) return { refusal: uploaded.value, refused: true }
+  return refusal && { refusal, refused: false }
 }

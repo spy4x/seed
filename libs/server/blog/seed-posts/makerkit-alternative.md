@@ -4,7 +4,7 @@ language: de
 translationOf: makerkit-alternatives
 title: "Makerkit-Alternative: kostenlose SaaS-Starter, und wann sich Bezahlen lohnt"
 seoTitle: "Makerkit-Alternative: kostenlose Open-Source-SaaS-Starter"
-description: "Makerkit kostet ab 349 $, dem kostenlosen Lite fehlen Abrechnung und Teams. Welche kostenlosen Alternativen beides haben und wann Makerkit sein Geld wert ist."
+description: "Makerkit kostet ab 349 $, dem kostenlosen Lite fehlen Abrechnung und Teams. Welche kostenlosen Alternativen beides haben und wann sich Makerkit lohnt."
 tldr:
   - Makerkit kostet einmalig 349 $ für einen Entwickler oder 649 $ für ein Team, ohne Erstattung.
   - Dem kostenlosen Kit Lite fehlen Abrechnung, Teams und Admin-Panel.
@@ -141,8 +141,8 @@ In diesen Fällen würde ich zahlen:
   Postgres und seine eigene Anmeldung.
 - Sie wollen Next.js oder React Router. Seed ist überall Preact, auch auf der öffentlichen Website.
 - Sie wollen nach Verbrauch oder über Polar abrechnen. Seed rechnet pro Mitglied ab, nur über Stripe.
-- Ihr Support soll sich aus dem Admin-Panel als Nutzer anmelden. Seeds API öffnet ein Konto nur zum
-  Lesen, und in der Admin-App fehlt dafür noch der Knopf.
+- Ihr Support soll sich als Nutzer anmelden und für ihn handeln. Aus Seeds Admin-Panel kann er die
+  App einer Person zwar öffnen, aber nur zum Ansehen: Ändern lässt sich dort nichts.
 - Sie wollen eine App in React Native. Seeds Handy-Apps zeigen die Web-App.
 - Ihr KI-Agent soll das Kit über einen MCP-Server kennenlernen. Seed gibt ihm
   [schriftliche Anweisungen und Skills](/de/docs/ai-agents). MCP-Server hat Seed auch, aber über die

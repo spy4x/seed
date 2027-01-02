@@ -23,7 +23,7 @@ import { AdminJobActionOutcome } from "@domain/identity"
 import { JOB_RETRY } from "@server/jobs/job-failures.ts"
 import type { JobHandler } from "@server/jobs/jobs.ts"
 import { createOutboxProcessor } from "@server/jobs/wiring.ts"
-import { AppDbBase } from "../../apps/api/services/db-base.ts"
+import { AppDbBase } from "@server/db/db-base.ts"
 import { TEST_PLANS } from "../../libs/domain/billing/test-plans.ts"
 import { insertUser, withSchema } from "./group-team.ts"
 import { capturingLogger, loggingProcessor } from "./job-logs.ts"
@@ -211,6 +211,39 @@ async function paidTwice(
   if (!row) throw new Error(`the second subscription of ${name} was not recorded`)
   return { groupId, row }
 }
+
+Deno.test("a late payment takes over after another subscription ends", async () => {
+  await withSchema(async (sql) => {
+    const billing = new PostgresBillingRepository(sql, TEST_PLANS)
+    const groupId = await seedGroup(sql)
+    const first = { subscriptionId: "sub_a", customerId: "cus_a" }
+    const payment = event(groupId, { subscriptionId: "sub_b", customerId: "cus_b" })
+    const end = event(groupId, { ...first, status: SubscriptionStatus.Canceled })
+    expect(await billing.applyEvent(end)).toBe("applied")
+    expect(await billing.applyEvent(payment)).toBe("applied")
+    const lateEnd = event(groupId, { ...first, status: SubscriptionStatus.Canceled })
+    expect(await billing.applyEvent(lateEnd)).toBe("stale")
+    expect(await billing.get(groupId)).toMatchObject({
+      providerSubscriptionId: "sub_b",
+      planId: PRO_PLAN_ID,
+      status: SubscriptionStatus.Active,
+    })
+    expect(await billing.customerOf(groupId)).toBe("cus_b")
+  })
+})
+
+Deno.test("a different ended subscription cannot replace a cancelled one", async () => {
+  await withSchema(async (sql) => {
+    const billing = new PostgresBillingRepository(sql, TEST_PLANS)
+    const groupId = await seedGroup(sql)
+    const status = SubscriptionStatus.Canceled
+    const first = event(groupId, { subscriptionId: "sub_a", customerId: "cus_a", status })
+    const other = event(groupId, { subscriptionId: "sub_b", customerId: "cus_b", status })
+    expect(await billing.applyEvent(first)).toBe("applied")
+    expect(await billing.applyEvent(other)).toBe("stale")
+    expect((await billing.get(groupId))?.providerSubscriptionId).toBe("sub_a")
+  })
+})
 
 Deno.test("a late payment for a replaced group subscription queues no refund", async () => {
   await withSchema(async (sql) => {
@@ -408,16 +441,12 @@ Deno.test("a group's second paying subscription is cancelled and refunded", asyn
     await t.step("the worker cancels the duplicate at once and refunds its payment", async () => {
       const { groupId, row } = await paidTwice(sql, billing, "worker")
       const { provider, cancels, refunds } = recordingProvider()
-      const processor = createOutboxProcessor(
+      const processor = createOutboxProcessor({
         sql,
-        NO_MAIL,
+        mail: NO_MAIL,
         provider,
-        null,
-        0,
-        true,
-        null,
-        JOBS_ON_TEST_PLANS,
-      )
+        jobs: JOBS_ON_TEST_PLANS,
+      })
 
       expect((await processor.drainOnce()).failed).toBe(0)
 

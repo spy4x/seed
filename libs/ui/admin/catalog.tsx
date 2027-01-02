@@ -30,9 +30,8 @@ import {
   type CatalogText,
   catalogText,
 } from "@domain/catalog"
-import { ListCard, ListEmpty, MENU_TRIGGER_CLASSES } from "../notes/notes-screen.tsx"
-import { useAdminText } from "../shell/i18n.ts"
-import { type Navigate, ScreenForm } from "../shell/progressive.tsx"
+import { ListCard, ListEmpty, MENU_TRIGGER_CLASSES } from "../notes/+lib.ts"
+import { type Navigate, ScreenForm, useAdminText } from "../shell/+lib.ts"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { Isolated } from "@spy4x/preact-ui/bdi"
 
@@ -615,11 +614,25 @@ export interface CatalogCategoryDraft {
 /** The category editor's errors, by field: `slug`, `name:<language>`, and `form`. */
 export type CatalogFormErrors = Partial<Record<string, string>>
 
+/** The initial read failed, so there are no fields to edit yet. */
+export function CatalogReadError({ onRetry }: { onRetry: () => void }): JSX.Element {
+  const t = useAdminText()
+  return (
+    <div class="flex flex-col items-center gap-3">
+      <ErrorState message={t.t(`AdminCatalog.error`)} />
+      <Button variant="secondary" onClick={onRetry}>
+        {t.t(`AdminCatalog.retry`)}
+      </Button>
+    </div>
+  )
+}
+
 export interface AdminCatalogCategoryEditorScreenProps {
   /** The category as saved, or `null` on the create page. */
   category: CatalogCategory | null
   languages: readonly string[]
   loading: boolean
+  onRetry?: () => void
   notFound: boolean
   value: CatalogCategoryDraft
   onChange: (value: CatalogCategoryDraft) => void
@@ -652,7 +665,7 @@ export function AdminCatalogCategoryEditorScreen(
     if (first) root.current?.querySelector<HTMLElement>(`#${catalogFieldId(first)}`)?.focus()
   }, [errors])
 
-  if (props.notFound || (props.loading && !category)) {
+  if (props.notFound || props.onRetry || (props.loading && !category)) {
     return (
       <Stack gap="xl">
         <PageHeader back={back} navigate={navigate} title={t.t(`AdminCatalogCategory.title`)} />
@@ -670,6 +683,8 @@ export function AdminCatalogCategoryEditorScreen(
               />
             </div>
           )
+          : props.onRetry
+          ? <CatalogReadError onRetry={props.onRetry} />
           : (
             <div role="status" aria-label={t.t(`AdminCatalogCategory.loading`)}>
               <LoadingSkeleton rows={2} class="max-w-md" />

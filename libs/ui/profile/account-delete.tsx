@@ -15,12 +15,11 @@ import {
 } from "@domain/identity"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { Rich } from "@spy4x/preact-ui/i18n"
-import { useAppText } from "../shell/i18n.ts"
-import { useSelling } from "../billing/selling.ts"
+import { GROUP_PATHS, type Navigate, profilePath, ScreenForm, useAppText } from "../shell/+lib.ts"
+import { useSelling } from "../billing/+lib.ts"
 import { TOUCH_TARGET } from "@spy4x/preact-ui/page-header"
-import { GROUP_PATHS, type Navigate, profilePath, ScreenForm } from "../shell/progressive.tsx"
 import { DATA_EXPORT_ANCHOR } from "./profile-export.tsx"
-import { type ProviderProof, ProviderProofNotice } from "../auth/provider-proof.tsx"
+import { type ProviderProof, ProviderProofNotice } from "../auth/+lib.ts"
 import { SettingList, SettingRow } from "@spy4x/preact-ui/setting-row"
 import { useFormat } from "@spy4x/preact-ui/format"
 import type { Formatters } from "@spy4x/time/format"
@@ -45,23 +44,26 @@ export interface AccountDeleteErrors {
 }
 
 /**
- * What a blocker asks the person to do, shown under the group's name. A date is written in the
- * person's own format.
+ * What a blocker asks the person to do. Plan dates use the same UTC day as billing,
+ * written in the person's format.
  */
 export function blockerHint(
   t: Translator<string>,
   blocker: AccountDeletionBlocker,
-  format: Pick<Formatters, "date">,
+  format: Pick<Formatters, `utc`>,
 ): string {
+  const personal = blocker.groupId === null
   switch (blocker.reason) {
     case AccountDeletionBlockReason.Members:
       return t.t(`AccountDelete.members`)
     case AccountDeletionBlockReason.Subscription:
-      return t.t(`AccountDelete.subscription`)
+      return t.t(personal ? `AccountDelete.personalSubscription` : `AccountDelete.subscription`)
     case AccountDeletionBlockReason.PlanEnding:
       return blocker.endsAt
-        ? t.t(`AccountDelete.planEnding`, { day: format.date(blocker.endsAt, "long") })
-        : t.t(`AccountDelete.planEndingPeriod`)
+        ? t.t(personal ? `AccountDelete.personalEnding` : `AccountDelete.planEnding`, {
+          day: format.utc().date(blocker.endsAt, `long`),
+        })
+        : t.t(personal ? `AccountDelete.personalEndingPeriod` : `AccountDelete.planEndingPeriod`)
   }
 }
 
@@ -69,7 +71,7 @@ export interface AccountDeleteProps {
   /** Two-factor sign-in is on: the dialog asks for a code as well as the password. */
   twoFactor: boolean
   /**
-   * The groups that stop the deletion, as the API listed them, or `null` while they are not known.
+   * What stops deletion, in API order, or `null` while the check is in progress.
    * The dialog shows either this list or the form, never both.
    */
   blockers: readonly AccountDeletionBlocker[] | null
@@ -98,7 +100,7 @@ export interface AccountDeleteProps {
 
 /**
  * The profile's "Delete account" section: a settings list with one row, "Delete my
- * account". Its dialog lists the groups that stop the deletion, with a link to each, or asks for
+ * account". Its dialog lists what stops the deletion or asks for
  * the password (and the one-time code when two-factor is on) and says what happens next. An
  * account with no password signs in with its provider again in place of the password.
  */
@@ -279,8 +281,7 @@ export function AccountDelete(
 }
 
 /**
- * The groups that stop the deletion, each a link to its Members or Billing tab, and what each one
- * needs. Where the screens may not sell, a group held by its plan is named without a link.
+ * Only groups link to Members or Billing. Where the screens may not sell, omit Billing links.
  */
 function BlockerList(
   { blockers, navigate, onClose }: {
@@ -298,10 +299,13 @@ function BlockerList(
       <ul class="flex flex-col gap-3" data-e2e="account-delete-blockers">
         {blockers.map((blocker) => {
           const members = blocker.reason === AccountDeletionBlockReason.Members
-          const name = <bdi translate={false}>{blocker.name}</bdi>
+          const id = blocker.groupId ?? "personal"
+          const name = blocker.groupId === null
+            ? t.t(`AccountDelete.personalPlan`)
+            : <bdi translate={false}>{blocker.name}</bdi>
           return (
-            <li key={blocker.groupId} class="flex flex-col gap-1">
-              {members || selling
+            <li key={id} class="flex flex-col gap-1">
+              {blocker.groupId !== null && (members || selling)
                 ? (
                   <Link
                     href={members
@@ -309,16 +313,15 @@ function BlockerList(
                       : GROUP_PATHS.billing(blocker.groupId)}
                     navigate={navigate}
                     class="pc-link inline-flex min-h-11 items-center self-start font-medium wrap-anywhere sm:min-h-9"
-                    data-e2e={`account-delete-blocker-${blocker.groupId}`}
+                    data-e2e={`account-delete-blocker-${id}`}
                   >
                     {name}
                   </Link>
                 )
                 : (
-                  // Where the screens may not sell, the way to the Billing tab is left out.
                   <span
                     class="font-medium wrap-anywhere"
-                    data-e2e={`account-delete-blocker-${blocker.groupId}`}
+                    data-e2e={`account-delete-blocker-${id}`}
                   >
                     {name}
                   </span>

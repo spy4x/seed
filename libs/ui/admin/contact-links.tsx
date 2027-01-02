@@ -24,10 +24,9 @@ import {
   type ContactKind,
   type ContactLinkRecord,
 } from "@domain/contact-links"
-import { ListCard, ListEmpty, MENU_TRIGGER_CLASSES } from "../notes/notes-screen.tsx"
-import { type Navigate, ScreenForm } from "../shell/progressive.tsx"
+import { ListCard, ListEmpty, MENU_TRIGGER_CLASSES } from "../notes/+lib.ts"
+import { type Navigate, ScreenForm, useAdminText } from "../shell/+lib.ts"
 import { Rich } from "@spy4x/preact-ui/i18n"
-import { useAdminText } from "../shell/i18n.ts"
 import { Isolated } from "@spy4x/preact-ui/bdi"
 
 /** The contact-links module's pages in the admin app. */
@@ -98,7 +97,7 @@ export function AdminContactLinksScreen(props: AdminContactLinksScreenProps): JS
   }, [focusOn, links, props.busy])
 
   return (
-    <div ref={page} class="flex flex-col gap-8">
+    <div ref={page} class="flex flex-col gap-4">
       <PageHeader
         title={t.t(`AdminContactLinks.title`)}
         subtitle={t.t(`AdminContactLinks.subtitle`)}
@@ -341,8 +340,9 @@ export function AdminContactLinkEditorScreen(
 
   const field = VALUE_FIELDS[value.kind]
   const normalized = normalizeContactValue(value.kind, value.value)
-  const labelHint = LABEL_HINTS[value.kind]
-    ? t.t(LABEL_HINTS[value.kind]!)
+  const hintKey = LABEL_HINTS[value.kind]
+  const labelHint = hintKey
+    ? t.t(hintKey)
     : t.t(`AdminContactLinks.labelHint`, { kind: CONTACT_KIND_NAMES[value.kind] })
   const opens = normalized !== `` && contactValueProblem(value.kind, normalized) === null
     ? contactHref(value.kind, normalized)

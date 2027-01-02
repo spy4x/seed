@@ -36,7 +36,7 @@ import {
   createGroupExportHandler,
   createGroupImportHandler,
 } from "../../apps/api/features/groups/files.ts"
-import { AppDbBase, PORTABLE_AGGREGATES } from "../../apps/api/services/db-base.ts"
+import { AppDbBase, PORTABLE_AGGREGATES } from "@server/db/db-base.ts"
 import { NOTES_OFF } from "@server/notes/setup.ts"
 import { insertUser, withSchema } from "./group-team.ts"
 

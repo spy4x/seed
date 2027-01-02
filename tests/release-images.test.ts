@@ -94,6 +94,23 @@ Deno.test("a release builds and publishes the image of every service production 
   }
 })
 
+Deno.test("a release refuses linked libraries before any other step, with no secret", async () => {
+  const steps = Object.fromEntries(await releaseSteps(``))
+  const { "released-libraries": check, ...rest } = steps
+  expect(check?.commands, `Refuse linked libraries first in ${RELEASE}.`)
+    .toEqual([`sh infra/scripts/linked.sh release`])
+  expect(check.depends_on, `Let nothing delay released-libraries in ${RELEASE}.`).toEqual([])
+  expect(JSON.stringify(check)).not.toContain(`from_secret`)
+  const waits = (name: string): boolean =>
+    name === `released-libraries` || (steps[name].depends_on ?? []).some(waits)
+  for (const name of Object.keys(rest)) {
+    expect(
+      { name, waits: waits(name) },
+      `A tag must not build or publish linked libraries: make ${name} in ${RELEASE} wait for released-libraries.`,
+    ).toEqual({ name, waits: true })
+  }
+})
+
 Deno.test("no build step of a release holds a secret", async () => {
   const builds = await releaseSteps(`build-`)
   expect(builds.length).toBeGreaterThan(0)

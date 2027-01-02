@@ -20,20 +20,14 @@ import {
   weekdayLabels,
 } from "@spy4x/time/locale"
 import { zoneCity, zoneLabel, zoneOffsetLabel } from "@spy4x/time/tz"
-import {
-  type AdminUserPreferences,
-  intlLanguageTag,
-  type Preferences,
-  type ThemePreference,
-} from "@domain/identity"
+import type { AdminUserPreferences, Preferences, ThemePreference } from "@domain/identity"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import { isolate } from "@spy4x/preact-ui/bdi"
-import { LanguageDialog, languageName } from "@spy4x/preact-ui/language-picker"
+import { LanguageDialog, languageName, languageNameIn } from "@spy4x/preact-ui/language-picker"
 import type { AccountMenuLanguage } from "@spy4x/preact-system/account-menu"
 import { textDirection } from "@spy4x/platform/universal/i18n"
-import { useAdminText, useAppText } from "../shell/i18n.ts"
-import { matching, TimeZonePicker } from "../shell/time-zone-picker.tsx"
+import { matching, TimeZonePicker, useAdminText, useAppText } from "../shell/+lib.ts"
 
 /** The fields "Language and region" edits; the theme is under Appearance. */
 export type RegionPreferences = Pick<
@@ -92,13 +86,14 @@ export interface PreferencesProps {
 }
 
 /** Why a save did not go through: each has its message under the form. */
-export type PreferencesFailure = `network` | `offline` | `invalid`
+export type PreferencesFailure = `network` | `offline` | `invalid` | `viewOnly`
 
 /** The message of each failure, by its key in the `app` catalog. */
 const FAILURE_KEYS: Record<PreferencesFailure, string> = {
   network: `Preferences.failedNetwork`,
   offline: `Preferences.failedOffline`,
   invalid: `Preferences.failedInvalid`,
+  viewOnly: `Reason.VIEW_ONLY`,
 }
 
 /** Each theme in one word, by its key in the `app` catalog. */
@@ -536,20 +531,6 @@ export function AdminPreferencesGroup(
       </SettingList>
     </SettingGroup>
   )
-}
-
-/**
- * A language's name for a reader of `inLanguage`: `ru` is "Russian" on an English page; `null` when
- * `Intl` cannot read the tag.
- */
-export function languageNameIn(language: string, inLanguage: string): string | null {
-  try {
-    const name = new Intl.DisplayNames([inLanguage], { type: `language` })
-      .of(intlLanguageTag(language)) ?? language
-    return name.charAt(0).toLocaleUpperCase(inLanguage) + name.slice(1)
-  } catch {
-    return null
-  }
 }
 
 /**

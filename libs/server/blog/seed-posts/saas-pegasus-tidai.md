@@ -91,7 +91,7 @@ SaaS 那部分留给你自己写：团队、角色、邀请和收费。Pegasus �
 
 它用 Hono、Preact 和 Postgres 写成。服务器可以在 Deno、Node 或 Bun 上启动，在 env 文件里改一行就能切换（[关于运行时](https://github.com/spy4x/seed/blob/main/docs/apps.md#runtime)）。
 
-它也还很年轻，维护者只有我一个人。它没有按用量计费，不能以用户身份登录去看对方看到的界面，也没有 Wagtail 那样的页面 CMS。
+它也还很年轻，维护者只有我一个人。它没有按用量计费，也没有 Wagtail 那样的页面 CMS。运营人员可以打开某个用户的应用，看到对方看到的界面，但只能看，不能改。
 
 [Android](https://github.com/spy4x/seed/blob/main/docs/android.md) 和 [iOS](https://github.com/spy4x/seed/blob/main/docs/ios.md) 应用已经有了，是给线上网页应用套了一层壳。桌面应用[还没做](https://github.com/spy4x/seed/issues/203)。
 

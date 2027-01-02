@@ -26,24 +26,28 @@ never overwritten.
      -c 'ALTER DATABASE "<db>" RENAME TO "<db>_before_restore"' -c 'CREATE DATABASE "<db>"'
    ```
 
-3. List this project's database snapshots:
+3. List this project's database snapshots. Keep `--build` on each run so Compose builds from
+   the current checkout. An older backup image can run an outdated restore script.
 
    ```sh
-   deno task compose run --rm backup restore
+   deno task compose run --build --rm backup restore
    ```
 
 4. Choose one by its date. The newest is not always right: a snapshot made after the damage holds
-   the damage.
-5. Restore it by its id. It names the snapshot and its time before it changes anything:
+   the damage. A snapshot tagged `incomplete` comes from a run that did not finish, so its files
+   may be missing. The snapshots of one run share a `run-…` tag, which pairs the database with the
+   files.
+5. Restore it by its id. It names the snapshot and its time before it changes anything. A guest
+   who has no way to sign in cannot open their account again after a restore:
 
    ```sh
-   deno task compose run --rm backup restore <snapshot id>
+   deno task compose run --build --rm backup restore <snapshot id>
    ```
 
    Its last step signs everyone out and prints how many sessions, tokens and invitations it ended.
    If it says `RESTORE NOT FINISHED`, run the command it prints before you go on. If it was stopped
-   before `Restore done.`, start again from an empty database. Then read
-   [What a restore undoes](#what-a-restore-undoes).
+   before `Restore done.`, drop the half-restored `<db>`, create it empty again and repeat this
+   step. Keep `<db>_before_restore`. Then read [What a restore undoes](#what-a-restore-undoes).
 
 6. Restart Valkey, so the cache holds nothing newer than the database:
 
@@ -56,6 +60,14 @@ never overwritten.
 
    ```sh
    deno task compose run --rm migrate
+   ```
+
+   Backups from before migration `2026_12_11_0002` lack the column that tells devices to read
+   each group again. For those backups, repeat the last restore step after migrating, before
+   starting the app. It is safe to repeat if you are unsure how old the backup is.
+
+   ```sh
+   deno task compose exec -T db psql -X -d <db> < infra/backup/end-access.sql
    ```
 
 7. [Reconcile mail](#reconcile-mail). If you use Stripe, [recover payments](#recover-payments)
@@ -123,6 +135,8 @@ when finished, including after a rollback.
   Include all prior successes. For a partial issue verify each remaining recipient is unsent
   and has a path to delivery through a pending issue job or a post awaiting its newsletter.
   Restore missing jobs or resolve expired retries separately before restart.
+  A blog newsletter still unsent over 7 days after its post went live is held, not sent
+  ([blog.md](blog.md#the-newsletter-send)).
 - Match each already delivered pending job by **outbox id**, including claimed jobs. Digest
   jobs reference the digest id, issue jobs the content row id. Include only completed sends,
   never a partial issue, a later occurrence or a publish job. Review other mail kinds separately.
@@ -208,7 +222,8 @@ worker stopped until the checks below pass. Nobody needs to pay again.
    through now, including successful deliveries. The snapshot can predate a successful write.
    Include `customer.subscription.created`, `customer.subscription.updated`,
    `customer.subscription.deleted`, `checkout.session.completed`,
-   `checkout.session.async_payment_succeeded` and `charge.refunded` for this app.
+   `checkout.session.async_payment_succeeded`, `charge.refunded`, `charge.dispute.created` and
+   `charge.dispute.closed` for this app.
 2. Match each subscription and purchase to its restored group or person and Stripe customer.
    Stop if a group or person is missing, ownership changed, multiple subscriptions compete
    for one plan or the gap exceeds Stripe's replay window. Reconcile those records with Stripe
@@ -227,9 +242,13 @@ worker stopped until the checks below pass. Nobody needs to pay again.
    on Free unless it has another entitlement.
    Check that `billing_purchases` lists each paid one-time checkout exactly once by `checkout_id`
    for the right group, product and quantity. Check for new events during recovery too.
+   Compare the outcomes and response deadlines in `billing_disputes` with Stripe.
+   With a founding rate, compare `billing_founding_places` with the subscriptions on the founding
+   prices: a restored database can have lost places, and the count would then read too high.
    Inspect `outbox_events` and `billing_duplicate_subscriptions` for pending cancellations,
-   refunds or other stale billing jobs. Resolve any mismatch before starting the worker or
-   reopening the app.
+   refunds or other stale billing jobs. A `billing.dispute-alert` row, restored or
+   queued by a resent event, sends its chargeback alert when the worker starts, perhaps a second
+   time. Resolve any mismatch before starting the worker or reopening the app.
 
 ### The file store
 
@@ -253,7 +272,8 @@ as_root() { docker run --rm -v "$PWD:/app:z" -w /app docker.io/library/alpine:3 
    as_root mv .volumes/garage .volumes/garage-before-restore
    ```
 
-2. List the file store's snapshots, and choose the one whose time matches the database's:
+2. List the file store's snapshots, and choose the one whose time matches the database's. Skip any
+   snapshot tagged `incomplete`:
 
    ```sh
    deno task compose run --rm backup restic snapshots --host <project> --tag files
@@ -267,8 +287,10 @@ as_root() { docker run --rm -v "$PWD:/app:z" -w /app docker.io/library/alpine:3 
      restic restore <snapshot id> --target /restored
    ```
 
-4. Put the blocks back, and the newest metadata copy in place of Garage's database, then start
-   Garage:
+4. Put the blocks back, and the saved metadata copy in place of Garage's database, then start
+   Garage. If an older backup holds more than one folder under `meta/snapshots`, check its
+   `db.sqlite` with `sqlite3 ... "PRAGMA integrity_check"` and use the previous folder if the newest
+   is damaged:
 
    ```sh
    as_root mkdir -p .volumes/garage/meta
@@ -294,8 +316,8 @@ as_root() { docker run --rm -v "$PWD:/app:z" -w /app docker.io/library/alpine:3 
    deno task compose exec backup stat -c '%d:%i' /run/files/data
    ```
 
-   The backup runs on startup and can skip files until Garage writes its first hourly metadata
-   snapshot. Only after the checks pass, delete the old directory with
+   The backup runs on startup. Until Garage writes its first hourly metadata snapshot, the run
+   fails and is retried every hour. Only after the checks pass, delete the old directory with
    `as_root rm -r .volumes/garage-before-restore`.
 
 Nothing else of `meta` is needed: Garage starts a fresh layout and finds the blocks by their hash.
@@ -357,9 +379,11 @@ The steps above read restic snapshots. With a copy your own tool made, as
    sudo install -m 600 -o 1000 -g 1000 vapid.json infra/configs/vapid.json
    ```
 
-4. Keep the worker stopped. Follow [Restore](#restore) steps 6 and 7, including migrations,
+4. Compare access and block people again, as [What a restore undoes](#what-a-restore-undoes) says,
+   before the app starts.
+5. Keep the worker stopped. Follow [Restore](#restore) steps 6 and 7, including migrations,
    mail reconciliation and payment recovery, before starting it last.
-5. Put the file store back as [The file store](#the-file-store) steps 1, 4 and 5 say, with your
+6. Put the file store back as [The file store](#the-file-store) steps 1, 4 and 5 say, with your
    copy in place of `restored-files/run/files`: the blocks go to `.volumes/garage/data`, and the
    newest `meta/snapshots/*/db.sqlite` to `.volumes/garage/meta/db.sqlite`. Leave out the
    `rm -r restored-files` there, and delete your copy once the files have proven right.
@@ -376,6 +400,9 @@ password resets, sign-ups and email changes, open invitations and push subscript
 (`infra/backup/end-access.sql`). People sign in again, and make new tokens and
 invitations. A guest who never added a way to sign in cannot come back to their account.
 
+The same step advances each group's sync position. After sign-in, devices with an old copy
+[read the group again](offline-data.md) and receive live updates without a page reload.
+
 These changes made after the backup are lost, and nothing puts them back by itself:
 
 - a person blocked, or given a lower role
@@ -384,6 +411,7 @@ These changes made after the backup are lost, and nothing puts them back by itse
 - a passkey, a sign-in method or an authenticator app added or removed
 - an app's credentials deleted
 - an account or a group deleted
+- a newsletter unsubscribe (the comparison below does not show it)
 
 To find them, compare the restored database with `<db>_before_restore` before you start the app
 (step 6) or at the latest before you drop it (step 7):
@@ -405,7 +433,8 @@ access() {
 diff <(access "<db>_before_restore") <(access "<db>")
 ```
 
-A line with `<` is how it was before the restore, and one with `>` is how it is now. A backup from
+The first difference is the `Compose command` line the task prints, which is not a change. A line
+with `<` is how it was before the restore, and one with `>` is how it is now. A backup from
 an older version can lack a table or a column: leave its line out of the query for both. On a new
 server there is no `<db>_before_restore`, so ask the people who run the product and its groups.
 
@@ -431,10 +460,32 @@ Then make the changes again:
 3. Put new values for `AUTH_COOKIE_SECRET` and `AUTH_PEPPER` in the env file, and replace every
    other key the intruder could have read. With a new `AUTH_PEPPER` no old password works, so
    everyone sets a new one with **Forgot your password?**. Check first that the server can send
-   mail.
+   mail. No authenticator code works either: see
+   [After a new AUTH_PEPPER](#after-a-new-auth_pepper).
 4. Restart Valkey as in step 6, then [deploy](deploy.md) instead of `deno task compose up -d`, so
    the new values reach the server.
 5. Ask people to check their passkeys and other ways to sign in, and to remove any they do not know.
+
+### After a new AUTH_PEPPER
+
+The stored authenticator secrets are encrypted with a key made from `AUTH_PEPPER`. After it is
+replaced or lost, the API starts and logs an error that names `AUTH_PEPPER`, and refuses every code
+from an authenticator app set up before. Each person with two-factor on:
+
+1. Sets a new password with **Forgot your password?**, which leaves two-factor on.
+2. Signs in with a recovery code in place of the authenticator code.
+3. Turns two-factor off with the new password, then sets it up again.
+
+Someone without a recovery code needs an operator with a higher role to turn their two-factor off in
+the admin app. Operators need a recovery code of their own: the admin app's sign-in takes only
+authenticator codes, so they do these steps in the main app first.
+
+The error can come back at later starts while secrets encrypted with the old value remain. A start
+that logs it encrypts nothing more: a secret stored by a version that did not encrypt them stays
+readable in the database and keeps working.
+
+Backups made before the version that encrypts these secrets still hold them readable. Keep them as
+safe as the env file, and delete them when you no longer need them.
 
 ## Rehearse a restore
 
@@ -449,8 +500,8 @@ Restore into a spare database once, so you know the backup can be read before yo
 2. List the snapshots and restore one into it:
 
    ```sh
-   deno task compose run --rm backup restore
-   deno task compose run --rm -e PGDATABASE=<db>_restore_test backup restore <snapshot id>
+   deno task compose run --build --rm backup restore
+   deno task compose run --build --rm -e PGDATABASE=<db>_restore_test backup restore <snapshot id>
    ```
 
    To check the sessions and tokens too, add `--keep-sign-ins` after the id. Never start the app on

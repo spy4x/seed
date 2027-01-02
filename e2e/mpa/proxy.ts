@@ -1,9 +1,11 @@
 /**
  * Puts the API and a site behind one origin for a browser test, as Traefik does in production:
- * `/api` goes to the API, as do the OAuth paths with `/api` in front, and everything else to the
- * site, which is the SPA's stand-in (`e2e/mpa/run.sh`, `spa-shell.ts`) or the SPA's nginx container
- * (`e2e/spa/run.sh`). Reads `FRONT_PORT`, `API_PORT` and `SITE_PORT` and listens on 127.0.0.1. A
- * WebSocket under `/api` (the SPA's `/api/ws`) is passed on as well.
+ * `/api/ws` goes to the API's socket port, the rest of `/api` to the API, as do the OAuth paths with
+ * `/api` in front, and everything else to the site, which is the SPA's stand-in (`e2e/mpa/run.sh`,
+ * `spa-shell.ts`) or the SPA's nginx container (`e2e/spa/run.sh`). Reads `FRONT_PORT`, `API_PORT`,
+ * `API_WS_PORT` and `SITE_PORT` and listens on 127.0.0.1. A WebSocket is passed on as well.
+ * The API runs with its bot check off, so a subscribe post with the token `refused-token` gets the
+ * check's refusal here (`bot-check.mpa.ts`).
  */
 import { apiRequestTarget } from "@platform/oauth-paths.ts"
 
@@ -15,18 +17,30 @@ const port = (name: string): number => {
 
 const frontPort = port("FRONT_PORT")
 const apiPort = port("API_PORT")
+const apiSocketPort = port("API_WS_PORT")
 const sitePort = port("SITE_PORT")
 
 Deno.serve({ hostname: "127.0.0.1", port: frontPort }, async (request) => {
   const url = new URL(request.url)
   const target = url.pathname + url.search
   const apiTarget = apiRequestTarget(target)
-  const upstream = new URL(
-    apiTarget ?? target,
-    `http://127.0.0.1:${apiTarget === null ? sitePort : apiPort}`,
-  )
+  const upstreamPort = url.pathname === "/api/ws"
+    ? apiSocketPort
+    : apiTarget === null
+    ? sitePort
+    : apiPort
+  const upstream = new URL(apiTarget ?? target, `http://127.0.0.1:${upstreamPort}`)
   if (request.headers.get("upgrade")?.toLowerCase() === "websocket") {
     return bridgeWebSocket(request, upstream)
+  }
+  const subscribe = request.method === "POST" && url.pathname === "/api/subscribers"
+  const body = subscribe ? await request.text() : request.body
+  if (typeof body === "string" && body.includes(`"cf-turnstile-response":"refused-token"`)) {
+    // What `botCheckRefusal` answers (apps/api/services/bot-check.ts).
+    const fields = { "cf-turnstile-response": { code: "botCheck" } }
+    const message = "Confirm you are a person and try again."
+    const error = { code: "bad_request", reason: "validation", message, fields }
+    return Response.json({ error }, { status: 400 })
   }
   const headers = new Headers(request.headers)
   // `fetch` decodes a compressed body but keeps the header that says it is compressed.
@@ -34,7 +48,7 @@ Deno.serve({ hostname: "127.0.0.1", port: frontPort }, async (request) => {
   const response = await fetch(upstream, {
     method: request.method,
     headers,
-    body: request.body,
+    body,
     // The browser follows redirects, with its own cookies.
     redirect: "manual",
   })

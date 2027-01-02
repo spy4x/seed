@@ -7,6 +7,8 @@ import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { periodsEnding } from "@server/signals/bundle.ts"
+import { readAdminStats } from "@server/auth/admin-stats.ts"
+import { cleanUpGuests, keepGuest } from "@server/auth/guests.ts"
 import {
   linkStrategyIssue,
   readStrategyReports,
@@ -38,11 +40,14 @@ async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<v
   const sql = postgres({
     ...settings,
     max: 2,
+    transform: postgres.camel,
     database: schema,
     onnotice: () => {},
   })
   try {
     await createTestDatabase(admin, schema)
+    // The migration runner's own table, which the test database lacks.
+    await sql`CREATE TABLE migrations (name text, created_at timestamp)`
     await body(sql)
   } finally {
     await sql.end({ timeout: 5 })
@@ -90,7 +95,7 @@ Deno.test(`archives only completed UTC periods, preserving gaps, links and count
 
 Deno.test(`counts direct registrations and kept guests once, excluding guest starts`, async () => {
   await withSchema(async (sql) => {
-    for (let i = 0; i < 3; i++) await person(sql, BEFORE)
+    for (let i = 0; i < 3; i++) await person(sql, BEFORE, [], true)
     const [direct, kept, guest] = await sql`SELECT id FROM users ORDER BY id`
     await sql`
       INSERT INTO auth_audits (user_id, event_type, created_at) VALUES
@@ -136,19 +141,68 @@ Deno.test(`suggests one supported action and treats disabled billing as unavaila
   })
 })
 
-/** A person created at `at`, with a sign-in at each of `signIns`. */
-async function person(sql: postgres.Sql, at: string, signIns: string[] = []): Promise<void> {
+/** Start a guest or register directly, with a sign-in at each of `signIns`. */
+async function person(sql: postgres.Sql, at: string, signIns: string[] = [], guest = false) {
   const [{ id }] = await sql<{ id: number }[]>`
     INSERT INTO auth_users (created_at) VALUES (${at}) RETURNING id
   `
-  await sql`INSERT INTO users (id, created_at) VALUES (${id}, ${at})`
+  await sql`INSERT INTO users (id, created_at, guest_since)
+    VALUES (${id}, ${at}, ${guest ? at : null})`
+  const event = guest ? AuthAuditEventType.GUEST_STARTED : AuthAuditEventType.SIGNED_UP
+  await sql`INSERT INTO auth_audits (user_id, event_type, created_at) VALUES (${id}, ${event}, ${at})`
   for (const signedIn of signIns) {
     await sql`
       INSERT INTO auth_audits (user_id, event_type, created_at)
       VALUES (${id}, ${AuthAuditEventType.SIGNED_IN}, ${signedIn})
     `
   }
+  return id
 }
+
+Deno.test(`guest cleanup leaves both weeks' completed sign-ups unchanged`, async () => {
+  await withSchema(async (sql) => {
+    const weeks = periodsEnding(NOW, 7)
+    const counts = async () => {
+      const signals = await readProductSignals(sql, weeks.period, weeks.previous, null, () => {})
+      const dashboard = await readAdminStats(sql, NOW)
+      return {
+        weekly: signals.signUps,
+        dashboard: dashboard.newThisWeek,
+        days: dashboard.signUpsPerDay.filter((row) => row.count),
+      }
+    }
+    const lastWeek = `2026-11-22T12:00:00.000Z`
+    await person(sql, lastWeek, [], true)
+    const kept = await person(sql, lastWeek, [], true)
+    const started = await counts()
+    await person(sql, lastWeek)
+    const direct = await counts()
+    expect(await keepGuest(sql, kept)).toBe(true)
+    expect(await counts()).toEqual(direct)
+    await sql`INSERT INTO auth_audits (user_id, event_type, created_at)
+      VALUES (${kept}, ${AuthAuditEventType.GUEST_KEPT}, ${IN_PERIOD}),
+        (${kept}, ${AuthAuditEventType.SIGNED_IN}, ${IN_PERIOD})`
+    expect(await keepGuest(sql, kept)).toBe(false)
+    const before = await counts()
+    expect(await cleanUpGuests(sql, NOW)).toBe(1)
+    expect(await counts()).toEqual(before)
+    expect(started).toEqual({
+      weekly: { current: 0, previous: 0 },
+      dashboard: { current: 0, previous: 0 },
+      days: [],
+    })
+    expect(direct).toEqual({
+      weekly: { current: 0, previous: 1 },
+      dashboard: { current: 0, previous: 1 },
+      days: [{ day: `2026-11-22`, count: 1 }],
+    })
+    expect(before).toEqual({
+      weekly: { current: 1, previous: 1 },
+      dashboard: { current: 1, previous: 1 },
+      days: [{ day: `2026-11-22`, count: 1 }, { day: `2026-12-01`, count: 1 }],
+    })
+  })
+})
 
 async function billingEvent(sql: postgres.Sql, type: BillingEventType, at: string) {
   await sql`
@@ -184,8 +238,15 @@ Deno.test(`counts sign-ups, sign-ins, subscriptions, payments and failed jobs fo
     await job(sql, IN_PERIOD, `TypeError`, true)
     await job(sql, BEFORE, `RangeError`)
     const failed: string[] = []
-    const signals = await readProductSignals(sql, period, previous, null, (r) => failed.push(r))
+    const { billing, ...signals } = await readProductSignals(
+      sql,
+      period,
+      previous,
+      null,
+      (reason) => failed.push(reason),
+    )
     expect(failed).toEqual([])
+    expect(billing?.recurringNow).toEqual({ monthly: [], annualized: [], unpriced: 0 })
     expect(signals).toEqual({
       signUps: { current: 2, previous: 1 },
       signIns: { current: 2, previous: 2 },
@@ -247,9 +308,31 @@ Deno.test(`counts the main table's new rows by its name, and refuses a name with
 
 Deno.test(`leaves out a count whose table this database does not have`, async () => {
   await withSchema(async (sql) => {
-    await sql`DROP TABLE billing_events`
+    await sql`ALTER TABLE billing_events RENAME TO hidden_billing_events`
     const signals = await readProductSignals(sql, period, previous, null, () => {})
-    expect(Object.keys(signals).sort()).toEqual([`failedJobs`, `signIns`, `signUps`])
+    expect(Object.keys(signals).sort()).toEqual([
+      `billing`,
+      `failedJobs`,
+      `signIns`,
+      `signUps`,
+    ])
+    await sql`ALTER TABLE auth_audits RENAME TO hidden_auth_audits`
+    const withoutAudits = await readProductSignals(sql, period, previous, null, () => {})
+    expect(Object.keys(withoutAudits)).toEqual([`failedJobs`, `billing`])
+  })
+})
+
+Deno.test(`says which table the billing measures cannot read, and keeps the other counts`, async () => {
+  await withSchema(async (sql) => {
+    await sql`ALTER TABLE billing_invoices RENAME TO hidden_billing_invoices`
+    const failed: string[] = []
+    const signals = await readProductSignals(sql, period, previous, null, (r) => failed.push(r))
+    expect(failed).toEqual([`billing measures need SELECT on billing_invoices`])
+    expect(signals.billing).toBeUndefined()
+    await sql`ALTER TABLE billing_refunds RENAME TO hidden_billing_refunds`
+    await readProductSignals(sql, period, previous, null, (reason) => failed.push(reason))
+    expect(failed[1]).toBe(`billing measures need SELECT on billing_invoices and 1 more`)
+    expect(signals.paymentsSucceeded).toEqual({ current: 0, previous: 0 })
   })
 })
 
@@ -262,8 +345,8 @@ Deno.test(`reads in a read-only transaction`, async () => {
         if (key !== `begin`) return Reflect.get(target, key, receiver)
         return (mode: string, body: (tx: postgres.TransactionSql) => Promise<unknown>) =>
           target.begin(mode, async (tx) => {
-            const [row] = await tx<{ transaction_read_only: string }[]>`SHOW transaction_read_only`
-            readOnly = row.transaction_read_only
+            const [row] = await tx<{ transactionReadOnly: string }[]>`SHOW transaction_read_only`
+            readOnly = row.transactionReadOnly
             return await body(tx)
           })
       },

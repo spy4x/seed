@@ -13,7 +13,7 @@ import { Rich } from "@spy4x/preact-ui/i18n"
 import { SettingGroup, SettingList, SettingRow } from "@spy4x/preact-ui/setting-row"
 import { formatMoney } from "@spy4x/platform/universal/money-core"
 import type { GroupBilling } from "@domain/billing"
-import { useAppText } from "../shell/i18n.ts"
+import { useAppText } from "../shell/+lib.ts"
 import { productName, PurchaseList } from "./purchase-list.tsx"
 
 /** What {@link GroupPurchases} takes. */
@@ -54,7 +54,7 @@ export function GroupPurchases(props: GroupPurchasesProps): JSX.Element | null {
         )}
       dataE2E="group-purchases"
     >
-      <div class="flex flex-col gap-3">
+      <div class="flex flex-col gap-3" tabIndex={-1}>
         {confirming && <Confirming />}
         {products.length > 0 && (
           <>
@@ -104,7 +104,14 @@ export function GroupPurchases(props: GroupPurchasesProps): JSX.Element | null {
 function Confirming(): JSX.Element {
   const t = useAppText()
   const line = useRef<HTMLParagraphElement>(null)
-  useEffect(() => line.current?.focus(), [])
+  useEffect(() => {
+    const message = line.current!
+    message.focus()
+    return () => {
+      // The purchases container survives even when there is no history heading.
+      if (message === message.ownerDocument.activeElement) message.parentElement?.focus()
+    }
+  }, [])
   return (
     <p ref={line} role="status" tabIndex={-1} class="text-sm" data-e2e="purchase-confirming">
       {t.t(`GroupPurchases.confirming`)}

@@ -96,6 +96,11 @@ export default {
     "Am {when} wurde {provider} von deinem Konto bei {host} getrennt. Du kannst dich nicht mehr darüber anmelden.",
   "SignInMethodMail.unlinkedNotYou":
     "Warst du das nicht? Dann melde dich an, ändere dein Passwort und verknüpfe {provider} wieder.",
+  "EmailChangedMail.subject": "Deine Anmelde-E-Mail-Adresse wurde geändert",
+  "EmailChangedMail.changed":
+    "Am {when} wurde die Anmelde-E-Mail-Adresse für dein Konto bei {host} geändert.",
+  "EmailChangedMail.notYou":
+    "Warst du das nicht? Dann melde dich mit einer anderen Methode an, ändere sie wieder zurück und ändere dein Passwort, oder wende dich an das Team hinter {host}.",
   "ApiTokenMail.subject": "Neues API-Token erstellt",
   "ApiTokenMail.created": "Für dein Konto bei {host} wurde ein API-Token namens „{name}“ erstellt.",
   "ApiTokenMail.readUntil": "Es kann die Gruppe „{group}“ lesen und läuft am {date} ab.",

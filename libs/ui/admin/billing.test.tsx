@@ -26,6 +26,7 @@ import {
 import { UserRole } from "@domain/identity"
 import { AdminBillingListScreen, type AdminBillingListScreenProps } from "./billing-list.tsx"
 import { ADMIN_SEARCH_DELAY } from "./frame.tsx"
+import { subscriptionDates } from "./subscription-dates.testing.ts"
 import {
   AdminBillingCustomerScreen,
   type AdminBillingCustomerScreenProps,
@@ -35,7 +36,6 @@ import { ADMIN_ENGLISH, ADMIN_PSEUDO, englishLeft } from "../shell/i18n-testing.
 
 /** A day as the screens write it on this device: the default formatter, with no person's settings. */
 const day = (at: string) => createFormatters().date(at)
-
 import { I18nContext } from "@spy4x/preact-ui/i18n"
 import { TEST_PLANS } from "../../domain/billing/test-plans.ts"
 const window = new Window({ url: `http://admin.localhost/` })
@@ -159,10 +159,13 @@ function customer(overrides: Partial<AdminBillingCustomer> = {}): AdminBillingCu
     quantity: 4,
     currentPeriodEnd: `2026-11-12T12:00:00.000Z`,
     cancelAtPeriodEnd: false,
+    cancelAt: null,
     trialEnd: null,
     pastDueSince: null,
     everActive: true,
+    hasPaid: true,
     handedOver: false,
+    founding: false,
     previousOwner: null,
     period: BillingPeriod.Monthly,
     updatedAt: `2026-10-12T12:00:00.000Z`,
@@ -183,6 +186,7 @@ const figures: AdminBillingFigures = {
   trialsEndingSoon: 2,
   ending: 2,
   lastEventAt: `2026-10-17T11:58:00.000Z`,
+  foundingOffers: [],
 }
 
 const counts = { paying: 38, trial: 7, past_due: 3, ending: 2, cancelled: 9, all: 56 }
@@ -221,6 +225,19 @@ function listProps(calls: unknown[][], props: Partial<AdminBillingListScreenProp
 }
 
 describe(`the admin billing list`, () => {
+  for (const { name, billing, status, date, charge } of subscriptionDates) {
+    it(`shows the status date and next charge for ${name}`, async () => {
+      const list = page([customer(billing)])
+      await mount(<AdminBillingListScreen {...listProps([], { list })} />)
+      expect(find(`[data-e2e=admin-billing-row-status]`).textContent).toBe(
+        date ? `${status} ${day(date)}` : status,
+      )
+      expect(find(`[data-e2e=admin-billing-list] tbody td:last-child`).textContent).toBe(
+        charge ? day(charge) : `None`,
+      )
+    })
+  }
+
   it(`leaves announcing the count to the filter bar, not to the table as well`, async () => {
     await mount(<AdminBillingListScreen {...listProps([])} />)
     expect(document.querySelector(`table`) !== null).toBe(true)
@@ -574,6 +591,14 @@ describe(`one customer in the admin app`, () => {
     expect(find(`[data-e2e=admin-billing-stripe]`).getAttribute(`target`)).toBe(`_blank`)
   })
 
+  it(`says which subscription is on the founding rate`, async () => {
+    const founding = detail({ customer: customer({ founding: true }) })
+    await mount(<AdminBillingCustomerScreen {...customerProps([], { detail: founding })} />)
+    expect(find(`[data-e2e=admin-billing-summary]`).textContent).toContain(
+      `Pro, 4 members · founding rate`,
+    )
+  })
+
   it(`draws the summary with FactList`, async () => {
     await mount(<AdminBillingCustomerScreen {...customerProps([])} />)
     const list = find(`[data-e2e=admin-billing-summary] [data-e2e=fact-list]`)
@@ -701,6 +726,31 @@ describe(`one customer in the admin app`, () => {
     expect(has(`[data-e2e=admin-billing-member]`)).toBe(true)
   })
 
+  // https://github.com/spy4x/seed/issues/2641
+  it(`shows the date set in Stripe as the end, and offers no undo for it`, async () => {
+    const cancelAt = `2026-11-12T12:00:00.000Z`
+    const currentPeriodEnd = `2026-11-20T12:00:00.000Z`
+    const dated = detail({ customer: customer({ currentPeriodEnd, cancelAt }) })
+    await mount(<AdminBillingCustomerScreen {...customerProps([], { detail: dated })} />)
+    expect(find(`[data-e2e=admin-billing-status]`).textContent).toContain(`Ends ${day(cancelAt)}`)
+    expect(has(`[data-e2e=admin-billing-open-undo]`)).toBe(false)
+    expect(item(`cancel`).disabled).toBe(true)
+  })
+
+  it(`shows the earlier cancel_at date in the cancel dialog instead of already set to end then`, async () => {
+    const cancelAt = `2026-11-12T12:00:00.000Z`
+    const currentPeriodEnd = `2026-11-20T12:00:00.000Z`
+    const dated = detail({ customer: customer({ currentPeriodEnd, cancelAt }) })
+    await mount(
+      <AdminBillingCustomerScreen
+        {...customerProps([], { dialog: `cancel`, operator: supervisor, detail: dated })}
+      />,
+    )
+    const dialog = find(`[data-e2e=admin-billing-dialog]`).textContent
+    expect(dialog).toContain(`Ends ${day(cancelAt)}`)
+    expect(dialog).not.toContain(`Already set to end then.`)
+  })
+
   // https://github.com/spy4x/seed/issues/1791
   it(`says a handed-over subscription is the previous owner's, and offers no undo for it`, async () => {
     const handedOver = detail({ customer: customer({ cancelAtPeriodEnd: true, handedOver: true }) })
@@ -784,6 +834,40 @@ describe(`one customer in the admin app`, () => {
     }
   })
 
+  it(`confirms only the remaining refund and keeps the original payment in history`, async () => {
+    const calls: unknown[][] = []
+    const partial = { ...payment, id: `pi_partial`, amount: 900, amountRefunded: 325 }
+    const props = customerProps(calls, {
+      operator: supervisor,
+      dialog: `refund`,
+      payment: { payment: partial, error: null },
+    })
+    await mount(<AdminBillingCustomerScreen {...props} />)
+    expect(item(`refund`).disabled).toBe(false)
+    expect(find(`[data-e2e=admin-billing-payment]`).textContent).toContain(`€9.00`)
+    const dialog = find(`[data-e2e=admin-billing-dialog]`)
+    expect(dialog.textContent).toContain(`Refund €5.75 to Acme Studio?`)
+    expect(dialog.textContent).toContain(`Stripe returns the €5.75`)
+    expect(find(`[data-e2e=admin-billing-action-submit]`).textContent).toBe(`Refund €5.75`)
+    find<HTMLInputElement>(`[data-e2e=admin-billing-note]`).value = ` ticket 4411 `
+    await submit(`[data-e2e=admin-billing-action-submit]`)
+    expect(calls).toEqual([[`action`, {
+      kind: `refund`,
+      paymentId: `pi_partial`,
+      note: `ticket 4411`,
+    }]])
+  })
+
+  it(`hides the refund action after a full refund`, async () => {
+    const refunded = { ...payment, amountRefunded: payment.amount, refunded: true }
+    const props = customerProps([], {
+      operator: supervisor,
+      payment: { payment: refunded, error: null },
+    })
+    await mount(<AdminBillingCustomerScreen {...props} />)
+    expect(has(`[data-e2e=admin-billing-open-refund]`)).toBe(false)
+  })
+
   it(`names the amount in the refund's title and button, and sends the payment it showed`, async () => {
     const calls: unknown[][] = []
     await mount(
@@ -832,21 +916,126 @@ describe(`one customer in the admin app`, () => {
     expect(dialog).not.toContain(`keeps Pro until then`)
   })
 
-  it(`says a group past its grace period is already on Free, not that it keeps Pro`, async () => {
-    const calls: unknown[][] = []
-    const lapsed = customer({
-      status: BillingStatus.PastDue,
-      pastDueSince: `2026-10-01T12:00:00.000Z`,
+  const inGrace = customer({
+    status: BillingStatus.PastDue,
+    pastDueSince: `2026-10-16T12:00:00.000Z`,
+    currentPeriodEnd: `2026-10-16T12:00:00.000Z`,
+  })
+  for (const currentPeriodEnd of [inGrace.currentPeriodEnd, NOW.toISOString()]) {
+    it(`keeps grace when the period ended at ${currentPeriodEnd} without cancellation`, async () => {
+      const props = customerProps([], {
+        dialog: `cancel`,
+        operator: supervisor,
+        detail: detail({ customer: { ...inGrace, currentPeriodEnd } }),
+      })
+      await mount(<AdminBillingCustomerScreen {...props} />)
+      const graceEnd = day(`2026-10-23T12:00:00.000Z`)
+      expect(find(`[data-e2e=admin-billing-status]`).textContent).toContain(
+        `Plan kept until ${graceEnd}`,
+      )
+      const dialog = find(`[data-e2e=admin-billing-dialog]`).textContent
+      expect(dialog).toContain(
+        `Acme Studio keeps Pro until ${graceEnd} and won't be charged again.`,
+      )
+      expect(dialog).toContain(`At the end of the period`)
+      expect(dialog).not.toContain(`At the end of the period, on`)
+      expect(dialog).toContain(`The owner can renew`)
+      expect(dialog).toContain(`moves to Free right away`)
     })
-    await mount(
-      <AdminBillingCustomerScreen
-        {...customerProps(calls, { dialog: `cancel`, detail: detail({ customer: lapsed }) })}
-      />,
-    )
-    expect(find(`[data-e2e=admin-billing-status]`).textContent).toContain(`On Free since`)
+  }
+
+  it(`does not say a past period is already on Free when cancel_at is still in the future`, async () => {
+    const cancelAt = `2026-12-24T12:00:00.000Z`
+    const props = customerProps([], {
+      dialog: `cancel`,
+      operator: supervisor,
+      detail: detail({
+        customer: customer({ currentPeriodEnd: `2026-10-16T12:00:00.000Z`, cancelAt }),
+      }),
+    })
+    await mount(<AdminBillingCustomerScreen {...props} />)
     const dialog = find(`[data-e2e=admin-billing-dialog]`).textContent
-    expect(dialog).toContain(`Acme Studio is already on Free and won't be charged again.`)
-    expect(dialog).not.toContain(`keeps Pro`)
+    expect(dialog).not.toContain(`is already on Free`)
+    expect(dialog).toContain(`keeps Pro until ${day(cancelAt)}`)
+  })
+
+  it(`shows Free when a scheduled cancellation cut grace short`, async () => {
+    for (
+      const ending of [
+        { cancelAtPeriodEnd: true },
+        { cancelAtPeriodEnd: false, cancelAt: inGrace.currentPeriodEnd },
+      ]
+    ) {
+      const props = customerProps([], {
+        dialog: `cancel`,
+        operator: supervisor,
+        detail: detail({ customer: { ...inGrace, ...ending } }),
+      })
+      await mount(<AdminBillingCustomerScreen {...props} />)
+      expect(find(`[data-e2e=admin-billing-status]`).textContent).toContain(`On Free since`)
+      const dialog = find(`[data-e2e=admin-billing-dialog]`).textContent
+      expect(dialog).toContain(`Already set to end then.`)
+      expect(dialog).toContain(`is already on Free. The current period isn't refunded.`)
+    }
+  })
+
+  const grace = customer({
+    status: BillingStatus.PastDue,
+    pastDueSince: `2026-10-10T12:00:00.000Z`,
+  })
+  for (const [state, now] of [[`at`, NOW], [`after`, new Date(+NOW + 1)]] as const) {
+    it(`says both cancellation choices leave the group on Free ${state} grace expiry`, async () => {
+      const props = customerProps([], {
+        dialog: `cancel`,
+        operator: supervisor,
+        detail: detail({ customer: grace }),
+        now,
+      })
+      await mount(<AdminBillingCustomerScreen {...props} />)
+      expect(find(`[data-e2e=admin-billing-status]`).textContent).toContain(`On Free since`)
+      const dialog = find(`[data-e2e=admin-billing-dialog]`).textContent
+      expect(dialog).toContain(`Acme Studio is already on Free and won't be charged again.`)
+      expect(dialog).not.toContain(`keeps Pro`)
+      expect(dialog).not.toContain(`The owner can renew`)
+      expect(dialog).not.toContain(`moves to Free`)
+      expect(dialog).toContain(
+        `\u2068Acme Studio\u2069 is already on Free. The current period isn't refunded. Refund it separately if needed. The owner isn't notified.`,
+      )
+    })
+  }
+
+  for (
+    const [state, subscription] of [
+      [`just before grace expires`, grace],
+      [`during a trial`, customer({ status: BillingStatus.Trialing, trialEnd: NOW.toISOString() })],
+      [`during a paid period`, customer()],
+      [`without a period end`, customer({ currentPeriodEnd: null })],
+    ] as const
+  ) {
+    it(`explains renewal and immediate loss of access ${state}`, async () => {
+      const props = customerProps([], {
+        dialog: `cancel`,
+        operator: supervisor,
+        detail: detail({ customer: subscription }),
+        now: new Date(+NOW - 1),
+      })
+      await mount(<AdminBillingCustomerScreen {...props} />)
+      const dialog = find(`[data-e2e=admin-billing-dialog]`).textContent
+      expect(dialog).toContain(`Acme Studio keeps Pro until`)
+      expect(dialog).toContain(`The owner can renew`)
+      expect(dialog).toContain(`moves to Free right away`)
+    })
+  }
+
+  it(`keeps the disabled choice reasons when grace expires`, async () => {
+    const props = customerProps([], {
+      dialog: `cancel`,
+      detail: detail({ customer: { ...grace, cancelAtPeriodEnd: true } }),
+    })
+    await mount(<AdminBillingCustomerScreen {...props} />)
+    const dialog = find(`[data-e2e=admin-billing-dialog]`).textContent
+    expect(dialog).toContain(`Already set to end then.`)
+    expect(dialog).toContain(`Needs a supervisor`)
   })
 
   it(`offers the lengths as choice chips, shows the new end as one changes, and sends it`, async () => {

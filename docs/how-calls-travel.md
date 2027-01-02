@@ -38,9 +38,22 @@ An edit of a note's title, from one tab until another tab of a member shows it.
    `notifyGroupChange` (`apps/api/services/realtime.ts`) sends a `change.hint` with the sequence to
    every member's open socket.
 9. **Pull.** The other tab's socket module (`apps/spa/src/realtime/index.ts`) takes the hint and
-   calls the pull (`apps/spa/src/state/pull.ts`), which reads the group's notes again. If the API
-   loses its Postgres connection, a group change can stay invisible until the next hint, page
-   reconnect or refresh. The page's socket can stay open through the database outage.
+   calls the pull (`apps/spa/src/state/pull.ts`), which reads the group's notes again.
+
+## How a page catches up on groups
+
+Postgres does not replay what was announced while the API was disconnected from it, and the page's
+socket can stay open through such an outage. When the listener for group changes or the one for
+lost access subscribes again, `refreshGroups` (`apps/api/services/realtime.ts`) sends every
+connected user a `change.hint` with `groupId: "groups:recovery"`, in batches over up to three
+seconds. Every connected user gets it, whether or not they belong to any group, so a person removed
+during the outage hears it too. It names no real group. The first subscription sends no hint.
+
+The hint's sequence is the API's clock, so it increases with each recovery and is independent of
+every group's sequence. The SPA reads the group list again, refreshes open views and queues
+background copies only for groups still listed. Each group advances to its listed sequence only
+after every open list of it was read from the server. When one read fails, the group keeps its
+position, so its next hint or change check reads it again.
 
 ## How the inbox and profile picture catch up
 
@@ -70,13 +83,24 @@ method (the subscriptions of the sessions that method signed in, found before it
 #572), signing out on this browser (#1700), and a sign-in by password, link, provider or passkey
 that replaces this browser's earlier session of another person. Account deletion removes none. A
 step that gives this device a new session of the same person (a password change, an address move,
-signing in again over its own session) moves its subscription to it.
+signing in again over its own session) moves its subscription to it. Natural session expiry also
+stops pushes right away: listing devices, queueing a push notification, and the admin device list
+and removal endpoints ignore subscriptions whose session is missing, non-active, past
+`expires_at`, or belongs to another user (rows with `session_id IS NULL` stay live). The hourly
+`expireSessions` sweep marks those subscriptions deleted, which scrubs their endpoint and keys via
+`erase_deleted_push_credentials`.
+
+A person has at most 20 devices with notifications: one more replaces the device that registered
+longest ago. Twenty new ones may be added in an hour; past that `POST /api/push` and
+`push.register` answer 429 `rate_limited` and send no push. A device that registers again counts
+towards neither. Both limits are in `libs/server/push/push-token-store.ts`.
 
 ## How a group call travels
 
-1. `apps/spa/src/realtime/index.ts` opens `/api/ws`. The upgrade runs the same session gate as
-   REST and the `Origin` check, then `apps/api/services/realtime.ts` remembers which session each
-   socket belongs to.
+1. `apps/spa/src/realtime/index.ts` opens `/api/ws`, which Traefik sends to the API's socket port
+   (`API_WS_PORT`, `apps/api/start.ts`). A message over 128 KiB closes the socket that sent it
+   with code 1009. The upgrade runs the same session gate as REST and the `Origin` check, then
+   `apps/api/services/realtime.ts` remembers which session each socket belongs to.
 2. `group.create`, `group.list`, `group.get`, `group.select` and `group.selected` are dispatched on
    the same command and query buses REST uses, from `apps/api/features/groups/operations.ts`. Each
    frame reads the session again from the database, so a signed-out or expired session is refused.
@@ -88,9 +112,10 @@ signing in again over its own session) moves its subscription to it.
    the same transaction. The worker drains the outbox and sends `pg_notify`; the API turns it into
    a `change.hint` with the sequence for every member's open sockets. `pg_notify` reaches only the
    API instances listening at that moment; a push missed that way is caught by the pull after the
-   next reconnect. The one exception: deleting an account, a guest's included, that empties the
-   authors of notes and tags in a group moves its sequence with no outbox row, so no hint is sent;
-   a device sees the higher sequence in the groups list at its next check.
+   page's next reconnect, or by the [recovery hint](#how-a-page-catches-up-on-groups) the API sends
+   once its listener subscribes again. The one exception: deleting an account, a guest's included,
+   that empties the authors of notes and tags in a group moves its sequence with no outbox row, so
+   no hint is sent; a device sees the higher sequence in the groups list at its next check.
 5. A job is an outbox row with `aggregate_type = 'job'`, no group and no payload:
    [jobs.md](jobs.md) says how to add one (`defineJob` in `libs/server/jobs/registry.ts`), queue a
    run (`enqueueJob`) and make it repeat. A failing job backs off up to 15 minutes and after 20
@@ -178,6 +203,12 @@ signing in again over its own session) moves its subscription to it.
     `name` and `title` are removed from the details. Handing a group in the bin to an active admin
     when its owner’s account is deleted keeps the group and its audit history.
 
+    Before permanent account deletion clears an audit actor, each surviving group keeps the
+    seven-day windows in which at least one or at least two deleted people acted. These ranges
+    contain no account ids. The dashboard combines them with live actors for activity and counts
+    each group once per cohort week, including after purge. Earlier erasures cannot be recovered
+    because rows without actors also include system events.
+
     **A note and a delete racing.** A delete can land while a note write is on its way.
     `recordGroupChange` refuses a deleted group inside the write's transaction
     (`GroupNotActiveError`, answered as `GROUP_NOT_FOUND`), and the note write rolls back; the
@@ -230,6 +261,9 @@ transaction, with the removed member in its list of users who lost access (a dem
 access). Note writes and rename read the actor's role again inside their own transaction with
 `lockActorRole` (`libs/server/groups/group-change-log.ts`): it locks the group row, then the
 membership `FOR SHARE`, so a write racing a removal or demotion waits for it and is then refused.
+If the group row stays locked for two seconds, the transaction rolls back and the API answers
+`timeout` (HTTP 504) with a request to try again. The limit applies separately to each group
+in a move and ends before the membership check.
 The member commands lock the group row too, then the memberships of the actor and the target with
 `lockMemberRoles` (`FOR UPDATE`), and check the rule on those rows. Keep the group row first in
 both: the other order deadlocks a write against a member change (the "lock order" tests in
@@ -270,7 +304,7 @@ Moving all of a group's data: `POST /api/groups/:id/move-all` takes `{
 toGroupId }`, and the socket command `group.moveAll` takes `{ groupId, toGroupId }`. One transaction
 locks both groups in id order, checks edit rights in both on the locked rows, records a change in
 each (`group.data_moved_out`, `group.data_moved_in`), runs every aggregate in `MOVABLE_AGGREGATES`
-(`apps/api/services/db-base.ts`) and writes one audit event per group; any failure rolls back the
+(`libs/server/db/db-base.ts`) and writes one audit event per group; any failure rolls back the
 lot. A group with nothing to move is refused (`NOTHING_TO_MOVE`), moving into the same group is
 `SAME_GROUP`, and notes deleted earlier stay behind. Import records move whatever their status,
 so a saved import's Undo works in the target. The target's note cap is read by the gate and

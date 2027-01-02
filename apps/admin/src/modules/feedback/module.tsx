@@ -24,8 +24,9 @@ function feedbackState(context: AdminContext): FeedbackState {
 export function feedbackViewOf(search: string): FeedbackView {
   const params = new URLSearchParams(search)
   const page = Number(params.get(`page`))
+  const status = params.get(`status`)
   return {
-    status: params.get(`status`) === `done` ? `done` : `new`,
+    status: status === `done` || status === `approved` ? status : `new`,
     page: Number.isInteger(page) && page > 1 ? page : 1,
   }
 }
@@ -54,6 +55,12 @@ function FeedbackView({ context }: { context: AdminContext }): JSX.Element {
       list={state.list.value}
       error={state.error.value}
       marking={state.marking.value}
+      preview={state.previewing.value}
+      saving={state.saving.value}
+      approvalError={state.approvalError.value}
+      demo={context.demoAdmin?.value}
+      onPreview={state.preview}
+      onApproval={() => void state.changeApproval(context.demoAdmin?.value)}
       onStatus={(status) => context.navigate(feedbackHref({ status, page: 1 }))}
       onPage={(page) => context.navigate(feedbackHref({ ...view, page }))}
       onMark={(item, done) => void state.mark(item, done)}

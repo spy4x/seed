@@ -13,7 +13,8 @@ Seed ships two web apps over the same API, with different jobs.
   [the website's server](website-server.md)) is the product's public website. It holds the home
   page, pricing, the privacy and terms pages, the blog, the newsletter, the site search,
   `robots.txt`, `sitemap.xml`, `llms.txt` and `llms-full.txt`. Its sign-in and sign-up links open
-  the SPA.
+  the SPA. On a translated page the sign-up and demo links carry its language (`?lang=de`), which
+  the SPA keeps unless the device already has a language chosen.
 
 In the SPA, people see each other's changes live over a WebSocket
 ([ADR 002](decisions/002-realtime-transport-and-sync.md)). It also works offline
@@ -55,19 +56,62 @@ The website refuses to start without any of them. Set `MPA_DOMAIN` only together
 profile: the API and the worker build links to it, and without the website those links lead
 nowhere.
 
+To turn the website off, take `mpa` out of `COMPOSE_PROFILES`, empty `MPA_DOMAIN`, and deploy. The
+deploy stops and removes the `mpa` container. To stop it by hand, run:
+
+```sh
+deno task compose --profile '*' rm --stop --force mpa
+```
+
 Optional settings go with the website. `MPA_REDIRECT_RULE` sends other hosts, such as the
 `www` one, to `MPA_DOMAIN`
 ([Redirect other hosts](certificates.md#redirect-other-hosts-to-the-website)).
 `MPA_UMAMI_ORIGIN` and `MPA_UMAMI_WEBSITE_ID` turn on visitor statistics
 ([Analytics](analytics.md)). `DEMO_ORIGIN` sends every try link to a demo on its own host
 ([A demo on its own host](demo.md#a-demo-on-its-own-host)). `INDEXNOW_KEY`, which the worker reads
-too, tells search engines when a blog post or a catalog item changes ([IndexNow](blog.md#indexnow)).
-`DEVTO_API_KEY`, read by the worker, copies each live post to Dev.to once ([the Dev.to
-cross-post](blog.md#the-devto-cross-post)); the Mastodon, Bluesky, Hashnode and LinkedIn keys post
+too, tells search engines when a page of the website changes ([IndexNow](#indexnow)).
+`DEVTO_API_KEY`, read by the worker, copies each live post to Dev.to once
+([the Dev.to cross-post](blog.md#the-devto-cross-post));
+the Mastodon, Bluesky, Hashnode and LinkedIn keys post
 it there ([automatic posts](blog.md#automatic-posts)). [Settings](settings.md) lists them all.
 
 The API accepts a form only from `DOMAIN`'s origin. The website first refuses any post that does
 not come from its own pages, then sends the post on to the API with `DOMAIN`'s origin.
+
+### IndexNow
+
+With `INDEXNOW_KEY` and `MPA_DOMAIN` set, Seed tells [IndexNow](https://www.indexnow.org/), and so
+Bing and the engines that share it, about the website's new and changed pages. A
+[blog post](blog.md#indexnow) and a [catalog item](catalog.md#indexnow) each have their own job.
+Every other page, such as the home, pricing, compare and docs pages, is covered by the
+`site.indexnow` job (`libs/server/jobs/site-indexnow-job.ts`):
+
+- **When.** Once an hour the worker reads `sitemap.xml` and compares it with the addresses and
+  `lastmod` dates it already told IndexNow (`site_indexnow_pages`). It sends the pages that are new
+  or whose date changed, in one call, so a deploy is announced within the hour. The first run only
+  remembers the pages.
+- **The date is what counts.** A page defined in code carries the day its content last changed
+  (`updated` in `apps/mpa/pages.ts`). A change that leaves the date alone is not sent, nor is a
+  second change on the same day.
+- **Fail-open.** A refused ping or an unreadable sitemap is logged as a warning, and the next run
+  tries again. A deploy never waits for it. A page that is taken down is not sent.
+- **Turn it off.** Empty `INDEXNOW_KEY`: the job then reads and sends nothing.
+
+Operators see its runs in the admin's [Jobs module](jobs.md#in-the-admin).
+
+### Reporting a security problem
+
+Two optional settings tell people where to report a security problem and how their data is kept.
+
+- `SECURITY_CONTACT`, an email address or an `https://` address, makes the website answer
+  `/.well-known/security.txt` ([RFC 9116](https://www.rfc-editor.org/rfc/rfc9116)). The file's
+  expiry date is always 180 days ahead. Without the setting the address is a 404.
+- `SECURITY_PAGE`, a path on the website such as `/security`, puts "How your data is protected"
+  under the sign-up form, in the reader's language, and names the page as the file's policy. It
+  takes effect on sign-up only with `MPA_DOMAIN` set. Seed ships no such page: add it to the website
+  first, in every language the website serves, or the link leads to a 404.
+
+The website refuses to start with a value of either that it cannot use.
 
 ## The admin app
 
@@ -77,8 +121,15 @@ methods, sessions, groups and audit trail.
 
 From there the operator blocks or unblocks the person, or ends all their sessions. A block refuses
 every way in (password, Google, GitHub and API tokens), ends the person's sessions and closes their
-open pages. Each action is confirmed in a dialog, asks for no password, and writes an audit event
-naming the operator. Nobody acts on themselves, or on someone whose role is theirs or higher.
+open pages, but cancels no subscription
+([Block an owner who pays](billing-operator.md#block-an-owner-who-pays)). People who lose their
+phone can use a saved recovery code in the main app
+([sign-in-providers.md](sign-in-providers.md)). Operators cannot see these codes. If the person has
+none, "Turn off two-factor" removes their authenticator and ends their sessions.
+"View as this person" opens the app as them, read-only
+([operator-access.md](operator-access.md#open-a-read-only-view)). Each action is confirmed in a
+dialog, asks for no password, and writes an audit event naming the operator. Nobody acts on
+themselves, or on someone whose role is theirs or higher.
 
 The admin app runs on a host of its own, `ADMIN_DOMAIN`, so its session cookie belongs to that host
 alone. It signs in with a password and a code only, never Google or GitHub. The API answers the
@@ -105,6 +156,15 @@ gets its certificate. In development, with the profile on, the app is at `http:/
 the `ADMIN_DOMAIN` of `infra/envs/.env.example`. The OAuth paths (`/authorize`, `/token`, `/revoke`
 and the two discovery files, `libs/platform/oauth-paths.ts`) go to the API on both hosts, and it
 answers 404 to them on `ADMIN_DOMAIN`.
+
+A deploy refuses `admin` in `COMPOSE_PROFILES` without `ADMIN_DOMAIN`, and warns when
+`ADMIN_DOMAIN` is set without `admin`. To turn the admin app off, take `admin` out of
+`COMPOSE_PROFILES`, empty `ADMIN_DOMAIN`, and deploy. The deploy stops and removes the `admin`
+container. To stop it by hand, run:
+
+```sh
+deno task compose --profile '*' rm --stop --force admin
+```
 
 ## Without the SPA
 

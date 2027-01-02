@@ -27,13 +27,10 @@ import {
   SCREEN_PATHS,
   TAG_PATHS,
 } from "./progressive.tsx"
-import { PROFILE_SECTION_TEXT } from "../profile/profile-screen.tsx"
-import { DATA_EXPORT_ANCHOR } from "../profile/profile-export.tsx"
-import { PICTURE_BUTTON_ID, pictureRule } from "../profile/profile-picture.tsx"
-import { ACCOUNT_DELETE_BUTTON_ID } from "../profile/account-delete.tsx"
-import { TOTP_DISABLE_BUTTON_ID } from "../profile/profile-security.tsx"
-import { END_OTHERS_BUTTON_ID } from "../profile/signed-in-devices.tsx"
-import { THEME_KEYS, themeName } from "../profile/preferences.tsx"
+import { ACCOUNT_DELETE_BUTTON_ID, DATA_EXPORT_ANCHOR } from "../profile/+lib.ts"
+import { END_OTHERS_BUTTON_ID, PICTURE_BUTTON_ID, pictureRule } from "../profile/+lib.ts"
+import { PROFILE_SECTION_TEXT, THEME_KEYS, themeName } from "../profile/+lib.ts"
+import { TOTP_DISABLE_BUTTON_ID } from "../profile/+lib.ts"
 import type { ShortcutRow } from "./shortcuts.tsx"
 import { englishText, type KeyedMessage, messageText } from "./message.ts"
 
@@ -144,8 +141,8 @@ export interface PaletteContext {
   billingGroupId?: string | null
   /** The open page's own commands. */
   pageCommands: readonly PageCommand[]
-  /** The person is a guest: "Keep your account" leads the Account commands. */
   guest: boolean
+  demo?: boolean
   /** Whether "Open benchmark" is listed: development builds and the public demo only. */
   benchmark: boolean
   /** Whether the browser offers to install the app now. */
@@ -518,7 +515,7 @@ export function paletteCommands(
   ]
 
   const account: PaletteOption[] = [
-    ...(context.guest
+    ...(context.guest && !context.demo
       ? [command("keep", `Search.keep`, heading.account, page(`/keep`), {
         detail: { key: `Search.keepDetail` },
       })]

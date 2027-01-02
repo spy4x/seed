@@ -282,8 +282,15 @@ const GROUP_CHANGES_KEYS = type({
   after: "unknown",
   groupId: "unknown",
   "window?": "unknown",
+  "fullReadSince?": "unknown",
   "+": "reject",
 })
+
+/**
+ * The default number of newest live notes a device keeps in its offline copy.
+ * Matches tier M (10,000 notes, 7.81 MB across 21 pages in 353 ms on XL).
+ */
+export const DEFAULT_OFFLINE_WINDOW = 10_000
 
 /**
  * The most notes a device may ask to keep. About 50 MB of a device's copy at about 780 bytes a note
@@ -309,20 +316,24 @@ export function parseChangesWindowParam(value: string | undefined): number | und
     : parseChangesWindow(/^[1-9]\d{0,5}$/.test(value) ? Number(value) : value)
 }
 
-/**
- * The payload of `group.changes`: `{ groupId, after }` and an optional `window`, where `after` is
- * a non-negative safe integer and `window` an integer from 1 to {@link CHANGES_WINDOW_MAX}.
- */
+/** The socket payload of `group.changes`, with optional full-read and window parameters. */
 export function parseGroupChangesRequest(
   value: unknown,
-): { groupId: string; after: number; window?: number } {
+): { groupId: string; after: number; window?: number; fullReadSince?: number } {
   if (!hasExactKeys(GROUP_CHANGES_KEYS, value)) {
-    throw new GroupError("INVALID_REQUEST", "Expected groupId, after and an optional window")
+    throw new GroupError(
+      "INVALID_REQUEST",
+      "Expected groupId, after and optional window and fullReadSince",
+    )
   }
   if (!SAFE_INDEX.allows(value.after)) {
     throw new GroupError("INVALID_REQUEST", "after must be a non-negative integer")
   }
-  const request = { groupId: parseGroupId(value.groupId), after: value.after }
+  const { fullReadSince } = value
+  if (fullReadSince !== undefined && !SAFE_INDEX.allows(fullReadSince)) {
+    throw new GroupError("INVALID_REQUEST", "fullReadSince must be a non-negative integer")
+  }
+  const request = { groupId: parseGroupId(value.groupId), after: value.after, fullReadSince }
   return value.window === undefined
     ? request
     : { ...request, window: parseChangesWindow(value.window) }

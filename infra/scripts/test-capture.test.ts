@@ -5,11 +5,12 @@
  */
 import { expect } from "@std/expect"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
-import { capture } from "./test-capture.ts"
+import { capture, stopMarked } from "./test-capture.ts"
 import { stoppedOf } from "./test-stopped.ts"
 
 /** `capture()` of a child that runs `code`. */
-const fake = (code: string, deadline?: number) => capture([`eval`, code], deadline)
+const fake = (code: string, deadline?: number, stop?: AbortSignal) =>
+  capture([`eval`, code], deadline, stop)
 
 /** The "Stopped:" text for a fake group that runs `code`. */
 const stopped = async (code: string) => stoppedOf(await fake(code), [`eval`], [`apps/a`])
@@ -41,6 +42,49 @@ const spawns = (code: string, options = ``) =>
 const LIVES_ON = `console.log("pid " + Deno.pid); await new Promise((r) => setTimeout(r, 40_000))`
 
 const PASSED_LINE = `./a.test.ts => first ok ... ok (3ms)`
+
+for (const signal of [`SIGTERM`, `SIGKILL`]) {
+  for (const state of [`still marked`, `reused`, `unreadable`]) {
+    Deno.test(`group cleanup before ${signal} when a discovered PID is ${state}`, async () => {
+      const mark = `SEED_TEST_GROUP_${uuidV7().replaceAll(`-`, `_`)}`
+      const sent: string[] = []
+      const round = signal === `SIGTERM` ? 0 : 50
+      let look = 0
+      let discovered = false
+      await stopMarked(mark, {
+        // PID 22 keeps the group alive until PID 11 appears on the target round.
+        pids: () => look < round ? [22] : look === round ? [11, 22] : [],
+        environ(pid) {
+          if (pid === 11) {
+            if (discovered && state === `reused`) return `OTHER_${mark}=1\0`
+            if (discovered && state === `unreadable`) throw new Error(`gone`)
+            discovered = true
+          }
+          return `${mark}=1\0`
+        },
+        kill(pid, sig) {
+          sent.push(`${pid} ${sig}`)
+          if (pid === 11) throw new Error(`exited before delivery`)
+        },
+        wait() {
+          look++
+          return Promise.resolve()
+        },
+      })
+      expect(discovered).toBe(true)
+      expect(sent).toEqual([
+        ...(signal === `SIGKILL` ? [`22 SIGTERM`] : []),
+        ...(state === `still marked` ? [`11 ${signal}`] : []),
+        `22 ${signal}`,
+      ])
+    })
+  }
+}
+
+Deno.test(`unit groups limit parallel test files to four`, async () => {
+  const run = await fake(`console.log(Deno.env.get("DENO_JOBS"))`)
+  expect(run.output.trim()).toBe(`4`)
+})
 
 Deno.test(`a group that kills itself is named with its signal and last test line`, async () => {
   const run = await fake(`console.log("${PASSED_LINE}"); Deno.kill(Deno.pid, "SIGKILL")`)
@@ -145,4 +189,38 @@ Deno.test(`a group that prints megabytes and exits loses none of it`, async () =
   const run = await fake(`console.log("x".repeat(3_000_000)); console.error("end")`)
   expect(run.output.length).toBe(3_000_005)
   expect(run.output.endsWith(`x\nend\n`)).toBe(true)
+})
+
+Deno.test(`capture aborted by external stop signal stops child and grandchild ignoring SIGTERM`, async () => {
+  const stop = new AbortController()
+  const grandchild = spawns(`Deno.addSignalListener("SIGTERM", () => {}); ${LIVES_ON}`)
+  const timer = setTimeout(() => stop.abort(), 1_500)
+  try {
+    const run = await fake(spawns(grandchild + LIVES_ON) + LIVES_ON, 30_000, stop.signal)
+    const pids = pidsIn(run.output)
+    const left = await leftOf(pids)
+    expect(run).toMatchObject({ success: false, timedOut: false })
+    expect(pids).toHaveLength(3)
+    expect(left).toEqual([])
+  } finally {
+    clearTimeout(timer)
+  }
+})
+
+Deno.test(`capture with an already-aborted stop signal never spawns a child`, async () => {
+  const stop = new AbortController()
+  stop.abort()
+  const run = await fake(`console.log("pid " + Deno.pid)`, 30_000, stop.signal)
+  expect(pidsIn(run.output)).toEqual([])
+  expect(run).toMatchObject({ success: false, timedOut: false, code: -1, signal: null })
+})
+
+Deno.test(`capture deadline still reports timedOut when an external stop signal is not aborted`, async () => {
+  const stop = new AbortController()
+  const run = await fake(spawns(LIVES_ON) + LIVES_ON, 10_000, stop.signal)
+  const pids = pidsIn(run.output)
+  const left = await leftOf(pids)
+  expect(run).toMatchObject({ success: false, timedOut: true, signal: `SIGTERM` })
+  expect(pids).toHaveLength(2)
+  expect(left).toEqual([])
 })

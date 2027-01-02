@@ -9,10 +9,12 @@ import {
   AuthAuditEventType,
   canChangeRoles,
   type User,
+  UserMFAStatus,
   UserRole,
 } from "@domain/identity"
+import { operatorIdentifier } from "@server/auth/admin-audit.ts"
 import { roleChangeIdentifier } from "@server/auth/admin-users.ts"
-import type { AppDbBase } from "./db-base.ts"
+import type { AppDbBase } from "@server/db/db-base.ts"
 import { type AppAuthState, auditRow } from "./sign-in.ts"
 import { telegramIdentifier } from "./telegram.ts"
 
@@ -35,6 +37,8 @@ export enum AdminActionKind {
   UnlinkTelegram = 8,
   /** Remove the person's profile picture; their initials show instead. */
   RemovePicture = 9,
+  /** Remove a confirmed authenticator and end every session, including pending ones. */
+  ResetTotp = 10,
 }
 
 /** What an action needs besides its kind: the session to end, or the role to give. */
@@ -139,11 +143,6 @@ export async function lockOperatorAndTarget(
   }
 }
 
-/** The `identifier` of an operator action's audit row: who did it. */
-export function operatorIdentifier(operatorId: number): string {
-  return `operator:${operatorId}`
-}
-
 /**
  * The `identifier` of an export's audit row: the operator and the filter as its query string,
  * without the page, such as `operator:7 q=ada&role=2`. Cut to the column's 320 characters.
@@ -236,15 +235,31 @@ export function createAdmin(
             )
             break
           case AdminActionKind.EndSessions:
+          case AdminActionKind.ResetTotp: {
+            const reset = action === AdminActionKind.ResetTotp
+            if (reset) {
+              if (!(await tx.userTotp.deleteConfirmed(targetId))) return AdminActOutcome.Unchanged
+              await tx.user.updateOne({
+                id: targetId,
+                data: { mfa: UserMFAStatus.NOT_CONFIGURED },
+              })
+            }
             await tx.sessionStore.signOutUser(targetId, null)
             // Its devices stop getting the account's notifications too.
             await tx.pushTokens.removeAllOf(targetId)
             // A "Link" press prepared with an ended session must not link Telegram later.
             await tx.telegram.dropPending(targetId)
-            await tx.authAudit.insert(
-              auditRow(c, targetId, AuthAuditEventType.SESSIONS_ENDED, identifier),
-            )
+            if (reset) {
+              const change = AuthAuditEventType.SIGN_IN_METHOD_UNLINKED
+              await tx.authAudit.insert(auditRow(c, targetId, change, `${identifier} TOTP`))
+              await tx.signInMethodMail.queue(targetId, change, "TOTP")
+            } else {
+              await tx.authAudit.insert(
+                auditRow(c, targetId, AuthAuditEventType.SESSIONS_ENDED, identifier),
+              )
+            }
             break
+          }
           case AdminActionKind.EndSession: {
             const sessionId = input.sessionId
             if (sessionId === undefined) return AdminActOutcome.SessionNotFound

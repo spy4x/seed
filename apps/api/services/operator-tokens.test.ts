@@ -5,7 +5,7 @@ import { ApiTokenAccess } from "@domain/api-tokens"
 import { AuthAuditEventType, UserRole } from "@domain/identity"
 import { mintApiToken } from "@server/api-tokens/api-tokens.ts"
 import type { FoundOperatorToken } from "@server/api-tokens/operator-tokens.ts"
-import type { AppDbBase } from "./db-base.ts"
+import type { AppDbBase } from "@server/db/db-base.ts"
 import { createOperatorTokens } from "./operator-tokens.ts"
 
 const KEY = `test-only-api-token-key-0123456789abcdef`

@@ -20,8 +20,7 @@ import {
   useFocusAfterPage,
 } from "./api-tokens-screen.tsx"
 import { adminUserName } from "./users-screen.tsx"
-import { useAdminText } from "../shell/i18n.ts"
-import type { Navigate } from "../shell/progressive.tsx"
+import { type Navigate, useAdminText } from "../shell/+lib.ts"
 
 /** The delete dialog: the credentials it names, why the API refused, and whether it is sending. */
 export interface AdminAppCredentialsConfirmState {
@@ -187,19 +186,25 @@ function columns(
       header: t.t(`AdminApiTokens.actions`),
       align: `right`,
       render: (row) =>
-        row.owner.id === operatorId ? null : (
-          <Button
-            variant="ghost"
-            size="sm"
-            // 44 px tall on a phone, the touch target of the house accessibility rules.
-            class="max-sm:min-h-11"
-            data-e2e={`admin-app-credentials-delete-${row.id}`}
-            aria-label={t.t(`AdminAppCredentials.deleteLabel`, { name: row.name })}
-            onClick={() => onAsk(row)}
-          >
-            {t.t(`AdminAppCredentials.delete`)}
-          </Button>
-        ),
+        row.owner.id === operatorId
+          ? (
+            <span class="block max-w-40 text-sm whitespace-normal text-muted wrap-anywhere">
+              {t.t(`AdminApiTokens.manageInProfile`)}
+            </span>
+          )
+          : (
+            <Button
+              variant="ghost"
+              size="sm"
+              // 44 px tall on a phone, the touch target of the house accessibility rules.
+              class="max-sm:min-h-11"
+              data-e2e={`admin-app-credentials-delete-${row.id}`}
+              aria-label={t.t(`AdminAppCredentials.deleteLabel`, { name: row.name })}
+              onClick={() => onAsk(row)}
+            >
+              {t.t(`AdminAppCredentials.delete`)}
+            </Button>
+          ),
     },
   ]
 }

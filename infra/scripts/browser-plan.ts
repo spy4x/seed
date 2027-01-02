@@ -1,61 +1,105 @@
 /**
- * Says whether `.github/workflows/browser.yml` runs `lighthouse`, `browser`, `e2e-smoke`,
- * `integration`, `runtimes` and `file-store` for a pull request, from the files it changes and,
- * for all but `file-store`, the `path` lists of those steps in `.woodpecker/ci-browser.yml` and
- * `.woodpecker/ci.yml`, and names the changed specs `e2e-smoke` runs beside the smoke set.
+ * Says whether `.github/workflows/browser.yml` runs its slow jobs (`lighthouse`, `browser-pages`,
+ * `e2e-smoke`, `integration`, `runtimes` and `file-store`) for a pull request, from the files it
+ * changes, and names the changed specs `e2e-smoke` runs beside the smoke set. A high-risk change
+ * runs them all before the merge. Any other change runs none: the hourly run on `main` covers it.
  * Runs on the pull request's merge commit, whose first parent is the base.
  *
  * @module
  */
-import { parse } from "@std/yaml"
+import { globToRegExp } from "@std/path"
 import { specPaths } from "./e2e-local-plan.ts"
-import { list, type PathCondition, pathHolds } from "./woodpecker-path.ts"
 
-/** A change to one of these runs every job: they decide what runs. */
-const OWN_FILES = [
-  `.github/workflows/browser.yml`,
-  `infra/scripts/browser-plan.ts`,
-  `infra/scripts/woodpecker-path.ts`,
-]
+/** The workflow's outputs that say whether a slow job runs. They all get the same answer. */
+export const SLOW_OUTPUTS = [`lighthouse`, `pages`, `smoke`, `integration`, `runtimes`, `files`]
 
 /**
- * A change to one of these runs `file-store`, the file store suite. No Woodpecker step holds this
- * list, because the steps there have no container tool.
+ * Names of sign-in, payment and migration code, wherever it lives. They match whole words of a
+ * path, with `SignInView` read as `sign-in-view`, so a new file is covered by its name.
  */
-const FILE_STORE_PATHS = [
+const HIGH_RISK_NAMES = new RegExp(
+  `(?<![a-z])(?:${
+    [
+      // Sign-in, accounts and what an account may do.
+      `auth|oauth|mcp|sign(?:ed)?-(?:in|up|out)|session|password|passkey|authenticator|totp|otp`,
+      `login|logout|mfa|2fa|webauthn`,
+      `two-factor|recovery|verification|code|email|bot-check|security|provider|hand-?off|identity`,
+      `user|account|guest|operator|view-as|support-view|approval|grant|invitation|invite`,
+      `role|permission|token|credential|device`,
+      // Payments.
+      `billing|stripe|payment|paid|pric(?:e|ing)|plan|entitlement|purchase|subscription|referral`,
+      `gift|founding|checkout|seat|refund|invoice`,
+      // Migrations and the database itself.
+      `db|database|migrat(?:e|ion)|schema`,
+    ].join(`|`)
+  })s?(?![a-z])`,
+)
+
+/**
+ * Files with other names that sign-in, payments and migrations run on, that only a slow job tests
+ * in full, or that decide what runs.
+ */
+const HIGH_RISK_PATHS = [
+  // The API, worker and app code every request or job passes through.
+  `apps/api/*`,
+  `apps/api/{cqrs,middlewares,services}/**`,
+  `apps/api/features/*`,
+  `apps/api/routes/**/mount*`,
+  `apps/worker/+main.ts`,
+  `apps/{admin,spa}/src/{app,main}.tsx`,
+  `apps/admin/src/state.ts`,
+  `apps/spa/src/state/api.ts`,
+  `libs/server/http/**`,
+  `libs/server/jobs/{jobs,registry,wiring}.ts`,
+  // Code that signs people in or out, checks what they may do, or changes what they pay, under a
+  // name that does not say so. Group code hands billing over and holds the role checks.
+  `{libs/domain,libs/server,apps/api/features}/groups/**`,
+  `apps/admin/src/modules/groups/**`,
+  `apps/api/routes/admin/{+routes,blog-videos,demo-guard,groups}.ts`,
+  `apps/api/routes/{dev,group-files,ws}.ts`,
+  `apps/api/telegram/**`,
+  `apps/spa/src/realtime/**`,
+  `apps/spa/src/state/realtime-call.ts`,
+  `apps/spa/src/views/{AppShell,GroupEditorView,ProfileView}.tsx`,
+  `apps/spa/src/views/profile-deletion.ts`,
+  `libs/server/jobs/cleanup.ts`,
+  `libs/server/mail/mail.ts`,
+  `libs/ui/admin/{frame,groups-detail}.tsx`,
+  `libs/ui/groups/group-transfer.tsx`,
+  `libs/ui/profile/{profile-screen,profile-telegram}.tsx`,
+  // The file store: only `file-store` checks the signed upload addresses against a real one.
   `libs/server/files/**`,
   `tests/files/**`,
-  `infra/configs/garage.toml`,
-  // tests/files/run.sh reads the Garage image and `RUST_LOG` from it, and sources the two scripts.
-  `infra/compose/compose.shared.yml`,
-  `infra/scripts/close-fds.sh`,
-  `infra/scripts/e2e-local-reclaim.sh`,
-  // The signing is in `@spy4x/server`, and any change of its version changes the lockfile.
+  // Dependencies, images and the server's setup.
+  `apps/*/nginx.conf`,
+  `**/deno.json`,
+  `deno.jsonc`,
   `deno.lock`,
   `linked.txt`,
-]
+  `package.json`,
+  `vendor/**`,
+  `.dockerignore`,
+  `**/[Dd]ockerfile*`,
+  `infra/{backup,ci,compose,configs,deploy,envs,postgres}/**`,
+  // What CI runs and how.
+  `.github/workflows/**`,
+  `.woodpecker/**`,
+  `infra/scripts/{browser-plan,close-fds,e2e-local,e2e-switched,test-integration}*`,
+  `**/playwright.config.ts`,
+  `{e2e,tests}/**/*.sh`,
+].map((glob) => globToRegExp(glob, { globstar: true }))
 
-type Steps = Record<string, { when: { event: string; path?: PathCondition }[] }>
-
-/** Which jobs must run when the `changed` files changed, given `ci-browser.yml` and `ci.yml`. */
-export function plan(browserWorkflow: string, ciWorkflow: string, changed: string[]) {
-  const stepsOf = (workflow: string) => (parse(workflow) as { steps: Steps }).steps
-  const browser = stepsOf(browserWorkflow)
-  const ci = stepsOf(ciWorkflow)
-  const own = changed.some((file) => OWN_FILES.includes(file))
-  const needed = (steps: Steps, name: string) => {
-    const condition = list(steps[name].when).find(({ event }) => event === `pull_request`)
-    if (!condition) throw new Error(`step ${name} has no pull_request condition`)
-    return own || pathHolds(condition.path, changed)
-  }
-  return {
-    lighthouse: needed(browser, `lighthouse`),
-    pages: needed(browser, `browser`),
-    smoke: needed(browser, `e2e-smoke`),
-    integration: needed(ci, `integration`),
-    runtimes: needed(ci, `runtimes`),
-    files: own || pathHolds(FILE_STORE_PATHS, changed),
-  }
+/**
+ * Whether a pull request that changes the `changed` files runs every slow job. One high-risk file
+ * is enough, and so is an empty list, which says nothing about the change. Markdown is never
+ * high-risk.
+ */
+export function needsFull(changed: string[]): boolean {
+  return changed.length === 0 || changed.some((file) => {
+    if (file.endsWith(`.md`)) return false
+    const words = file.replace(/([a-z0-9])([A-Z])|([A-Z])(?=[A-Z][a-z])/g, `$1$3-$2`).toLowerCase()
+    return HIGH_RISK_NAMES.test(words) || HIGH_RISK_PATHS.some((path) => path.test(file))
+  })
 }
 
 /** The output line that tells the `e2e-smoke` job which specs the `changed` files hold. */
@@ -77,15 +121,8 @@ if (import.meta.main) {
   const output = Deno.env.get(`GITHUB_OUTPUT`)
   if (!output) throw new Error(`GITHUB_OUTPUT is not set`)
   const changed = await changedFiles()
-  const jobs = plan(
-    await Deno.readTextFile(`.woodpecker/ci-browser.yml`),
-    await Deno.readTextFile(`.woodpecker/ci.yml`),
-    changed,
-  )
-  const lines = [
-    ...Object.entries(jobs).map(([name, needed]) => `${name}=${needed}`),
-    specsOutput(changed),
-  ].join(`\n`)
+  const full = needsFull(changed)
+  const lines = [...SLOW_OUTPUTS.map((name) => `${name}=${full}`), specsOutput(changed)].join(`\n`)
   console.log(`Changed: ${JSON.stringify(changed)}\n${lines}`)
   await Deno.writeTextFile(output, `${lines}\n`, { append: true })
 }

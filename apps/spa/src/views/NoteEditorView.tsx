@@ -1,7 +1,7 @@
 import { signal, useSignal } from "@preact/signals"
 import { useEffect, useLayoutEffect, useRef } from "preact/hooks"
 import { useLocation } from "wouter-preact"
-import { canWrite } from "@domain/groups"
+import { canManageBilling, canWrite } from "@domain/groups"
 import { type NoteDialog, NoteEditorScreen } from "@ui/notes/note-editor-screen.tsx"
 import { ATTACH_BUTTON_ID } from "@ui/shell/record-attachments.tsx"
 import { noteAttachmentsStore } from "../state/attachments.ts"
@@ -22,6 +22,7 @@ import { pageHeading } from "@spy4x/preact-system/route-announcer"
 import { isSpaPath } from "./spa-paths.ts"
 import { personName } from "./note-people.ts"
 import { movedToast } from "./note-toasts.ts"
+import { announceSave } from "./editor-save.ts"
 import { afterPalette, clickAfterPalette } from "./palette-attach.ts"
 import { copyNoteLink, duplicateNote, offeredNoteActions } from "./note-actions.ts"
 import { type PlanRefusalSources, useNoteCapRefusal, usePlanRefusals } from "./plan-refusals.ts"
@@ -121,17 +122,18 @@ export function NoteEditorView(
   // Files that waited for the network upload once it is back.
   useEffect(() => {
     if (lostAccess) return
-    const flush = () => void noteAttachmentsStore.flush()
-    addEventListener("online", flush)
-    const stop = watchNotesQueue(flush)
+    const reconnect = () => void noteAttachmentsStore.flush(`online`)
+    addEventListener("online", reconnect)
+    const stop = watchNotesQueue(() => void noteAttachmentsStore.flush())
     return () => {
       stop()
-      removeEventListener("online", flush)
+      removeEventListener("online", reconnect)
     }
   }, [lostAccess])
 
   // Each note has an editor of its own, so an unmounted one is a page the person has left.
   const left = useRef(false)
+  const copying = useRef(false)
   useEffect(() => () => void (left.current = true), [])
 
   const creating = noteId === null
@@ -190,15 +192,20 @@ export function NoteEditorView(
           copy: copyToClipboard,
           toasts,
         }),
-      duplicate: () =>
-        saved && leaveGuard.navigate(() =>
+      duplicate: () => {
+        if (!saved || copying.current) return
+        leaveGuard.navigate(() => {
+          copying.current = true
           void duplicateNote(t, saved, {
             create: store.quickCreate,
             newId: uuidV7,
             navigate: copyOpener(navigate),
             toasts,
+          }).finally(() => {
+            copying.current = false
           })
-        ),
+        })
+      },
       delete: () => openDialog(`delete`),
       move: () => openDialog(`move`),
     })
@@ -252,7 +259,7 @@ export function NoteEditorView(
           version: editing.version,
           conflict: editing.conflict,
           // The heading names the note as saved, so typing a new title does not rename the page.
-          savedTitle: saved?.title ?? editing.title,
+          savedTitle: saved?.title ?? editing.base.title,
         }}
         authorship={saved && {
           createdAt: saved.createdAt,
@@ -263,7 +270,7 @@ export function NoteEditorView(
         attachments={attachments && {
           loading: attachments.loading.value,
           listError: attachments.error.value ? t.t(`AttachmentMessages.load`) : undefined,
-          onRetryList: attachments.flush,
+          onRetryList: () => attachments.flush(),
           items: attachments.rows.value.map((row) => ({
             ...row,
             error: messageText(t, row.error) ?? undefined,
@@ -274,6 +281,7 @@ export function NoteEditorView(
           usage: attachments.usage.value,
           refusals: attachments.refusals.value,
           plan: attachments.plan.value,
+          canUpgrade: membership && canManageBilling(membership.role),
           canAttach,
           onAdd: attachments.add,
           onCancel: attachments.cancel,
@@ -304,7 +312,7 @@ export function NoteEditorView(
             const note = await store.create()
             if (!note) return
             if (!left.current) void noteAttachmentsStore.created(note.id)
-            toasts.success({
+            announceSave(t, `note`, note.groupId, note.id, {
               title: t.t(`NoteEditorView.createdTitle`),
               body: t.t(`NoteEditorView.created`, { title: isolate(note.title) }),
               dataE2E: "note-created",
@@ -319,7 +327,7 @@ export function NoteEditorView(
           } else if (editing) {
             const title = editing.title.trim()
             if (!await store.save()) return
-            toasts.success({
+            announceSave(t, `note`, groupId, editing.id, {
               title: t.t(`NoteEditorView.savedTitle`),
               body: t.t(`NoteEditorView.saved`, { title: isolate(title) }),
               dataE2E: "note-saved",

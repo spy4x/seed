@@ -9,7 +9,7 @@ tldr:
   - Faça backup do banco, dos arquivos enviados e de toda chave que só existe no servidor, em um bucket de outro provedor.
   - Só uma restauração prova um backup. Ensaie uma em um banco reserva; no Seed são quatro comandos.
   - O Seed salva todo dia um pg_dump, os arquivos e as chaves de notificação push com o restic, e avisa quando o último backup tem dois dias.
-  - Não há recuperação para um ponto no tempo, então até um dia de gravações pode se perder, e ele não confere sozinho os dados guardados.
+  - Não há recuperação para um ponto no tempo, então até um dia de gravações pode se perder.
 topic: Guias
 intro: "Um SaaS no seu próprio servidor é barato até o disco morrer. Aqui está o que copiar, onde guardar e como provar que a restauração funciona, com o backup que vem no Seed como exemplo."
 relatedFeature: deploy
@@ -127,8 +127,8 @@ servidor e na pasta do app (`<db>` é o seu `DB_NAME`):
 
 ```sh
 deno task compose exec db psql -d postgres -c 'CREATE DATABASE "<db>_restore_test"'
-deno task compose run --rm backup restore
-deno task compose run --rm -e PGDATABASE=<db>_restore_test backup restore <snapshot id>
+deno task compose run --build --rm backup restore
+deno task compose run --build --rm -e PGDATABASE=<db>_restore_test backup restore <snapshot id>
 deno task compose exec db psql -d <db>_restore_test -c '\dt'
 ```
 
@@ -176,11 +176,12 @@ a apagar os snapshots do servidor antigo. Essa lição sai mais barata lida aqui
   dia de gravações, e para a maioria dos produtos em um servidor essa é a troca certa. O Seed não
   arquiva o WAL. Se uma hora de pedidos perdidos é demais para o seu produto, você precisa disso
   por cima.
-- Ele não relê sozinho os dados guardados. `restic check` verifica a estrutura do repositório, e
-  `--read-data` lê cada pack salvo
-  ([documentação do restic](https://restic.readthedocs.io/en/stable/045_working_with_repos.html)),
-  mas o script não roda nenhum dos dois. Você pode rodar à mão:
-  `deno task compose run --rm backup restic check --read-data-subset=10%`.
+- Ele não relê todos os packs toda semana. O Seed verifica a estrutura do repositório e relê
+  uma das 20 partes por vez com
+  `restic check --read-data-subset`
+  ([documentação do restic](https://restic.readthedocs.io/en/stable/045_working_with_repos.html)).
+  Para ler tudo de uma vez, rode
+  `deno task compose run --rm backup restic check --read-data`.
 - Ele não ensaia a restauração por você. A CI testa o script, e o seu bucket fica para você verificar.
 - Ele não salva o arquivo de ambiente, de propósito.
 - Ele não grava por SSH: o repositório precisa ser um bucket S3.

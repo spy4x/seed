@@ -4,10 +4,12 @@ import {
   accessEndsAt,
   BillingNoticeKind,
   billingNoticeKindOf,
+  BillingStatus,
   effectivePlanId,
   FREE_PLAN_ID,
   giftIsActive,
   graceEndsAt,
+  isEnding,
   type Plan,
   type Product,
   type StoredSubscription,
@@ -45,6 +47,7 @@ interface OwnerRow extends postgres.Row {
   name: string
   email: string | null
   userId: number
+  handedOver: boolean
 }
 
 /**
@@ -59,7 +62,7 @@ async function readMailOwner(
 ): Promise<OwnerRow | null> {
   const [owner] = await sql<OwnerRow[]>`
     WITH payer AS (
-      SELECT groups.id, groups.name,
+      SELECT groups.name, handed.provider_customer_id IS NOT NULL AS handed_over,
         CASE WHEN ${payer}::boolean AND handed.provider_customer_id IS NOT NULL
           THEN handed.previous_owner_user_id ELSE groups.owner_user_id END AS user_id
       FROM groups
@@ -68,7 +71,7 @@ async function readMailOwner(
         ON handed.provider_customer_id = subscriptions.provider_customer_id
       WHERE groups.id = ${groupId} AND groups.deleted_at IS NULL
     )
-    SELECT payer.name, payer.user_id AS "userId", (
+    SELECT payer.name, payer.user_id AS "userId", payer.handed_over AS "handedOver", (
       SELECT auth_keys.proven_email FROM auth_keys
       WHERE auth_keys.user_id = payer.user_id AND auth_keys.proven_email IS NOT NULL
       ORDER BY auth_keys.id
@@ -111,7 +114,26 @@ export function billingNoticeMailJob(
     if (!sender) return
     const groupId = event.aggregateId
     const runAt = Number(event.aggregateVersion)
-    const subscription = await billing.get(groupId)
+    // Serialize a skipped reminder with resumption. If we win, the webhook can reuse the date.
+    // If it wins, this job sees the resumed trial. Release the lock before sending any mail.
+    const subscription = await sql.begin(async (tx) => {
+      const current = await billing.get(groupId, tx)
+      if (kind !== BillingNoticeKind.TrialEnding) {
+        // A later change may have cancelled this job after the worker claimed it.
+        const [pending] = await tx`
+          SELECT 1 FROM outbox_events WHERE id = ${event.id} AND processed_at IS NULL
+        `
+        return pending ? current : null
+      }
+      if (
+        current?.status === BillingStatus.Trialing && isEnding(current) &&
+        current.trialEnd && trialNoticeAt(current.trialEnd).getTime() === runAt
+      ) {
+        await tx`DELETE FROM outbox_events WHERE id = ${event.id} AND processed_at IS NULL`
+        return null
+      }
+      return current
+    })
     const judgedAt = new Date(Math.max(now().getTime(), runAt))
     if (!inForce(kind, subscription, judgedAt, runAt)) return
     // A gift keeps the plan whatever the subscription does, so a notice that the plan ends, or is
@@ -132,8 +154,12 @@ export function billingNoticeMailJob(
       kind,
       groupName: owner.name,
       planId: subscription.planId,
-      at: accessEndsAt(subscription) ?? new Date(runAt),
-      link: new URL(`/groups/${encodeURIComponent(groupId)}/billing`, brand.webAppUrl).href,
+      at: !subscription.cancelAtPeriodEnd && subscription.cancelAt !== null
+        ? subscription.cancelAt
+        : accessEndsAt(subscription) ?? new Date(runAt),
+      link: kind === BillingNoticeKind.PlanEnding && owner.handedOver
+        ? null
+        : new URL(`/groups/${encodeURIComponent(groupId)}/billing`, brand.webAppUrl).href,
       planKeptUntil: planKeptUntil(subscription, judgedAt, graceDays, plans),
       trialHasCard: trialRequiresCard,
       reader: await readMailReader(sql, owner.userId),

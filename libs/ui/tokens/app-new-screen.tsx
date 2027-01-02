@@ -14,11 +14,16 @@ import { PageHeader } from "@spy4x/preact-ui/page-header"
 import type { AppCredentialsCreateResponse } from "@domain/api-tokens"
 import { ApiDocsLink } from "./api-tokens.tsx"
 import { APP_CREDENTIALS_MESSAGES } from "./app-credentials.tsx"
-import { useAppText } from "../shell/i18n.ts"
-import { type Message, messageText } from "../shell/message.ts"
-import { useWaited } from "../notes/notes-screen.tsx"
-import { GROUP_PATHS, type Navigate, profilePath, ScreenForm } from "../shell/progressive.tsx"
-import { FORM_WIDTH } from "../notes/tag-editor-screen.tsx"
+import {
+  GROUP_PATHS,
+  type Message,
+  messageText,
+  type Navigate,
+  profilePath,
+  ScreenForm,
+  useAppText,
+} from "../shell/+lib.ts"
+import { FORM_WIDTH, useWaited } from "../notes/+lib.ts"
 
 /** The create form's fields, as typed. */
 export interface AppNewFormValues {
@@ -272,8 +277,9 @@ function CreateForm(
                   variant="outline"
                   class="min-h-11 sm:min-h-9"
                   data-e2e="app-error-list"
-                  // "You haven't created these credentials yet" would contradict a lost answer.
-                  data-unsaved-ok={errors.form === APP_CREDENTIALS_MESSAGES.answerLost || undefined}
+                  // At the limit the message tells the person to delete one first; on a lost answer
+                  // saying they haven't been created would contradict the message.
+                  data-unsaved-ok
                 >
                   {t.t(`ApprovalPage.openTokens`)}
                 </Button>

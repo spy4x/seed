@@ -1,9 +1,15 @@
 import type { BillingHandlerDependencies } from "./handlers.ts"
 import type { BillingSetup } from "@server/billing/setup.ts"
 import {
+  type AttachmentRules,
+  attachmentRulesOf,
   type BillingRepository,
+  type Entitlements,
   entitlementsOf,
+  FREE_PLAN_ID,
   groupPlanId,
+  type GroupPlans,
+  groupPlans,
   isSeatBilled,
   ownedCovers,
   ownedPlanId,
@@ -57,11 +63,32 @@ export function referralsOn(setup: Pick<BillingSetup, "provider" | "referrals">)
   return setup.provider !== null && setup.referrals
 }
 
+type GroupPlansBilling = Pick<
+  BillingRepository,
+  "get" | "giftOf" | "purchasedProductsOf" | "ownerSubscriptionOf"
+>
+
 /**
- * The plan a group is on at this moment, its gift and what it bought included, for the command bus's
- * plan check. `plans` is the catalog, `PLANS` unless a test passes its own.
+ * The group's own plan and its current owner's live personal plan at this moment, for the command
+ * bus's plan check and the other API checks. `plans` is the catalog, `PLANS` unless a test passes
+ * its own.
  */
 export function createPlanOf(
+  billing: GroupPlansBilling,
+  setup: Pick<BillingSetup, "graceDays">,
+  plans?: readonly Plan[],
+): (groupId: string) => Promise<GroupPlans> {
+  const { graceDays, now } = planClockOf(setup)
+  return (groupId) => groupPlans(billing, groupId, now(), graceDays, plans)
+}
+
+/**
+ * The group's own plan id at this moment, its gift and what it bought included, without its
+ * owner's personal plan. Used where the group's payment identity decides (Free group caps, stored
+ * Free import caps, and restoring a Free group). `plans` is the catalog, `PLANS` unless a test
+ * passes its own.
+ */
+export function createGroupPlanOf(
   billing: Pick<BillingRepository, "get" | "giftOf" | "purchasedProductsOf">,
   setup: Pick<BillingSetup, "graceDays">,
   plans?: readonly Plan[],
@@ -71,20 +98,69 @@ export function createPlanOf(
 }
 
 /**
- * What a group's plan allows an invitation, as the entitlement gate reads it: the member cap and
- * whether roles other than the default may be given. Everything while billing is off. The accept
- * route and a sign-up by invitation both read it here.
+ * What a group's plan and its current owner's personal plan allow an invitation, as the entitlement
+ * gate reads them: the member cap and whether roles other than the default may be given. Everything
+ * while billing is off, without reading billing. The accept route and a sign-up by invitation both
+ * read it here. `plans` is the catalog, `PLANS` unless a test passes its own.
  */
 export function createInvitationPlanOf(
-  billing: Pick<BillingRepository, "get" | "giftOf" | "purchasedProductsOf">,
+  billing: GroupPlansBilling,
   setup: Pick<BillingSetup, "graceDays" | "provider">,
+  plans?: readonly Plan[],
 ): (groupId: string) => Promise<InvitationPlan> {
-  const planOf = createPlanOf(billing, setup)
+  const planOf = createPlanOf(billing, setup, plans)
   return async (groupId) => {
-    const { limits, features } = setup.provider === null
-      ? UNLIMITED
-      : entitlementsOf(await planOf(groupId), true)
+    if (setup.provider === null) {
+      return {
+        maxMembers: UNLIMITED.limits.maxMembers,
+        memberRoles: UNLIMITED.features.memberRoles,
+      }
+    }
+    const { planId, ownerPlanId } = await planOf(groupId)
+    const { limits, features } = entitlementsOf(planId, true, plans, ownerPlanId)
     return { maxMembers: limits.maxMembers, memberRoles: features.memberRoles }
+  }
+}
+
+/**
+ * A group's attachment caps and file rules from its own plan and its current owner's personal plan.
+ * While billing is off, caps are lifted and Free's file rules still apply without reading billing.
+ * `plans` is the catalog, `PLANS` unless a test passes its own.
+ */
+export function createAttachmentPlansOf(
+  billing: GroupPlansBilling,
+  setup: Pick<BillingSetup, "graceDays" | "provider">,
+  plans?: readonly Plan[],
+): (groupId: string) => Promise<{ limits: Entitlements["limits"]; rules: AttachmentRules }> {
+  const planOf = createPlanOf(billing, setup, plans)
+  return async (groupId) => {
+    if (setup.provider === null) {
+      return { limits: UNLIMITED.limits, rules: attachmentRulesOf(FREE_PLAN_ID, false, plans) }
+    }
+    const { planId, ownerPlanId } = await planOf(groupId)
+    return {
+      limits: entitlementsOf(planId, true, plans, ownerPlanId).limits,
+      rules: attachmentRulesOf(planId, true, plans, ownerPlanId),
+    }
+  }
+}
+
+/**
+ * A group's file count and byte caps for the operator's group view, from its own plan and its
+ * current owner's personal plan. Uncapped without reading billing while billing is off. `plans` is
+ * the catalog, `PLANS` unless a test passes its own.
+ */
+export function createAdminFileCaps(
+  billing: GroupPlansBilling,
+  setup: Pick<BillingSetup, "graceDays" | "provider">,
+  plans?: readonly Plan[],
+): (groupId: string) => Promise<{ maxFiles: number | null; maxBytes: number | null }> {
+  const planOf = createPlanOf(billing, setup, plans)
+  return async (groupId) => {
+    if (setup.provider === null) return { maxFiles: null, maxBytes: null }
+    const { planId, ownerPlanId } = await planOf(groupId)
+    const { limits } = entitlementsOf(planId, true, plans, ownerPlanId)
+    return { maxFiles: limits.maxAttachments, maxBytes: limits.storageBytes }
   }
 }
 

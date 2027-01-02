@@ -95,7 +95,7 @@ Makerkit 的检查清单推荐 Vercel，主力版本跑在 Supabase 上。两边
 - 你想用 Supabase。Makerkit 的主力版本就是围绕它做的，Seed 用自己的 Postgres 和自己的登录。
 - 你想用 Next.js 或 React Router。Seed 全部是 Preact，连公开网站也是。
 - 你想按用量收费，或者通过 Polar 收款。Seed 按成员收费，只支持 Stripe。
-- 客服需要在后台以用户身份登录。Seed 的 API 可以只读方式打开某个账号，但管理后台还没有这个按钮。
+- 你需要客服以用户身份登录，并替用户操作。在 Seed 的管理后台，客服可以打开某个用户的应用，但只能看，不能改。
 - 你想要 React Native 应用。Seed 的手机应用显示的是网页版。
 - 你想让编程智能体通过 MCP 服务器学习这套模板。Seed 给它的是[书面说明和技能](/zh-CN/docs/ai-agents)。Seed 也有 MCP 服务器，不过是让 AI 助手使用正在运行的产品。
 - 你看重年头。Makerkit 说自己从 2022 年起一直全职维护。

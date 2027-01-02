@@ -3,8 +3,9 @@ import { ConnectionLostError, RealtimeRequestError } from "@spy4x/realtime"
 import { type PlanRefusal, readPlanRefusal } from "@domain/billing"
 import type { Message } from "@ui/shell/message.ts"
 import { apiAsUser } from "./realtime-call.ts"
-import { type Draft, type Edit, sameContent, sameIds, toEdit } from "./note-edit.ts"
+import { type Draft, type Edit, sameContent, toEdit } from "./note-edit.ts"
 import { sentVersion } from "./sent-version.ts"
+import { notePages } from "./notes-pages.ts"
 import { describeMessage, refusedField } from "../i18n.ts"
 import { ReadRefused } from "@spy4x/realtime/read-cache"
 import { callCommand, callQuery, canCall, currentLayer, offlineNotes } from "../modules.ts"
@@ -40,8 +41,11 @@ export const UNDO_MS = 8_000
 
 /** One page of a group's notes. */
 export interface NotePage {
+  windowState?: "saved" | "online"
   notes: NoteItem[]
   nextCursor: string | null
+  /** No saved copy, even if queued changes supply rows. */
+  offlineUnavailable?: boolean
 }
 
 /** What the notes store needs from the outside. Injected so tests need no network. */
@@ -52,6 +56,7 @@ export interface NotesDependencies {
     cursor: string | null,
     deleted?: boolean,
     allowCached?: boolean,
+    refreshId?: object,
   ): Promise<NotePage>
   /**
    * Reads one note over the socket. With `allowCached` false it answers only the server's text: no
@@ -78,6 +83,7 @@ export interface NotesDependencies {
       tagIds: string[]
       version: number
     },
+    base: Draft,
   ): Promise<{ note: NoteItem }>
   delete(input: { groupId: string; id: string; version: number }): Promise<{ unsent?: Draft }>
   /** Brings a deleted note back. Needs the server: it is never queued. */
@@ -146,8 +152,7 @@ function noteCode(error: unknown): string | null {
  * The notes screen's state: one group's notes, the create form, the note being edited and what
  * is in flight.
  *
- * Like the groups store, the list is always a full read of the server's answer, so the read after
- * a push and the read at start-up are one piece of code. The store's own writes do not move the
+ * Opening a group and refreshing after a push start the same read. Writes do not move the
  * group's cursor: another member's change may have taken the sequence just before this one, and
  * moving past it would drop that change's hint. The hint of this tab's own write therefore costs
  * one extra read, which is the price of never missing a change.
@@ -156,6 +161,8 @@ export function createNotesStore(dependencies: NotesDependencies) {
   const groupId = signal<string | null>(null)
   const notes = signal<readonly NoteItem[]>([])
   const loading = signal(false)
+  const missingCopy = signal(false)
+  const offlineUnavailable = computed(() => missingCopy.value && notes.value.length === 0)
   const listError = signal<Message | null>(null)
   const draftId = signal(dependencies.newId())
   const draft = signal<Draft>(EMPTY_DRAFT)
@@ -199,45 +206,34 @@ export function createNotesStore(dependencies: NotesDependencies) {
   /** The person typed text that no save or create has taken yet. */
   const unsaved = computed(() => {
     const edit = editing.value
-    if (edit) {
-      return edit.conflict || edit.title !== edit.base.title || edit.body !== edit.base.body ||
-        !sameIds(edit.tagIds, edit.base.tagIds)
-    }
+    if (edit) return edit.conflict || !sameContent(edit, edit.base)
     return draft.value.title !== "" || draft.value.body !== "" || draft.value.tagIds.length > 0
   })
   let inFlight: Promise<void> | null = null
-  let queued: Promise<void> | null = null
+  let queued: { read: Promise<void>; refreshId?: object } | null = null
 
-  async function readPages(id: string, deleted: boolean, allowCached = false): Promise<NoteItem[]> {
-    const all: NoteItem[] = []
-    let cursor: string | null = null
-    // Every page, however many notes the group has. A cursor the server sends twice would loop for
-    // ever, so it ends the read.
-    for (;;) {
-      const result: NotePage = await dependencies.fetchPage(id, cursor, deleted, allowCached)
-      all.push(...result.notes)
-      if (result.nextCursor === null || result.nextCursor === cursor) return all
-      cursor = result.nextCursor
-    }
-  }
+  const pages = notePages(dependencies, groupId, notes, listError)
+  let listRead = 0
 
-  async function readAll(forGroup: string, allowCached: boolean): Promise<void> {
-    const all = await readPages(forGroup, false, allowCached)
-    // The person may have opened another group while this read ran.
-    if (groupId.value === forGroup) notes.value = all
+  async function readAll(forGroup: string, cached: boolean, hint?: object): Promise<void> {
+    const mine = ++listRead
+    const page = await pages.read(forGroup, false, cached, hint)
+    if (mine !== listRead) return
+    notes.value = page.notes
+    missingCopy.value = page.offlineUnavailable ?? false
     if (showDeleted.value) await readDeleted(forGroup)
   }
 
   async function readDeleted(forGroup: string): Promise<void> {
-    const all = await readPages(forGroup, true)
-    if (groupId.value === forGroup) deletedNotes.value = all
+    const page = await pages.read(forGroup, true)
+    if (groupId.value === forGroup) deletedNotes.value = page.notes
   }
 
-  function start(allowCached = false): Promise<void> {
+  function start(allowCached = false, refreshId?: object): Promise<void> {
     const forGroup = groupId.value
     if (!forGroup) return Promise.resolve()
     loading.value = true
-    const read = readAll(forGroup, allowCached).finally(() => {
+    const read = readAll(forGroup, allowCached, refreshId).finally(() => {
       // A read of a group closed meanwhile leaves the open group's read alone.
       if (inFlight !== read) return
       inFlight = null
@@ -247,22 +243,27 @@ export function createNotesStore(dependencies: NotesDependencies) {
     return read
   }
 
-  /**
-   * Reads the open group's notes. A read already running may have started before the change that
-   * asked for this one, so exactly one more read is queued behind it, shared by every call made
-   * meanwhile. Rejects when the read fails.
-   */
-  function refresh(): Promise<void> {
-    if (!inFlight) return start()
-    if (queued) return queued
+  /** A running read may predate the change. Share one more read behind it, rejecting on failure. */
+  function refresh(refreshId?: object): Promise<void> {
+    // A silent socket must not hold the saved copy behind a server read.
+    if (inFlight && pages.windowState.value && globalThis.navigator?.onLine === false) {
+      return start(false, refreshId)
+    }
+    if (!inFlight) return start(false, refreshId)
+    if (queued) {
+      // The sibling list may already have pulled for the older hint.
+      queued.refreshId = refreshId
+      return queued.read
+    }
     const forGroup = groupId.value
-    // A group switch meanwhile empties the queue; this read then belongs to a closed group and
-    // leaves the new group's queue and reads alone.
+    // Switching groups clears this queue. Leave the new group's queue alone.
     const own: Promise<void> = inFlight.catch(() => {}).then(() => {
-      if (queued === own) queued = null
-      if (groupId.value === forGroup) return start()
+      if (queued?.read !== own) return
+      const latest = queued.refreshId
+      queued = null
+      if (groupId.value === forGroup) return start(false, latest)
     })
-    queued = own
+    queued = { read: own, refreshId }
     return own
   }
 
@@ -345,8 +346,8 @@ export function createNotesStore(dependencies: NotesDependencies) {
   }
 
   /**
-   * Starts over from the latest note. A draft is replaced only by the server's own answer, and only
-   * while it is as it was when the read began: newer typing stays, still in conflict.
+   * Starts over from the queued edit for a local conflict or the server's answer otherwise.
+   * Newer typing stays, still in conflict.
    */
   async function reloadLatest(noteId = editing.value?.id): Promise<void> {
     const forGroup = groupId.value
@@ -357,7 +358,7 @@ export function createNotesStore(dependencies: NotesDependencies) {
     // Typing keeps the edit's base. A save, or another reload, starts a new one.
     const stale = () => leftNote() || editing.value?.base !== before?.base
     try {
-      const { note } = await dependencies.get(forGroup, noteId, before === null)
+      const { note } = await dependencies.get(forGroup, noteId, !before || !!before.queuedConflict)
       if (stale()) return
       if (editing.value !== before) {
         editErrors.value = { title: null, form: NOTE_MESSAGES.conflict }
@@ -481,17 +482,19 @@ export function createNotesStore(dependencies: NotesDependencies) {
           dependencies.readSent?.(forGroup, edit.id),
           (row) => sameContent(row, edit.base),
         ),
-      })
+      }, edit.base)
       if (mine !== session) return false
       notes.value = notes.value.map((existing) => existing.id === note.id ? note : existing)
       // Stays open on the saved note: leaving after it is the page's call, and "Stay" must keep it.
       if (editing.value?.id === edit.id) editing.value = toEdit(note)
       return true
     } catch (cause) {
-      if (mine !== session || editing.value?.id !== edit.id) return false
+      const current = editing.value
+      if (mine !== session || current?.id !== edit.id || current.base !== edit.base) return false
       const code = noteCode(cause)
-      if (code === "VERSION_CONFLICT") {
-        editing.value = { ...edit, conflict: true }
+      const queuedConflict = code === "QUEUED_NOTE_CONFLICT"
+      if (code === "VERSION_CONFLICT" || queuedConflict) {
+        editing.value = { ...current, conflict: true, queuedConflict }
         editErrors.value = { title: null, form: NOTE_MESSAGES.conflict }
       } else {
         const title = refusedField(cause, "title")
@@ -550,7 +553,7 @@ export function createNotesStore(dependencies: NotesDependencies) {
       // The page of this note offers the latest version; the list is read again.
       const edit = editing.value
       if (code === "VERSION_CONFLICT" && edit?.id === note.id) {
-        editing.value = { ...edit, conflict: true }
+        editing.value = { ...edit, conflict: true, queuedConflict: false }
       }
       if (code === "VERSION_CONFLICT" || code === "NOTE_NOT_FOUND") await refresh().catch(() => {})
       return false
@@ -664,8 +667,11 @@ export function createNotesStore(dependencies: NotesDependencies) {
 
   function reset(): void {
     session++
+    pages.reset()
+    listRead++
     groupId.value = null
     notes.value = []
+    missingCopy.value = false
     loading.value = false
     listError.value = null
     draft.value = EMPTY_DRAFT
@@ -695,8 +701,12 @@ export function createNotesStore(dependencies: NotesDependencies) {
 
   return {
     groupId,
+    windowState: pages.windowState,
+    nextCursor: pages.nextCursor,
+    loadMore: pages.loadMore,
     notes,
     loading,
+    offlineUnavailable,
     listError,
     draftId,
     draft,

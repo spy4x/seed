@@ -46,11 +46,19 @@ interface Run {
   configError?: boolean
   /** The load when the run starts, at each 5 s sample, and last when it ends. */
   loads: number[]
+  /** `numberOfRuns` of the measured config, read from the first run; 1 is the quick config. */
+  samples?: number
+  /** Do not overwrite `results`, simulating a crash before writing `assertion-results.json`. */
+  keepResults?: boolean
 }
 
 /** Measures with faked runs on a {@link CPUS}-thread host that is quiet once the wait sleeps. */
 async function measured(...runs: Run[]) {
   using time = new FakeTime()
+  const numberOfRuns = runs[0].samples ?? config.ci.collect.numberOfRuns
+  const measuredConfig = {
+    ci: { ...config.ci, collect: { ...config.ci.collect, numberOfRuns } },
+  }
   let load = runs[0].loads[0]
   let results: string | null = null
   let files: Record<string, string | Error> | Error = {}
@@ -71,14 +79,20 @@ async function measured(...runs: Run[]) {
         time.tick(5000)
       }
       load = run.loads.at(-1)!
-      results = run.results === undefined
-        ? null
-        : typeof run.results === `string`
-        ? run.results
-        : JSON.stringify(run.results)
+      if (!run.keepResults) {
+        results = run.results === undefined
+          ? null
+          : typeof run.results === `string`
+          ? run.results
+          : JSON.stringify(run.results)
+      }
       return Promise.resolve(run.code)
     },
     readResults: () => Promise.resolve(results),
+    clearResults: () => {
+      results = null
+      return Promise.resolve()
+    },
     listReports: () =>
       files instanceof Error ? Promise.reject(files) : Promise.resolve(Object.keys(files)),
     readReport: (name: string) => {
@@ -88,7 +102,7 @@ async function measured(...runs: Run[]) {
     readConfig: (path: string) =>
       configError
         ? Promise.reject(new Error(`private config`))
-        : Promise.resolve(path === `full.json` ? config : written[0]),
+        : Promise.resolve(path === `full.json` ? measuredConfig : written[0]),
     writeConfig: (_, again) => {
       written.push(again)
       // The host is busy when the second wait starts, and the next run sets its own load.
@@ -241,6 +255,8 @@ describe(`a Lighthouse run that fails on a busy host`, () => {
     [`only passed assertions are listed`, [entry(`/`, `performance`, `error`, true)], `no failed`],
     [`only a warning failed`, [entry(`/`, `performance`, `warn`)], `no failed`],
     [`accessibility failed`, [entry(`/`, `accessibility`)], `not only performance`],
+    [`best practices failed`, [entry(`/`, `best-practices`)], `not only performance`],
+    [`SEO failed`, [entry(`/`, `seo`)], `not only performance`],
     [
       `accessibility failed beside performance`,
       [entry(`/app`), entry(`/`, `accessibility`)],
@@ -253,18 +269,26 @@ describe(`a Lighthouse run that fails on a busy host`, () => {
     ],
   ]
   for (const [name, results, why] of final) {
-    it(`fails at once when ${name}`, async () => {
-      const { code, calls, lines } = await measured({ code: 3, results, loads: BUSY })
-      expect([code, calls]).toEqual([3, [FIRST]])
-      expect(lines.at(-1)).toContain(`failure is final: ${why}`)
-    })
+    for (const [samples, loads] of [[1, QUIET], [3, BUSY]] as const) {
+      it(`fails at once when ${name}, ${samples} samples, load ${loads[0]}`, async () => {
+        const { code, calls, lines } = await measured({
+          code: 3,
+          results,
+          loads: [...loads],
+          samples,
+        })
+        expect([code, calls]).toEqual([3, [FIRST]])
+        expect(lines.at(-1)).toContain(`failure is final: ${why}`)
+      })
+    }
   }
 
-  it(`fails at once on performance when the host stayed quiet`, async () => {
+  it(`fails a full run at once on performance when the host stayed quiet`, async () => {
     const { code, calls, lines } = await measured({
       code: 1,
       results: slow,
       loads: [3, 15.99, 15.99],
+      samples: 3,
     })
     expect([code, calls]).toEqual([1, [FIRST]])
     expect(lines).toEqual([
@@ -272,6 +296,16 @@ describe(`a Lighthouse run that fails on a busy host`, () => {
       `failure is final: the host stayed quiet, peak load 15.99 is below 16 threads`,
     ])
   })
+
+  for (const second of [0, 2]) {
+    it(`measures a quick run again on a quiet host and returns ${second}`, async () => {
+      const { code, calls } = await measured(
+        { code: 1, results: slow, loads: QUIET },
+        { code: second, results: slow, loads: QUIET },
+      )
+      expect([code, calls]).toEqual([second, [FIRST, `sleep`, SECOND]])
+    })
+  }
 
   const busy: [string, number[]][] = [
     [`equalled the thread count`, [CPUS, CPUS]],
@@ -283,7 +317,7 @@ describe(`a Lighthouse run that fails on a busy host`, () => {
     for (const second of [0, 1]) {
       it(`waits, measures again and returns ${second} when the load ${name}`, async () => {
         const { code, calls, lines } = await measured(
-          { code: 1, results: slow, loads },
+          { code: 1, results: slow, loads, samples: 3 },
           { code: second, loads: QUIET },
         )
         expect([code, calls]).toEqual([second, [FIRST, `sleep`, SECOND]])
@@ -299,33 +333,111 @@ describe(`a Lighthouse run that fails on a busy host`, () => {
     }
   }
 
-  it(`never measures a third time, even when the second run fails on a busy host`, async () => {
-    const { code, calls, lines } = await measured(
-      { code: 1, results: slow, loads: BUSY },
-      { code: 2, results: slow, loads: BUSY },
+  it(`passes when the second run passes on a busy host`, async () => {
+    const { code, calls } = await measured(
+      { code: 1, results: slow, loads: BUSY, samples: 3 },
+      { code: 0, results: [], loads: BUSY },
     )
-    expect([code, calls]).toEqual([2, [FIRST, `sleep`, SECOND]])
-    expect(lines.at(-1)).toBe(`failure is final: it is the second measurement`)
+    expect([code, calls]).toEqual([0, [FIRST, `sleep`, SECOND]])
   })
 
-  it(`measures each failed page once, three runs, with the same settings and budgets`, async () => {
-    const { written, lines } = await measured(
-      { code: 1, results: [entry(`/app`), entry(`/docs`), entry(`/app`)], loads: BUSY },
-      { code: 0, loads: QUIET },
+  for (
+    const [name, firstLoads, firstSamples, secondLoads, secondResults, expectedPeak] of [
+      [
+        `after a busy first run with high TBT in both measurements`,
+        BUSY,
+        3,
+        [CPUS + 2, CPUS + 2],
+        [entry(`/app`), entry(`/docs`), entry(`/app`)],
+        18,
+      ],
+      [
+        `when peak load equals the thread count`,
+        BUSY,
+        3,
+        [CPUS, CPUS],
+        [entry(`/app`)],
+        16,
+      ],
+      [
+        `after a quiet quick run`,
+        QUIET,
+        1,
+        [3, CPUS + 5, 3],
+        [entry(`/app`), entry(`/app`)],
+        21,
+      ],
+    ] as const
+  ) {
+    it(`does not fail when only performance fails on a busy second run ${name}`, async () => {
+      const urls = [...new Set(secondResults.map((item) => item.url))]
+      const { code, calls, lines } = await measured(
+        { code: 1, results: slow, loads: [...firstLoads], samples: firstSamples },
+        { code: 2, results: secondResults, loads: [...secondLoads] },
+      )
+      expect([code, calls]).toEqual([0, [FIRST, `sleep`, SECOND]])
+      expect(lines.at(-1)).toBe(
+        `performance check inconclusive: only performance failed and the host stayed busy during ` +
+          `the second measurement (peak load ${expectedPeak} on 16 threads): ${urls.join(`, `)}`,
+      )
+    })
+  }
+
+  it(`fails when only performance fails on a quiet second run`, async () => {
+    const { code, calls, lines } = await measured(
+      { code: 1, results: slow, loads: BUSY, samples: 3 },
+      { code: 2, results: slow, loads: [3, 15.99, 15.99] },
     )
-    expect(written).toEqual([{
-      ci: {
-        ...config.ci,
-        collect: {
-          ...config.ci.collect,
-          url: [`${ORIGIN}/app`, `${ORIGIN}/docs`],
-          numberOfRuns: 3,
-        },
-      },
-    }])
-    expect(lines).toContain(
-      `measuring again: only performance failed and the host was busy (peak load 17 on 16 ` +
-        `threads): ${ORIGIN}/app, ${ORIGIN}/docs`,
+    expect([code, calls]).toEqual([2, [FIRST, `sleep`, SECOND]])
+    expect(lines.at(-1)).toBe(
+      `failure is final: the host stayed quiet, peak load 15.99 is below 16 threads`,
     )
   })
+
+  it(`fails on a busy second run that crashed before writing results`, async () => {
+    const { code, calls, lines } = await measured(
+      { code: 1, results: slow, loads: BUSY, samples: 3 },
+      { code: 2, loads: BUSY, keepResults: true },
+    )
+    expect([code, calls]).toEqual([2, [FIRST, `sleep`, SECOND]])
+    expect(lines.at(-1)).toBe(`failure is final: no results to read`)
+  })
+
+  for (const [name, results, why] of final) {
+    it(`fails on a busy second run when ${name}`, async () => {
+      const { code, calls, lines } = await measured(
+        { code: 1, results: slow, loads: BUSY, samples: 3 },
+        { code: 2, results, loads: BUSY },
+      )
+      expect([code, calls]).toEqual([2, [FIRST, `sleep`, SECOND]])
+      expect(lines.at(-1)).toContain(`failure is final: ${why}`)
+    })
+  }
+
+  for (
+    const [loads, why] of [
+      [BUSY, `the host was busy (peak load 17 on 16 threads)`],
+      [QUIET, `each page had one sample (peak load 3 on 16 threads)`],
+    ] as const
+  ) {
+    it(`measures each failed page once, three runs, same budgets, load ${loads[0]}`, async () => {
+      const { written, lines } = await measured(
+        { code: 1, results: [entry(`/app`), entry(`/docs`), entry(`/app`)], loads: [...loads] },
+        { code: 0, loads: QUIET },
+      )
+      expect(written).toEqual([{
+        ci: {
+          ...config.ci,
+          collect: {
+            ...config.ci.collect,
+            url: [`${ORIGIN}/app`, `${ORIGIN}/docs`],
+            numberOfRuns: 3,
+          },
+        },
+      }])
+      expect(lines).toContain(
+        `measuring again: only performance failed and ${why}: ${ORIGIN}/app, ${ORIGIN}/docs`,
+      )
+    })
+  }
 })

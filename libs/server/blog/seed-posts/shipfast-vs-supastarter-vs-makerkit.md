@@ -3,7 +3,7 @@ slug: shipfast-vs-supastarter-vs-makerkit
 language: en
 title: "ShipFast vs Supastarter vs MakerKit, and a free alternative"
 seoTitle: "ShipFast vs Supastarter vs MakerKit: prices, licences, stack"
-description: "ShipFast, Supastarter and MakerKit side by side: price, licence, stack, auth, billing, teams and hosting, each fact sourced. Plus when each wins, and a free option."
+description: "ShipFast, Supastarter and MakerKit side by side: price, licence, stack, auth, billing, teams and hosting, with sources. When each wins, and a free option."
 tldr:
   - ShipFast costs $199 to $299 once and suits a Next.js product that single people pay for.
   - Supastarter ($249 to $1,499) and MakerKit ($349 or $649) are built for teams, with organizations, roles and seat billing.
@@ -46,6 +46,9 @@ every page on 18 December 2026. Something changed since?
 | Hosting          | Vercel named as a free option                | Vercel and serverless, or Docker                              | Vercel, Cloudflare, Docker, a VPS or Railway, by kit     | One Linux server, Docker Compose                               |
 | Source code      | Private repository                           | Private repository                                            | Private repository; the free Lite kit is public          | Public repository                                              |
 | GitHub stars     | Private repository                           | Private repository                                            | Private repository (Lite: 469)                           | 33                                                             |
+
+Lemon Squeezy no longer takes new sign-ups and
+[shuts down on 31 March 2027](https://www.lemonsqueezy.com/).
 
 Checked on 18 December 2026. "Not listed" means the vendor's pages do not mention it, not that
 nobody could add it. The licence rows quote the
@@ -126,7 +129,7 @@ Seed is free, but it is not free of trade-offs:
 
 - It is young, and mostly built by one person: me. 33 stars is a small crowd next to ShipFast's
   thousands of buyers.
-- Billing is Stripe only. No Lemon Squeezy, Polar or Paddle, and no metered plans.
+- Billing is Stripe only. No Polar or Paddle, and no metered plans.
 - It needs a server you control. No Vercel, no serverless functions.
 - It is Hono and Preact, not Next.js. If your team lives in Next.js, every other column of the
   table is closer to home.

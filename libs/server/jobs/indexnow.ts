@@ -67,14 +67,14 @@ export async function queueIndexNow(
 
 /**
  * Sends `urls` to IndexNow. A failure is logged once as a warning about `about` (such as
- * `blog post <id>`), with the key redacted, and never thrown: the job succeeds and is not retried.
+ * `blog post <id>`), with the key redacted, and never thrown. Answers whether IndexNow took them.
  */
 export async function pingIndexNow(
   setup: IndexNowSetup,
   urls: string[],
   about: string,
   deps: { log: (line: string) => void; fetch?: typeof fetch },
-): Promise<void> {
+): Promise<boolean> {
   const { key, siteUrl } = setup
   const result = await submitIndexNow({
     host: new URL(siteUrl).hostname,
@@ -88,4 +88,5 @@ export async function pingIndexNow(
         result.error.replaceAll(key, `<REDACTED:KEY>`),
     )
   }
+  return result.success
 }

@@ -69,6 +69,41 @@ describe("CtaBand asking for an account", () => {
   })
 })
 
+describe("CtaBand asking a visitor to sign in", () => {
+  const signIn = {
+    text: `Sign in`,
+    href: `https://app.example.com/sign-in`,
+    rel: undefined,
+    event: `sign-in`,
+    from: `home`,
+  }
+
+  it("offers sign-in in the account's place, primary only without a demo", () => {
+    const alone = renderToString(
+      <CtaBand ask="account" signInHref="https://app.example.com/sign-in" from="home" />,
+    )
+    expect(linksOf(alone)).toEqual([{ ...signIn, primary: true }])
+
+    const beside = renderToString(
+      <CtaBand
+        ask="account"
+        demoHref="https://app.example.com/try"
+        signInHref="https://app.example.com/sign-in"
+        from="home"
+      />,
+    )
+    expect(linksOf(beside)[1]).toEqual({ ...signIn, primary: false })
+    expect(beside).not.toContain("You need an invitation to create an account.")
+  })
+
+  it("draws no second button without an account or a sign-in address", () => {
+    const html = renderToString(<CtaBand ask="account" demoHref="https://app.example.com/try" />)
+
+    expect(linksOf(html).map((link) => link.href)).toEqual([`https://app.example.com/try`])
+    expect(html).not.toContain(`<button`)
+  })
+})
+
 describe("the lead of CtaBand", () => {
   const promise = /guest|sample|sign(ing)? up|day one|demo|starter/i
   const leadOf = (html: string) => /<\/h2>\s*<p\b[^>]*>([^<]*)</.exec(html)?.[1]

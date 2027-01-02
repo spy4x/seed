@@ -31,7 +31,7 @@ import { createPostgresLockoutStore } from "@spy4x/server/lockout/postgres"
 import { sha256Hex } from "@spy4x/platform/tokens"
 import type { Clock } from "@spy4x/platform/universal/time"
 import { normalizeUsername } from "./sign-in.ts"
-import { PASSWORD_LOCK_POLICY } from "./password-locked.ts"
+import { PASSWORD_LOCK_POLICY } from "@server/auth/password-locked.ts"
 
 // Defined beside the signed-in account's count, which shares it.
 export { PASSWORD_LOCK_POLICY }

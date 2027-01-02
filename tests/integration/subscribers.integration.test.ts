@@ -2,7 +2,6 @@
 import { expect } from "@std/expect"
 import postgres from "postgres"
 import type { EmailMessage } from "@spy4x/email/message"
-import type { EmailSender } from "@spy4x/email/sender"
 import { createPostgresAuthStore } from "@spy4x/server/auth/postgres"
 import { confirmSubscription, type FlowDeps, unsubscribe } from "@spy4x/server/subscribers"
 import {
@@ -12,6 +11,7 @@ import {
 import { createOutboxProcessor } from "@server/jobs/wiring.ts"
 import { capturingLogger, loggingProcessor } from "./job-logs.ts"
 import {
+  createWelcomingSubscriberStore,
   enqueueSubscriberMail,
   rememberSubscriberLanguage,
   removeStaleSubscriptionRequests,
@@ -25,69 +25,12 @@ import { queueSubscriberIssue, renderSubscriberIssue } from "@server/jobs/subscr
 import {
   createListCrypto,
   subscriberConfirmLink,
-  type SubscribersSetup,
   subscriberUnsubscribeLink,
 } from "@server/subscribers/subscribers.ts"
-import { buildPostgresOptions } from "@spy4x/server/db/postgres"
-import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { DEFAULT_LANGUAGE, isSiteLanguage, LANGUAGES } from "@domain/identity"
 import { expectVersion7Ids } from "./ids.ts"
-import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
-
-/** A throwaway secret for this test only. */
-const SETUP: SubscribersSetup = {
-  secret: `integration-subscribers-secret-0123456789abcdef`,
-  previousSecrets: [],
-}
-/** HTTPS, so the mails keep their `List-Unsubscribe` header. */
-const BRAND = { webAppUrl: `https://app.example.com` }
-
-/** Runs `body` on a fresh database built from schema.sql. */
-async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<void> {
-  const connection = buildPostgresOptions(requireDbConnection())
-  const admin = postgres({ ...connection, max: 1 })
-  const schema = `subscribers_test_${uuidV7().replaceAll(`-`, ``)}`
-  const sql = postgres({
-    ...connection,
-    // The send log holds a session lock on one connection while it writes on another.
-    max: 5,
-    transform: postgres.camel,
-    database: schema,
-    onnotice: () => {},
-  })
-  try {
-    await createTestDatabase(admin, schema, "schema.sql")
-    await body(sql)
-  } finally {
-    await sql.end({ timeout: 5 })
-    await dropTestDatabase(admin, schema)
-    await admin.end({ timeout: 5 })
-  }
-}
-
-/** A sender that keeps what it is given, and refuses every address in `refuse`. */
-function recordingSender(): EmailSender & { sent: EmailMessage[]; refuse: Set<string> } {
-  const sender = {
-    sent: [] as EmailMessage[],
-    refuse: new Set<string>(),
-    send(message: EmailMessage) {
-      if (sender.refuse.has(String(message.to))) {
-        return Promise.resolve({ ok: false as const, error: `refused ${message.to}` })
-      }
-      sender.sent.push(message)
-      return Promise.resolve({ ok: true as const, id: String(sender.sent.length) })
-    },
-  }
-  return sender as unknown as EmailSender & { sent: EmailMessage[]; refuse: Set<string> }
-}
-
-/** The one link in a mail's text that starts with `prefix`. */
-function linkIn(mail: EmailMessage, prefix: string): URL {
-  const found = mail.text!.split(/\s+/).find((word) => word.startsWith(prefix))
-  if (!found) throw new Error(`no ${prefix} link in the mail`)
-  return new URL(found)
-}
+import { BRAND, linkIn, recordingSender, SETUP, withSchema } from "./subscriber-fixtures.ts"
 
 /** Everything a console line, log callback or relay error wrote while `body` ran. */
 async function captureLines(body: (log: (line: string) => void) => Promise<void>) {
@@ -107,12 +50,11 @@ Deno.test(`a subscriber's mails are written in the language of the page they sig
   await withSchema(async (sql) => {
     const setup = { ...SETUP, siteUrl: `https://www.example.com` }
     const sender = recordingSender()
-    const processor = createOutboxProcessor(
+    const processor = createOutboxProcessor({
       sql,
-      { store: createPostgresAuthStore(sql), sender, brand: BRAND, log: () => {} },
-      null,
-      setup,
-    )
+      mail: { store: createPostgresAuthStore(sql), sender, brand: BRAND, log: () => {} },
+      subscribers: setup,
+    })
 
     await t.step(
       `an address that asked on an English page gets the English confirm mail`,
@@ -132,7 +74,7 @@ Deno.test(`a subscriber's mails are written in the language of the page they sig
     )
 
     await t.step(
-      `one that asked on a Spanish page gets it in Spanish, linking the Spanish page`,
+      `a Spanish confirmation links to the Spanish page when served and the default page otherwise`,
       async () => {
         await enqueueSubscriberMail(
           sql,
@@ -144,7 +86,8 @@ Deno.test(`a subscriber's mails are written in the language of the page they sig
         await processor.drainOnce()
 
         expect(sender.sent.at(-1)?.subject).toBe(`Confirma tu suscripción a app.example.com`)
-        linkIn(sender.sent.at(-1)!, `https://www.example.com/es/subscribe/confirm?`)
+        const prefix = isSiteLanguage(`es`) && DEFAULT_LANGUAGE !== `es` ? `/es` : ``
+        linkIn(sender.sent.at(-1)!, `${setup.siteUrl}${prefix}/subscribe/confirm?`)
       },
     )
 
@@ -178,12 +121,11 @@ Deno.test(`a confirm link opens a page the website serves, in every language (#2
   await withSchema(async (sql) => {
     const setup = { ...SETUP, siteUrl: `https://www.example.com` }
     const sender = recordingSender()
-    const processor = createOutboxProcessor(
+    const processor = createOutboxProcessor({
       sql,
-      { store: createPostgresAuthStore(sql), sender, brand: BRAND, log: () => {} },
-      null,
-      setup,
-    )
+      mail: { store: createPostgresAuthStore(sql), sender, brand: BRAND, log: () => {} },
+      subscribers: setup,
+    })
     for (const language of LANGUAGES) {
       const to = `${language.toLowerCase()}@example.com`
       await enqueueSubscriberMail(sql, SUBSCRIBER_CONFIRM_MAIL_JOB, `news`, to, language)
@@ -219,16 +161,13 @@ Deno.test(`mail subscriptions go through the worker's queue and Postgres`, async
       (await sql<{ count: number }[]>`SELECT count(*)::int AS count FROM ${sql(table)}`)[0].count
     const flows: FlowDeps = {
       crypto,
-      store,
+      // The API's store, which queues the welcome with the address it adds.
+      store: createWelcomingSubscriberStore(sql, `news`),
       links: {
         confirm: (token) => subscriberConfirmLink(BRAND.webAppUrl, `news`, token),
         unsubscribe: (token) => subscriberUnsubscribeLink(BRAND.webAppUrl, `news`, token),
       },
-      sendMail: async (mail) => {
-        if (mail.kind === `welcome`) {
-          await enqueueSubscriberMail(sql, SUBSCRIBER_WELCOME_MAIL_JOB, `news`, mail.email)
-        }
-      },
+      sendMail: () => Promise.resolve(),
       log: { error: (...args) => logged.push(args.join(` `)), warn: () => {} },
     }
 

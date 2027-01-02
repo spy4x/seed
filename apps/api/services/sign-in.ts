@@ -56,7 +56,7 @@ import {
   PasswordSignInError,
   type PasswordSignInOptions,
 } from "@spy4x/server/auth/password"
-import { visitorRequestInfo } from "./client-ip.ts"
+import { visitorRequestInfo } from "@server/http/client-ip.ts"
 import {
   joinInvitedGroup,
   signUpAllowed,
@@ -77,7 +77,7 @@ import {
   UserMFAStatus,
   UserRole,
 } from "@domain/identity"
-import type { AppDbBase } from "./db-base.ts"
+import type { AppDbBase } from "@server/db/db-base.ts"
 import { hasUnstorableTextCharacters } from "@spy4x/platform/universal/text"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { createOAuthOperations, type OAuthOperations, type OAuthOptions } from "./oauth-sign-in.ts"
@@ -86,7 +86,7 @@ import {
   type PasskeyOperations,
   type PasskeyOptions,
 } from "./passkey-sign-in.ts"
-import { PasswordLockedError } from "./password-locked.ts"
+import { PasswordLockedError } from "@server/auth/password-locked.ts"
 import type { SignInParts } from "./sign-in-parts.ts"
 import { createGuestOperations, type GuestOperations } from "./guest-sign-in.ts"
 import { createSignUpOperations, type SignUpOperations } from "./sign-up.ts"
@@ -139,7 +139,7 @@ export interface SignInOptions {
   guests?: boolean
   /**
    * Milliseconds a new guest's start waits for its starter data. Left out, 0: no wait. The API
-   * passes 3 000 while the demo is on (docs/demo.md).
+   * passes 10 000 while the demo is on (docs/demo.md).
    */
   guestStarterDataWaitMs?: number
   /**
@@ -329,7 +329,14 @@ export function createSignIn(options: SignInOptions): SignIn {
     // password leaves one. Rare, and left as it is.
     const right = await verify()
     if (right === false) await passwordChecks.fail(userId)
-    else await passwordChecks.refund(userId)
+    else {
+      // The verified action may already have committed. A missed refund leaves one slot used.
+      try {
+        await passwordChecks.refund(userId)
+      } catch {
+        logger.warn(`Could not refund a password check`)
+      }
+    }
     return right
   }
 
@@ -509,6 +516,7 @@ export function createSignIn(options: SignInOptions): SignIn {
     cookieSecret: options.cookieSecret,
     secureCookie: options.secureCookie,
     auditRow,
+    unlinkTelegramOf,
     deviceOf,
     // As a password sign-in: an account that waits to be deleted is restored, unless only its
     // authenticator code may do that, and then the session owes the code.

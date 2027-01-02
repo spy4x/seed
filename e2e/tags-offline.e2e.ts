@@ -26,8 +26,6 @@ async function signInOnline(page: Page, email: string): Promise<void> {
 }
 
 test.describe("tags", () => {
-  test.describe.configure({ timeout: 90_000 })
-
   test("a tag made and renamed with no network, and a note that names it, reach the server in order and show in a second browser", async ({ browser, request }) => {
     const user = "e2e_tags_offline@example.com"
     await cleanup(request, user)

@@ -19,7 +19,7 @@ import {
   testSessionGuards,
 } from "../_testing/mutation-requests.ts"
 import { createAppCredentialsRoute } from "./app-credentials.ts"
-import { PasswordLockedError } from "../services/password-locked.ts"
+import { PasswordLockedError } from "@server/auth/password-locked.ts"
 import { apiError } from "../_testing/api-error.ts"
 
 const id = "0190d5a0-0000-7000-8000-000000000001"

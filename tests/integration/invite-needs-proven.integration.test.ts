@@ -14,7 +14,7 @@ import {
 } from "@server/groups/postgres-invitation-repository.ts"
 import { sha256Hex } from "@spy4x/platform/tokens"
 import { hasProvenAddress, provenAddressOwner } from "@server/auth/email-verification.ts"
-import { AppDbBase } from "../../apps/api/services/db-base.ts"
+import { AppDbBase } from "@server/db/db-base.ts"
 import { createSignIn } from "../../apps/api/services/sign-in.ts"
 import type { APIContext } from "../../apps/api/_types.ts"
 import { createInvitationCreateHandler } from "../../apps/api/features/groups/invitations.ts"

@@ -4,7 +4,7 @@ language: ru
 translationOf: seed-runs-on-deno-node-and-bun
 title: "Seed теперь работает на Deno, Node и Bun"
 seoTitle: "Шаблон SaaS для Node.js, Bun и Deno: Seed работает на всех трёх"
-description: "Бесплатный шаблон SaaS Seed теперь работает без изменений на Deno, Node.js и Bun: как начать на своём рантайме, перевести готовый продукт и что пока требует Deno."
+description: "Бесплатный шаблон SaaS Seed работает без изменений на Deno, Node.js и Bun: как начать на своём рантайме, перевести готовый продукт и что пока требует Deno."
 tldr:
   - API, воркер, миграция и сайт Seed теперь запускаются без изменений на Deno, Node и Bun, а CI проверяет все три на каждом pull request.
   - Рантайм выбирает одна строка в env-файле, APP_RUNTIME=node или bun. Без строки остаётся Deno, так что продукт без правок продолжит работать.
@@ -77,13 +77,8 @@ SPA и админка состоят из статических файлов, �
 
 ## У меня уже есть продукт на Seed. Что делать?
 
-Заберите изменение как обычно, по [руководству для продуктов](/ru/docs/products): получите Seed,
-примените патч и запишите коммит.
-
-```sh
-git fetch https://github.com/spy4x/seed main
-git diff --binary "$(cat .seed/commit)" FETCH_HEAD -- . ':!AGENTS.md' $(sed '/^$/d; s/^/:!/' .seed/skip) | git apply --3way && git rev-parse FETCH_HEAD > .seed/commit
-```
+Заберите изменение как обычно, по [руководству для продуктов](/ru/docs/products#manual-sync):
+получите Seed, примените патч и запишите коммит.
 
 Потом запустите `deno task check` и только после этого открывайте pull request. Я прогнал эту
 синхронизацию на копии Seed из момента прямо перед переездом, и патч лёг без единого конфликта. В

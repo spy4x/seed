@@ -1,15 +1,17 @@
 /// <reference lib="deno.ns" />
 /**
  * Holds the Postgres version and its data directory. Development and production
- * (`infra/compose/compose.shared.yml`), CI (`ci.yml`, `ci-browser.yml` and
- * `e2e-switched.yml` in `.woodpecker/`) and the local browser run (`infra/scripts/e2e-local.sh`) must name the same minor version of the
+ * (`infra/compose/compose.shared.yml`), CI (`ci.yml`, `ci-browser.yml`, `e2e-full.yml` and
+ * `e2e-switched.yml` in `.woodpecker/`) and the local browser run
+ * (`infra/scripts/e2e-local.sh`) must name the same minor version of the
  * current major ({@link CURRENT_MAJOR}), or a test passes on one version and production runs
  * another. The document that prints the image must name it too; `deno task
  * test:integration:throwaway` takes it from `.woodpecker/ci.yml`. The image keeps its data under
  * `/var/lib/postgresql`, in a host directory of its own: mounted on an older version's directory,
  * it would start empty or not at all (docs/postgres-upgrade.md). Its memory settings must fit the
  * memory limit the example env file gives the container, and stay settable for a server with a
- * larger limit. It writes less WAL without giving up any durability.
+ * larger limit. It writes less WAL without giving up any durability. The published-image stack
+ * (`compose.images.yml`) runs Postgres with the same settings, for its fixed memory limit.
  */
 
 import { expect } from "@std/expect"
@@ -27,6 +29,7 @@ const IMAGE_PLACES = [
   "infra/postgres/Dockerfile",
   ".woodpecker/ci.yml",
   ".woodpecker/ci-browser.yml",
+  ".woodpecker/e2e-full.yml",
   ".woodpecker/e2e-switched.yml",
   "infra/scripts/e2e-local.sh",
   "docs/woodpecker-ci-setup.md",
@@ -51,12 +54,13 @@ interface DbService {
   build?: { context?: string; args?: string[] }
   volumes?: string[]
   command?: string[]
+  mem_limit?: string
 }
 
-async function dbService(): Promise<DbService> {
-  const compose = parse(await read(COMPOSE)) as { services?: Record<string, DbService> }
+async function dbService(path = COMPOSE): Promise<DbService> {
+  const compose = parse(await read(path)) as { services?: Record<string, DbService> }
   const db = compose.services?.db
-  if (!db) throw new Error(`${COMPOSE} has no db service`)
+  if (!db) throw new Error(`${path} has no db service`)
   return db
 }
 
@@ -195,4 +199,21 @@ Deno.test("Postgres' memory settings come from the env file and their defaults f
   for (const variable of Object.values(names)) {
     expect({ variable, named: example.includes(`${variable}=`) }).toEqual({ variable, named: true })
   }
+})
+
+Deno.test("the published-image database runs with production's settings and memory limit", async () => {
+  const images = "infra/compose/compose.images.yml"
+  const db = await dbService(images)
+  const production = ((await dbService()).command ?? []).map((part) =>
+    part.replace(/\$\{\w+:-([^}]*)\}/g, "$1")
+  )
+  expect(
+    db.command,
+    `Both database recipes run the same Postgres settings; make db.command in ${images} and ${COMPOSE} match, with each default written out in ${images}.`,
+  ).toEqual(production)
+  const example = await read("infra/envs/.env.example")
+  expect(
+    db.mem_limit,
+    `The published-image database has production's example memory limit; set db.mem_limit in ${images} to DB_MEM_LIMIT of infra/envs/.env.example.`,
+  ).toBe(/^DB_MEM_LIMIT=(.+)$/m.exec(example)?.[1])
 })

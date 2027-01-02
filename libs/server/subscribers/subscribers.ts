@@ -9,7 +9,7 @@ import { deriveSecret, MIN_SECRET_LENGTH } from "@spy4x/platform/tokens"
 import { ONE_DAY_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constants"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { type } from "arktype"
-import type { SubscriberList } from "@domain/subscribers"
+import { SUBSCRIBE_TICKET_MIN_AGE_MS, type SubscriberList } from "@domain/subscribers"
 
 /**
  * Signs the subscriber links of a development stack that sets no `SUBSCRIBERS_SECRET`. Public on
@@ -104,16 +104,19 @@ export function subscribersOffWarning(setup: SubscribersSetup | null): string | 
 /**
  * The tokens and keyed hashes of one list. Each list signs with its own key, derived from the
  * configured secret with the list's name, because the library's tokens name no list: without it, a
- * confirm link for one list would also join another.
+ * confirm link for one list would also join another. `now` is the clock a confirm token is signed
+ * with; default `Date.now`.
  */
 export async function createListCrypto(
   setup: SubscribersSetup,
   list: SubscriberList,
+  now?: () => number,
 ): Promise<SubscriptionCrypto> {
   return createListSubscriptionCrypto({
     secret: setup.secret,
     previousSecrets: setup.previousSecrets,
     list,
+    now,
   })
 }
 
@@ -147,9 +150,6 @@ export async function createRecipientLimitKey(
   })
   return (email) => crypto.subscriberKey(email)
 }
-
-/** A form ticket younger than this is refused: a person types an address, a script posts at once. */
-export const SUBSCRIBE_TICKET_MIN_AGE_MS = 2_000
 
 /** How long a form ticket works: a day, so a page left open still subscribes. */
 export const SUBSCRIBE_TICKET_TTL_MS = ONE_DAY_IN_MILLISECONDS

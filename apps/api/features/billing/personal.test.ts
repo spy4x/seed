@@ -38,6 +38,7 @@ const ACTIVE: StoredPersonalSubscription = {
   status: BillingStatus.Active,
   currentPeriodEnd: null,
   cancelAtPeriodEnd: false,
+  cancelAt: null,
   pastDueSince: null,
   trialEnd: null,
   quantity: 1,

@@ -24,6 +24,7 @@ import {
 } from "@domain/billing"
 import { GroupError } from "@domain/groups"
 import { PostgresBillingRepository } from "@server/billing/postgres-billing-repository.ts"
+import { BILLING_NOTICE_JOBS } from "@server/billing/billing-notices.ts"
 import { queueSeatDrift, queueSeatSync, SEAT_SYNC_JOB } from "@server/billing/seat-sync.ts"
 import { HANDOVER_CANCEL_JOB } from "@server/billing/handover-cancel.ts"
 import { billingNoticeMailJob } from "@server/jobs/billing-notice-mail.ts"
@@ -206,16 +207,12 @@ Deno.test("transfer of a subscribed group moves its billing to the new owner", a
     })
 
     await t.step("the worker cancels the old subscription at its period's end", async () => {
-      const processor = createOutboxProcessor(
+      const processor = createOutboxProcessor({
         sql,
-        NO_MAIL,
+        mail: NO_MAIL,
         provider,
-        null,
-        0,
-        true,
-        null,
-        JOBS_ON_TEST_PLANS,
-      )
+        jobs: JOBS_ON_TEST_PLANS,
+      })
 
       expect((await processor.drainOnce()).failed).toBe(0)
 
@@ -245,16 +242,12 @@ Deno.test("transfer of a subscribed group moves its billing to the new owner", a
     })
 
     await t.step("a member who leaves changes nothing on the old owner's bill", async () => {
-      const processor = createOutboxProcessor(
+      const processor = createOutboxProcessor({
         sql,
-        NO_MAIL,
+        mail: NO_MAIL,
         provider,
-        null,
-        0,
-        true,
-        null,
-        JOBS_ON_TEST_PLANS,
-      )
+        jobs: JOBS_ON_TEST_PLANS,
+      })
 
       expect(await repository.leave(groupId, viewer)).toBe(true)
       // The leave queues a seat sync when the worker publishes it; the nightly drift check queues
@@ -443,12 +436,12 @@ Deno.test("a billing notice about the old owner's subscription reaches the old o
       now: () => NOW,
     })
 
-    const run = () =>
-      mail(
-        { aggregateId: groupId, aggregateVersion: String(NOW.getTime()) } as Parameters<
-          JobHandler
-        >[0],
-      )
+    const [notice] = await sql`
+      SELECT id, aggregate_id, aggregate_version FROM outbox_events
+      WHERE aggregate_id = ${groupId}
+        AND event_kind = ${BILLING_NOTICE_JOBS[BillingNoticeKind.PlanEnding]}
+    `
+    const run = () => mail(notice as Parameters<JobHandler>[0])
 
     // While the group has an active gift its plan does not end, so the notice would be untrue.
     await sql`
@@ -461,5 +454,16 @@ Deno.test("a billing notice about the old owner's subscription reaches the old o
     await sql`UPDATE billing_gifts SET ended_at = ${NOW} WHERE group_id = ${groupId}`
     await run()
     expect(sent.map((message) => message.to)).toEqual(["old@example.com"])
+    // https://github.com/spy4x/seed/issues/3609 — a handed-over subscription cannot renew.
+    for (const body of [sent[0].text, sent[0].html!]) {
+      expect(body).toContain("11 October 2026")
+      expect(body).not.toContain("Renew")
+      expect(body).not.toContain("/billing")
+    }
+
+    // Returning ownership does not reopen billing for the handed-over customer.
+    expect(await repository.transferOwnership(groupId, owner, admin)).toBe(true)
+    await run()
+    expect(sent[1]).toEqual(sent[0])
   })
 })

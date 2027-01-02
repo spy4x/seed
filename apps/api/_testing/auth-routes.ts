@@ -29,6 +29,7 @@ import { createKvStore, type RateLimitStore } from "@spy4x/platform/rate-limit"
 import type { TurnstileCheck } from "@spy4x/server/http/turnstile"
 import { createAuthRoute } from "../routes/auth.ts"
 import { BOT_CHECK_OFF } from "./bot-check.ts"
+import { type MailSetup, readMailSetup } from "@server/mail/mail.ts"
 import { createSignInDevice } from "../services/sign-in-device.ts"
 
 /** When the fake sign-in's waiting sign-up stops working. */
@@ -150,8 +151,11 @@ export function fakeSignIn(
     connectTotpStart: () => (
       calls.push("connectTotpStart"), Promise.resolve({ error: null, qrcode: "qr", secret: "s" })
     ),
-    connectTotpFinish: () => (calls.push("connectTotpFinish"), Promise.resolve(succeed)),
+    connectTotpFinish: () => (
+      calls.push("connectTotpFinish"), Promise.resolve(succeed && ["ABCD-EFGH-IJKL-MNOP"])
+    ),
     checkTotp: () => (calls.push("checkTotp"), Promise.resolve(succeed)),
+    recoverTotp: () => (calls.push("recoverTotp"), Promise.resolve(succeed)),
     disconnectTotp: () => (calls.push("disconnectTotp"), Promise.resolve(true)),
     changePassword: () => (
       calls.push("changePassword"), Promise.resolve(succeed ? { revokedTokens: 2 } : null)
@@ -247,9 +251,12 @@ export function buildApp(
     signIn: overrides = {},
     demo,
     botCheck = BOT_CHECK_OFF,
+    mail = readMailSetup({ get: (name) => name === "ENV" ? "dev" : undefined }),
   }: {
     /** The bot check of the mailing routes; off unless a test turns it on. */
     botCheck?: TurnstileCheck
+    /** How the server sends mail; the development transport unless a test sets another. */
+    mail?: MailSetup
     /** The public demo's setting, as `index.ts` passes it; left out means the demo is off. */
     demo?: { adminHost: string | null } | null
     rateLimits?: AuthRateLimits
@@ -304,6 +311,7 @@ export function buildApp(
     requestEmailCode: (_userId, email) => (mailed.push(email), Promise.resolve()),
     demo,
     botCheck,
+    mail,
   })
   return {
     app: mountRoute("/auth", route, auth),
@@ -450,6 +458,12 @@ export function callsOf(route: SessionRoute, succeeded: boolean): string[] {
 /** Routes behind `isAuthenticated1FA` or `isAuthenticated2FA`. */
 export const sessionRoutes: SessionRoute[] = [
   { method: "POST", path: "/auth/totp/check", body: { otp: "123456" }, operation: "checkTotp" },
+  {
+    method: "POST",
+    path: "/auth/totp/recover",
+    body: { code: "ABCD-EFGH-IJKL-MNOP" },
+    operation: "recoverTotp",
+  },
   {
     method: "POST",
     path: "/auth/totp/connect/start",

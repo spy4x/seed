@@ -19,6 +19,7 @@ export const ENTITLEMENT_NEEDS: EntitlementNeeds = new Map([
     "maxNotes",
     (command) => command.data.groupId,
     (actor) => canWrite(actor),
+    (command) => command.data.id,
   ),
   // A restored note is live again and counts, so a full group cannot restore one. A viewer is not
   // judged, so the handler answers "not an editor" (403) before the plan answers 402.

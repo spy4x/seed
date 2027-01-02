@@ -4,7 +4,8 @@
 # Pursekin → Template extraction inventory
 
 - Status: draft, for triage
-- Compiled: 2026-08-19 from the Pursekin repository (called Financy until 2026-12-01) at commit `f3a7f5e`
+- Compiled: 2026-08-19 from the Pursekin repository (called Financy until 2026-12-01)
+  at commit `f3a7f5e`
 - Purpose: list what is worth lifting out of Pursekin into this template, and what is not,
   so extraction is a series of small reviewed PRs instead of a copy-paste sweep.
 
@@ -34,30 +35,30 @@ Three things worth knowing before planning any of this work.
 
 ## Take as-is (small rework: import paths, `libs/shared` → `libs/platform`)
 
-| Item | Pursekin path | Why it is worth taking |
-| ---- | ------------ | ---------------------- |
-| Generic helpers | `libs/shared/helpers/{async,format,string,time,random}.ts` (+ their tests) | Pure, tested utilities with no product coupling. `hash.ts`/`random.ts` already exist here. |
-| Local storage wrapper | `libs/shared/local-storage/+index.ts` | Typed persistence wrapper. The template's import map referenced `@shared/local-storage` for a while with no file behind it. |
-| Test helpers | `libs/shared/testing/+index.ts` | Same story — the alias existed here with nothing behind it. |
-| Preact signal helpers | `libs/client/preact/+signals.tsx` | Reusable reactive-state plumbing for the SPA. |
-| URL filter state | `libs/client/preact/use-url-filters.ts` | Generic "filters live in the query string" hook. |
-| Cookie helper | `libs/client/browser/cookie.ts` | Small and generic. |
-| Icon set | `libs/client/icons/+index.tsx` | Already partially present here; worth reconciling. |
-| Request logging middleware | `apps/api/middlewares/log.ts` | The template has `logger()` from Hono only. |
-| Log service | `apps/api/services/log.ts` | Consistent structured logging. |
-| e2e helpers | `e2e/shared/{auth-helpers,test-helpers}.ts` | Signed-in-session fixtures; needed before any offline→reconnect e2e. |
-| DB backup script | `infra/backup/backup.sh`            | Generic ops tooling. |
-| Deploy scripts | `infra/scripts/{deploy.ts,+lib.ts}`, `infra/deploy/*.txt` | Deployment file lists and driver; the template's deploy story is thin. |
+| Item                       | Pursekin path                                                              | Why it is worth taking                                                                                                      |
+| -------------------------- | -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Generic helpers            | `libs/shared/helpers/{async,format,string,time,random}.ts` (+ their tests) | Pure, tested utilities with no product coupling. `hash.ts`/`random.ts` already exist here.                                  |
+| Local storage wrapper      | `libs/shared/local-storage/+index.ts`                                      | Typed persistence wrapper. The template's import map referenced `@shared/local-storage` for a while with no file behind it. |
+| Test helpers               | `libs/shared/testing/+index.ts`                                            | Same story — the alias existed here with nothing behind it.                                                                 |
+| Preact signal helpers      | `libs/client/preact/+signals.tsx`                                          | Reusable reactive-state plumbing for the SPA.                                                                               |
+| URL filter state           | `libs/client/preact/use-url-filters.ts`                                    | Generic "filters live in the query string" hook.                                                                            |
+| Cookie helper              | `libs/client/browser/cookie.ts`                                            | Small and generic.                                                                                                          |
+| Icon set                   | `libs/client/icons/+index.tsx`                                             | Already partially present here; worth reconciling.                                                                          |
+| Request logging middleware | `apps/api/middlewares/log.ts`                                              | The template has `logger()` from Hono only.                                                                                 |
+| Log service                | `apps/api/services/log.ts`                                                 | Consistent structured logging.                                                                                              |
+| e2e helpers                | `e2e/shared/{auth-helpers,test-helpers}.ts`                                | Signed-in-session fixtures; needed before any offline→reconnect e2e.                                                        |
+| DB backup script           | `infra/backup/backup.sh`                                                   | Generic ops tooling.                                                                                                        |
+| Deploy scripts             | `infra/scripts/{deploy.ts,+lib.ts}`, `infra/deploy/*.txt`                  | Deployment file lists and driver; the template's deploy story is thin.                                                      |
 
 ## Take with redesign (the idea is good, Pursekin's implementation is not the target)
 
-| Item | Pursekin path | What changes |
-| ---- | ------------ | ------------ |
-| WebSocket connection registry | `apps/api/services/websockets.ts` (1232 lines) | Keep: per-user socket map, heartbeat/ping-pong, open/close bookkeeping. Drop: command dispatch, per-model validation, the `LIST` data-push protocol. Target is a few hundred lines of hint-only transport. |
-| Reconnect/backoff client | `apps/web/src/state/ws.ts` (319 lines) | Keep the reconnect state machine and heartbeat. Replace `SYNC_START`-over-WS with a REST pull keyed by a persisted cursor. |
-| Client-side CQRS | `apps/web/src/cqrs/events.ts`, `apps/web/src/services/eventBus.ts` | The template already has `libs/platform/cqrs`; reconcile rather than copy. |
-| Secrets management | `.age/` | Age64 per-value encryption for env files. |
-| CI pipeline | `.woodpecker.yml` | The template has `infra/configs/woodpecker-ci.yml` but no active pipeline. |
+| Item                          | Pursekin path                                                      | What changes                                                                                                                                                                                               |
+| ----------------------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| WebSocket connection registry | `apps/api/services/websockets.ts` (1232 lines)                     | Keep: per-user socket map, heartbeat/ping-pong, open/close bookkeeping. Drop: command dispatch, per-model validation, the `LIST` data-push protocol. Target is a few hundred lines of hint-only transport. |
+| Reconnect/backoff client      | `apps/web/src/state/ws.ts` (319 lines)                             | Keep the reconnect state machine and heartbeat. Replace `SYNC_START`-over-WS with a REST pull keyed by a persisted cursor.                                                                                 |
+| Client-side CQRS              | `apps/web/src/cqrs/events.ts`, `apps/web/src/services/eventBus.ts` | The template already has `libs/platform/cqrs`; reconcile rather than copy.                                                                                                                                 |
+| Secrets management            | `.age/`                                                            | Age64 per-value encryption for env files.                                                                                                                                                                  |
+| CI pipeline                   | `.woodpecker.yml`                                                  | The template has `infra/configs/woodpecker-ci.yml` but no active pipeline.                                                                                                                                 |
 
 ## Leave in Pursekin (product-specific)
 

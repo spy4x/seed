@@ -14,6 +14,7 @@ import {
   compose,
   createMailSender,
   dataExportReadyMail,
+  emailChangedMail,
   emailCodeMail,
   invitationMail,
   LRM,
@@ -384,6 +385,42 @@ describe("signInMethodChangedMail for a passkey", () => {
   })
 })
 
+describe("emailChangedMail", () => {
+  const brand = { webAppUrl: "https://app.example.com" }
+  const at = new Date("2026-10-15T14:03:00Z")
+
+  it("tells the old address when the sign-in email changed and what to do if it was someone else", () => {
+    const mail = emailChangedMail(brand, { to: "old@example.com", at, reader: EN })
+    expect(mail.to).toBe("old@example.com")
+    expect(mail.subject).toBe("Your sign-in email was changed")
+    expect(mail.text).toContain(
+      "The sign-in email for your account at app.example.com was changed on October 15, 2026 at 14:03.",
+    )
+    expect(mail.text).toContain(
+      "If this wasn't you, sign in with another method to change it back and change your password, or contact the team behind app.example.com.",
+    )
+    expect(mail.html).toContain(`href="https://app.example.com/"`)
+  })
+
+  it("formats the time in the reader's locale and time zone", () => {
+    const newYork = emailChangedMail(brand, {
+      to: "old@example.com",
+      at,
+      reader: { language: "en", locale: "en-US", timeZone: "America/New_York", hourCycle: null },
+    })
+    expect(newYork.text).toContain("on October 15, 2026 at 10:03 AM.")
+    expect(newYork.text).not.toContain("UTC")
+
+    const london = emailChangedMail(brand, {
+      to: "old@example.com",
+      at,
+      reader: { language: "en", locale: "en-GB", timeZone: "Europe/Berlin", hourCycle: "h23" },
+    })
+    expect(london.text).toContain("on 15 October 2026 at 16:03.")
+    expect(london.text).not.toContain("UTC")
+  })
+})
+
 describe("emailCodeMail", () => {
   const mail = emailCodeMail(
     { webAppUrl: "https://app.example.com" },
@@ -593,25 +630,35 @@ const AT = new Date("2026-10-15T14:03:00Z")
 /** Every mail the template sends, built for `reader`. */
 function everyMail(reader: MailReader) {
   const link = "https://app.example.com/x"
-  return [
-    passwordResetMail(brand, { to: "a@example.com", code: "ABCD1234", validMinutes: 10, reader }),
-    passwordResetNoticeMail(brand, { to: "a@example.com", link, reader }),
-    signInCodeMail(brand, {
+  return {
+    passwordReset: passwordResetMail(brand, {
+      to: "a@example.com",
+      code: "ABCD1234",
+      validMinutes: 10,
+      reader,
+    }),
+    passwordResetNotice: passwordResetNoticeMail(brand, { to: "a@example.com", link, reader }),
+    signInCode: signInCodeMail(brand, {
       to: "a@example.com",
       code: "ABCD1234",
       validMinutes: 10,
       at: AT,
       reader,
     }),
-    emailCodeMail(brand, { to: "a@example.com", code: "ABCD1234", validMinutes: 10, reader }),
-    emailCodeMail(brand, {
+    emailCode: emailCodeMail(brand, {
+      to: "a@example.com",
+      code: "ABCD1234",
+      validMinutes: 10,
+      reader,
+    }),
+    emailCodeWithLabel: emailCodeMail(brand, {
       to: "a@example.com",
       code: "ABCD1234",
       validMinutes: 10,
       label: "🐢🍉🍌",
       reader,
     }),
-    invitationMail(brand, {
+    invitation: invitationMail(brand, {
       to: "a@example.com",
       link,
       groupName: "Team",
@@ -620,17 +667,17 @@ function everyMail(reader: MailReader) {
       validDays: 7,
       reader,
     }),
-    accountDeletionMail(brand, { to: "a@example.com", deleteAfter: AT, reader }),
-    accountRestoredMail(brand, { to: "a@example.com", reader }),
-    dataExportReadyMail(brand, { to: "a@example.com", expiresAt: AT, reader }),
-    signInMethodChangedMail(brand, {
+    accountDeletion: accountDeletionMail(brand, { to: "a@example.com", deleteAfter: AT, reader }),
+    accountRestored: accountRestoredMail(brand, { to: "a@example.com", reader }),
+    dataExportReady: dataExportReadyMail(brand, { to: "a@example.com", expiresAt: AT, reader }),
+    signInMethodChanged: signInMethodChangedMail(brand, {
       to: "a@example.com",
       provider: "Google",
       linked: true,
       at: AT,
       reader,
     }),
-    apiTokenCreatedMail(brand, {
+    apiTokenCreated: apiTokenCreatedMail(brand, {
       to: "a@example.com",
       name: "CI",
       groupName: "Team",
@@ -638,7 +685,7 @@ function everyMail(reader: MailReader) {
       expiresAt: AT,
       reader,
     }),
-    billingNoticeMail(brand, {
+    billingNotice: billingNoticeMail(brand, {
       to: "a@example.com",
       kind: BillingNoticeKind.TrialEnding,
       groupName: "Team",
@@ -650,7 +697,7 @@ function everyMail(reader: MailReader) {
       trialHasCard: true,
       reader,
     }),
-    appApprovedMail(brand, {
+    appApproved: appApprovedMail(brand, {
       to: "a@example.com",
       app: "client.example.org",
       groupName: "Team",
@@ -659,14 +706,19 @@ function everyMail(reader: MailReader) {
       expiresAt: AT,
       reader,
     }),
-    appCredentialsMail(brand, {
+    appCredentials: appCredentialsMail(brand, {
       to: "a@example.com",
       name: "Gemini",
       redirectHost: "assistant.example.org",
       at: AT,
       reader,
     }),
-  ]
+    emailChanged: emailChangedMail(brand, {
+      to: "a@example.com",
+      at: AT,
+      reader,
+    }),
+  }
 }
 
 describe("mail in the reader's language (#277)", () => {
@@ -675,29 +727,31 @@ describe("mail in the reader's language (#277)", () => {
   for (const language of LANGUAGES) {
     it(`writes every mail in ${language}, with ${language} on the html element`, () => {
       const reader: MailReader = { ...EN, language }
-      everyMail(reader).forEach((mail, index) => {
+      const mails = everyMail(reader)
+      for (const name of Object.keys(english) as (keyof typeof english)[]) {
+        const mail = mails[name]
         expect(mail.html).toContain(`<html lang="${language}"`)
         // A key the translator did not find is written as the key itself.
         expect(`${mail.subject}\n${mail.text}`).not.toMatch(/\b[A-Z]\w+Mail\.\w+/)
         if (language !== "en") {
-          expect(mail.subject).not.toBe(english[index].subject)
-          expect(mail.text).not.toBe(english[index].text)
+          expect(mail.subject).not.toBe(english[name].subject)
+          expect(mail.text).not.toBe(english[name].text)
         }
-      })
+      }
     })
   }
 
   it("writes Arabic right to left, and every other language left to right", () => {
-    for (const mail of everyMail({ ...EN, language: "ar" })) {
+    for (const mail of Object.values(everyMail({ ...EN, language: "ar" }))) {
       expect(mail.html).toContain(`<html lang="ar" dir="rtl">`)
     }
-    for (const mail of everyMail({ ...EN, language: "de" })) {
+    for (const mail of Object.values(everyMail({ ...EN, language: "de" }))) {
       expect(mail.html).toContain(`<html lang="de" dir="ltr">`)
     }
   })
 
   it("signs the mail in the reader's language", () => {
-    const [german] = everyMail({ ...EN, language: "de" })
+    const german = everyMail({ ...EN, language: "de" }).passwordReset
     expect(german.html).toContain("— Gesendet von")
     expect(german.html).not.toContain("Sent by")
   })
@@ -745,19 +799,19 @@ describe("mail in the reader's language (#277)", () => {
   })
 
   it("writes a billing day as the billing screen does: the UTC day, in the reader's format", () => {
-    const [notice] = everyMail({
+    const notice = everyMail({
       language: "de",
       locale: "de-DE",
       timeZone: "Pacific/Auckland",
       hourCycle: null,
-    }).slice(11)
+    }).billingNotice
     expect(notice.subject).toBe("Deine Testphase für Pro endet am 15. Oktober 2026")
   })
 
   it("names a role and a plan as the app's screens do, in the reader's language", () => {
     const mails = everyMail({ ...EN, language: "de" })
-    expect(mails[5].text).toContain("als Bearbeiter beizutreten")
-    expect(mails[11].text).toContain("für Pro endet")
+    expect(mails.invitation.text).toContain("als Bearbeiter beizutreten")
+    expect(mails.billingNotice.text).toContain("für Pro endet")
   })
 })
 
@@ -856,7 +910,7 @@ describe("mail and a full stop after a date (#277)", () => {
   const DOUBLED = /\p{L}\.(?:<\/\w+>|\u2069)*\.(?!\.)/u
 
   it("writes one full stop after a Russian date that ends in «г.»", () => {
-    const [deletion] = everyMail({ ...EN, language: "ru", locale: "ru-RU" }).slice(6)
+    const deletion = everyMail({ ...EN, language: "ru", locale: "ru-RU" }).accountDeletion
     expect(deletion.text).toContain("навсегда 15 октября 2026 г.\n")
     expect(deletion.text).not.toContain("г..")
     expect(deletion.html).toContain("<strong>15 октября 2026 г.</strong></p>")
@@ -865,7 +919,9 @@ describe("mail and a full stop after a date (#277)", () => {
   for (const [language, locale] of Object.entries(LOCALES)) {
     it(`writes no doubled full stop after a date in ${language}`, () => {
       for (
-        const mail of everyMail({ ...EN, language: language as MailReader["language"], locale })
+        const mail of Object.values(
+          everyMail({ ...EN, language: language as MailReader["language"], locale }),
+        )
       ) {
         expect(`${mail.subject}\n${mail.text}`).not.toMatch(DOUBLED)
         expect(mail.html).not.toMatch(DOUBLED)

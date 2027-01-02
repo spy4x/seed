@@ -39,7 +39,7 @@ function stored(status = ImportStatus.READY): ImportSummary {
     fileName: `notes.csv`,
     fileSize: FILE.byteLength,
     fields: [...noteImportKind.fields],
-    preview: { columns: [`title`, `body`], sample: [], mapping: MAPPING },
+    preview: { columns: [`title`, `body`], sample: [], mapping: MAPPING, choices: {}, keep: [] },
     rowCount: 1,
     savedCount: null,
     errorCount: null,
@@ -47,6 +47,8 @@ function stored(status = ImportStatus.READY): ImportSummary {
     options: null,
     input: null,
     failure: null,
+    refusal: null,
+    keptUntil: null,
     createdAt: at,
     readAt: at,
     failedAt: null,
@@ -69,6 +71,7 @@ function setup(role = GroupRole.EDITOR) {
     kinds: [noteImportKind],
     readLimit,
     imports: {
+      uploadColumns: () => Promise.resolve(null),
       get: (_groupId: string, id: string) => Promise.resolve(imports.get(id) ?? null),
       read: (_kind: unknown, found: ImportSummary) => {
         const settle = Promise.withResolvers<Result<ImportRead, string>>()

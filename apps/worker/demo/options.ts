@@ -17,17 +17,14 @@ export class SeedConfigError extends Error {
 
 /**
  * Reads and checks `AUTH_PEPPER` and `SEED_PASSWORD` (the development administrator's password),
- * with the API's rules for each, for `db:seed` and `db:reset`. Seeding runs only on a development
- * database (`ENV=dev`) or on the public demo (`DEMO_MODE=true`), so no product's database gets
- * an account with a published password. `db:reset` calls it before it drops anything.
+ * with the API's rules for each. Both `db:seed` and `db:reset` require `ENV=dev`.
+ * `db:reset` calls this before it drops anything.
  *
- * @throws {SeedConfigError} When neither holds, or a variable is missing or breaks its rule.
+ * @throws {SeedConfigError} When a variable is missing or breaks its rule.
  */
 export function readSeedOptions(env: Record<string, string | undefined>): SeedOptions {
-  if (env.ENV !== `dev` && !isDemoMode(env)) {
-    throw new SeedConfigError(
-      `ENV must be dev, or DEMO_MODE true: seeding is for a development database or the public demo only`,
-    )
+  if (env.ENV !== `dev`) {
+    throw new SeedConfigError(`ENV must be dev for db:seed. The worker seeds the public demo.`)
   }
   const pepper = env.AUTH_PEPPER ?? ``
   if (pepper.length < 32) {

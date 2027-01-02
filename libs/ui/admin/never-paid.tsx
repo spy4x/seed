@@ -14,8 +14,7 @@ import { PageHeader } from "@spy4x/preact-ui/page-header"
 import type { AdminNeverPaidGroup, AdminNeverPaidResponse } from "@domain/billing"
 import { ADMIN_BILLING_PATHS, billingDate } from "./billing-list.tsx"
 import { ADMIN_GROUP_PATHS, adminGroupPersonName } from "./groups-list.tsx"
-import type { Navigate } from "../shell/progressive.tsx"
-import { useAdminText } from "../shell/i18n.ts"
+import { type Navigate, useAdminText } from "../shell/+lib.ts"
 
 export interface AdminNeverPaidScreenProps {
   /** The page of groups, or `null` while it loads or when it failed. */

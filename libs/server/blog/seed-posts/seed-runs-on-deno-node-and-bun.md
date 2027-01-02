@@ -76,13 +76,8 @@ container and its non-root user.
 
 ## I already run a product on Seed. What do I do?
 
-Take the change the usual way, as [the products guide](/docs/products) says: fetch Seed, apply the
-patch and record the commit.
-
-```sh
-git fetch https://github.com/spy4x/seed main
-git diff --binary "$(cat .seed/commit)" FETCH_HEAD -- . ':!AGENTS.md' $(sed '/^$/d; s/^/:!/' .seed/skip) | git apply --3way && git rev-parse FETCH_HEAD > .seed/commit
-```
+Take the change the usual way, as [the products guide](/docs/products#manual-sync) says: fetch Seed,
+apply the patch and record the commit.
 
 Then run `deno task check` before you open the pull request. I ran this sync on a copy of Seed from
 just before the runtime work, and the patch applied without a conflict. Your product will differ

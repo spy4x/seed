@@ -1,8 +1,11 @@
+/// <reference lib="deno.ns" />
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import type { PublicBlogComment, PublicBlogPost } from "@domain/blog"
+import { DEFAULT_LANGUAGE, LANGUAGES, SITE_LANGUAGES } from "@domain/identity"
 import { BLOG_POST_NOT_FOUND, createPublicBlogRoute, type PublicBlogReads } from "./blog.ts"
 import { apiError } from "../_testing/api-error.ts"
+import { createStagedApi } from "../staged.ts"
 import { createKvStore, type RateLimitStore } from "@spy4x/platform/rate-limit"
 import {
   createPublicReadRateLimit,
@@ -30,6 +33,7 @@ const post: PublicBlogPost = {
   authorName: `Maya Chen`,
   authorUrl: null,
   translations: [],
+  video: null,
 }
 
 /** An image whose widths are all made, one with only its first, and one the reads do not know. */
@@ -37,6 +41,8 @@ const FINISHED = `019a2f6c-0c00-7000-8000-00000000b001`
 const STARTED = `019a2f6c-0c00-7000-8000-00000000b002`
 const UNKNOWN = `019a2f6c-0c00-7000-8000-00000000b003`
 const WEBP = new TextEncoder().encode(`RIFF\u0000\u0000\u0000\u0000WEBPVP8 `)
+const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d])
+const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10])
 const comment: PublicBlogComment = {
   id: `019a2f6c-0c00-7000-8000-00000000d001`,
   authorName: `Maya Chen`,
@@ -87,7 +93,7 @@ function buildApp(limit?: Parameters<typeof createPublicBlogRoute>[1]) {
     ) => (calls.push([`moved`, slug]),
       Promise.resolve(slug === `old-hello` ? { language: `de`, slug: `hallo-welt` } : null)),
     topics: () => (calls.push([`topics`]), Promise.resolve([])),
-    feed: () => (calls.push([`feed`]), Promise.resolve([])),
+    feed: (language) => (calls.push([`feed`, language]), Promise.resolve([])),
     image: (id, file) => {
       calls.push([`image`, id, file])
       const final = file !== `widest.webp` || id === FINISHED
@@ -98,9 +104,58 @@ function buildApp(limit?: Parameters<typeof createPublicBlogRoute>[1]) {
     comments: (
       slug,
     ) => (calls.push([`comments`, slug]), Promise.resolve(slug === post.slug ? [comment] : null)),
+    videoThumbnail: (slug) => {
+      calls.push([`videoThumbnail`, slug])
+      if (slug === post.slug) return Promise.resolve({ bytes: PNG, contentType: `image/png` })
+      if (slug === `jpeg-post`) return Promise.resolve({ bytes: JPEG, contentType: `image/jpeg` })
+      return Promise.resolve(null)
+    },
   }
-  return { app: createPublicBlogRoute(reads, limit), calls }
+  return { app: createPublicBlogRoute(reads, limit), calls, reads }
 }
+
+for (const language of SITE_LANGUAGES) {
+  it(`reads the feed for the requested site language ${language}`, async () => {
+    const { app, calls } = buildApp()
+    await app.request(`/feed?language=${language}`)
+    expect(calls).toEqual([[`feed`, language]])
+  })
+}
+
+it(`reads the feed in the default language when the query is omitted`, async () => {
+  const { app, calls } = buildApp()
+  await app.request(`/feed`)
+  expect(calls).toEqual([[`feed`, DEFAULT_LANGUAGE]])
+})
+
+const unserved = LANGUAGES.filter((language) => !SITE_LANGUAGES.includes(language))
+for (const language of [...unserved, `xx`, ``]) {
+  it(`answers an empty feed without a read for ?language=${language}`, async () => {
+    const { app, calls } = buildApp()
+    const response = await app.request(`/feed?language=${language}`)
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ posts: [] })
+    expect(calls).toEqual([])
+  })
+}
+
+it(`staged blog serves a published post and hides missing posts and drafts`, async () => {
+  const { reads, calls } = buildApp()
+  const app = createStagedApi(reads, () => Promise.resolve(true))
+  const response = await app.request(`/api/blog/posts/hello-world`)
+  expect(response.status).toBe(200)
+  expect(await response.json()).toEqual({ post, readNext: [] })
+  for (const slug of [`missing`, `draft`]) {
+    expect((await app.request(`/api/blog/posts/${slug}`)).status).toBe(404)
+  }
+  expect(calls).toEqual([
+    [`get`, `hello-world`],
+    [`get`, `missing`],
+    [`moved`, `missing`],
+    [`get`, `draft`],
+    [`moved`, `draft`],
+  ])
+})
 
 describe(`public blog routes`, () => {
   it(`answers the approved comments of a live post`, async () => {
@@ -121,6 +176,33 @@ describe(`public blog routes`, () => {
       expect((await apiError(response)).message).toBe(BLOG_POST_NOT_FOUND)
     }
     expect(calls).toEqual([[`comments`, `a-draft`]])
+  })
+
+  it(`serves PNG and JPEG video thumbnails with safe headers`, async () => {
+    const { app, calls } = buildApp()
+    const png = await app.request(`/posts/hello-world/video-thumbnail`)
+    expect(png.status).toBe(200)
+    expect(new Uint8Array(await png.arrayBuffer())).toEqual(PNG)
+    expect(png.headers.get(`content-type`)).toBe(`image/png`)
+    expect(png.headers.get(`x-content-type-options`)).toBe(`nosniff`)
+    expect(png.headers.get(`content-security-policy`)).toBe(`sandbox; default-src 'none'`)
+    expect(png.headers.get(`cache-control`)).toBe(`public, max-age=3600`)
+
+    const jpeg = await app.request(`/posts/jpeg-post/video-thumbnail`)
+    expect(jpeg.status).toBe(200)
+    expect(new Uint8Array(await jpeg.arrayBuffer())).toEqual(JPEG)
+    expect(jpeg.headers.get(`content-type`)).toBe(`image/jpeg`)
+    expect(calls).toEqual([[`videoThumbnail`, `hello-world`], [`videoThumbnail`, `jpeg-post`]])
+  })
+
+  it(`answers 404 for a missing or draft video thumbnail and skips invalid slugs`, async () => {
+    const { app, calls } = buildApp()
+    for (const slug of [`a-draft`, `Not_A_Slug`]) {
+      const response = await app.request(`/posts/${slug}/video-thumbnail`)
+      expect(response.status).toBe(404)
+      expect((await apiError(response)).message).toBe(BLOG_POST_NOT_FOUND)
+    }
+    expect(calls).toEqual([[`videoThumbnail`, `a-draft`]])
   })
 
   it(`answers a live post by its slug`, async () => {
@@ -160,6 +242,15 @@ describe(`public blog routes`, () => {
 
     expect((await app.request(`/posts/Hello%20World`)).status).toBe(404)
     expect((await app.request(`/posts/${`a`.repeat(101)}`)).status).toBe(404)
+    expect(calls).toEqual([])
+  })
+
+  it(`answers an empty list for a topic containing NUL without reading posts`, async () => {
+    const { app, calls } = buildApp()
+    const response = await app.request(`/posts?topic=x%00y`)
+
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ posts: [] })
     expect(calls).toEqual([])
   })
 

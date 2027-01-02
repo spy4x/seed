@@ -11,7 +11,7 @@ tldr:
   - いちばん近い有料の競合は Makerkit、いちばん小さい無料の候補は Next.js SaaS Starter です。
   - Vue、Stripe 以外の決済、AI のサンプルが必要なら Supastarter を選びましょう。
 topic: 質問
-intro: "Supastarter は、組織、シート課金、五つの決済プロバイダーを備えた、有料 SaaS キットの中でも特に充実したひとつです。価格は 349〜1,499 ドル。チームを扱える無料・有料の代替と比べ、すべての事実に出典を付けました。"
+intro: "Supastarter は、組織、シート課金、四つの決済プロバイダーを備えた、有料 SaaS キットの中でも特に充実したひとつです。価格は 349〜1,499 ドル。チームを扱える無料・有料の代替と比べ、すべての事実に出典を付けました。"
 relatedFeature: groups
 coverAlt: "たくさんのオールと空いた座席がある紫色の長い手漕ぎボート。桟橋につながれ、隣には値札が白紙の灰色のヨットが停泊している。"
 author: Anton Shubin
@@ -20,23 +20,37 @@ publishAt: 2026-11-04T09:00:00Z
 newsletter: false
 ---
 
-チームに売るプロダクトで Supastarter の代わりになる主な候補は二つです。グループ、ロール、Stripe のメンバー単位課金が入った MIT ライセンスの無料ボイラープレート Seed と、299 ドルからの有料キット Makerkit です。もっと小さな無料の土台なら Next.js SaaS Starter と Open SaaS がありますが、チームか課金のどちらかは自分で作ることになります。Supastarter は買い切りで 349、799、1,499 ドル、対応する決済プロバイダーはどれよりも多いです。
+チームの人数に応じて課金するなら、無料の Supastarter 代替として私が試すのは Seed です。グループ、ロール、Stripe でのメンバー単位の課金がそろっています。有料で一番近いのは Makerkit です。
 
-私は Seed を作っているので中立ではありません。そのため、ほかの製品についての事実にはすべて出典へのリンクを付け、どのページも 2026 年 11 月 4 日に読み、Supastarter のほうが良い場面にも一節を割きました。情報が古くなっていたら [issue を立ててください](https://github.com/spy4x/seed/issues)。直します。
+たとえば、自分ひとりでアプリを作って制作会社に販売するなら、必要なのは開発者 1 人分のライセンスです。新しいデザイナーがチームに加わったとき、その人の席代を払うのは制作会社です。
 
-## Supastarter には何が入っているのか
+私は Seed の開発者です。冒頭の要約を含め、料金と GitHub のスター数は 2026 年 11 月 4 日に確認したものです。変更があれば [GitHub でお知らせください](https://github.com/spy4x/seed/issues)。訂正します。
 
-[Supastarter](https://supastarter.dev/) は Next.js、Nuxt、TanStack Start 向けの有料ボイラープレートです。トップページには、アップデートが無期限に付く買い切りの三つの価格が並びます。
+## どのライセンスが必要？
 
-- **Solo**、349 ドル：開発者 1 人、個人プロジェクト無制限、商用利用可。
-- **Startup**、799 ドル：開発者 5 人まで、チームのプロジェクト、60 分の相談、優先メールサポート。
-- **Agency**、1,499 ドル：開発者 10 人まで、クライアント案件、ホワイトラベル、創業者との非公開 Discord。
+2026 年 11 月 4 日に [Supastarter](https://supastarter.dev/) が掲載していた買い切り価格です。どのプランも期限なくアップデートを受け取れます。
 
-中身は、Better Auth によるログイン（パスワード、パスキー、マジックリンク、OAuth、二要素認証）、招待・ロール・シート課金付きの組織、Stripe・Lemon Squeezy・Polar・Creem・Dodo Payments、ユーザーとしてログインできるスーパー管理者、多言語対応、MDX のブログとドキュメント、trigger.dev か QStash によるバックグラウンドジョブ、S3 ストレージ、Sentry、AI チャットボットのサンプルです。既定では Prisma か Drizzle が PostgreSQL の上で動き、[ドキュメント](https://supastarter.dev/docs/nextjs)には Vercel、Render、Fly.io、Netlify、Docker、Coolify、Railway へのデプロイ手順があります。
+| ライセンス | 米ドル | 開発者     | 件数無制限の対象 | 特典                                                    |
+| ---------- | ------ | ---------- | ---------------- | ------------------------------------------------------- |
+| Solo       | 349    | 1 人       | 個人プロジェクト | 商用利用可                                              |
+| Startup    | 799    | 最大 5 人  | チームの案件     | 60 分の相談と優先メールサポート                         |
+| Agency     | 1,499  | 最大 10 人 | 顧客の案件       | 自社ブランドでの提供と創業者との専用 Discord チャンネル |
 
 [ライセンス](https://supastarter.dev/legal/license)では、自分用でもクライアント用でも、プロダクトをいくつ作って売っても構いません。コードの再配布とライセンスの共有は禁止で、公開リポジトリには作者の許可が要ります。読んだページには返金ポリシーが見当たらなかったので、買う前に問い合わせてください。
 
-## Supastarter と代替候補の比較表
+## デザイナーが入社したら？
+
+Supastarter なら、制作会社がデザイナーを組織に招待してロールを割り当て、席数に応じて支払えます。決済サービスは Stripe、Polar、Creem、Dodo Payments の四つに対応しています。
+
+Better Auth がパスワード、パスキー、メールのリンク、OAuth でのログインと二要素認証を処理します。スーパー管理者はユーザー本人としてログインできます。
+
+翻訳、MDX のブログとドキュメント、AI チャットボットのサンプルもあります。バックグラウンド処理には trigger.dev か QStash、ファイルには S3、エラーの追跡には Sentry を使います。
+
+Prisma か Drizzle を使い、標準のデータベースは PostgreSQL です。[デプロイガイド](https://supastarter.dev/docs/nextjs)には Vercel、Render、Fly.io、Netlify、Docker、Coolify、Railway の手順があります。
+
+## 席数に応じて課金できるのは？
+
+料金と機能は 2026 年 11 月 4 日時点のものです。「記載なし」はリンク先で確認できなかった項目です。自分で追加することはできます。
 
 | ボイラープレート                                               | 価格                             | ライセンス          | 技術スタック                             | チームとロール     | ホスティング                         |
 | -------------------------------------------------------------- | -------------------------------- | ------------------- | ---------------------------------------- | ------------------ | ------------------------------------ |
@@ -46,40 +60,60 @@ newsletter: false
 | [Next.js SaaS Starter](https://github.com/nextjs/saas-starter) | 無料                             | MIT                 | Next.js、Drizzle；Postgres               | Owner と Member    | Vercel                               |
 | [Open SaaS](https://github.com/wasp-lang/open-saas)            | 無料                             | MIT                 | Wasp（React、Node.js、Prisma）；Postgres | 記載なし           | Railway か Fly.io、ほかどこでも      |
 
-「記載なし」は製品のページに書かれていないという意味で、追加できないという意味ではありません。Makerkit の価格ページは 349 ドルと 649 ドルに取り消し線を引き、299 ドルと 599 ドルを請求しています。よくある質問にはまだ 349 ドルと 649 ドルと書かれています。[比較ページ](/ja/compare)には六つのボイラープレートの 19 機能を一つの表にまとめてあります。
+Makerkit は割引を表示していましたが、FAQ には取り消し線の付いた元の価格が残っていました。[比較表](/ja/compare)では 6 製品の 20 項目を比べています。
 
 ## 日本語のプロダクトを作るなら
 
-Seed は日本語を含む 9 言語に翻訳済みで、アプリ、管理画面、サイト、メールのすべてが日本語で動きます。Supastarter も多言語対応を掲げています。日本語訳が最初から入っているかは、買う前に確かめてください。[Stripe](https://stripe.com/global) は日本の事業者に対応しているので（2026 年 11 月 4 日確認）、Seed、Supastarter、Makerkit のどれでも課金はそのまま使えます。
+Seed はアプリ、管理画面、サイト、メールが日本語を含む 9 言語に対応し、アラビア語では右から左に表示します。Supastarter も多言語対応を掲げています。私なら購入前に日本語訳まで入っているか確認します。
 
-## チームと課金が入った無料の Supastarter 代替はある？
+2026 年 11 月 4 日の [Stripe の対応地域一覧](https://stripe.com/global) には日本も載っていました。Seed、Supastarter、Makerkit のどれでも Stripe を使えます。
 
-あります。そしてそれこそ、無料キットの多くが空けている穴です。たいていはログインと Stripe Checkout で止まっていて、チーム、ロール、メンバー単位の価格こそ、Supastarter にお金を払うはずだった部分です。
+## 無料でどこまでできる？
 
-**Seed** はその部分を備えています。登録すると一人ひとりにグループができ、閲覧者・編集者・管理者・オーナーのロールがあります。Stripe がメンバー単位で課金し、無料プラン、14 日間の試用、支払い失敗後の猶予期間も付いています。ログインはパスワード、パスキー、メールのコード、Google と GitHub、二要素目に認証アプリ。専用ドメインの管理アプリでは、人を探し、返金し、すべての操作を監査ログに残せます。Supastarter の一覧にないものとして、WebSocket によるリアルタイム更新、オフラインでも開いて変更をキューに貯めるアプリ、Compose ファイルに入ったサーバー監視（VictoriaMetrics、Grafana）とバックアップもあります。
+Seed のコードは無料です。制作会社が登録すると、専用のグループができます。
 
-**Next.js SaaS Starter**（GitHub スター約 16,300）は小さく正直な選択肢です。メールとパスワード、Stripe Checkout、Owner と Member のチーム。一晩で読めて、残りは自分で作れます。
+課金を有効にして初期設定のプランを使う場合、Free で招待できるのは閲覧者だけです。デザイナーを編集者として招待するには Pro が必要です。14 日間の試用中でも招待できます。
 
-**Open SaaS**（こちらもスター約 16,300）は管理画面、S3 へのアップロード、バックグラウンドジョブ、Stripe・Polar・Lemon Squeezy を備えますが、README にチームの記載はありません。
+Pro では、招待を送っただけでは席数は増えません。デザイナーが招待を承諾すると、閲覧者でも Stripe の請求対象が 1 人増えます。決済に失敗した場合は支払いの猶予期間に入ります。
 
-## ホスティング代はいくら上乗せされる？
+パスワード、パスキー、メールの確認コード、Google、GitHub でログインでき、認証アプリを第 2 要素にできます。返金は専用ドメインの管理画面で顧客を検索して行います。操作はすべて監査ログに残ります。
 
-ライセンスは一度払えば済みますが、ホスティングの請求は毎月来ます。Supastarter のデプロイ手順は Vercel から始まり、Supabase のようなマネージド Postgres もデータベース手順のひとつです。Seed は借りたサーバー 1 台で動きます。スライダーを動かして、Vercel Pro と Supabase Pro の組み合わせを Hetzner のサーバー上の Seed と比べてください。
+デザイナーはオフラインでもアプリを開いて変更をキューに入れられます。更新は WebSocket でリアルタイムに届きます。Docker Compose にはバックアップと VictoriaMetrics、Grafana による監視を入れました。
+
+Next.js SaaS Starter は午後のうちに読み切れます。メールとパスワード、Stripe Checkout、Owner と Member のロールを持つチームがあり、席数による課金は自分で追加します。
+
+Open SaaS には管理画面、S3 へのアップロード、バックグラウンド処理があり、Stripe、Polar、Lemon Squeezy が使えます。ただし Lemon Squeezy は新規登録の受付を終了しており、[2027 年 3 月 31 日にサービスを終了します](https://www.lemonsqueezy.com/)。Open SaaS の README にはチームの記載が見当たりませんでした。
+
+確認時点の GitHub スター数はそれぞれ約 16,300 でした。
+
+## 毎月のサーバー代はいくら？
+
+Supastarter のガイドは Vercel から始まり、Postgres を Supabase に任せる手順もあります。Seed と同じようにサーバーを借りて Supastarter を Docker で動かすこともできます。運用を任せるならいくら払いますか。
+
+2026 年 11 月 4 日時点で開発者 1 人の月額を試算しました。スライダーで開発チームの人数を変えられます。
 
 <HostingCost server="cx23" developers={1} />
 
-開発者 1 人なら、CX23 上の Seed は月 12.48 ユーロ、マネージドの組み合わせは 45 ドルです。Seed をサーバーに載せる方法は[デプロイガイド](/ja/docs/deploy)にあります。Supastarter も自分のサーバーの Docker で動くので、上の差はマネージド構成の値段であって、Supastarter の値段ではありません。
+| Seed / Hetzner CX23 | Vercel Pro + Supabase Pro |
+| ------------------- | ------------------------- |
+| 12.48 ユーロ        | 45 米ドル                 |
 
-## それでも Supastarter を選ぶべきなのは
+手順は [Seed のデプロイガイド](/ja/docs/deploy) にまとめました。
 
-- **Vue を書く。** Supastarter には Nuxt 版があります。Seed は Preact、Makerkit は React です。
-- **Stripe 以外の決済が今すぐ必要。** Supastarter は五つ。そのうち [Lemon Squeezy](https://www.lemonsqueezy.com/) と [Polar](https://polar.sh/) は merchant of record を名乗っていて、あなたに代わって販売し、税金も処理します。Seed の課金は Stripe だけで、merchant of record 型のプロバイダーは検討中のアイデア（[#584](https://github.com/spy4x/seed/issues/584)）であり、予定ではありません。
-- **従量課金、ユーザーとしてのログイン、AI チャットボットのサンプルが欲しい。** Supastarter は三つとも挙げています。Seed にはどれもありません。
-- **Vercel やサーバーレスにデプロイする。** Seed には自分で管理するサーバーが必要です。
-- **有料の相談と、返事をくれる販売元が欲しい。** Startup と Agency には相談が付きます。Seed にあるのは GitHub の issue と私です。
+## 私ならどんなときに Supastarter を買うか
 
-Seed のリスクも量ってください。新しいプロジェクトで、メンテナーは一人です。API とワーカーは Deno、Node、Bun で動きますが（[ドキュメント](https://github.com/spy4x/seed/blob/main/docs/apps.md)）、タスクとテストにはまだ Deno が必要です。
+Vue なら Nuxt 版を買います。Seed は Preact、Makerkit は React です。Seed には自分で管理するサーバーが必要なので、Vercel やサーバーレスなら Supastarter を選びます。
 
-## 349 ドル払う前に Seed を試すには
+売上税の処理を任せたいだけなら、Seed のままで大丈夫です。Stripe の審査に通れば、[Managed Payments](https://github.com/spy4x/seed/blob/main/docs/billing.md#managed-payments) で Stripe が販売者（Merchant of Record）として代わりに販売し、税の申告まで引き受けます。[Polar](https://polar.sh/) も Merchant of Record を名乗っています。Polar を使うなら Supastarter を選びます。Seed の決済は Stripe のみだからです。
 
-[ライブデモ](https://app.seedsaas.com)を開いてください。ワンクリックでサンプルデータ入りのゲストアカウントに入り、2 分でチームを作り、誰かを招待し、課金画面を開けます。合えば[リポジトリ](https://github.com/spy4x/seed)を clone してください。合わなければ、Supastarter は良いキットです。[ShipFast の代替](/ja/blog/shipfast-daitai)ではさらに七つを比べています。
+Supastarter には従量課金とチャットボットのサンプルもあります。Seed では自分で追加する必要があります。Supastarter ではサポート担当がユーザー本人としてログインできますが、Seed で開けるのは、そのユーザーのアプリの閲覧専用の表示です。
+
+販売元に直接相談するなら Startup か Agency です。Seed では GitHub Issues で私が答えます。まだ若いプロジェクトで、保守しているのは私だけです。
+
+[API とワーカー](https://github.com/spy4x/seed/blob/main/docs/apps.md)は Deno、Node.js、Bun で動きます。タスクとテストには今も Deno が必要です。
+
+## ゲストで何を試せる？
+
+個人向けなら [ShipFast の代替候補](/ja/blog/shipfast-daitai)を 7 つ比べました。制作会社向けなら[リポジトリ](https://github.com/spy4x/seed)をクローンする前に、私なら 2 分だけ試します。
+
+[Seed のログイン画面](https://app.seedsaas.com)でゲストとしてデモを始め、自分がオーナーのグループでメンバー一覧を開いてください。メモを編集できるのは誰で、閲覧だけできるのは誰でしょうか。

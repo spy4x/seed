@@ -4,6 +4,7 @@ import type { MiddlewareHandler } from "hono"
 import { UserRole } from "@domain/identity"
 import {
   CATALOG_PHOTO_MAX_BYTES,
+  CATALOG_PHOTOS_MAX,
   CatalogError,
   type CatalogItem,
   type CatalogPhoto,
@@ -21,8 +22,15 @@ import {
 } from "../../_testing/mutation-requests.ts"
 import { createAdminRoute } from "./+routes.ts"
 import { ADMIN_API_MODULES } from "./registry.ts"
-import { type AdminCatalogService, createAdminCatalogRoutes } from "./catalog.ts"
+import {
+  type AdminCatalogService,
+  CATALOG_BODY_MAX_BYTES,
+  createAdminCatalog,
+  createAdminCatalogRoutes,
+} from "./catalog.ts"
 import { apiError } from "../../_testing/api-error.ts"
+import { slowBody } from "../../_testing/slow-bodies.ts"
+import { OpenUploads } from "../../middlewares/open-uploads.ts"
 
 const ID = `019a2f6c-0c00-7000-8000-00000000c001`
 const PHOTO = `019a2f6c-0c00-7000-8000-00000000c002`
@@ -91,7 +99,13 @@ const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0
 function buildApp(
   auth: APIContext["Variables"]["auth"] = operator(),
   fail: Error | null = null,
-  { tracking = true, linkAnswer = link as typeof link | null, posts = true, hasFile = true } = {},
+  {
+    tracking = true,
+    linkAnswer = link as typeof link | null,
+    posts = true,
+    hasFile = true,
+    uploads = new OpenUploads(),
+  } = {},
 ) {
   const calls: unknown[][] = []
   const record = <T>(name: string, answer: T) => (...args: unknown[]) => {
@@ -132,7 +146,7 @@ function buildApp(
   const route = createAdminRoute({
     auth: testSessionGuards(),
     mutationGuards: testMutationGuards,
-    modules: [createAdminCatalogRoutes({ limit: passThrough, catalog })],
+    modules: [createAdminCatalogRoutes({ limit: passThrough, uploads, catalog })],
   })
   return { app: mountRoute(`/admin`, route, auth), calls }
 }
@@ -149,8 +163,8 @@ function request(
     headers: { ...headers },
     body: body === undefined
       ? undefined
-      : body instanceof Uint8Array
-      ? body as Uint8Array<ArrayBuffer>
+      : body instanceof Uint8Array || body instanceof ReadableStream
+      ? body as BodyInit
       : JSON.stringify(body),
   })
 }
@@ -231,6 +245,26 @@ describe(`operator area: catalog routes`, () => {
       expect(response.status).toBeLessThan(300)
     })
   }
+
+  it(`takes one photo at a time from an operator`, async () => {
+    const { app } = buildApp()
+    const upload = (body: unknown) =>
+      request(app, `POST`, `/items/${ID}/photos?id=${PHOTO}`, body, photoHeaders(`image/png`))
+    const slow = slowBody(PNG)
+    const pending = upload(slow.body)
+    await slow.read
+    expect((await upload(PNG)).status).toBe(429)
+    slow.finish()
+    expect((await pending).status).toBe(201)
+  })
+
+  it(`gives up a photo still arriving at the upload deadline and takes the next one`, async () => {
+    const { app } = buildApp(operator(), null, { uploads: new OpenUploads(100) })
+    const upload = (body: unknown) =>
+      request(app, `POST`, `/items/${ID}/photos?id=${PHOTO}`, body, photoHeaders(`image/png`))
+    expect((await upload(slowBody(PNG, 2000).body)).status).toBe(400)
+    expect((await upload(PNG)).status).toBe(201)
+  })
 
   it(`refuses an operator's cross-site photo upload with 403 and calls nothing`, async () => {
     const { app, calls } = buildApp()
@@ -569,5 +603,139 @@ describe(`operator area: catalog routes`, () => {
     for (const size of [`thumbnail`, `full`]) {
       expect((await request(app, `GET`, `/photos/${PHOTO}/${size}`)).status).toBe(404)
     }
+  })
+})
+
+describe(`operator area: catalog body limit`, () => {
+  it(`answers 400 INVALID_REQUEST to a JSON body over CATALOG_BODY_MAX_BYTES without calling the service`, async () => {
+    const { app, calls } = buildApp()
+    const response = await request(app, `POST`, `/items`, {
+      ...itemBody,
+      id: ID,
+      padding: `a`.repeat(CATALOG_BODY_MAX_BYTES + 1),
+    })
+
+    expect(response.status).toBe(400)
+    expect(await apiError(response)).toMatchObject({
+      reason: `INVALID_REQUEST`,
+      message: `Request body must be JSON`,
+    })
+    expect(calls).toEqual([])
+  })
+})
+
+describe(`createAdminCatalog.addPhoto`, () => {
+  const PHOTO_ROW = {
+    id: PHOTO,
+    colourId: null,
+    alt: {},
+    shown: false,
+    refused: null,
+  }
+
+  function setup(options: {
+    hasItem?: boolean
+    itemLocked?: boolean
+    existingItemId?: string | null
+    photoCount?: number
+    beginError?: Error
+  } = {}) {
+    const stored = new Map<string, Uint8Array>()
+    const deleted: string[] = []
+    const queued: string[] = []
+    const query = (strings: TemplateStringsArray, ...values: unknown[]) => {
+      const text = strings.join(`?`)
+      if (text.includes(`INSERT INTO file_deletions`)) {
+        queued.push(values[0] as string)
+        return Promise.resolve([])
+      }
+      if (text.includes(`SELECT 1 FROM catalog_items WHERE id = ? FOR UPDATE`)) {
+        return Promise.resolve(options.itemLocked === false ? [] : [{ "?column?": 1 }])
+      }
+      if (text.includes(`SELECT 1 FROM catalog_items WHERE id = ?`)) {
+        return Promise.resolve(options.hasItem === false ? [] : [{ "?column?": 1 }])
+      }
+      if (text.includes(`SELECT item_id FROM catalog_photos`)) {
+        return Promise.resolve(
+          options.existingItemId ? [{ itemId: options.existingItemId }] : [],
+        )
+      }
+      if (text.includes(`FROM catalog_photos p JOIN images im`)) {
+        return Promise.resolve([PHOTO_ROW])
+      }
+      if (text.includes(`SELECT count(*)::int AS count FROM catalog_photos`)) {
+        return Promise.resolve([{ count: options.photoCount ?? 0 }])
+      }
+      return Promise.resolve([])
+    }
+    const sql = Object.assign(query, {
+      unsafe: (value: string) => value,
+      begin: <T>(fn: (tx: typeof query) => Promise<T>) =>
+        options.beginError ? Promise.reject(options.beginError) : fn(query),
+    }) as never
+    const service = createAdminCatalog(sql, {
+      settings: SETTINGS,
+      files: {
+        put: (key, bytes) => (stored.set(key, bytes), Promise.resolve()),
+        delete: (key) => (stored.delete(key), deleted.push(key), Promise.resolve()),
+        read: () => Promise.resolve(null),
+      },
+    })
+    return { service, stored, deleted, queued }
+  }
+
+  it(`deletes the stored bytes when the item vanished before insert`, async () => {
+    const { service, stored, deleted, queued } = setup({ itemLocked: false })
+
+    expect(await service.addPhoto(ID, PHOTO, PNG, ACTOR)).toBeNull()
+    expect(deleted).toHaveLength(1)
+    expect(stored.size).toBe(0)
+    expect(queued).toEqual([])
+  })
+
+  it(`deletes the stored bytes on an idempotent retry with the same photo id`, async () => {
+    const { service, stored, deleted, queued } = setup({ existingItemId: ID })
+
+    const kept = await service.addPhoto(ID, PHOTO, PNG, ACTOR)
+    expect(kept?.id).toBe(PHOTO)
+    expect(deleted).toHaveLength(1)
+    expect(stored.size).toBe(0)
+    expect(queued).toEqual([])
+  })
+
+  it(`deletes the stored bytes and rethrows when addPhoto throws CatalogError TOO_MANY`, async () => {
+    const { service, stored, deleted, queued } = setup({ photoCount: CATALOG_PHOTOS_MAX })
+
+    await expect(service.addPhoto(ID, PHOTO, PNG, ACTOR)).rejects.toMatchObject({
+      name: CatalogError.name,
+      code: `TOO_MANY`,
+    })
+    expect(deleted).toHaveLength(1)
+    expect(stored.size).toBe(0)
+    expect(queued).toEqual([])
+  })
+
+  it(`deletes the stored bytes and rethrows when addPhoto throws CatalogError ID_ALREADY_EXISTS`, async () => {
+    const { service, stored, deleted, queued } = setup({
+      existingItemId: `0190f5a1-0000-7000-8000-000000000099`,
+    })
+
+    await expect(service.addPhoto(ID, PHOTO, PNG, ACTOR)).rejects.toMatchObject({
+      name: CatalogError.name,
+      code: `ID_ALREADY_EXISTS`,
+    })
+    expect(deleted).toHaveLength(1)
+    expect(stored.size).toBe(0)
+    expect(queued).toEqual([])
+  })
+
+  it(`keeps the stored bytes when addPhoto throws an ambiguous database error`, async () => {
+    const failure = new Error(`connection lost`)
+    const { service, stored, deleted, queued } = setup({ beginError: failure })
+
+    await expect(service.addPhoto(ID, PHOTO, PNG, ACTOR)).rejects.toThrow(`connection lost`)
+    expect(deleted).toEqual([])
+    expect(queued).toEqual([])
+    expect(stored.size).toBe(1)
   })
 })

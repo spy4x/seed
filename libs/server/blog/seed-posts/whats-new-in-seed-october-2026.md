@@ -2,7 +2,7 @@
 slug: whats-new-in-seed-october-2026
 language: en
 title: "What's new in Seed: October 2026"
-description: "What changed in Seed, the free SaaS starter, in October 2026: passkeys and guest accounts, Stripe billing per member, offline sync, nine languages, the admin panel and the public website."
+description: "What changed in Seed, the free SaaS starter, in October 2026: passkeys, Stripe billing per member, offline sync, nine languages, the admin panel and site."
 tldr:
   - "October was Seed's biggest month so far: 356 commits landed on main."
   - Sign-in gained passkeys, Google and GitHub, e-mail links and one-click guest accounts.

@@ -6,7 +6,7 @@ import { Card, CardBody } from "@spy4x/preact-ui/card"
 import { Notice } from "@spy4x/preact-ui/notice"
 import { useFormat } from "@spy4x/preact-ui/format"
 import type { ActivationStatsResponse, AdminStatsResponse } from "@domain/identity"
-import { useAdminText } from "../shell/i18n.ts"
+import { useAdminText } from "../shell/+lib.ts"
 import { ExternalButton, listOf, percent, StaleNotice } from "./stats-shared.tsx"
 
 /** Where sending the app's events to Umami is described, for the card's off state. */

@@ -12,7 +12,7 @@ import {
   SessionStatus,
 } from "@spy4x/server/sign-in"
 import { AuthAuditEventType, UserMFAStatus } from "@domain/identity"
-import { AppDbBase } from "../../apps/api/services/db-base.ts"
+import { AppDbBase } from "@server/db/db-base.ts"
 import { createSignIn, type SignIn } from "../../apps/api/services/sign-in.ts"
 import { createUserProfileUpdateHandler } from "../../apps/api/features/profile/handlers.ts"
 import { UserProfileUpdateCommand } from "../../apps/api/cqrs/commands.ts"
@@ -26,10 +26,11 @@ import {
   PASSWORD_RESET_PURPOSE,
 } from "../../libs/server/auth/password-reset.ts"
 import { sha256Hex } from "@spy4x/platform/tokens"
+import { compareMigrationFiles } from "@spy4x/server/db"
 import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
-import { applyMigrations, migrationNames } from "./migrations.ts"
+import { applyMigrations, migrationNames, MIGRATIONS_DIR } from "./migrations.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
@@ -284,9 +285,9 @@ async function shapesOf(statements: string[], tables?: string[]): Promise<TableS
 }
 
 Deno.test("the migrations build the package's tables with its columns, constraints and indexes", async () => {
-  const dir = "libs/server/db/migrations"
-  const names = [...Deno.readDirSync(dir)].map((entry) => entry.name).sort()
-  const migrations = await Promise.all(names.map((name) => Deno.readTextFile(`${dir}/${name}`)))
+  const migrations = await Promise.all(
+    migrationNames().map((name) => Deno.readTextFile(`${MIGRATIONS_DIR}/${name}`)),
+  )
 
   const packaged = await shapesOf([AUTH_POSTGRES_SCHEMA])
   const tables = [...new Set(Object.keys(packaged.columns).map((key) => key.split(".")[0]))]
@@ -885,7 +886,11 @@ Deno.test("a new password ends an unfinished authenticator set-up and keeps a fi
         const before = await secondFactorOf(sql, account.id)
         expect(before).toEqual({
           mfa: UserMFAStatus.CONFIGURED,
-          rows: [{ secret: account.secret, confirmed: true, step: expect.any(Number) }],
+          rows: [{
+            secret: expect.stringMatching(/^sealed:/),
+            confirmed: true,
+            step: expect.any(Number),
+          }],
         })
 
         await give(sql, signIn, account)
@@ -906,11 +911,11 @@ Deno.test("finishing a set-up whose secret was replaced meanwhile changes nothin
     const newer = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP"
     expect(await userTotp.savePending(id, newer)).toBe(true)
 
-    expect(await userTotp.confirm(id, secret, 1)).toBe(false)
+    expect(await userTotp.confirm(id, secret, 1, [])).toBe(false)
 
     const pending = { secret: newer, confirmed: false, step: null }
     expect((await secondFactorOf(sql, id)).rows).toEqual([pending])
-    expect(await userTotp.confirm(id, newer, 1)).toBe(true)
+    expect(await userTotp.confirm(id, newer, 1, [])).toBe(true)
   })
 })
 
@@ -960,7 +965,7 @@ Deno.test("starting, finishing and disconnecting wait for the user's row before 
 })
 
 Deno.test("the auth migration applies on top of the previous schema", async () => {
-  const before = migrationNames().filter((name) => name < AUTH_MIGRATION)
+  const before = migrationNames().filter((name) => compareMigrationFiles(name, AUTH_MIGRATION) < 0)
   await withMigrations(before, async (sql) => {
     // A user signed up under the previous schema: profile, password key, a TOTP key, a session, the
     // personal group, an audit row and a push token.
@@ -990,7 +995,10 @@ Deno.test("the auth migration applies on top of the previous schema", async () =
     `
 
     // The auth migration and every later one run before the next sign-up, as a deploy applies them.
-    await applyMigrations(sql, migrationNames().filter((name) => name >= AUTH_MIGRATION))
+    await applyMigrations(
+      sql,
+      migrationNames().filter((name) => compareMigrationFiles(name, AUTH_MIGRATION) >= 0),
+    )
 
     const [authUser] = await sql<{ id: number; createdAt: Date }[]>`
       SELECT id, created_at FROM auth_users

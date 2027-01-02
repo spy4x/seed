@@ -13,18 +13,17 @@ import { Stack } from "@spy4x/preact-ui/layout"
 import { LoadingSkeleton } from "@spy4x/preact-ui/loading-skeleton"
 import { Notice } from "@spy4x/preact-ui/notice"
 import { PageHeader } from "@spy4x/preact-ui/page-header"
-import { GUEST_REFUSALS } from "../profile/guest-profile.tsx"
-import { GUEST_PATHS } from "../auth/guest-screens.tsx"
-import { useAppText } from "../shell/i18n.ts"
-import { type Message, messageText } from "../shell/message.ts"
-import { useWaited } from "../notes/notes-screen.tsx"
-import { type Navigate, ScreenForm } from "../shell/progressive.tsx"
-import { FORM_WIDTH } from "../notes/tag-editor-screen.tsx"
+import { GUEST_REFUSALS } from "../profile/+lib.ts"
+import { GUEST_PATHS } from "../auth/+lib.ts"
+import { type Message, messageText, type Navigate, ScreenForm, useAppText } from "../shell/+lib.ts"
+import { FORM_WIDTH, useWaited } from "../notes/+lib.ts"
 
 /** What {@link BlogCommentScreen} takes. */
 export interface BlogCommentScreenProps {
   /** The post's read: `gone` is a post that is not live, `failed` one that can be tried again. */
-  status: "loading" | "ready" | "gone" | "failed"
+  status: "loading" | "ready" | "gone" | "limited" | "failed"
+  /** The website's blog in the reader's language, when the website's address is known. */
+  blogHref: string | null
   /** The post's title, once it is read. */
   postTitle: string | null
   /** The post on the website; `null` when the app does not know the website's address. */
@@ -40,12 +39,12 @@ export interface BlogCommentScreenProps {
   fieldError: Message | null
   /** Any other refusal, shown under the form. */
   formError: Message | null
-  /** The API refused a guest on Send: the same words as `guest`, under the form with its draft. */
+  /** The API refused a guest on Send, with a draft to keep. */
   guestRefused: boolean
   /** The device has no network: sending needs one, which the page says above the form. */
   offline: boolean
   onSend: () => void
-  /** The post is read again after `failed`: the failure stays, with its button busy. */
+  /** The post is read again: the failure stays, with its button busy. */
   retrying: boolean
   onRetry: () => void
   navigate?: Navigate
@@ -63,7 +62,8 @@ export function BlogCommentScreen(props: BlogCommentScreenProps): JSX.Element {
   const waited = useWaited(status === "loading")
   // What replaces a pressed "Try again" takes the focus that button had.
   const retried = useRef(false)
-  if (status === "failed") retried.current = true
+  const failed = status === "failed" || status === "limited"
+  if (failed) retried.current = true
   const t = useAppText()
   return (
     <Stack gap="xl">
@@ -81,10 +81,13 @@ export function BlogCommentScreen(props: BlogCommentScreenProps): JSX.Element {
             <LoadingSkeleton rows={1} class={FORM_WIDTH} />
           </div>
         )
-        : status === "failed"
+        : failed
         ? (
           <Stack class={FORM_WIDTH}>
-            <ErrorState message={t.t(`BlogComment.loadFailed`)} dataE2E="blog-comment-failed" />
+            <ErrorState
+              message={t.t(status === "limited" ? `BlogComment.limited` : `BlogComment.loadFailed`)}
+              dataE2E="blog-comment-failed"
+            />
             <Button
               variant="outline"
               class={`${ACTION} self-start`}
@@ -100,7 +103,12 @@ export function BlogCommentScreen(props: BlogCommentScreenProps): JSX.Element {
         : status === "gone"
         ? (
           <MessageCard focusOnAppear={retried.current} dataE2E="blog-comment-gone">
-            <EmptyState inset headingLevel={2} title={t.t(`BlogComment.gone`)} />
+            <EmptyState
+              inset
+              headingLevel={2}
+              title={t.t(`BlogComment.gone`)}
+              action={props.blogHref && <BlogLink href={props.blogHref} />}
+            />
           </MessageCard>
         )
         : props.sent
@@ -120,6 +128,9 @@ export function BlogCommentScreen(props: BlogCommentScreenProps): JSX.Element {
 
 function CommentForm(props: BlogCommentScreenProps & { focusOnAppear: boolean }): JSX.Element {
   const { fieldError, formError, guestRefused, sending, postHref } = props
+  const gone = formError && typeof formError === "object" && "key" in formError &&
+    formError.key === "BlogComment.gone"
+  const notice = useRef<HTMLDivElement>(null)
   const box = useRef<HTMLDivElement>(null)
   const t = useAppText()
   const format = useFormat()
@@ -136,11 +147,14 @@ function CommentForm(props: BlogCommentScreenProps & { focusOnAppear: boolean })
   return (
     <Stack class={FORM_WIDTH}>
       {props.offline && (
-        <div data-e2e="blog-comment-offline">
+        <div ref={notice} tabIndex={-1} data-e2e="blog-comment-offline">
           <Notice title={t.t(`BlogComment.offlineTitle`)}>{t.t(`BlogComment.offline`)}</Notice>
         </div>
       )}
-      <ScreenForm pending={sending} onSubmit={props.onSend}>
+      <ScreenForm
+        pending={sending}
+        onSubmit={props.offline ? () => notice.current?.focus() : props.onSend}
+      >
         <div ref={box}>
           <Stack>
             <Field
@@ -179,7 +193,9 @@ function CommentForm(props: BlogCommentScreenProps & { focusOnAppear: boolean })
               {guestRefused && <GuestRefusal focusOnAppear underForm navigate={props.navigate} />}
             </div>
             <div class="flex flex-col gap-2 sm:flex-row sm:justify-end">
-              {postHref && <BackToPost href={postHref} />}
+              {gone
+                ? props.blogHref && <BlogLink href={props.blogHref} />
+                : postHref && <BackToPost href={postHref} />}
               <Button
                 type="submit"
                 class={ACTION}
@@ -257,9 +273,9 @@ function GuestRefusal(
         inset
         headingLevel={2}
         title={t.t(GUEST_REFUSALS.comment.title)}
-        description={t.t(GUEST_REFUSALS.comment.text)}
+        description={t.t(underForm ? `BlogComment.copyDraft` : GUEST_REFUSALS.comment.text)}
         action={
-          <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-center">
+          <div class="flex flex-col gap-2 sm:flex-row sm:justify-center">
             {postHref && <BackToPost href={postHref} />}
             <Button
               href={GUEST_PATHS.keep}
@@ -274,6 +290,11 @@ function GuestRefusal(
       />
     </MessageCard>
   )
+}
+
+function BlogLink({ href }: { href: string }): JSX.Element {
+  const t = useAppText()
+  return <Button href={href} variant="outline" class={ACTION}>{t.t(`BlogComment.blog`)}</Button>
 }
 
 /** The post is on the website, another origin, so the browser follows this link itself. */

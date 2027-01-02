@@ -20,6 +20,7 @@ export const FREE_OWNER: GroupBilling = {
   status: null,
   currentPeriodEnd: null,
   cancelAtPeriodEnd: false,
+  cancelAt: null,
   trialEnd: null,
   notice: null,
   owned: false,
@@ -27,6 +28,8 @@ export const FREE_OWNER: GroupBilling = {
   subscribed: false,
   hasCustomer: false,
   seatPrice: null,
+  founding: false,
+  foundingOffer: null,
   period: null,
   gift: null,
   referralCode: null,
@@ -36,11 +39,11 @@ export const FREE_OWNER: GroupBilling = {
   membersUsed: null,
 }
 
-/** A group with no subscription that an operator gave Pro until 30 November. */
+/** A group with no subscription given Pro until 15 January at midnight in Bangkok. */
 export const GIFT_OWNER: GroupBilling = {
   ...FREE_OWNER,
   planId: PRO_PLAN_ID,
-  gift: { planId: PRO_PLAN_ID, endsAt: new Date("2026-11-30T00:00:00Z") },
+  gift: { planId: PRO_PLAN_ID, endsAt: new Date("2027-01-14T17:00:00Z") },
 }
 
 export const PRO_OWNER: GroupBilling = {

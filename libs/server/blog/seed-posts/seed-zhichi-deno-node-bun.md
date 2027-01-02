@@ -71,12 +71,7 @@ Bun 没有这种限制，在那里约束 worker 的只有它的容器和非 root
 
 ## 我已经有一个基于 Seed 的产品，该怎么做？
 
-照常同步即可，按[产品指南](/zh-CN/docs/products)的步骤：拉取 Seed，应用补丁，记录提交。
-
-```sh
-git fetch https://github.com/spy4x/seed main
-git diff --binary "$(cat .seed/commit)" FETCH_HEAD -- . ':!AGENTS.md' $(sed '/^$/d; s/^/:!/' .seed/skip) | git apply --3way && git rev-parse FETCH_HEAD > .seed/commit
-```
+照常同步即可，按[产品指南](/zh-CN/docs/products#manual-sync)的步骤：拉取 Seed，应用补丁，记录提交。
 
 然后在打开 pull request 之前运行 `deno task check`。我在一份运行时改动之前的 Seed 副本上试过这次
 同步，补丁没有任何冲突就应用上了。你的产品在你有意改过 Seed 文件的地方可能会有冲突：按指南的说法，

@@ -20,19 +20,13 @@ import {
   type NoteWriteResult,
 } from "@domain/notes"
 import { recordTombstones } from "@server/groups/group-changes.ts"
-import { writeAuditEvent } from "@server/groups/audit.ts"
+import { auditText, writeAuditEvent } from "@server/groups/audit.ts"
 import type { AttachmentKind } from "@server/attachments/kind.ts"
 import { attachmentKinds } from "@server/attachments/registry.ts"
 import { searchNotesForMember } from "./note-search.ts"
 import { NOTES_ON } from "./setup.ts"
 import { asPool } from "../db/as-pool.ts"
-import {
-  assertWriterNow,
-  AUDIT_TITLE_MAX,
-  moveNoteRows,
-  recordNoteChange,
-  setNoteTags,
-} from "./note-rows.ts"
+import { assertWriterNow, moveNoteRows, recordNoteChange, setNoteTags } from "./note-rows.ts"
 
 interface NoteRow extends postgres.Row, Note {}
 
@@ -199,7 +193,7 @@ export class PostgresNoteRepository implements NoteRepository {
           requestId: input.requestId,
           entityType: "note",
           entityId: input.id,
-          details: { title: input.title.slice(0, AUDIT_TITLE_MAX) },
+          details: { title: auditText(input.title) },
         })
         return { note, created: true }
       }
@@ -274,7 +268,7 @@ export class PostgresNoteRepository implements NoteRepository {
         requestId: input.requestId,
         entityType: "note",
         entityId: input.id,
-        details: { title: deleted.title.slice(0, AUDIT_TITLE_MAX) },
+        details: { title: auditText(deleted.title) },
       })
       const sequence = await recordNoteChange(
         transaction,
@@ -331,7 +325,7 @@ export class PostgresNoteRepository implements NoteRepository {
         requestId: input.requestId,
         entityType: "note",
         entityId: input.id,
-        details: { title: restored.title.slice(0, AUDIT_TITLE_MAX) },
+        details: { title: auditText(restored.title) },
       })
       return await repository.stamp(
         transaction,
@@ -385,14 +379,10 @@ export class PostgresNoteRepository implements NoteRepository {
         requestId: input.requestId,
       })
       await recordTombstones(transaction, input.fromGroupId, "notes", input.noteIds, left)
-      // The log of the group the notes left names where they went; the other says only how many.
-      const target = (
-        await transaction<{ name: string }[]>`SELECT name FROM groups WHERE id = ${input.toGroupId}`
-      )[0]
       for (
-        const [groupId, kind, details] of [
-          [input.fromGroupId, NOTE_EVENTS.movedOut, { count, groupName: target.name }],
-          [input.toGroupId, NOTE_EVENTS.movedIn, { count }],
+        const [groupId, kind] of [
+          [input.fromGroupId, NOTE_EVENTS.movedOut],
+          [input.toGroupId, NOTE_EVENTS.movedIn],
         ] as const
       ) {
         await writeAuditEvent(transaction, {
@@ -400,7 +390,7 @@ export class PostgresNoteRepository implements NoteRepository {
           actorId,
           groupId,
           requestId: input.requestId,
-          details,
+          details: { count },
         })
       }
       const rows = await transaction<NoteRow[]>`

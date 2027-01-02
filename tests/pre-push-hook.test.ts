@@ -1,7 +1,8 @@
 /// <reference lib="deno.ns" />
 /**
- * Tests for `.githooks/pre-push` across its three modes (format, scoped and full), its refusal
- * output, install retries, heavy.sh slot handling, linked worktrees and passed-tree markers.
+ * Tests for `.githooks/pre-push` in its format, scoped and full modes (the narrow one is in
+ * pre-push-hook-readers.test.ts), its refusal output, install retries, heavy.sh slot handling,
+ * linked worktrees and passed-tree markers.
  */
 import { expect } from "@std/expect"
 import {
@@ -290,12 +291,6 @@ Deno.test(`a red format check refuses the push and the branch never reaches the 
     expect(push.output).toContain(`Push refused: format check is red. Run \`deno task fmt:fix\``)
     expect(await repo.calls()).toEqual([FORMAT_CHECK])
     expect(await repo.remoteSha(`feature`)).toBe(``)
-  }))
-
-Deno.test(`a seed blog post runs the full check, because tests read it`, () =>
-  withRepo(async (repo) => {
-    await pushFiles(repo, [`libs/server/blog/seed-posts/x.md`])
-    expect(await repo.calls()).toEqual(FULL_CHECK)
   }))
 
 Deno.test(`Markdown deeper inside i18n runs the scoped check`, () =>

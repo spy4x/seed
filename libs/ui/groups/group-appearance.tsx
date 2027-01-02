@@ -1,7 +1,7 @@
 import type { JSX } from "preact"
 import { badgeClasses } from "@spy4x/preact-ui/badge"
 import type { GroupColor } from "@domain/groups"
-import { colorStyle } from "../notes/tag-parts.tsx"
+import { colorStyle } from "../notes/+lib.ts"
 
 /** The group's colour and emoji, as the lists and the headers carry them. */
 export interface GroupAppearance {

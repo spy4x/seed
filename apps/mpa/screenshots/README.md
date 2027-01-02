@@ -79,7 +79,8 @@ full-colour PNG when it fits 150 KB and a 256-colour one when it does not.
 ## Fonts
 
 The cards use Geist Sans and Geist Mono from the `geist` npm package, pinned to 1.7.2 in
-`capture.ts`. The script downloads that tarball from the npm registry once, checks it against the
-registry's SHA-512 integrity, and unpacks the two variable fonts into `.out/cache`. Geist is under
+`capture.ts`. Each run checks both cached files against their SHA-512 hashes. If either is
+missing or corrupt, the script downloads the package, verifies the archive before unpacking it
+and checks both fonts again. A failed image load reports the screenshot path. Geist is under
 the SIL Open Font License. `og.html` loads nothing from outside: capture.ts serves it, the fonts
 and the screenshots from a made-up origin and blocks every other request.

@@ -14,6 +14,7 @@ export default {
   "Field.botCheck": "Confirm you are a person, then try again.",
   "Field.categorySlugTaken": "Another category uses this address. Pick a different one.",
   "Field.channelAddress": "Add an address.",
+  "Field.channelCopyDelay": "Enter a whole number from 0 to 365.",
   "Field.channelHttps": "Start the link with https://.",
   "Field.channelLanguages": "Pick at least one language.",
   "Field.channelName": "Add a name.",
@@ -25,6 +26,7 @@ export default {
   "Field.domain": "This isn't the kind of value expected here.",
   "Field.duplicateId": "Two entries have the same ID. Reload the page.",
   "Field.duplicateSize": "This size is already in the list.",
+  "Field.email": "Enter a valid e-mail address",
   "Field.exactLength": {
     "one": "Use exactly {count} character.",
     "other": "Use exactly {count} characters.",
@@ -140,6 +142,9 @@ export default {
   "Reason.ID_ALREADY_EXISTS": "This already exists. Reload the page and try again.",
   "Reason.IMPORT_BUSY": "We're still working on this import. Try again in a moment.",
   "Reason.IMPORT_REFUSED": "We can't import this file. Nothing was changed.",
+  "Reason.IMPORT_UPLOAD_FINISHED":
+    "This file was already imported. Look for the group in your list.",
+  "Reason.IMPORT_UPLOAD_INCOMPLETE": "The file didn't arrive whole. Choose it again.",
   "Reason.INTERNAL_ERROR": "Something went wrong on our side. Try again.",
   "Reason.INVALID_CURSOR": "The list changed. Reload the page.",
   "Reason.INVALID_REQUEST": "Something here isn't valid. Check it and try again.",
@@ -155,11 +160,14 @@ export default {
   "Reason.ITEM_NOT_FOUND": "This item no longer exists.",
   "Reason.FREE_GROUP_LIMIT_REACHED":
     "You already own as many groups as the Free plan allows. Upgrade one of them or delete one to make another.",
+  "Reason.FREE_IMPORT_LIMIT_REACHED":
+    "You have imported as many groups as the Free plan allows. Deleted groups count for 30 days. Choose a paid plan for one of your imported groups, or try again later.",
   "Reason.LAST_GROUP": "You need at least one group. Create another one first.",
   "Reason.LAST_OWNER": "A group needs an owner. Transfer ownership to another member first.",
   "Reason.LINK_NOT_FOUND": "This link no longer exists.",
   "Reason.MEMBER_NOT_FOUND": "This person isn't a member of the group.",
   "Reason.MFA_REQUIRED": "Enter your one-time code first.",
+  "Reason.FOUNDING_SOLD_OUT": "No founding places are left. The regular price applies now.",
   "Reason.PLAN_OWNED": "This group already owns its plan, so there's nothing more to pay.",
   "Reason.PRODUCT_NOT_ON_SALE":
     "That price isn't on sale now. Reload the page to see the current one.",
@@ -217,10 +225,13 @@ export default {
   "Reason.SHARE_NOT_FOUND": "This share no longer exists.",
   "Reason.SIGN_UP_CLOSED":
     "New accounts on this server are by invitation. Ask a member to invite you.",
+  "Reason.SIGN_UP_CODES_UNAVAILABLE": "We can't email sign-up codes right now. Try again later.",
   "Reason.SLUG_LOCKED":
     "The address is locked once a post is published. Use Change URL to change it.",
   "Reason.SLUG_TAKEN": "This address is taken. Pick a different one.",
   "Reason.SLUG_UNCHANGED": "That's already the address.",
+  "Reason.SUBSCRIBE_TICKET_REFUSED":
+    "This form wasn't ready, so nothing was sent. Wait a few seconds, then try again.",
   "Reason.SOURCE_NOT_FOUND": "This source no longer exists.",
   "Reason.TAG_LIMIT_REACHED": "This group can't have any more tags. Delete one first.",
   "Reason.TAG_NAME_TAKEN": "A tag with this name already exists.",
@@ -241,7 +252,8 @@ export default {
     "Files aren't set up on this server, so nothing can be uploaded or downloaded.",
   "Reason.TRACKING_OFF": "Tracking links need the website's address.",
   "Reason.AI_OFF": "Writing posts needs a language model, and none is set up on this server.",
-  "Reason.AI_BUDGET_SPENT": "This month's tokens for writing posts are spent. Try again later.",
+  "Reason.AI_BUDGET_SPENT":
+    "The catalog has reached its 30-day limit for writing posts. Try again later.",
   "Reason.AI_FAILED": "The model didn't write the post. Try again later.",
   "Reason.UNKNOWN_PLAN": "This plan doesn't exist.",
   "Reason.UNKNOWN_PRODUCT":
@@ -249,6 +261,7 @@ export default {
   "Reason.UPLOADS_PENDING": "Wait for the current uploads to finish first.",
   "Reason.UPLOAD_BUDGET": "You've reached the hourly upload limit. Try again later.",
   "Reason.UPLOAD_NOT_FOUND": "This upload no longer exists.",
+  "Reason.UPLOAD_TIMEOUT": "The upload took too long. Try again.",
   "Reason.UTM_SOURCE_TAKEN": "Another channel already uses this source tag.",
   "Reason.USER_NOT_ACTIVE": "This account isn't active.",
   "Reason.VERSION_CONFLICT": "Someone else changed this. Reload to see their changes.",

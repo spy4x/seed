@@ -18,8 +18,7 @@ import {
   IconUsers,
 } from "@spy4x/preact-icons"
 import { AdminFrame, adminPageTitle, AdminShell } from "./frame.tsx"
-import { SHORTCUT_GROUPS } from "../shell/shortcuts.tsx"
-import { PRODUCT_NAME } from "../shell/brand.ts"
+import { PRODUCT_NAME, SHORTCUT_GROUPS } from "../shell/+lib.ts"
 
 /** Stand-ins for a page's content: data to the frame, so never translated. */
 const PAGE = `page`

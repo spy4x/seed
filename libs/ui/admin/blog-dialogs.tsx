@@ -18,7 +18,7 @@ import {
 } from "@domain/blog"
 import type { AdminBlogEditorScreenProps } from "./blog-editor.tsx"
 import { Rich } from "@spy4x/preact-ui/i18n"
-import { useAdminText } from "../shell/i18n.ts"
+import { useAdminText } from "../shell/+lib.ts"
 import { Isolated } from "@spy4x/preact-ui/bdi"
 import { Button } from "@spy4x/preact-ui/button"
 import { Notice } from "@spy4x/preact-ui/notice"
@@ -130,7 +130,11 @@ export function Dialogs(props: DialogsProps): JSX.Element | null {
           onConfirm={props.onDelete}
         >
           <DialogBody error={props.dialogError}>
-            {t.t(`AdminBlogDialogs.deleteText`)}
+            {t.t(
+              post?.authorId === null
+                ? `AdminBlogDialogs.deleteFileText`
+                : `AdminBlogDialogs.deleteText`,
+            )}
           </DialogBody>
         </ConfirmDialog>
       )

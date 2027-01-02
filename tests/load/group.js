@@ -7,18 +7,21 @@ import { check } from "k6"
 import { Trend } from "k6/metrics"
 import {
   BASE_URL,
+  callHeaders,
   compactSummary,
   deleteUsers,
   markPhase,
+  noteCommand,
+  noteCreated,
   pageHeaders,
-  post,
   runPrefix,
   signUpUsers,
   uuidV7,
 } from "./lib.js"
-import { fullRead, joinGroup, searchHeaders } from "./group-lib.js"
+import { fullRead, joinGroup } from "./group-lib.js"
 
 const GROUP_ID = __ENV.GROUP_ID
+const WINDOW = Number(__ENV.WINDOW ?? 0)
 const SEARCHES = JSON.parse(__ENV.SEARCHES ?? `{}`)
 if (!GROUP_ID || Object.keys(SEARCHES).length === 0) {
   throw new Error(`GROUP_ID and SEARCHES are required; run deno task load group <tier>`)
@@ -60,7 +63,7 @@ export function setup() {
 
 export default function ({ user }) {
   const headers = pageHeaders(user.cookie)
-  const read = fullRead(user, GROUP_ID)
+  const read = fullRead(user, GROUP_ID, WINDOW)
   fullReadMs.add(read.ms)
   fullReadBytes.add(read.bytes)
   fullReadPages.add(read.pages)
@@ -71,18 +74,19 @@ export default function ({ user }) {
 
   for (const [name, q] of Object.entries(SEARCHES)) {
     const found = http.post(`${BASE_URL}/api/call/note.search`, JSON.stringify({ q }), {
-      headers: searchHeaders(user),
+      headers: callHeaders(user),
     })
     check(found, { "search is 200": (r) => r.status === 200 })
     searchMs[name].add(found.timings.duration)
   }
 
-  const written = post(
-    `/api/groups/${GROUP_ID}/notes`,
-    { id: uuidV7(), title: `Load write`, body: `Written while the group is large.` },
-    user.cookie,
-  )
-  check(written, { "write is 201": (r) => r.status === 201 })
+  const written = noteCommand(user, `note.create`, {
+    groupId: GROUP_ID,
+    id: uuidV7(),
+    title: `Load write`,
+    body: `Written while the group is large.`,
+  })
+  check(written, { "write created a note": noteCreated })
   writeMs.add(written.timings.duration)
 
   const pulled = http.get(

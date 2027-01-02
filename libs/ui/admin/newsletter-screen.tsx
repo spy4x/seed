@@ -35,12 +35,11 @@ import type {
 } from "@domain/subscribers"
 import { changeTone, countAxisTop, statChange } from "./dashboard-screen.tsx"
 import { ADMIN_SEARCH_DELAY } from "./frame.tsx"
-import { ScreenForm } from "../shell/progressive.tsx"
+import { ScreenForm, useAdminText } from "../shell/+lib.ts"
 import { OnDay, useFormat, When } from "@spy4x/preact-ui/format"
 import type { Formatters } from "@spy4x/time/format"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import type { Translator } from "@spy4x/platform/universal/i18n"
-import { useAdminText } from "../shell/i18n.ts"
 
 /** Both tables keep the server's order: newest first. */
 const NO_SORT: never[] = []
@@ -125,8 +124,8 @@ export interface AdminNewsletterScreenProps {
  * The newsletter page of the operator area: the list's numbers and its growth over 30 days,
  * then two tabs. "Subscribers" searches, filters and pages every confirmed and pending address,
  * each with Remove, and Resend while it waits for its confirm mail. "Sent issues" lists each issue
- * with how many it was for, how many got it and how many failed. The page's one primary action is
- * the CSV export.
+ * with how many it was for, how many got it and how many failed. The header exports the list as
+ * CSV.
  */
 export function AdminNewsletterScreen(props: AdminNewsletterScreenProps): JSX.Element {
   const t = useAdminText()
@@ -154,6 +153,7 @@ export function AdminNewsletterScreen(props: AdminNewsletterScreenProps): JSX.El
             Icon={IconDownload}
             onClick={props.onExport}
             disabled={props.exporting}
+            variant="secondary"
             dataE2E="admin-newsletter-export"
           />
         }

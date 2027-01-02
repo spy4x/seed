@@ -12,6 +12,11 @@ import { createSqlFromEnv, PostgresEnvName } from "@spy4x/server/db"
 import { type EnvReader, readEnvRecord } from "@spy4x/platform/server/process"
 import { BillingEventType } from "@spy4x/billing"
 import { AuthAuditEventType, type StrategyReport } from "@domain/identity"
+import {
+  BILLING_SIGNAL_TABLES,
+  type BillingSignals,
+  readBillingSignals,
+} from "@server/billing/billing-signals.ts"
 import { readStrategyReports } from "./strategy.ts"
 import type { SignalsPeriod } from "./bundle.ts"
 
@@ -29,7 +34,7 @@ export interface PeriodCount {
 
 /** What the product collector counts, each for the period and the one before. */
 export interface ProductCounts {
-  /** Accounts created. */
+  /** Completed registrations, including guests who kept their accounts. */
   signUps: PeriodCount
   /** Successful sign-ins. */
   signIns: PeriodCount
@@ -37,7 +42,7 @@ export interface ProductCounts {
   subscriptionsCreated: PeriodCount
   /** Subscriptions the payment provider reported ended. */
   subscriptionsCanceled: PeriodCount
-  /** Invoices paid. */
+  /** Events that reported an invoice paid: repeats and zero invoices, such as a trial's, count. */
   paymentsSucceeded: PeriodCount
   /** Payment attempts that failed. */
   paymentsFailed: PeriodCount
@@ -47,6 +52,8 @@ export interface ProductCounts {
 
 /** The product collector's section of a bundle. A count whose table is missing is left out. */
 export interface ProductSignals extends Partial<ProductCounts> {
+  /** First payers, cash and recurring value; left out when a table they need cannot be read. */
+  billing?: BillingSignals
   /** Latest saved reports, with their own UTC dates independent of the rolling window. */
   strategy?: StrategyReport[]
   /** Rows created in `SIGNALS_MAIN_TABLE`, when it is set and valid. */
@@ -64,7 +71,12 @@ interface CountQuery {
 
 /** Every count but the main table's. Each names only its table; values are bound parameters. */
 const COUNTS: Record<keyof ProductCounts, CountQuery> = {
-  signUps: { table: `users`, column: `created_at` },
+  signUps: {
+    table: `auth_audits`,
+    column: `created_at`,
+    where: (sql) =>
+      sql`event_type IN (${AuthAuditEventType.SIGNED_UP}, ${AuthAuditEventType.GUEST_KEPT})`,
+  },
   signIns: {
     table: `auth_audits`,
     column: `created_at`,
@@ -162,6 +174,14 @@ export async function readProductSignals(
     }
     for (const [name, query] of Object.entries(COUNTS) as [keyof ProductCounts, CountQuery][]) {
       if (has(query.table, query.column)) signals[name] = await count(query)
+    }
+    const unread = BILLING_SIGNAL_TABLES.filter((table) =>
+      !rows.some((row) => row.current && row.table === table)
+    )
+    if (unread.length === 0) signals.billing = await readBillingSignals(tx, period, previous)
+    else if (signals.paymentsSucceeded) {
+      const more = unread.length > 1 ? ` and ${unread.length - 1} more` : ``
+      fail(`billing measures need SELECT on ${unread[0]}${more}`)
     }
     if (mainTable !== null) {
       const parts = mainTable.split(`.`)

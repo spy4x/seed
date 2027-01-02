@@ -7,6 +7,7 @@ import {
   parseSeedPost,
   readSeedPosts,
   SEED_COVERS_DIR,
+  SEED_DESCRIPTION_MAX,
   SEED_TLDR_MAX,
   SEED_TLDR_MIN,
   type SeedPost,
@@ -55,19 +56,27 @@ function folder(files: [string, string][]) {
  * the posts use. A post opens with its point instead: `owner-voice`, "Every text".
  */
 const SELF_DESCRIPTIONS = Object.values({
-  en: [`This post is`, `In this post`, `I'll show`, `What is it about?`, `Who is it for?`],
+  en: [
+    `This post is`,
+    `In this post`,
+    `I'll show`,
+    `What is it about?`,
+    `Who is it for?`,
+    `It is for`,
+  ],
   ru: [`Этот текст для`, `Статья для`, `Пост для`, `В этом посте`],
-  es: [`Este artículo es para`, `Esto es para`, `Este post sirve`],
+  es: [`Este artículo es para`, `Esto es para`, `Este post sirve`, `Es para`],
   de: [
     `Dieser Beitrag ist für`,
     `Dieser Artikel ist für`,
     `Dieser Text ist für`,
     `Der Beitrag richtet sich`,
+    `Sie richtet sich an`,
   ],
-  "pt-BR": [`Este texto é para`, `Este post é para`],
-  ar: [`هذا المقال ل`],
-  fr: [`Cet article s'adresse`, `Ce billet s'adresse`],
-  ja: [`この記事は`, `この記事の読者は`, `この記事では`],
+  "pt-BR": [`Este texto é para`, `Este post é para`, `É para quem`],
+  ar: [`هذا المقال ل`, `المقال للمطوّرين`],
+  fr: [`Cet article s'adresse`, `Ce billet s'adresse`, `Elle s'adresse`],
+  ja: [`この記事は`, `この記事の読者は`, `この記事では`, `対象は`],
   "zh-CN": [`这篇文章写给`],
 }).flat()
 
@@ -177,6 +186,20 @@ describe(`Seed's post files`, () => {
     expect(() => parseSeedPost(...file(`hello`, intro, [`intro`]))).toThrow(
       `hello.md: intro: Keep the intro to`,
     )
+  })
+
+  it(`refuses a description over 155 characters, which search results cut off (#2374)`, () => {
+    const described = (description: string) =>
+      file(`hello`, [`description: "${description}"`], [`description`])
+
+    expect(SEED_DESCRIPTION_MAX).toBe(155)
+    expect(() => parseSeedPost(...described(`a`.repeat(156)))).toThrow(
+      `hello.md: description: up to 155 characters, not 156`,
+    )
+    // Spaces around it do not count, and a character outside the basic plane counts once.
+    for (const fits of [`a`.repeat(155), `🌱`.repeat(155)]) {
+      expect(parseSeedPost(...described(`  ${fits}  `)).fields.description).toBe(fits)
+    }
   })
 
   it(`requires ${SEED_TLDR_MIN} to ${SEED_TLDR_MAX} "In short" points (#733)`, () => {
@@ -337,6 +360,23 @@ describe(`A post's opening (#1155)`, () => {
     it(`flags an opening paragraph about the post in ${language}, naming the file`, () => {
       const post = postWith(`Seed ships a palette.\n\n${paragraph}\n\n## How\n\nText.\n`)
       expect(selfDescriptions(post)).toEqual([`hello.md: ${paragraph.replaceAll(`’`, `'`)}`])
+    })
+  }
+
+  // A second paragraph can name its readers without the word "post".
+  const readers = {
+    en: `It is for developers weighing a SaaS starter.`,
+    es: `Es para desarrolladores que están eligiendo un SaaS starter.`,
+    de: `Sie richtet sich an alle, die einen SaaS-Starter auswählen.`,
+    "pt-BR": `É para quem desenvolve e está escolhendo um SaaS starter.`,
+    ar: `المقال للمطوّرين الذين يختارون قالب SaaS.`,
+    fr: `Elle s'adresse aux développeurs qui choisissent un SaaS starter.`,
+    ja: `対象は、SaaSスターターを選んでいる開発者です。`,
+  }
+  for (const [language, paragraph] of Object.entries(readers)) {
+    it(`flags an opening paragraph about its readers in ${language}`, () => {
+      const post = postWith(`You can build on a starter.\n\n${paragraph}\n\n## Why?\n\nText.\n`)
+      expect(selfDescriptions(post)).toEqual([`hello.md: ${paragraph}`])
     })
   }
 

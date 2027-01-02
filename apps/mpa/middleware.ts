@@ -1,5 +1,5 @@
 import type { MpaConfig } from "./config.ts"
-import { type Api, createApi } from "./api.ts"
+import { createApi, formTicket } from "./api.ts"
 import { renderErrorPage } from "./error-page.tsx"
 import { DEFAULT_LANGUAGE, pathLanguage, segmentLanguage } from "./languages.ts"
 import { createNewsletterStatus } from "./newsletter.ts"
@@ -11,6 +11,9 @@ import { HTTPException } from "hono/http-exception"
 import { createSameOriginCheck } from "@spy4x/server/http/same-origin"
 import { securityHeaderList, withSecurityHeaders } from "@spy4x/server/http/security-headers"
 import { TURNSTILE_ORIGIN } from "@spy4x/server/http/turnstile"
+import { ONE_DAY_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constants"
+
+const YOUTUBE_EMBED_ORIGIN = `https://www.youtube-nocookie.com`
 
 /**
  * The header set `securityHeaders` of `@spy4x/server` sends; the helper itself is Hono middleware
@@ -50,13 +53,14 @@ async function securityHeaderSet(
   const dev: boolean = import.meta.env?.DEV ?? false
   const botCheck = config.botCheckSiteKey ? [TURNSTILE_ORIGIN] : []
   const scriptSrc = [...(umami ? [umami] : []), ...botCheck]
+  const frameSrc = [...botCheck, ...(postImages ? [YOUTUBE_EMBED_ORIGIN] : [])]
   return await securityHeaderList({
     ...(embeddable ? { crossOriginResourcePolicy: `cross-origin` as const } : {}),
     extraSources: {
       ...(formAction.length ? { formAction } : {}),
       ...(postImages ? { imgSrc: [`https:`] } : {}),
       ...(scriptSrc.length ? { scriptSrc } : {}),
-      ...(botCheck.length ? { frameSrc: botCheck } : {}),
+      ...(frameSrc.length ? { frameSrc } : {}),
       ...(umami ? { connectSrc: [umami] } : {}),
       ...(dev
         ? { styleSrc: [`'unsafe-inline'`], connectSrc: [...(umami ? [umami] : []), `ws:`] }
@@ -156,6 +160,9 @@ export function pageMiddleware(
     ctx.state.spaOrigin = config.apiOrigin
     ctx.state.demoAdminOrigin = config.demoAdminOrigin
     ctx.state.demoOrigin = config.demoOrigin
+    ctx.state.inviteOnly = config.inviteOnly
+    // The API turns guest accounts off while sign-up is by invitation; a demo of its own stays.
+    ctx.state.canTry = !!config.demoOrigin || (config.guestMode !== false && !config.inviteOnly)
     ctx.state.api = createApi({
       apiUrl: config.apiUrl,
       request: ctx.req,
@@ -210,13 +217,6 @@ function remoteAddress(info: ServeInfo): string {
 const READS = [`GET`, `HEAD`]
 
 const NEWSLETTER_PATHS: string[] = Object.values(FORM_ACTIONS)
-
-/** A fresh form ticket from the API, or `undefined` when it gives none: the page then omits signup. */
-async function formTicket(api: Api): Promise<string | undefined> {
-  const answer = await api.call(`GET`, `/api/subscribers/ticket`)
-  const ticket = answer.status === 200 && (answer.body as { ticket?: unknown } | null)?.ticket
-  return typeof ticket === `string` && ticket.trim() ? ticket : undefined
-}
 
 function withPageHeaders(response: Response, pathname: string): Response {
   const headers = new Headers(response.headers)
@@ -291,6 +291,40 @@ export function indexNowKeyMiddleware(config: Pick<MpaConfig, "indexNowKey">) {
       return ctx.next()
     }
     return new Response(ctx.req.method === "HEAD" ? null : key, {
+      headers: { "content-type": "text/plain; charset=utf-8" },
+    })
+  })
+}
+
+/** How long after a request the answered security.txt stays good; RFC 9116 asks for under a year. */
+const SECURITY_TXT_LIFETIME = 180 * ONE_DAY_IN_MILLISECONDS
+
+/**
+ * Answers `GET /.well-known/security.txt` (RFC 9116) with the address for reporting a security
+ * problem, and the data protection page as its policy when the site has one. Without a contact it
+ * passes every request on, so the address is a 404 like any other. `Expires` counts from the
+ * request, so the file never goes stale, and the one language is the product's main one: the
+ * website's other languages are machine translations, not languages the team reads.
+ */
+export function securityTxtMiddleware(
+  config: Pick<MpaConfig, "securityContact" | "securityPage" | "webAppOrigin">,
+  now: () => number = Date.now,
+) {
+  const { securityContact, securityPage, webAppOrigin } = config
+  return define.middleware((ctx) => {
+    if (
+      !securityContact || ctx.url.pathname !== `/.well-known/security.txt` ||
+      !["GET", "HEAD"].includes(ctx.req.method)
+    ) {
+      return ctx.next()
+    }
+    const lines = [
+      `Contact: ${securityContact}`,
+      `Expires: ${new Date(now() + SECURITY_TXT_LIFETIME).toISOString()}`,
+      `Preferred-Languages: ${DEFAULT_LANGUAGE}`,
+      ...(securityPage ? [`Policy: ${webAppOrigin}${securityPage}`] : []),
+    ]
+    return new Response(ctx.req.method === "HEAD" ? null : `${lines.join(`\n`)}\n`, {
       headers: { "content-type": "text/plain; charset=utf-8" },
     })
   })

@@ -4,6 +4,7 @@ import type { Command, Query } from "@spy4x/platform/cqrs"
 import type { Actor } from "@domain/identity"
 import type { GroupRole } from "@domain/groups"
 import type { GroupBilling, PersonTrial } from "./group-billing.ts"
+import type { StoredPersonalSubscription } from "./personal.ts"
 import type { GroupPurchase } from "./purchases.ts"
 import type { StoredGift, StoredSubscription } from "./subscription.ts"
 
@@ -21,6 +22,8 @@ import type { StoredGift, StoredSubscription } from "./subscription.ts"
 export const billingCheckoutRequestSchema = type({
   planId: "0 < string <= 64",
   "period?": type.enumerated(BillingPeriod.Monthly, BillingPeriod.Yearly),
+  /** The screen showed the founding price: a checkout without a place is then refused. */
+  "founding?": "boolean",
   "+": "reject",
 })
 export type BillingCheckoutRequest = typeof billingCheckoutRequestSchema.infer
@@ -43,6 +46,8 @@ export interface BillingCheckoutPayload {
   planId: string
   /** How often to bill the plan; the checkout refuses a period the plan is not sold for. */
   period: BillingPeriod
+  /** The screen showed the founding price. */
+  founding?: boolean
   idempotencyKey?: string
 }
 
@@ -106,6 +111,11 @@ export class BillingTrialQuery implements Query<BillingTrialPayload, { trial: Pe
 export type BillingApplyOutcome =
   /** Stored, and the group's or person's subscription changed, or the purchase was recorded. */
   | "applied"
+  /**
+   * Applied, and it pays the founding rate with no place reserved: one was added, past the limit
+   * if need be.
+   */
+  | "founding_unreserved"
   /** This event id was stored before, or its purchase was recorded before: nothing changed. */
   | "duplicate"
   /**
@@ -147,6 +157,8 @@ export type BillingApplyOutcome =
  */
 export interface BillingRepository {
   get(groupId: string): Promise<StoredSubscription | null>
+  /** The personal subscription of the group's current owner, whatever its status, or `null`. */
+  ownerSubscriptionOf(groupId: string): Promise<StoredPersonalSubscription | null>
   /**
    * The actor's role in the group, read the way a group write reads it (`lockActorRole`): a removal
    * or a role change committed first is seen, and `null` answers a stranger or a deleted group.

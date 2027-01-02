@@ -10,7 +10,7 @@ import type { Translator } from "@spy4x/platform/universal/i18n"
 import { canWrite, type GroupRole } from "@domain/groups"
 import type { ImportKindLimits, ImportRowReview } from "@domain/imports"
 import { NOTE_IMPORT_KIND, NOTE_RESTORE_DAYS } from "@domain/notes"
-import { NOTE_PATHS } from "../shell/progressive.tsx"
+import { NOTE_PATHS } from "../shell/+lib.ts"
 
 /** Every sentence of the import pages that names the kind's records, in the person's language. */
 export interface ImportKindWords {

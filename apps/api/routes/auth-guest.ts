@@ -12,7 +12,7 @@ import {
 import { readApiJson } from "@api/services/json-body.ts"
 import type { SignIn } from "@api/services/sign-in.ts"
 import { GuestStartOutcome, GuestSwitchOutcome } from "@api/services/guest-sign-in.ts"
-import { PasswordLockedError, passwordLockedMessage } from "@api/services/password-locked.ts"
+import { PasswordLockedError, passwordLockedMessage } from "@server/auth/password-locked.ts"
 import type { APIContext } from "../_types.ts"
 import type { MutationGuards } from "../middlewares/mutation-guards.ts"
 import type { AuthRateLimits } from "../middlewares/auth-rate-limits.ts"
@@ -48,8 +48,10 @@ export function createGuestRoute(
   const alreadySignedIn: MiddlewareHandler<APIContext> = async (c, next) => {
     const state = c.get("auth")
     if (!state) return await next()
-    const guest = state.user.guestSince ? "already-guest" : "signed-in"
-    return c.json({ guest } satisfies GuestStartResponse, 200)
+    const body: GuestStartResponse = state.user.guestSince
+      ? { guest: "already-guest", userId: state.user.id }
+      : { guest: "signed-in" }
+    return c.json(body, 200)
   }
   const off: MiddlewareHandler<APIContext> = async (c, next) => {
     if (!guests.enabled) return errorResponse(c, `not_found`, { message: GUEST_ANSWERS.off })
@@ -87,12 +89,12 @@ export function createGuestRoute(
         if (started.outcome === GuestStartOutcome.Off) {
           return errorResponse(c, `not_found`, { message: GUEST_ANSWERS.off })
         }
-        const guest = started.outcome === GuestStartOutcome.Started
-          ? "started"
+        const body: GuestStartResponse = started.outcome === GuestStartOutcome.Started
+          ? { guest: "started" }
           : started.outcome === GuestStartOutcome.AlreadyGuest
-          ? "already-guest"
-          : "signed-in"
-        return c.json({ guest } satisfies GuestStartResponse, guest === "started" ? 201 : 200)
+          ? { guest: "already-guest", userId: started.userId }
+          : { guest: "signed-in" }
+        return c.json(body, body.guest === "started" ? 201 : 200)
       },
     )
     .get(`/guest/switch`, isAuthenticated2FA, rateLimits.normal, async (c) => {

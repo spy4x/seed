@@ -1,5 +1,6 @@
 import { asset } from "@spy4x/preact-server"
 import type { JSX } from "preact"
+import { SUBSCRIBE_TICKET_MIN_AGE_MS } from "@domain/subscribers"
 import { REPOSITORY_URL, SITE_NAME } from "../brand.ts"
 import { DARK_MEDIA } from "../components/shot.tsx"
 import { DEFAULT_LANGUAGE, pathLanguage, siteTranslator } from "../languages.ts"
@@ -46,6 +47,9 @@ export default define.page(function App({ Component, state, url }) {
             crossorigin="anonymous"
           />
         )}
+        {state.newsletter && (
+          <script defer src="/newsletter.js" data-min-age={SUBSCRIBE_TICKET_MIN_AGE_MS}></script>
+        )}
         <AnalyticsScripts state={state} url={url} />
       </head>
       <body class="theme-base min-h-full bg-canvas font-sans antialiased">
@@ -56,35 +60,27 @@ export default define.page(function App({ Component, state, url }) {
 })
 
 /**
- * Umami's tracker and the website's own events (`/analytics.js`), when analytics is on
- * (`docs/analytics.md`). Both are files from origins the content security policy names, deferred,
- * so no page waits for them or needs them. The tracker counts only on the website's own host and
- * honours Do Not Track. A page whose address carries a token (a newsletter link) loads neither, so
- * the token never reaches the analytics.
+ * The website's analytics, when it is on (`docs/analytics.md`): `/analytics.js`, deferred, which
+ * sends the website's own events and asks for Umami's tracker half a second after the page has
+ * loaded, so the tracker does not delay the largest paint. Both come from origins the content
+ * security policy names, and no page waits for them or needs them. The tracker counts only on the
+ * website's own host and honours Do Not Track. A page whose address carries a token (a newsletter
+ * link) loads neither, so the token never reaches the analytics.
  */
 function AnalyticsScripts({ state, url }: { state: State; url: URL }): JSX.Element | null {
   const analytics = state.analytics
   if (!analytics || url.searchParams.has("token")) return null
   return (
-    <>
-      <script
-        defer
-        src={`${analytics.origin}/script.js`}
-        data-website-id={analytics.websiteId}
-        data-domains={new URL(state.webAppOrigin).hostname}
-        data-do-not-track="true"
-        data-exclude-hash="true"
-        data-performance="true"
-      >
-      </script>
-      <script
-        defer
-        src="/analytics.js"
-        data-spa-origin={state.spaOrigin}
-        data-demo-origin={state.demoOrigin}
-        data-repository={REPOSITORY_URL}
-      >
-      </script>
-    </>
+    <script
+      defer
+      src="/analytics.js"
+      data-umami-src={`${analytics.origin}/script.js`}
+      data-umami-website-id={analytics.websiteId}
+      data-umami-domains={new URL(state.webAppOrigin).hostname}
+      data-spa-origin={state.spaOrigin}
+      data-demo-origin={state.demoOrigin}
+      data-repository={REPOSITORY_URL}
+    >
+    </script>
   )
 }

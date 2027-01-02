@@ -10,7 +10,7 @@ import { act } from "preact/test-utils"
 import { compile } from "tailwindcss"
 import { I18nContext } from "@spy4x/preact-ui/i18n"
 import { APP_CREDENTIALS_MESSAGES } from "./app-credentials.tsx"
-import type { Message } from "../shell/message.ts"
+import type { Message } from "../shell/+lib.ts"
 import { AppNewScreen, type AppNewScreenProps } from "./app-new-screen.tsx"
 import { ENGLISH, englishLeft, PSEUDO } from "../shell/i18n-testing.ts"
 
@@ -202,6 +202,7 @@ describe(`The page that connects an app`, () => {
     )
     expect(count(`[data-e2e=app-error-list]`)).toBe(0)
     await mount(<AppNewScreen {...pageProps(calls, refused(APP_CREDENTIALS_MESSAGES.limit))} />)
+    expect(find(`[data-e2e=app-error-list]`).hasAttribute(`data-unsaved-ok`)).toBe(true)
     await click(`[data-e2e=app-error-list]`)
     expect(calls).toEqual([[`navigate`, `/profile/api-tokens`]])
   })

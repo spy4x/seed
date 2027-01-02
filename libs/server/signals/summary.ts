@@ -6,7 +6,13 @@
  */
 import type { SignalsBundle } from "./bundle.ts"
 import type { ProductCounts } from "./product.ts"
-import { WEB_BREAKDOWNS, type WebBreakdown } from "./web.ts"
+import type {
+  BillingAmount,
+  BillingRecord,
+  BillingSignals,
+  KnownOrNot,
+} from "@server/billing/billing-signals.ts"
+import { rate, type WebBreakdown, type WebWindow } from "./web.ts"
 
 /** How each product count reads in the summary. */
 const PRODUCT_LABELS: Record<keyof ProductCounts, string> = {
@@ -14,7 +20,7 @@ const PRODUCT_LABELS: Record<keyof ProductCounts, string> = {
   signIns: `Sign-ins`,
   subscriptionsCreated: `Subscriptions created`,
   subscriptionsCanceled: `Subscriptions ended`,
-  paymentsSucceeded: `Payments`,
+  paymentsSucceeded: `Paid invoice events, zero invoices included`,
   paymentsFailed: `Failed payments`,
   failedJobs: `Failed jobs`,
 }
@@ -26,7 +32,24 @@ const BREAKDOWN_LABELS: Record<WebBreakdown, string> = {
   entryPages: `Entry pages`,
   exitPages: `Exit pages`,
   events: `Events`,
+  missingPages: `Missing pages`,
 }
+
+/** Each billing measure but the recurring value: how it reads and the record it comes from. */
+const BILLING_ROWS: [
+  Exclude<keyof BillingSignals, "coverage" | "recurringNow">,
+  string,
+  BillingRecord,
+][] = [
+  [`firstPayers`, `First payers`, `invoices`],
+  [`payersWithUnknownHistory`, `Payers who may have paid before`, `invoices`],
+  [`unlinkedPayments`, `Payments of no known account`, `invoices`],
+  [`subscriptionCash`, `Subscription cash, before refunds`, `invoices`],
+  [`otherInvoiceCash`, `Cash on other invoices, before refunds`, `invoices`],
+  [`oneTimeSales`, `One-time sales, before refunds`, `sales`],
+  [`refundedSales`, `One-time sales refunded in full`, `refunds`],
+  [`refundsWithoutAmount`, `Full refunds of unknown amount`, `refunds`],
+]
 
 /** Breakdown rows the summary shows; `signals.json` has them all. */
 const SUMMARY_ROWS = 5
@@ -42,6 +65,64 @@ function versus(now: number | null | undefined, before: number | null | undefine
   if (before === 0) return `${now} (was 0)`
   const change = Math.round((now - before) / before * 100)
   return `${now} (${change >= 0 ? `+` : ``}${change}%)`
+}
+
+/** Visits that did not bounce, or `undefined` without totals. */
+const pastOnePage = (totals: WebWindow[`totals`]) =>
+  totals ? totals.visits - totals.bounces : undefined
+
+/** {@link pastOnePage} as a percent of visits, with at most one decimal. */
+function shareOfVisits(totals: WebWindow[`totals`]): string {
+  if (!totals) return `–`
+  const share = rate(pastOnePage(totals)!, totals.visits)
+  return share === null ? `no visits` : `${Math.round(share * 1000) / 10}%`
+}
+
+/** One sum per currency, such as `9.00 EUR, 1200 JPY`; `0` for none. */
+const money = (amounts: BillingAmount[]) =>
+  amounts.map(({ amount, currency, decimals }) =>
+    `${(amount / 10 ** decimals).toFixed(decimals)} ${currency}`
+  ).join(`, `) || `0`
+
+/** The billing measures as Markdown lines. An unknown number is never written as 0. */
+function billingLines(billing: BillingSignals, bundle: SignalsBundle): string[] {
+  const { coverage, recurringNow } = billing
+  const lines = [
+    ``,
+    `### Billing`,
+    ``,
+    `| Measure | This period | Before |`,
+    `| --- | --- | --- |`,
+  ]
+  for (const [name, label, record] of BILLING_ROWS) {
+    const measure: KnownOrNot<number | BillingAmount[]> = billing[name]
+    const shown = (value: number | BillingAmount[] | null, from: string) => {
+      if (value === null) return `unknown`
+      const partly = coverage[record] !== null && coverage[record] > from
+      return `${typeof value === `number` ? value : money(value)}${partly ? ` (partial)` : ``}`
+    }
+    lines.push(
+      `| ${label} | ${shown(measure.current, bundle.period.from)} | ${
+        shown(measure.previous, bundle.previous.from)
+      } |`,
+    )
+  }
+  const day = (record: BillingRecord) => coverage[record]?.slice(0, 10) ?? `an unknown day`
+  lines.push(
+    ``,
+    `Recorded since: invoices ${day(`invoices`)}, one-time sales ${day(`sales`)}, full refunds ${
+      day(`refunds`)
+    }. Anything earlier is unknown, and partial refunds are never recorded.`,
+    ``,
+    `Recurring now, at list price: ${money(recurringNow.monthly)} a month, ${
+      money(recurringNow.annualized)
+    } a year.${
+      recurringNow.unpriced > 0
+        ? ` Left out: ${recurringNow.unpriced} paying subscription(s) whose price no plan names.`
+        : ``
+    }`,
+  )
+  return lines
 }
 
 /** The bundle as Markdown: the period, what ran and failed, then each collector's numbers. */
@@ -64,10 +145,10 @@ export function summarize(bundle: SignalsBundle): string {
       ``,
       `## Web`,
       ``,
-      `| Days | Visitors | Visits | Page views | Bounces | Goal${
+      `| Days | Visitors | Visits | Page views | Bounces | Past one page | Share of visits | Goal${
         bundle.web.goal ? ` (${cell(bundle.web.goal)})` : ``
       } | Goal per visitor |`,
-      `| --- | --- | --- | --- | --- | --- | --- |`,
+      `| --- | --- | --- | --- | --- | --- | --- | --- | --- |`,
     )
     for (const window of bundle.web.windows) {
       const { totals, previous } = window
@@ -76,11 +157,13 @@ export function summarize(bundle: SignalsBundle): string {
           versus(totals?.visits, previous?.visits)
         } | ${versus(totals?.pageviews, previous?.pageviews)} | ${
           versus(totals?.bounces, previous?.bounces)
-        } | ${cell(window.goal)} | ${cell(window.goalRate)} |`,
+        } | ${versus(pastOnePage(totals), pastOnePage(previous))} | ${shareOfVisits(totals)} | ${
+          cell(window.goal)
+        } | ${cell(window.goalRate)} |`,
       )
     }
     const week = bundle.web.windows.find((window) => window.days === 7)
-    for (const name of Object.keys(WEB_BREAKDOWNS) as WebBreakdown[]) {
+    for (const name of Object.keys(BREAKDOWN_LABELS) as WebBreakdown[]) {
       const rows = week?.breakdowns?.[name]
       if (!rows?.length) continue
       const top = rows.slice(0, SUMMARY_ROWS).map((row) => `${row.value} (${row.count})`)
@@ -99,6 +182,7 @@ export function summarize(bundle: SignalsBundle): string {
         `| New rows in ${cell(main.name)} | ${main.created.current} | ${main.created.previous} |`,
       )
     }
+    if (bundle.product.billing) lines.push(...billingLines(bundle.product.billing, bundle))
   }
   for (const report of bundle.product?.strategy ?? []) {
     const { previous, started, ended, issues } = report

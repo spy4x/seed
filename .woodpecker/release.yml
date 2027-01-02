@@ -1,5 +1,6 @@
-# Publishes the template's images to Docker Hub when a v<digit>* tag is pushed. A product copied
-# from the template changes `IMAGE_PREFIX` below and the secrets in Woodpecker, nothing else.
+# Publishes images to Docker Hub for a v<digit>* tag. .github/workflows/release.yml waits for this
+# workflow, then attaches the downloads to the GitHub release. A product copied from the template
+# changes `IMAGE_PREFIX` below and the secrets in Woodpecker, nothing else.
 #
 # The images, each named `$IMAGE_PREFIX-<name>`:
 #   base  Dockerfile.base: Deno, the system packages and the installed dependencies. Not run by
@@ -79,12 +80,20 @@ variables:
         esac
 
 steps:
+  # A linked library is not released yet, so no image of it may be published.
+  released-libraries:
+    image: denoland/deno:2.9.7@sha256:fa335acdf6b72106eda2cb6a8cb5f4187e7630e357467489db4b2e7352d5e432
+    depends_on: []
+    commands:
+      - sh infra/scripts/linked.sh release
+
   guard:
     # Stops a mistaken release: a tag pushed on a commit that is not on main fails here. It is not
     # a security boundary. Woodpecker reads this file from the tagged commit and hands global
     # secrets out by event only, so a tag on a commit whose own release.yml lacks this step still
     # reaches the token. The clone is shallow, so main is fetched explicitly.
     image: alpine/git:2.52.0@sha256:4a0e72d49596a1f5d3701aeedafdadc5c0da4062be4657c7bdc4017387f591cc
+    depends_on: [released-libraries]
     commands:
       - git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
       - |
@@ -93,6 +102,13 @@ steps:
             exit 1
           fi
           echo "$${CI_COMMIT_TAG} ($${CI_COMMIT_SHA}) is on main."
+          if [ "$${CI_REPO:?}" = spy4x/seed ]; then
+            timeout 120 apk add --no-cache bash curl jq
+            bash infra/scripts/seed-hourly.sh --release || {
+              echo "Check the annotated tag and both hourly runs in docs/releases.md before retrying." >&2
+              exit 1
+            }
+          fi
 
   changelog:
     # Writes apps/mpa/changelog.json from the history of the tagged commit, for the website's

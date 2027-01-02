@@ -5,6 +5,7 @@ import {
   type EntitlementNeed,
   entitlementsOf,
   type FeatureKey,
+  type GroupPlans,
   type LimitKey,
   type Plan,
   UNLIMITED,
@@ -34,6 +35,8 @@ interface CommandNeed<T> {
    * the command's group.
    */
   judges: Judge<T>
+  /** For a create that accepts a client id, so a retry at the cap still reaches the handler. */
+  idOf?(command: T): string
 }
 
 // deno-lint-ignore no-explicit-any
@@ -67,19 +70,22 @@ export function needsRoom<T extends AnyCommand & MeteredCommand>(
   limit: LimitKey,
   groupOf: (command: T) => string,
   judges: Judge<T>,
+  idOf?: (command: T) => string,
 ): [CommandConstructor<AnyCommand>, CommandNeed<AnyCommand>] {
-  return [commandClass, { groupOf, need: { limit }, judges } as CommandNeed<AnyCommand>]
+  return [commandClass, { groupOf, need: { limit }, judges, idOf } as CommandNeed<AnyCommand>]
 }
 
 export interface EntitlementGateDependencies {
   /** `false` when the deployment takes no payments: every group may do everything. */
   billingEnabled: boolean
-  /** The plan the group is on now (`effectivePlanId`). */
-  planOf(groupId: string): Promise<string>
+  /** The group's own plan and its current owner's personal one (`groupPlans`). */
+  planOf(groupId: string): Promise<GroupPlans>
   /** The actor's role in the group, or `null` for a stranger. */
   roleOf(groupId: string, userId: number): Promise<GroupRole | null>
   /** How much of each capped count the group uses now. A cap a command names must be here. */
   usage: Partial<Record<LimitKey, (groupId: string) => Promise<number>>>
+  /** Whether a client-supplied id already exists in the group, checked only at or over the cap. */
+  exists?: Partial<Record<LimitKey, (groupId: string, id: string) => Promise<boolean>>>
   /** The plan catalog the caps are read from: `PLANS` unless a test passes its own. */
   plans?: readonly Plan[]
 }
@@ -130,18 +136,20 @@ export function createEntitlementGate(
         (userId) => dependencies.roleOf(groupId, userId),
         dependencies.roleOf,
       )
-    const entitlements = entitlementsOf(
-      await dependencies.planOf(groupId),
-      true,
-      dependencies.plans,
-    )
+    const { planId, ownerPlanId } = await dependencies.planOf(groupId)
+    const entitlements = entitlementsOf(planId, true, dependencies.plans, ownerPlanId)
     if ("limit" in entry.need) {
       const max = entitlements.limits[entry.need.limit]
       command.allowance = max
       command.allowances = entitlements.limits
       if (role === null || !judged || max === null) return await next()
       const count = dependencies.usage[entry.need.limit] as (groupId: string) => Promise<number>
-      assertRoomFor(entry.need.limit, max, await count(groupId), role)
+      const used = await count(groupId)
+      const exists = dependencies.exists?.[entry.need.limit]
+      if (used >= max && entry.idOf && exists && await exists(groupId, entry.idOf(command))) {
+        return await next()
+      }
+      assertRoomFor(entry.need.limit, max, used, role)
       return await next()
     }
     if (role !== null && judged) {

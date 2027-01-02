@@ -12,6 +12,7 @@ import { LoadingSkeleton } from "@spy4x/preact-ui/loading-skeleton"
 import { PageHeader } from "@spy4x/preact-ui/page-header"
 import { RadioChips } from "@spy4x/preact-ui/radio-chips"
 import type { Translator } from "@spy4x/platform/universal/i18n"
+import type { LimitKey } from "@domain/billing"
 import {
   ADMIN_IMPORT_STATUS_FILTERS,
   type AdminImportFilter,
@@ -22,8 +23,7 @@ import {
 } from "@domain/imports"
 import { ADMIN_PATHS } from "./frame.tsx"
 import { ADMIN_GROUP_PATHS } from "./groups-list.tsx"
-import type { Navigate } from "../shell/progressive.tsx"
-import { useAdminText } from "../shell/i18n.ts"
+import { type Navigate, useAdminText } from "../shell/+lib.ts"
 
 /** The Imports module's page in the admin app. */
 export const ADMIN_IMPORTS_PATH = `/imports`
@@ -49,10 +49,20 @@ const CHIPS: Record<AdminImportStatusFilter, string> = {
   "needs-input": STATUSES[ImportStatus.NEEDS_INPUT].key,
   reading: STATUSES[ImportStatus.READING].key,
   ready: STATUSES[ImportStatus.READY].key,
+  refused: `AdminImports.refused`,
   committing: STATUSES[ImportStatus.COMMITTING].key,
   committed: STATUSES[ImportStatus.COMMITTED].key,
   undone: STATUSES[ImportStatus.UNDONE].key,
 }
+
+const LIMITS = new Map<string, string>(Object.entries(
+  {
+    maxNotes: `AdminGroup.notes`,
+    maxMembers: `AdminGroup.members`,
+    maxAttachments: `AdminImports.attachments`,
+    storageBytes: `AdminImports.storage`,
+  } satisfies Record<LimitKey, string>,
+))
 
 /**
  * Rows fit their content and pad 1rem (0.75rem on a phone); a phone shows only the first cell,
@@ -76,13 +86,15 @@ export interface AdminImportsScreenProps {
   navigate?: Navigate
 }
 
-/** An import's status as a badge. */
-function StatusBadge({ status }: { status: ImportStatus }): JSX.Element {
+/** An import's status as a badge; one the plan refused says so, though it is `READY` again. */
+function StatusBadge({ row: { status, refusedLimit } }: { row: AdminImportRow }): JSX.Element {
   const t = useAdminText()
   const view = STATUSES[status] ?? STATUSES[ImportStatus.READING]
   return (
     <span data-e2e="admin-import-status" data-status={ImportStatus[status]?.toLowerCase()}>
-      <Badge text={t.t(view.key)} tone={view.color} variant={view.type} />
+      {refusedLimit === null
+        ? <Badge text={t.t(view.key)} tone={view.color} variant={view.type} />
+        : <Badge text={t.t(`AdminImports.refused`)} tone="warning" variant="outline" />}
     </span>
   )
 }
@@ -168,8 +180,18 @@ function columns(
               />
             </span>
           )}
+          {row.refusedLimit !== null && (
+            <span class="text-sm text-muted wrap-anywhere" data-e2e="admin-import-refused">
+              <Rich
+                parts={t.parts(`AdminImports.refusedLimit`, {
+                  reason: t.t(LIMITS.get(row.refusedLimit) ?? `AdminGroup.statusUnknown`),
+                })}
+                tags={{ reason: (text) => <bdi>{text}</bdi> }}
+              />
+            </span>
+          )}
           <span class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted sm:hidden">
-            <StatusBadge status={row.status} />
+            <StatusBadge row={row} />
             <Counts row={row} />
             <When at={row.createdAt} />
           </span>
@@ -179,7 +201,7 @@ function columns(
     {
       id: `status`,
       header: t.t(`AdminImports.status`),
-      render: (row) => <StatusBadge status={row.status} />,
+      render: (row) => <StatusBadge row={row} />,
     },
     { id: `rows`, header: t.t(`AdminImports.rows`), render: (row) => <Counts row={row} /> },
     { id: `timing`, header: t.t(`AdminImports.timing`), render: (row) => <Timing row={row} /> },

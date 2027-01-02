@@ -13,10 +13,12 @@ The error reporter itself moved to `@spy4x/platform` too (docs/stack.md, "Error 
 wiring of it stays here. What is left here, imported as `@platform/…`, is shared by the SPA and the
 admin app:
 
+- `automatic-locale.ts`: the region format picked when a person pins none. The mails use it too.
 - `error-reporting.ts`: starts the reporter with this template's settings and reports caught errors.
 - `i18n.ts`: the interface language, the choice the device keeps, and the translator.
 - `leave.ts`: `guardNavigate`, a `navigate` that asks first while a page holds unsaved changes.
 - `oauth-paths.ts`: the OAuth addresses on the app's host, which the API answers. The API and the
   browser tests' proxies import it too.
+- `owed-sign-out.ts`: stores, settles, and retries an owed sign-out on `online`.
 - `palette-recent.ts`: where the search palette keeps its recent picks on this device.
 - `shortcuts.ts`: binding the keyboard shortcuts, with single-key shortcuts on or off.

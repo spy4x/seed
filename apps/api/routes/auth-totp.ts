@@ -1,5 +1,5 @@
 /**
- * The routes of the authenticator app: check, connect and disconnect. Not
+ * The routes of the authenticator app: check, recover without it, connect and disconnect. Not
  * `@api/services/totp.ts`, which holds the flow these routes call.
  *
  * @module
@@ -10,7 +10,12 @@ import { APIContext } from "../_types.ts"
 import { readApiJson } from "@api/services/json-body.ts"
 import { errorResponse, validationResponse } from "../services/error-response.ts"
 import type { AuthRouteDependencies } from "./auth.ts"
-import { authOTPSchema, authTotpDisconnectSchema, signInMethodProofSchema } from "@domain/identity"
+import {
+  authOTPSchema,
+  authRecoveryCodeSchema,
+  authTotpDisconnectSchema,
+  signInMethodProofSchema,
+} from "@domain/identity"
 import { checkUnderFailureCount, PROVIDER_PROOF_REQUIRED } from "./auth-answers.ts"
 
 /** Checking and connecting, mounted by `createAuthRoute` behind the first factor. */
@@ -28,26 +33,46 @@ export function createTotpRoutes(
         return errorResponse(c, `unauthorized`, { message: "User not signed in" })
       }
       const body = await readApiJson(c)
-      try {
-        const validationResult = validate(authOTPSchema, body)
-        if (validationResult.error) {
-          return validationResponse(c, validationResult.error.details)
-        }
-        const outcome = await checkUnderFailureCount(
-          c,
-          totpFailures,
-          authData.user.id,
-          () => signIn.checkTotp(c, authData, validationResult.data.otp),
-          () =>
-            errorResponse(c, `unauthorized`, {
-              message: "Invalid token",
-              reason: `CODE_INCORRECT`,
-            }),
-        )
-        return outcome === true ? c.json(authData.user) : outcome
-      } catch (_error) {
-        return errorResponse(c, `bad_request`, { message: "Invalid request format" })
+      const validationResult = validate(authOTPSchema, body)
+      if (validationResult.error) {
+        return validationResponse(c, validationResult.error.details)
       }
+      const outcome = await checkUnderFailureCount(
+        c,
+        totpFailures,
+        authData.user.id,
+        () => signIn.checkTotp(c, authData, validationResult.data.otp),
+        () =>
+          errorResponse(c, `unauthorized`, {
+            message: "Invalid token",
+            reason: `CODE_INCORRECT`,
+          }),
+      )
+      return outcome === true ? c.json(authData.user) : outcome
+    })
+    // One refusal for every reason, so the answer never says why a code did not work.
+    .post(`/totp/recover`, rateLimits.otpByUser, async (c) => {
+      const authData = c.get("auth")
+      if (!authData) {
+        return errorResponse(c, `unauthorized`, { message: "User not signed in" })
+      }
+      const body = await readApiJson(c)
+      const validationResult = validate(authRecoveryCodeSchema, body)
+      if (validationResult.error) {
+        return validationResponse(c, validationResult.error.details)
+      }
+      const outcome = await checkUnderFailureCount(
+        c,
+        totpFailures,
+        authData.user.id,
+        () => signIn.recoverTotp(c, authData, validationResult.data.code),
+        () =>
+          errorResponse(c, `unauthorized`, {
+            message: "Invalid token",
+            reason: `CODE_INCORRECT`,
+          }),
+      )
+      return outcome === true ? c.json(authData.user) : outcome
     })
     // Asks for what the deletion asks: the password, or for an account without one a
     // sign-in with Google or GitHub a moment ago. Finishing the set-up signs every other session
@@ -96,7 +121,9 @@ export function createTotpRoutes(
             reason: `CODE_INCORRECT`,
           }),
       )
-      return outcome === true ? c.json({ success: true }) : outcome
+      if (outcome instanceof Response) return outcome
+      // The only time the codes are readable: no cache may keep them.
+      return c.json({ success: true, recoveryCodes: outcome }, 200, { "Cache-Control": "no-store" })
     })
 }
 

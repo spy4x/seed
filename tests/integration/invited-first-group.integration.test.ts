@@ -18,7 +18,7 @@ import {
   PostgresInvitationRepository,
 } from "@server/groups/postgres-invitation-repository.ts"
 import { referralCodeOf } from "@server/billing/referrals.ts"
-import { AppDbBase } from "../../apps/api/services/db-base.ts"
+import { AppDbBase } from "@server/db/db-base.ts"
 import { createSignIn } from "../../apps/api/services/sign-in.ts"
 import { enabledOAuthProviders } from "../../apps/api/services/oauth-providers.ts"
 import { createOAuthRoute } from "../../apps/api/routes/auth-oauth.ts"
@@ -29,6 +29,7 @@ import {
 } from "../../apps/api/services/sign-in-device.ts"
 import { createMutationGuards } from "../../apps/api/middlewares/mutation-guards.ts"
 import { BOT_CHECK_OFF } from "../../apps/api/_testing/bot-check.ts"
+import { MailTransport } from "@server/mail/mail.ts"
 import { openLimits, openLockout } from "../../apps/api/_testing/open-limits.ts"
 import { memoryAppHandOff } from "./app-hand-off.ts"
 import type { APIContext } from "../../apps/api/_types.ts"
@@ -157,6 +158,7 @@ async function withFixture(
       createAuthRoute({
         ...shared,
         botCheck: BOT_CHECK_OFF,
+        mail: { transport: MailTransport.Console },
         totpFailures: openLockout,
         passwordFailures: openLockout,
         signInDevice: createSignInDevice({
@@ -175,11 +177,14 @@ async function withFixture(
         return Promise.resolve({ ok: true, accepted: [], duplicates: [] })
       },
     }
-    const processor = createOutboxProcessor(sql, {
-      store: createPostgresAuthStore(sql),
-      sender,
-      brand: { webAppUrl: WEB_APP_URL },
-      log: () => {},
+    const processor = createOutboxProcessor({
+      sql,
+      mail: {
+        store: createPostgresAuthStore(sql),
+        sender,
+        brand: { webAppUrl: WEB_APP_URL },
+        log: () => {},
+      },
     })
     let ip = 0
     await body({

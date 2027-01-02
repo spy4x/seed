@@ -45,6 +45,9 @@ export const ADMIN_FEEDBACK_PAGE_SIZE = 25
 /** Which part of the admin list: not yet handled, or marked done. */
 export type FeedbackStatus = `new` | `done`
 
+/** Approved testimonials can be new or done. */
+export type FeedbackFilter = FeedbackStatus | `approved`
+
 /** What the sender's checked send stores. */
 export interface FeedbackFields {
   /** Trimmed, 1 to {@link FEEDBACK_MESSAGE_MAX_LENGTH} characters. */
@@ -64,6 +67,7 @@ export interface FeedbackFields {
 /** One item as the admin app lists it. */
 export interface AdminFeedbackItem extends FeedbackFields {
   id: string
+  testimonialApproved: boolean
   createdAt: string
   /** When an operator marked it done; `null` while it is new. */
   doneAt: string | null
@@ -89,10 +93,10 @@ export interface AdminFeedbackReply {
   sender: { name: string | null; email: string | null } | null
 }
 
-/** The answer of `GET /api/admin/feedback`: one page of one status, newest first. */
+/** The answer of `GET /api/admin/feedback`: one filtered page, newest first. */
 export interface AdminFeedbackListResponse {
   items: AdminFeedbackItem[]
-  status: FeedbackStatus
+  status: FeedbackFilter
   page: number
   pageSize: number
   total: number
@@ -173,7 +177,7 @@ export type FeedbackReplyRequest = typeof feedbackReplySchema.infer
 
 /** The admin list's query: `?status=new&page=2`, both optional. */
 export const adminFeedbackQuerySchema = type({
-  "status?": `"new" | "done"`,
+  "status?": `"new" | "done" | "approved"`,
   "page?": /^[1-9]\d{0,5}$/,
   "+": `reject`,
 })
@@ -287,6 +291,8 @@ export const FEEDBACK_AUDIT_KINDS = {
   markedDone: `feedback.marked_done`,
   markedNew: `feedback.marked_new`,
   replied: `feedback.replied`,
+  testimonialApproved: `feedback.testimonial_approved`,
+  testimonialWithdrawn: `feedback.testimonial_withdrawn`,
 } as const
 
 // #endregion

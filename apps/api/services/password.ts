@@ -10,8 +10,8 @@ import { SecondFactorStatus } from "@spy4x/server/sign-in"
 import { AuthConflictError } from "@spy4x/server/auth"
 import { PASSWORD_METHOD, PasswordSignInError } from "@spy4x/server/auth/password"
 import { AuthAuditEventType, hasPasswordAddress, UserMFAStatus } from "@domain/identity"
-import { visitorRequestInfo } from "./client-ip.ts"
-import type { AppDbBase } from "./db-base.ts"
+import { visitorRequestInfo } from "@server/http/client-ip.ts"
+import type { AppDbBase } from "@server/db/db-base.ts"
 import { dropCodeKeys, passwordKeyOf, readEmailStatus } from "@server/auth/email-verification.ts"
 import type { AppAuthState } from "./sign-in.ts"
 import { dropUnfinishedTotp, type SignInParts } from "./sign-in-parts.ts"
@@ -39,7 +39,8 @@ export interface PasswordOperations {
    * transaction as the password, so a failed revoke leaves the old password in place, and answers
    * how many: a token is what a stolen session leaves behind, and a person who changes the
    * password after a break-in expects it gone. An authenticator set-up that is not finished ends
-   * too; a finished one stays. `null` when the current password is wrong or the new one is refused. The current password is counted as {@link checkPassword} counts it.
+   * too; a finished one stays. `null` when the current password is wrong or the new one is refused.
+   * The current password is counted as {@link checkPassword} counts it.
    */
   changePassword(
     c: Context,

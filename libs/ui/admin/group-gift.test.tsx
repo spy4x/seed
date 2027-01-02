@@ -47,7 +47,7 @@ afterEach(async () => {
   root = null
 })
 
-const FORMAT = createFormatters({ locale: `en-GB`, timeZone: `UTC`, hourCycle: null })
+const FORMAT = createFormatters({ locale: `en-GB`, timeZone: `Asia/Bangkok`, hourCycle: null })
 
 async function mount(node: VNode): Promise<void> {
   if (!root) {
@@ -143,7 +143,7 @@ const gift: AdminBillingGift = {
   reason: `Family and friends`,
   givenBy: `Olga Operator`,
   givenAt: `2026-10-20T10:00:00.000Z`,
-  endsAt: `2027-01-15T00:00:00.000Z`,
+  endsAt: `2027-01-14T17:00:00.000Z`,
 }
 
 const viewer = { id: 7, role: UserRole.VIEWER }
@@ -160,6 +160,7 @@ function props(calls: unknown[][], extra: Partial<AdminGroupScreenProps> = {}) {
     error: null,
     files: null,
     filesError: null,
+    filesRefused: false,
     fileFilter: { query: ``, page: 1 },
     onFileFilter: () => {},
     onRetryFiles: () => {},
@@ -261,6 +262,7 @@ describe(`the gift on the admin group page`, () => {
         planId: `pro`,
         status: BillingStatus.Canceled,
         cancelAtPeriodEnd: false,
+        cancelAt: null,
         currentPeriodEnd: null,
       },
     }
@@ -278,7 +280,13 @@ describe(`the gift on the admin group page`, () => {
     for (const status of [BillingStatus.Active, BillingStatus.Trialing, BillingStatus.PastDue]) {
       const paying = {
         ...detail,
-        billing: { planId: `pro`, status, cancelAtPeriodEnd: true, currentPeriodEnd: null },
+        billing: {
+          planId: `pro`,
+          status,
+          cancelAtPeriodEnd: true,
+          cancelAt: null,
+          currentPeriodEnd: null,
+        },
       }
       await mount(<AdminGroupScreen {...props([], { detail: paying })} />)
       expect(has(GIVE)).toBe(false)
@@ -357,7 +365,7 @@ describe(`the gift dialogs`, () => {
       kind: `gift`,
       planId: `pro`,
       reason: `Family and friends`,
-      endsAt: `2027-01-15T00:00:00.000Z`,
+      endsAt: `2027-01-14T17:00:00.000Z`,
     }]])
   })
 

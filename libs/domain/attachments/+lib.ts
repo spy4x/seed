@@ -355,6 +355,11 @@ export interface AttachmentRepository {
    */
   claimUpload(groupId: string, id: string, userId: number): Promise<PendingAttachmentUpload | null>
   /**
+   * Releases a claimed upload after a transient store error so a retry can claim it again. Leaves
+   * cancelled uploads, another person's uploads, and other groups' or kinds' untouched.
+   */
+  unclaimUpload(groupId: string, id: string, userId: number): Promise<void>
+  /**
    * Adds a confirmed file under `objectKey`, in one transaction that checks the actor's role and
    * the record on the locked rows, counts the caps before the insert, under the group's lock, and
    * records the change. Throws the kind's errors (role, `recordNotFound`, and its write error for

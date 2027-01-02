@@ -21,14 +21,18 @@ import {
   catalogLanguageName,
   catalogText,
 } from "@domain/catalog"
-import { ADMIN_CATALOG_PATHS, catalogFieldId, CatalogStatusBadge } from "./catalog.tsx"
+import {
+  ADMIN_CATALOG_PATHS,
+  catalogFieldId,
+  CatalogReadError,
+  CatalogStatusBadge,
+} from "./catalog.tsx"
 import type { AdminCatalogItemScreenProps, CatalogItemDraft } from "./catalog-item-draft.ts"
 import { Photos } from "./catalog-item-photos.tsx"
 import { ShareLinks } from "./catalog-item-share.tsx"
 import { Availability, Colours, Sizes, Texts } from "./catalog-item-variants.tsx"
-import { ListEmpty } from "../notes/notes-screen.tsx"
-import { ScreenForm } from "../shell/progressive.tsx"
-import { useAdminText } from "../shell/i18n.ts"
+import { ListEmpty } from "../notes/+lib.ts"
+import { ScreenForm, useAdminText } from "../shell/+lib.ts"
 import { Isolated } from "@spy4x/preact-ui/bdi"
 
 const BACK_HREF = ADMIN_CATALOG_PATHS.list
@@ -59,7 +63,7 @@ function fieldOrder(draft: CatalogItemDraft, languages: readonly string[]): stri
 export function AdminCatalogItemScreen(props: AdminCatalogItemScreenProps): JSX.Element {
   const { item, navigate } = props
   const t = useAdminText()
-  if (props.notFound || (props.loading && !item)) {
+  if (props.notFound || props.onRetry || (props.loading && !item)) {
     const back = { href: BACK_HREF, label: t.t(`AdminCatalogItem.back`) }
     return (
       <Stack gap="xl">
@@ -78,6 +82,8 @@ export function AdminCatalogItemScreen(props: AdminCatalogItemScreenProps): JSX.
               />
             </div>
           )
+          : props.onRetry
+          ? <CatalogReadError onRetry={props.onRetry} />
           : (
             <div role="status" aria-label={t.t(`AdminCatalogItem.loading`)}>
               <LoadingSkeleton rows={6} />

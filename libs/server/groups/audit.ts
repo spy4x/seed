@@ -1,6 +1,17 @@
 import type postgres from "postgres"
 import type { AuditDetails, AuditEntityType } from "@domain/groups"
 
+/** The longest name or title an audit event keeps, so the log never holds more than one line. */
+export const AUDIT_TEXT_MAX = 100
+
+/**
+ * The first `AUDIT_TEXT_MAX` whole characters of `text`. `slice` counts UTF-16 units and can leave
+ * half an emoji, which the jsonb column refuses, failing the whole transaction.
+ */
+export function auditText(text: string): string {
+  return Array.from(text).slice(0, AUDIT_TEXT_MAX).join("")
+}
+
 /** One audit event, as the activity log will later read it. */
 export interface AuditEventInput {
   eventKind: string
