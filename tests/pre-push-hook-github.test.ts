@@ -1,8 +1,8 @@
 /// <reference lib="deno.ns" />
 /**
  * Tests for `.githooks/pre-push` on a push to spy4x/seed, where GitHub's `check` job repeats the
- * tests on the pull request: a change that needs the full check elsewhere runs the scoped one with
- * the whole repository's type check.
+ * tests on the pull request: the scoped check leaves the `rules` tests to it, and a change that
+ * needs the full check elsewhere runs the scoped one with the whole repository's type check.
  */
 import { expect } from "@std/expect"
 import {
@@ -14,6 +14,7 @@ import {
   type Repo,
   SCOPED_CHECK,
   testRun,
+  typeCheck,
   withRepo,
 } from "./pre-push-hook-fixture.ts"
 
@@ -65,10 +66,35 @@ Deno.test(`a lockfile change pushed to spy4x/seed type-checks everything and lea
       ...SCOPED_CHECK,
       call(`ts:check`),
       testRun(`libs/x.test.ts`),
-      call(`test --no-check tests/rule.test.ts`),
     ])
     expect(await repo.slots()).toBe(0)
     expect(await marked(repo)).toBe(0)
+  }))
+
+Deno.test(`an ordinary push to spy4x/seed runs the changed tests and no rules`, () =>
+  withRepo(async (repo) => {
+    await onMain(repo, [`tests/rule.test.ts`])
+    await repo.git([`switch`, `-qc`, `feature`])
+    await commitFiles(repo, [`tests/x.test.ts`])
+    expect((await push(repo, SEED)).code).toBe(0)
+    expect(await repo.calls()).toEqual([
+      ...SCOPED_CHECK,
+      typeCheck(`tests/x.test.ts`),
+      testRun(`tests/x.test.ts`),
+    ])
+  }))
+
+Deno.test(`an ordinary push to another repository still runs the rules`, () =>
+  withRepo(async (repo) => {
+    await onMain(repo, [`tests/rule.test.ts`])
+    await repo.git([`switch`, `-qc`, `feature`])
+    await commitFiles(repo, [`src/x.ts`])
+    expect((await hook(repo, `git@github.com:example/product.git`)).code).toBe(0)
+    expect(await repo.calls()).toEqual([
+      ...SCOPED_CHECK,
+      typeCheck(`src/x.ts`),
+      call(`test --no-check tests/rule.test.ts`),
+    ])
   }))
 
 Deno.test(`a red whole type check refuses the push to spy4x/seed`, () =>

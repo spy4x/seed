@@ -8,8 +8,8 @@
 #   since no TypeScript changed. CI runs the rest.
 # - scoped: any other change. Runs the install, then format and lint on the whole repository, a type
 #   check of the changed TypeScript files, the changed test files plus the test file next to each
-#   changed source file, the readers of any changed post or CI file, and the tests directly under
-#   tests/ but a few slow ones. CI runs the rest.
+#   changed source file, and the readers of any changed post or CI file. On any push but one to
+#   spy4x/seed it also runs the tests directly under tests/ but a few slow ones. CI runs the rest.
 # - full: `FULL_CHECK=1` in the push's environment, a change that can affect any test (`runsAll`
 #   in infra/scripts/test-readers.ts) and has no readers, a deleted or renamed post or CI file, a
 #   runner that cannot answer, a path git quotes, or no diff against origin/main. Runs the install,
@@ -163,6 +163,16 @@ if ! { $limit deno install --frozen || { sleep 10 && $limit deno install --froze
   exit 1
 fi
 
+# Set when this push goes to Seed's own repository. $2 is the URL, where the pull request and its
+# checks will be; GitHub's `check` job there runs the tests again. Products inherit this hook and
+# have no such job, so only Seed's own URLs count.
+seed=
+case ${2%.git} in
+  git@github.com:spy4x/seed | ssh://git@github.com/spy4x/seed | https://github.com/spy4x/seed)
+    seed=1
+    ;;
+esac
+
 # A change no test imports can still turn one red: infra/scripts/test-readers.ts holds the list of
 # those paths and the test files that read some of them. A runner that cannot answer
 # gives the full check.
@@ -198,19 +208,14 @@ EOF
     # With no reader left for a changed file, every test runs rather than none.
     [ -z "$readers" ] && blocker=${blocker:-$read_path}
     if [ -n "$blocker" ]; then
-      # $2 is the URL this push goes to, where the pull request and its checks will be. Products
-      # inherit this hook and have no such GitHub job, so only Seed's own URLs count.
-      case ${2%.git} in
-        git@github.com:spy4x/seed | ssh://git@github.com/spy4x/seed | https://github.com/spy4x/seed)
-          whole=1
-          echo "pre-push: $blocker changed. GitHub's \`check\` runs every test it can affect on the" \
-            "pull request, so here the scoped check runs, with a whole-repository type check." >&2
-          ;;
-        *)
-          needed=full
-          echo "pre-push: $blocker changed, so the full check runs." >&2
-          ;;
-      esac
+      if [ -n "$seed" ]; then
+        whole=1
+        echo "pre-push: $blocker changed. GitHub's \`check\` runs every test it can affect on the" \
+          "pull request, so here the scoped check runs, with a whole-repository type check." >&2
+      else
+        needed=full
+        echo "pre-push: $blocker changed, so the full check runs." >&2
+      fi
     elif [ -n "$read_path" ] && [ -z "$other" ]; then
       narrow=1
     fi
@@ -287,18 +292,21 @@ $changed
 EOF
   parts='fmt:check lint:check'
   for part in $parts; do run_part "$part" deno task "$part"; done
-  # Many tests under tests/ read the whole repository, so any file can turn one red. The excluded
-  # ones take most of the time and test a few scripts and CI files, this hook included: CI catches
-  # a script change that breaks them. CI and ts:check above cover types.
+  # Many tests under tests/ read the whole repository, so any file can turn one red. GitHub's
+  # `check` job runs them on a pull request to spy4x/seed, so only another destination runs them
+  # here. The excluded ones take most of the time and test a few scripts and CI files, this hook
+  # included: CI catches a script change that breaks them. CI and ts:check above cover types.
   rules=
-  for file in tests/*.test.ts; do
-    case $file in
-      tests/pre-push-hook*.test.ts | tests/db-reset-main.test.ts) continue ;;
-      tests/e2e-local-install.test.ts) continue ;;
-    esac
-    case "$nl$tests" in *"$nl$file$nl"*) continue ;; esac
-    [ -f "$file" ] && rules="$rules$file$nl"
-  done
+  if [ -z "$seed" ]; then
+    for file in tests/*.test.ts; do
+      case $file in
+        tests/pre-push-hook*.test.ts | tests/db-reset-main.test.ts) continue ;;
+        tests/e2e-local-install.test.ts) continue ;;
+      esac
+      case "$nl$tests" in *"$nl$file$nl"*) continue ;; esac
+      [ -f "$file" ] && rules="$rules$file$nl"
+    done
+  fi
   # Split the lists on newlines only, and disable globbing so bracketed routes like `[code].ts`
   # stay literal.
   # scoped-types.d.ts gives a file checked alone the Deno and Vite types the whole repository has.
