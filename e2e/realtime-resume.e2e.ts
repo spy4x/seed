@@ -133,9 +133,15 @@ test.describe("realtime when the app returns", () => {
       await setVisibility(page, "hidden")
       await dropThenGoOffline(page, dropSockets)
 
+      // "Online" also shows during the quiet period, so wait for the new socket's first frame before
+      // the clock moves. Listened for before the network returns, which already reconnects.
+      const reconnected = page.waitForEvent("websocket").then((socket) =>
+        socket.waitForEvent("framereceived")
+      )
       await page.context().setOffline(false)
       await recordStatusTexts(page)
       await setVisibility(page, "visible")
+      await reconnected
       await expect(page.locator("[data-e2e=shell-ws-status]")).toHaveText("Online")
       await page.clock.runFor(2_500) // longer than the quiet period
 
