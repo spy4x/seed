@@ -42,11 +42,11 @@ import {
 // The API's own reading of the billing variables, so both processes run one provider.
 import { readBillingSetup } from "@server/billing/setup.ts"
 import { postgresFakeFirstPayments } from "@server/billing/fake-payments.ts"
-import { isDemoMode } from "@server/auth/demo-accounts.ts"
-import { demoDataSeed, startDemoReset } from "./demo/reset.ts"
+import { demoDataSeed } from "./demo/reset.ts"
 import { isDemoSeeded, resetDemo } from "./demo/run.ts"
 import { DEMO_ADMIN_ENV_NAMES, type DemoAdmins, readDemoAdmins } from "./demo/options.ts"
 import { seedWorkspace } from "./demo/seed.ts"
+import { wireWorkerDemo } from "./demo/wiring.ts"
 import { s3ServerFiles } from "@server/files/files.ts"
 import { isFilesOn, readServerFilesSetup } from "@server/files/settings.ts"
 import type { ImageScratch } from "@server/files/images.ts"
@@ -224,8 +224,6 @@ const videoSenders: JobDeps["videoSenders"] = files && autoPost.siteUrl
   }
   : undefined
 
-// The public demo (docs/demo.md) gives every new account its own sample groups.
-const demo = isDemoMode(readEnvRecord([`DEMO_MODE`]))
 // The demo's administrators: the visitors' public one, and the owner's private one when
 // `DEMO_ADMIN_PASSWORD` is set. A bad value stops the worker here.
 let demoAdmins: DemoAdmins | null = null
@@ -236,6 +234,37 @@ try {
   log.error(`❌ ${(error as Error).message}`)
   exitProcess(1)
 }
+// The public demo (docs/demo.md) gives every new account its own sample groups and wipes and
+// seeds the database again at midnight on the US west coast.
+const demo = wireWorkerDemo(readEnvRecord([`DEMO_MODE`]), {
+  signal,
+  seedUser: (userId) =>
+    seedWorkspace(
+      sql,
+      userId,
+      demoDataSeed(new Date()),
+      new Date(),
+      files,
+      notes,
+    ),
+  isSeeded: () =>
+    isDemoSeeded(sql, new Date(), {
+      privateAdmin: demoAdmins?.privatePassword != null,
+      publicAdmin: demoAdmins !== null,
+    }),
+  reset: async () => {
+    await resetDemo(sql, {
+      subscribers: subscribersSetup,
+      admins: demoAdmins,
+      notes,
+      files,
+      fs: runtimeFileSystem,
+    })
+    log.info("Demo wiped and seeded again")
+  },
+  now: () => new Date(),
+  onError: (error) => log.error("Demo reset failed, retrying next minute", { error }),
+})
 
 // A notification written with `{ push: true }` goes to every device of its person
 // (docs/aggregate-extras.md), signed with the API's keys file, which compose mounts here too. A
@@ -270,17 +299,7 @@ const outboxLane = (kinds: OutboxKindFilter) =>
     subscribers: subscribersSetup,
     graceDays: billingSetup.graceDays,
     trialRequiresCard: billingSetup.trialRequiresCard,
-    sampleData: demo
-      ? (userId) =>
-        seedWorkspace(
-          sql,
-          userId,
-          demoDataSeed(new Date()),
-          new Date(),
-          files,
-          notes,
-        )
-      : null,
+    sampleData: demo.sampleData,
     files,
     telegram,
     operatorNotifier,
@@ -340,28 +359,7 @@ function reportSweepFailure(error: unknown): void {
 }
 
 // The public demo (docs/demo.md): wiped and seeded again at midnight on the US west coast.
-if (demo) {
-  startDemoReset({
-    signal,
-    isSeeded: () =>
-      isDemoSeeded(sql, new Date(), {
-        privateAdmin: demoAdmins?.privatePassword != null,
-        publicAdmin: demoAdmins !== null,
-      }),
-    reset: async () => {
-      await resetDemo(sql, {
-        subscribers: subscribersSetup,
-        admins: demoAdmins,
-        notes,
-        files,
-        fs: runtimeFileSystem,
-      })
-      log.info("Demo wiped and seeded again")
-    },
-    now: () => new Date(),
-    onError: (error) => log.error("Demo reset failed, retrying next minute", { error }),
-  })
-}
+demo.startReset()
 
 try {
   startIdempotencySweep({
