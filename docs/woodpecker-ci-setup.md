@@ -370,6 +370,48 @@ finishes. Keep `runs.json` to preserve dispatch claims and pending reports.
 To roll back the timer, run `systemctl --user disable --now seed-hourly.timer`, let any active
 service finish and remove only the disabled `hourly` cron. Leave `nightly` in place.
 
+### Products built on Seed
+
+A product uses the same script with its own environment file and systemd template instance. The
+defaults target `spy4x/seed`, so Seed's own timer needs no environment file.
+
+Create `~/.config/seed-hourly/<product>.env` (mode `0600`) with the product's values:
+
+```sh
+HOURLY_GITHUB_REPO=<owner>/<repo>
+HOURLY_WOODPECKER_REPO_ID=<repo-id>
+HOURLY_WOODPECKER_URL=https://ci.example.com
+HOURLY_STATE_DIR=/home/<user>/.local/state/<product>-hourly
+HOURLY_MERGE_LOCK_DIR=/home/<user>/.local/state/<product>-merge
+```
+
+Use absolute paths because systemd `EnvironmentFile=` does not expand `%h` or `$HOME`.
+`HOURLY_WORKFLOW_SHARDS` is optional. It lists the workflows that use a Woodpecker `SHARD` matrix;
+every listed workflow must match those exact `environ.SHARD` values, and every other workflow must
+appear once. The default, `{"e2e-shards":["1","2","3","4"]}`, fits `e2e-shards.yml`. A product
+whose `e2e-full.yml` still runs the suite itself sets its own matrix, such as
+`HOURLY_WORKFLOW_SHARDS='{"e2e-full":["1/4","2/4","3/4","4/4"]}'`, or `'{}'` without one, and
+removes the line in the sync that brings `e2e-shards.yml`. Invalid values fail before state or API access. Issue
+deduplication filters by `creator=<owner>` derived from `HOURLY_GITHUB_REPO`, and if a product uses
+a separate Woodpecker server, `woodpecker-api.sh` sends `WOODPECKER_CI_TOKEN` to
+`HOURLY_WOODPECKER_URL`.
+
+Install the script and template units, create the disabled `hourly` cron for `<repo-id>`, and
+start the product's timer:
+
+```sh
+install -Dm700 infra/scripts/seed-hourly.sh ~/.local/lib/seed-hourly.sh
+install -Dm644 -t ~/.config/systemd/user infra/ci/seed-hourly@.service infra/ci/seed-hourly@.timer
+systemctl --user daemon-reload
+systemctl --user enable --now seed-hourly@<product>.timer
+systemctl --user list-timers 'seed-hourly@*'
+```
+
+Inspect `journalctl --user -u seed-hourly@<product>.service`. Pass the same `HOURLY_*` variables
+when calling `--latest`, `--verify`, or `--release`. To roll back, run
+`systemctl --user disable --now seed-hourly@<product>.timer`, let any active service finish, and
+remove only the disabled `hourly` cron.
+
 ### Going back to waiting for main
 
 `infra/scripts/merge-seed.sh` merges on the pull request's own checks while a run on main is red or
@@ -626,9 +668,12 @@ pushed. Setup:
 4. Keep GitHub Actions enabled for the GitHub release. It needs no GitHub secret. Restrict who can
    push release tags.
 
-For `spy4x/seed` only, install the hourly scheduler above and follow the
-[annotated tag instructions](releases.md). Allow the guard outbound access to
-Alpine packages, `ci.antonshubin.com` and `api.github.com`. It installs Bash, curl and jq
+For `spy4x/seed` (or a product using the hourly scheduler), install the hourly scheduler above
+and follow the [annotated tag instructions](releases.md). Products enabling the release guard also
+pass the same `HOURLY_*` variables and update `spy4x/seed` in `.woodpecker/release.yml` (separate
+follow-up). Allow the guard outbound access to
+Alpine packages, the configured Woodpecker host (`ci.antonshubin.com` by default) and
+`api.github.com`. It installs Bash, curl and jq
 and reads the public runs without a token. A missing or incomplete pass stops publication.
 
 Steps: `guard` (the tagged commit must be an ancestor of `main`), then one `build-*` per
@@ -653,7 +698,7 @@ the Playwright image. The Dockerfile sets the versions of Playwright, Deno and L
 Update the browser image tag and digest in all seven workflows together:
 
 - `.woodpecker/ci-browser.yml` (`browser`, `lighthouse`, `e2e-smoke`)
-- `.woodpecker/e2e-full.yml`
+- `.woodpecker/e2e-shards.yml`
 - `.woodpecker/e2e-switched.yml`
 - `.woodpecker/ci.yml` (`check`, `integration`)
 - `.woodpecker/release.yml` (`changelog`)
