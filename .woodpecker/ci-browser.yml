@@ -63,7 +63,7 @@ variables:
   # The agent lane of each event. A push to main, a release tag and every pull request run take
   # the reserved `now/` lane; general agents advertise `lane=*` and accept it too. The pull request
   # rows are right only while the pull request's tests run on GitHub, which keeps this workflow
-  # short: a product that runs them here keeps "${CI_COMMIT_SOURCE_BRANCH:0:4}" on those two rows.
+  # short: a product that runs them here sets "${CI_COMMIT_SOURCE_BRANCH:0:4}" on those two rows.
   # Each event needs an anchor, those `when` leaves out too.
   - &route_push { lane: "now/" }
   - &route_pull_request { lane: "now/" }

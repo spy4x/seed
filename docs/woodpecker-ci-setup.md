@@ -548,6 +548,9 @@ Then every push to the default branch that passes `ci.yml` deploys itself the sa
 runs no `ci-browser.yml`, so the deploy waits for `ci` alone. Seed keeps it off
 and deploys its own demo from `.woodpecker/demo-deploy.yml`, which a product deletes (paused while
 the demo runs on a machine CI may not reach).
+This is safe only while the `ci` workflow includes `check` on a push, so a product that runs its
+pull requests' tests on GitHub
+[keeps that one on Woodpecker](products.md#the-github-browser-workflow).
 
 1. Copy the file: `cp .woodpecker/deploy.yml.example .woodpecker/deploy.yml`. Change `main` in its
    `when` when the default branch has another name. For a private repository, give the deploy

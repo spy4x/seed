@@ -113,7 +113,14 @@ Choose what happens to `.github/workflows/browser.yml`:
   conditions of `.woodpecker/ci-browser.yml`, `.woodpecker/ci.yml` and `.woodpecker/wip.yml`,
   in the `if` of `.github/workflows/main.yml` and in `GITHUB_BROWSER_REPO`
   (`tests/woodpecker-when.ts`), keep the `now/` lane above, and require the `browser` check in
-  branch protection. The workflow runs its slow jobs only for a
+  branch protection. A product that deploys every push to `main` (it has `.woodpecker/deploy.yml`)
+  [deploys as soon as `ci` passes](woodpecker-ci-setup.md#deploy-on-every-push-to-main), so it keeps
+  that push's `check` on Woodpecker instead: give `check` in `.woodpecker/ci.yml` and
+  `.woodpecker/wip.yml` the `when` conditions `event: [push, tag, cron]`, with no repository
+  condition, and `event: [pull_request, pull_request_metadata]`, with `evaluate: *not_on_github`.
+  Then delete `.github/workflows/main.yml` and list it in `.seed/skip`.
+  `tests/github-browser-workflow.test.ts` expects this once `deploy.yml` exists, with no edit of its
+  own. `browser.yml` runs its slow jobs only for a
   [high-risk change](woodpecker-ci-setup.md#pull-request-steps-on-github), because Seed tests `main`
   every hour. A product can run the same
   [hourly scheduler](woodpecker-ci-setup.md#products-built-on-seed) with its own environment file.

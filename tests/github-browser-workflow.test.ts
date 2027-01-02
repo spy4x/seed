@@ -5,7 +5,8 @@
  * `.woodpecker/`, those steps to skipping Seed's own pull requests only, its `file-store` job to
  * running the file store suite, and the `browser` job, the check branch protection requires, to
  * failing whenever a job that had to run did not pass. It also holds `main.yml`, which runs the
- * `check` of a push to `main`.
+ * `check` of a push to `main`, except in a product that deploys every such push: there Woodpecker
+ * runs it and `main.yml` is gone (docs/products.md, "GitHub too").
  */
 import { expect } from "@std/expect"
 import { fromFileUrl } from "@std/path"
@@ -40,6 +41,16 @@ interface Workflow {
   steps: Record<string, Step>
   services: Record<string, { image: string; environment?: Record<string, string> }>
 }
+
+/**
+ * A product that deploys every push to `main` deploys once `ci.yml` passes, so that workflow has to
+ * run `check` there. Never Seed itself.
+ */
+const DEPLOYS = String(GITHUB_BROWSER_REPO) !== `spy4x/seed` &&
+  await read(`.woodpecker/deploy.yml`).then(() => true, (error) => {
+    if (error instanceof Deno.errors.NotFound) return false
+    throw error
+  })
 
 const source = await read(`.github/workflows/browser.yml`)
 const github = parse(source) as {
@@ -321,7 +332,10 @@ Deno.test(`Woodpecker leaves the GitHub jobs' steps of Seed's own pull requests 
 Deno.test(`a push to main of Seed leaves check to GitHub and keeps the secret scan and audit on Woodpecker`, () => {
   const ran = (repo?: string) => stages(ci, `push`, `main`, [], repo).flat().sort()
   const kept = [`audit`, `fetch-linked`, `install`, `secrets`]
-  expect(ran(GITHUB_BROWSER_REPO)).toEqual(kept)
+  expect(
+    ran(GITHUB_BROWSER_REPO),
+    `A product that deploys on push keeps check there (docs/products.md, "GitHub too").`,
+  ).toEqual(DEPLOYS ? [...kept, `check`].sort() : kept)
   expect(ran()).toEqual([...kept, `check`].sort())
   for (const event of [`tag`, `cron:hourly`, `cron:nightly`]) {
     const runs = runsFor(ci.steps.check, event, `main`, [], GITHUB_BROWSER_REPO)
@@ -331,6 +345,11 @@ Deno.test(`a push to main of Seed leaves check to GitHub and keeps the secret sc
 
 Deno.test(`a push to main of Seed runs the full check on GitHub, and no later push cancels it`, async () => {
   const path = `.github/workflows/main.yml`
+  if (DEPLOYS) {
+    // Woodpecker runs that `check`, so this workflow would run it a second time.
+    await expect(read(path), `Delete ${path}.`).rejects.toThrow(Deno.errors.NotFound)
+    return
+  }
   const text = await read(path)
   const main = parse(text) as typeof github
   expect(main.on).toEqual({ push: { branches: [`main`] } })
