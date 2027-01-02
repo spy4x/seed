@@ -140,7 +140,7 @@ it is for a person to open.
    part its own `read(sql, groupId, { t })` that yields pages of its own row type: names instead of
    ids, values worked out at export time (a balance today, a converted amount), a fixed value in
    the person's language with `t`. Its columns then read that row, and the type requires the `read`.
-7. **Names on the import page.** Add to `i18n/errors/en.ts`
+7. **Names on the import page.** Add to `i18n/errors/base/en.ts`
    ([Translating](../i18n/TRANSLATING.md)): `ImportKind.<kind>` for the count (a plural message
    with `{count}`),
    and for a refusal `ImportPlace.<kind>` for the list and `ImportPlace.<kind>Entry` for one entry

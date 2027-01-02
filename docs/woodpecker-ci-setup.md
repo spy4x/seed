@@ -125,8 +125,8 @@ the host with it.
   file the pull request changes, since the merge base with its target branch, and the log says how
   many ran and how many were skipped. A blog post or a `.woodpecker/` file runs the tests that read
   it, and a migration or `schema.sql` runs every integration test. `.woodpecker/ci.yml`,
-  `deno.lock`, a `deno.json`, `package.json`, the test scripts and any deleted file of these kinds
-  run them all ([the full list](development.md#which-tests-a-pull-request-runs)).
+  `deno.lock`, a `deno.json`, `package.json`, `linked.txt`, the test scripts and any deleted file of
+  these kinds run them all ([the full list](development.md#which-tests-a-pull-request-runs)).
   A git failure fails the step, so a broken selection shows instead of silently costing a full run.
   Test groups that read the source tree from disk or run a program always run whole. A push to
   `main`, a tag and the nightly run test everything.
@@ -346,6 +346,9 @@ The timer rechecks a recorded commit without dispatching again. It also follows 
 `pending` runs and read errors after main moves, for up to a day, and asks about them before it
 decides whether to dispatch. A null main means the
 tick could not confirm the tip. A service exit of zero can still mean work is pending.
+
+An empty answer, such as when GitHub's hourly request limit is used up, exits 4. systemd then runs
+the check again every 15 minutes, and marks the service failed after about two hours of it.
 
 On the scheduler workstation, use the installed script to select a tested commit.
 
@@ -577,9 +580,14 @@ pull requests' tests on GitHub
    default branch. Its push pipeline is the first deploy. `gh pr checks` does not show it; the
    Woodpecker page of that push does.
 
-The step holds the age key and an SSH key that can run Docker on the server, so its secrets are
-limited to the push event: a pull request never sees them. Only code that reached the default
-branch runs the deploy. A failed deploy turns that push pipeline red; fix it before the next merge.
+The step holds the age key and an SSH key that can run Docker on the server. Woodpecker limits
+secrets by event and image, never by branch, and reads the workflow file from the pushed commit.
+Limiting the secrets to the `push` event (or to `cron`/`manual`, or turning on pipeline approval)
+keeps pull requests from outsiders out, but anyone with push rights to the repository can reach
+them. When collaborators can push branches without production access, either run the deploy from
+a GitHub Actions job using an environment limited to `main` (which requires a paid plan on a
+private repository), or deploy from a separate repository that only the owner can push to. A
+failed deploy turns that push pipeline red; fix it before the next merge.
 
 ## Activating a repository
 
@@ -689,6 +697,10 @@ pushed. Setup:
 4. Keep GitHub Actions enabled for the GitHub release. It needs no GitHub secret. Restrict who can
    push release tags.
 
+Woodpecker limits `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` by event and image, never by branch
+or tag, so anyone with push rights to the repository can reach them (the same boundary as
+[deploy secrets](#deploy-on-every-push-to-main)).
+
 For `spy4x/seed` (or a product using the hourly scheduler), install the hourly scheduler above
 and follow the [annotated tag instructions](releases.md). Products enabling the release guard also
 pass the same `HOURLY_*` variables and update `spy4x/seed` in `.woodpecker/release.yml` (separate
@@ -753,6 +765,10 @@ curl -s https://hub.docker.com/v2/repositories/antonshubin/template-ci/tags/3 | 
 curl -s https://hub.docker.com/v2/repositories/antonshubin/template-ci/tags/runtimes-2 | jq -r .digest
 ```
 
+As with [releases](#releases), Woodpecker limits `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` by
+event and image, never by branch or tag, so anyone with push rights to the repository can reach
+them.
+
 ## Changing the Deno version
 
 Change `DENO_VERSION` in `infra/envs/.env.example`, then run
@@ -769,9 +785,18 @@ follows them, so also:
 
 ## Running the steps locally
 
+In `spy4x/seed`, GitHub's `check` job runs `deno task check`, so run the short checks locally and
+leave the full check to CI ([AGENTS.md](../AGENTS.md#commands)). A product built on Seed without
+that job runs `deno task check` locally instead.
+
 ```bash
-# The checks, the integration tests on a Postgres and Valkey of their own, and the smoke set
-deno task check
+# The short checks in spy4x/seed (or `deno task check` in a product without GitHub's `check` job)
+deno task test <path>
+deno task guards
+deno task fmt:check
+deno task lint:check
+deno task ts:check
+# The integration tests on a Postgres and Valkey of their own, and the smoke set
 deno task test:integration:throwaway
 deno task e2e:local --smoke
 # The secrets scan of your branch

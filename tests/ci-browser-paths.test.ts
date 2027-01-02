@@ -58,7 +58,13 @@ Deno.test("in Seed's repository Woodpecker leaves a pull request's browser steps
 
 Deno.test("a pull request that changes only a script e2e:local sources runs e2e-smoke", async () => {
   const steps = await browserSteps()
-  for (const file of [`infra/scripts/close-fds.sh`, `infra/scripts/e2e-local-reclaim.sh`]) {
+  for (
+    const file of [
+      `infra/scripts/close-fds.sh`,
+      `infra/scripts/e2e-local-reclaim.sh`,
+      `infra/scripts/container-provider.sh`,
+    ]
+  ) {
     expect(
       ranFor(steps, `pull_request`, file),
       `.woodpecker/ci-browser.yml: e2e:local sources ${file}; list it under &smoke_paths.`,
@@ -68,7 +74,13 @@ Deno.test("a pull request that changes only a script e2e:local sources runs e2e-
 
 Deno.test("a pull request that changes only a script e2e/mpa and e2e/spa source runs browser", async () => {
   const steps = await browserSteps()
-  for (const file of [`infra/scripts/close-fds.sh`, `infra/scripts/e2e-local-reclaim.sh`]) {
+  for (
+    const file of [
+      `infra/scripts/close-fds.sh`,
+      `infra/scripts/e2e-local-reclaim.sh`,
+      `infra/scripts/container-provider.sh`,
+    ]
+  ) {
     expect(
       ranFor(steps, `pull_request`, file),
       `.woodpecker/ci-browser.yml: e2e/mpa/run.sh and e2e/spa/run.sh source ${file}; list it under &browser_paths.`,

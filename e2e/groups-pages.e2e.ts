@@ -1,3 +1,5 @@
+import { AxeBuilder } from "@axe-core/playwright"
+import { expectNotCovered } from "@jsr/spy4x__preact-playwright"
 import { callCommand, seedGroup } from "./fixtures/commands.ts"
 import { expect, test } from "./fixtures/stack.ts"
 import { gotoApp, signIn } from "./fixtures/app.ts"
@@ -241,6 +243,116 @@ test.describe("group list and settings pages", () => {
       expect((await refused.json()).error.reason).toBe(`LAST_GROUP`)
     } finally {
       await cleanup({ soft: true })
+    }
+  })
+
+  test("previews group details on hover or i, switches via keyboard, and keeps touch menu usable", async ({ browser, request }) => {
+    const owner = `e2e-groups-preview-${uuidV7().slice(-8)}@example.com`
+    const member = `e2e-groups-preview-m-${uuidV7().slice(-8)}@example.com`
+    const password = "Passw0rd!"
+    const cleanup = async (email: string) => {
+      const response = await request.post(`${apiBase}/api/test/cleanup-user`, {
+        data: { login: email },
+      })
+      expect.soft(response.status(), await response.text()).toBe(200)
+    }
+
+    const context = await browser.newContext({ baseURL: apiBase, hasTouch: true })
+    try {
+      for (const email of [owner, member]) {
+        const signUp = await signUpWithCode(request, `${apiBase}/api/auth/password/sign-up`, {
+          headers,
+          data: { email, password },
+        })
+        expect(signUp.ok()).toBe(true)
+      }
+      const page = await context.newPage()
+      await signIn(page, owner, password)
+      await expect(page.locator("[data-e2e=shell-ws-status]")).toHaveText("Online")
+
+      const longName = "عائلة الرحلة " + "FamilyTrip2026".repeat(3)
+      const secondId = uuidV7()
+      await seedGroup(page.request, headers, { id: secondId, name: longName })
+      const added = await request.post(`${apiBase}/api/test/add-member`, {
+        data: { login: member, groupId: secondId, role: 1 },
+      })
+      expect(added.status(), await added.text()).toBe(200)
+
+      await gotoApp(page, "/groups", page.getByRole("heading", { level: 1, name: "Groups" }))
+      const row = page.locator(`[data-e2e="group-${secondId}"]`)
+      const link = row.locator("[data-e2e=group-open]")
+      const card = page.locator("[data-hover-card]:popover-open")
+
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await link.hover()
+      await expect(card.locator("bdi").first()).toHaveText(longName)
+      await expect(card).toContainText("2 members")
+      await expect(card.locator("[data-e2e=group-preview-switch]"))
+        .toHaveText("Switch to this group")
+      await expect(card.locator("[data-e2e=group-preview-settings]")).toHaveText("Settings")
+      await page.mouse.move(0, 0)
+      await expect(card).toHaveCount(0)
+
+      for (const colorScheme of ["light", "dark"] as const) {
+        await page.emulateMedia({ colorScheme })
+        await link.focus()
+        await link.press("i")
+        await expect(card.locator("[data-e2e=group-preview-switch]")).toBeFocused()
+        // Wait for color-scheme transitions to settle before axe samples contrast.
+        await page.evaluate(() =>
+          Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {})))
+        )
+        const axe = await new AxeBuilder({ page }).include("[data-hover-card]")
+          .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze()
+        expect(axe.violations, colorScheme).toEqual([])
+        await page.keyboard.press("Escape")
+        await expect(card).toHaveCount(0)
+        await expect(link).toBeFocused()
+      }
+
+      // Keyboard switch closes the card, marks the group current, and returns focus to its link.
+      await link.focus()
+      await link.press("i")
+      await expect(card.locator("[data-e2e=group-preview-switch]")).toBeFocused()
+      await page.keyboard.press("Enter")
+      await expect(card).toHaveCount(0)
+      await expect(row.locator("[data-e2e=group-current]")).toHaveText("Current")
+      await expect(link).toBeFocused()
+
+      // Touch phone: row menu has Settings (and Switch on the now non-current group),
+      // tapping the group name opens settings directly, and nothing overflows sideways.
+      await page.setViewportSize({ width: 390, height: 844 })
+      const overflow = () =>
+        page.evaluate(() =>
+          document.documentElement.scrollWidth - document.documentElement.clientWidth
+        )
+      expect(await overflow()).toBeLessThanOrEqual(0)
+
+      const personalRow = page.locator("[data-e2e=group-list] li").filter({
+        hasText: "Personal",
+      })
+      const menu = personalRow.locator("[data-e2e=group-item-menu]")
+      await expectNotCovered(menu)
+      await menu.tap()
+      const menuSwitch = page.locator("[data-e2e=group-item-switch]:visible")
+      const menuSettings = page.locator("[data-e2e=group-item-settings]:visible")
+      await expect(menuSwitch).toHaveText("Switch to this group")
+      await expect(menuSettings).toHaveText("Settings")
+      await expectNotCovered(menuSwitch)
+      await expectNotCovered(menuSettings)
+      await page.keyboard.press("Escape")
+
+      await page.setViewportSize({ width: 360, height: 740 })
+      expect(await overflow()).toBeLessThanOrEqual(0)
+
+      await page.setViewportSize({ width: 390, height: 844 })
+      await link.tap()
+      await expect(page).toHaveURL(`/groups/${secondId}`)
+      await expect(card).toHaveCount(0)
+    } finally {
+      await context.close()
+      await cleanup(owner)
+      await cleanup(member)
     }
   })
 })

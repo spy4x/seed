@@ -53,8 +53,10 @@ export default {
     "other": "{count} bloqueadas",
   },
   "AdminDashboard.newThisWeek": "Nuevas esta semana",
-  "AdminDashboard.activeToday": "Activas hoy",
-  "AdminDashboard.activeThisWeek": "Activas esta semana",
+  "AdminDashboard.activeToday": "Activas hoy (UTC)",
+  "AdminDashboard.activeThisWeek": "Activas en los últimos 7 días",
+  "AdminDashboard.visitHistory":
+    "Solo guardamos la fecha y hora de la última visita de cada persona. Por eso, las visitas anteriores de solo lectura pueden dejar de contar como actividad.",
   "AdminDashboard.blocked": "Bloqueadas",
   "AdminDashboard.cannotSignIn": "No pueden iniciar sesión",
   "AdminDashboard.groups": "Grupos",
@@ -72,9 +74,6 @@ export default {
     "many": "{total} en {count} días",
     "other": "{total} en {count} días",
   },
-  "AdminDashboard.activeTitle": "Personas activas por día",
-  "AdminDashboard.activeSeries": "Personas activas",
-  "AdminDashboard.busiestDay": "Día con más actividad: {count}",
   "AdminDashboard.chartLabel": {
     "one": "{title}, el último {count} día",
     "many": "{title}, los últimos {count} días",

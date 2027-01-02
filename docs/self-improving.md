@@ -72,17 +72,17 @@ Each collector is optional and runs only when its settings are there
 recurring value apart. An account is a group or a person with a plan of their own; someone who pays
 for both counts as two.
 
-| Measure                                                      | What it means                                                                                                                                                                                                                   |
-| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| First payers (`firstPayers`)                                 | Accounts whose earliest payment above zero, on an invoice or a one-time purchase, is in the period. Each counts once: a renewal, a repeated event, a trial and a free invoice add nothing. A later refund does not take it back |
-| Payers who may have paid before (`payersWithUnknownHistory`) | The same, for an account whose subscription was active before invoices were recorded. Its first recorded payment can be a renewal, so it is never called a first payer                                                          |
-| Payments of no known account (`unlinkedPayments`)            | Paid invoices above zero whose account is deleted, or not known yet. They are in the cash and in neither count above                                                                                                            |
-| Subscription cash (`subscriptionCash`)                       | What was paid on subscriptions' invoices, after discounts. A yearly payment counts in full on the day it was paid                                                                                                               |
-| Cash on other invoices (`otherInvoiceCash`)                  | The same for invoices that name no subscription                                                                                                                                                                                 |
-| One-time sales (`oneTimeSales`)                              | What was paid for one-time purchases, a plan bought for good included. Those of a group removed for good are gone                                                                                                               |
-| One-time sales refunded (`refundedSales`)                    | One-time purchases refunded in full, on the day of the refund                                                                                                                                                                   |
-| Full refunds of unknown amount (`refundsWithoutAmount`)      | How many other payments were refunded in full, such as a subscription's. Seed stores no amount for them                                                                                                                         |
-| Recurring now (`recurringNow`)                               | The paying subscriptions when the report is made, at list price. `monthly` counts a yearly price as its twelfth; `annualized` is a year of each. `unpriced` counts those on a price no plan names                               |
+| Measure                                                      | What it means                                                                                                                                                                                                                                |
+| ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| First payers (`firstPayers`)                                 | Accounts whose earliest payment above zero, on an invoice or a one-time purchase, is in the period. Each counts once: a renewal, a repeated event, a trial and a free invoice add nothing. A later refund does not take it back              |
+| Payers who may have paid before (`payersWithUnknownHistory`) | The same, for an account whose subscription was active before invoices were recorded. Its first recorded payment can be a renewal, so it is never called a first payer                                                                       |
+| Payments of no known account (`unlinkedPayments`)            | Paid invoices above zero whose account is deleted, or not known yet. They are in the cash and in neither count above. Payments for a duplicate subscription that Seed refuses and refunds are in the cash, but in none of these three counts |
+| Subscription cash (`subscriptionCash`)                       | What was paid on subscriptions' invoices, after discounts. A yearly payment counts in full on the day it was paid                                                                                                                            |
+| Cash on other invoices (`otherInvoiceCash`)                  | The same for invoices that name no subscription                                                                                                                                                                                              |
+| One-time sales (`oneTimeSales`)                              | What was paid for one-time purchases, a plan bought for good included. Those of a group removed for good are gone                                                                                                                            |
+| One-time sales refunded (`refundedSales`)                    | One-time purchases refunded in full, on the day of the refund                                                                                                                                                                                |
+| Full refunds of unknown amount (`refundsWithoutAmount`)      | How many other payments were refunded in full, such as a subscription's. Seed stores no amount for them                                                                                                                                      |
+| Recurring now (`recurringNow`)                               | The paying subscriptions when the report is made, at list price. `monthly` counts a yearly price as its twelfth; `annualized` is a year of each. `unpriced` counts those on a price no plan names                                            |
 
 - **Cash is before refunds.** Seed cannot link a subscription's refund to its amount, and records no
   partial refund, so no measure is net.
@@ -93,7 +93,8 @@ for both counts as two.
 - **Recurring value is the admin panel's monthly revenue** ([billing](billing-operator.md)), with
   personal plans added. A trial, a one-time purchase, a setup fee and a discount do not change it.
 - **Paid invoice events** in the product counts stay what they were: every event, zero invoices and
-  repeats included. Read first payers and cash instead to judge demand or income.
+  repeats included. Browser analytics events (`trial-started`, `upgraded`) never prove cash
+  collection either. Read first payers and cash instead to judge demand or income.
 
 A separate database user needs `SELECT` on `billing_customers`, `billing_duplicate_subscriptions`,
 `billing_handed_over_customers`, `billing_invoices`, `billing_purchases`, `billing_refunds`,
@@ -334,6 +335,13 @@ steps:
 No public image has everything the `review` step needs, so `registry.example.com/agent-tools`
 stands for your own: an image with `claude`, `gh`, `gitleaks` 8.30 or later and `deno` installed at
 pinned versions.
+
+Woodpecker limits secrets by event and image, never by branch, so anyone with push rights to the
+repository can reach the cron's secrets (`SIGNALS_DATABASE_URL`, the Umami settings, the GitHub
+token, the model API key and the notifier settings). When collaborators can push branches without
+production read access, run the review from a GitHub Actions job using an environment limited to
+`main` (which requires a paid plan on a private repository), from a separate repository only the
+owner can push to, or from a dedicated machine.
 
 **From a checkout** whose `infra/envs/.env.signals` holds the production read settings. The agent
 gets a fresh clone with the bundle in it. Set `GH_TOKEN` to [the review's own token](#reach-github)

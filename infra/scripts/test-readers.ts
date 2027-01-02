@@ -39,6 +39,7 @@ export const READERS: { pattern: RegExp; tests: string[]; integration?: string[]
     tests: [
       `apps/mpa/lighthouse/run.test.ts`,
       `infra/scripts/browser-plan.test.ts`,
+      `infra/scripts/container-provider.test.ts`,
       `tests/backup-and-e2e-scripts.test.ts`,
       `tests/ci-browser-paths.test.ts`,
       `tests/ci-browser-tests.test.ts`,
@@ -75,6 +76,7 @@ export function covers(root: string, path: string): boolean {
 const RUN_ALL = [
   `deno.lock`,
   `package.json`,
+  `linked.txt`, // Pins the library commits that `deno.jsonc` links to.
   `.woodpecker`,
   `libs/server/db/migrations`,
   `libs/server/db/schema.sql`,

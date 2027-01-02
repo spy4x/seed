@@ -102,6 +102,8 @@ interface ProviderPerson {
   email?: string
   /** Whether the provider says the address is verified. */
   verified?: boolean
+  /** Google Workspace hosted domain; required for non-Gmail addresses to be verified. */
+  hd?: string
   /** The name on the provider account. */
   name?: string
   /** The provider's picture: Google's `picture`, GitHub's `avatar_url`. */
@@ -133,6 +135,7 @@ function fakeProviders(people: Record<string, ProviderPerson>) {
         sub: person.sub,
         email: person.email,
         email_verified: person.verified,
+        hd: person.hd,
         name: person.name,
         picture: person.picture,
       })
@@ -355,7 +358,12 @@ function signedCookieOf(visitor: ReturnType<typeof browser>, name = "oauth_sign_
   }
 }
 
-const ADA: ProviderPerson = { sub: "1001", email: "ada@example.com", verified: true }
+const ADA: ProviderPerson = {
+  sub: "1001",
+  email: "ada@example.com",
+  verified: true,
+  hd: "example.com",
+}
 
 Deno.test("only a provider with credentials is listed and can be started", async () => {
   await withSchema(async (sql) => {
@@ -379,7 +387,12 @@ Deno.test("demo visitors get sample groups after provider sign-up", async (t) =>
   await withSchema(async (sql) => {
     await seedDemo(sql, OPTIONS)
     const app = buildApp(sql, {
-      google: { sub: "1001", email: "google-visitor@example.com", verified: true },
+      google: {
+        sub: "1001",
+        email: "google-visitor@example.com",
+        verified: true,
+        hd: "example.com",
+      },
       github: { sub: "1002", email: "github-visitor@example.com", verified: true },
     })
     const samples = fakeWorkspace(OPTIONS.dataSeed).map((group) => group.name)
@@ -519,7 +532,7 @@ Deno.test("the question drops a picture from any other host, and shows none when
   await withSchema(async (sql) => {
     const app = buildApp(sql, {
       elsewhere: { ...ADA, name: "Ada", picture: "https://tracker.example/pixel.png" },
-      bare: { sub: "1002", email: "bare@example.com", verified: true },
+      bare: { sub: "1002", email: "bare@example.com", verified: true, hd: "example.com" },
     })
 
     const elsewhere = browser(app)
@@ -574,7 +587,7 @@ Deno.test("the question says when creating would lock an unconfirmed account wit
     const app = buildApp(sql, {
       ada: ADA,
       eve: { sub: "4004", email: "ada@example.com", verified: false },
-      bob: { sub: "3003", email: "bob@example.com", verified: true },
+      bob: { sub: "3003", email: "bob@example.com", verified: true, hd: "example.com" },
     })
     // Someone signed up with the address and a password, and never confirmed the address.
     const first = browser(app)
@@ -776,7 +789,7 @@ Deno.test("going back with a cookie pointed at another person's sign-up leaves t
   await withSchema(async (sql) => {
     const app = buildApp(sql, {
       ada: ADA,
-      bob: { sub: "3003", email: "bob@example.com", verified: true },
+      bob: { sub: "3003", email: "bob@example.com", verified: true, hd: "example.com" },
     })
     const ada = browser(app)
     await ada.through("google", "ada")
@@ -842,7 +855,7 @@ Deno.test("signing in with a provider ends the session the browser had before", 
   await withSchema(async (sql) => {
     const app = buildApp(sql, {
       ada: ADA,
-      bob: { sub: "3003", email: "bob@example.com", verified: true },
+      bob: { sub: "3003", email: "bob@example.com", verified: true, hd: "example.com" },
     })
     const shared = browser(app)
     const adaId = await provenPasswordAccount(app, shared, "ada@example.com")
@@ -875,7 +888,7 @@ Deno.test("signing in with a provider ends the session the browser had before", 
 Deno.test("a second person signing in with a provider stops the first person's notifications on that browser", async () => {
   await withSchema(async (sql) => {
     const app = buildApp(sql, {
-      bob: { sub: "3003", email: "bob@example.com", verified: true },
+      bob: { sub: "3003", email: "bob@example.com", verified: true, hd: "example.com" },
     })
     const shared = browser(app)
     const adaId = await provenPasswordAccount(app, shared, "ada@example.com")
@@ -1014,6 +1027,52 @@ Deno.test("a verified provider address signs in to the account that owns it and 
   })
 })
 
+Deno.test("a custom-domain Google profile with email_verified true and no hd is treated as unverified", async () => {
+  await withSchema(async (sql) => {
+    const app = buildApp(sql, {
+      custom: { sub: "667", email: "ada@example.com", verified: true },
+    })
+    const ownerId = await provenPasswordAccount(app, browser(app), "ada@example.com")
+    const visitor = browser(app)
+
+    expect(target(await visitor.through("google", "custom"))).toBe("/sign-up/confirm")
+    expect(signedCookieOf(visitor).payload.verified).toBe(false)
+    expect((await visitor.get("/auth/methods")).status).toBe(401)
+    expect((await app.db.authStore.listKeys(ownerId)).map((key) => key.method)).toEqual([
+      "password",
+    ])
+    expect(await accounts(sql)).toEqual({ authUsers: 1, profiles: 1 })
+
+    const confirmed = await visitor.post("/auth/sign-up/confirm")
+    expect(confirmed.status).toBe(201)
+    const user = await confirmed.json()
+    expect(await audit(sql, user.id)).toEqual([[AuthAuditEventType.SIGNED_UP, "oauth:google"]])
+    const googleKey = (await app.db.authStore.listKeys(user.id)).find((key) =>
+      key.method === "oauth:google"
+    )
+    expect(googleKey?.provenAt ?? null).toBe(null)
+  })
+})
+
+Deno.test("a Google consumer address with email_verified true and no hd links as verified", async () => {
+  for (const [index, email] of ["ada@gmail.com", "ada@googlemail.com"].entries()) {
+    await withSchema(async (sql) => {
+      const app = buildApp(sql, {
+        consumer: { sub: String(668 + index), email, verified: true },
+      })
+      const ownerId = await provenPasswordAccount(app, browser(app), email)
+      const visitor = browser(app)
+
+      expect(target(await visitor.through("google", "consumer"))).toBe("/")
+      const googleKey = (await app.db.authStore.listKeys(ownerId)).find((key) =>
+        key.method === "oauth:google"
+      )
+      expect(googleKey?.email).toBe(email)
+      expect(googleKey?.provenAt).not.toBe(null)
+    })
+  }
+})
+
 Deno.test("a callback whose state is not this browser's signs nobody in", async () => {
   await withSchema(async (sql) => {
     const app = buildApp(sql, { ada: ADA })
@@ -1132,7 +1191,7 @@ Deno.test("a return page written into the flow's cookie by hand is checked again
   await withSchema(async (sql) => {
     const app = buildApp(sql, {
       ada: ADA,
-      grace: { sub: "1002", email: "grace@example.com", verified: true },
+      grace: { sub: "1002", email: "grace@example.com", verified: true, hd: "example.com" },
     })
     const first = browser(app)
     await first.through("google", "ada")
@@ -1313,7 +1372,7 @@ Deno.test("a guest's Google that signs in to another account offers the switch a
 Deno.test("the profile links a provider account whatever its address, and it then signs in", async () => {
   await withSchema(async (sql) => {
     const app = buildApp(sql, {
-      work: { sub: "2002", email: "ada@work.example", verified: true },
+      work: { sub: "2002", email: "ada@work.example", verified: true, hd: "work.example" },
       loose: { sub: "2003", email: "ada@loose.example", verified: false },
     })
     const owner = browser(app)
@@ -1349,7 +1408,7 @@ Deno.test("linking a provider account that signs in to another account changes n
   await withSchema(async (sql) => {
     const app = buildApp(sql, {
       ada: ADA,
-      bob: { sub: "3003", email: "bob@example.com", verified: true },
+      bob: { sub: "3003", email: "bob@example.com", verified: true, hd: "example.com" },
     })
     const bob = browser(app)
     await bob.through("google", "bob")
@@ -1377,7 +1436,7 @@ Deno.test("Alice links a Google account whose verified address is Bob's and Bob'
   await withSchema(async (sql) => {
     const app = buildApp(sql, {
       // A Google account nobody has used here, whose address is the one Bob proved.
-      stray: { sub: "4004", email: "bob@example.com", verified: true },
+      stray: { sub: "4004", email: "bob@example.com", verified: true, hd: "example.com" },
     })
     const bob = browser(app)
     const bobId = await provenPasswordAccount(app, bob, "bob@example.com")
@@ -1458,7 +1517,7 @@ Deno.test("linking that takes an unconfirmed account's address records it on tha
   await withSchema(async (sql) => {
     const app = buildApp(sql, {
       // Google spells the address its own way; it is the same address.
-      mine: { sub: "5005", email: "Ada@Work.example", verified: true },
+      mine: { sub: "5005", email: "Ada@Work.example", verified: true, hd: "work.example" },
     })
     // Someone signed up with the address and never confirmed it.
     const squatter = await (await browser(app).post("/password/sign-up", {
@@ -1518,7 +1577,9 @@ Deno.test("a link belongs to the person who started it", async () => {
 
 Deno.test("a session that still owes its second factor cannot finish a link", async () => {
   await withSchema(async (sql) => {
-    const app = buildApp(sql, { work: { sub: "2002", email: "ada@work.example", verified: true } })
+    const app = buildApp(sql, {
+      work: { sub: "2002", email: "ada@work.example", verified: true, hd: "work.example" },
+    })
     const owner = browser(app)
     const ownerId = await provenPasswordAccount(app, owner, "ada@example.com")
     const link = await owner.post("/auth/methods/google/link", { password: PASSWORD })
@@ -1824,7 +1885,7 @@ Deno.test("the password, another person's method and a misspelt id cannot be unl
   await withSchema(async (sql) => {
     const app = buildApp(sql, {
       ada: ADA,
-      bob: { sub: "3003", email: "bob@example.com", verified: true },
+      bob: { sub: "3003", email: "bob@example.com", verified: true, hd: "example.com" },
     })
     const ada = browser(app)
     const adaId = await provenPasswordAccount(app, ada, "ada@example.com")
@@ -1985,7 +2046,7 @@ async function resetByLink(app: App, email: string): Promise<boolean> {
 Deno.test("a reset of an address nobody proved removes the providers linked before it, and they no longer sign in", async () => {
   await withSchema(async (sql) => {
     const app = buildApp(sql, {
-      mallory: { sub: "6001", email: "mallory@evil.example", verified: true },
+      mallory: { sub: "6001", email: "mallory@evil.example", verified: true, hd: "evil.example" },
       loose: { sub: "6002", email: "mallory@loose.example", verified: false },
     })
     // Mallory signs up with Ada's address, which asks for no proof, and links her own accounts.
@@ -2041,7 +2102,9 @@ Deno.test("a reset of an address nobody proved removes a code key the account ho
 
 Deno.test("a reset of an address that was proven before keeps the linked providers, and they still sign in", async () => {
   await withSchema(async (sql) => {
-    const app = buildApp(sql, { work: { sub: "6003", email: "ada@work.example", verified: true } })
+    const app = buildApp(sql, {
+      work: { sub: "6003", email: "ada@work.example", verified: true, hd: "work.example" },
+    })
     const ada = browser(app)
     const adaId = await provenPasswordAccount(app, ada, "ada@example.com")
     const link = await ada.post("/auth/methods/google/link", { password: PASSWORD })
@@ -2134,7 +2197,12 @@ Deno.test("with SIGN_UP=invite an address invitation admits no provider address 
 
 Deno.test("with SIGN_UP=invite a one-use link admits one provider sign-up, who joins its group, and refuses the next", async () => {
   await withSchema(async (sql) => {
-    const eve: ProviderPerson = { sub: "1002", email: "eve@example.com", verified: true }
+    const eve: ProviderPerson = {
+      sub: "1002",
+      email: "eve@example.com",
+      verified: true,
+      hd: "example.com",
+    }
     const app = buildApp(sql, { ada: ADA, eve }, undefined, undefined, "invite")
     const owner = await provenPasswordAccount(app, browser(app), "owner@example.com")
     const invitation = await invitationFor(sql, owner, null)
@@ -2202,7 +2270,9 @@ for (const [name, body, headers, status] of confirmBodies) {
 
 Deno.test("a link finishes in the session that started it, and in no other of the same person", async () => {
   await withSchema(async (sql) => {
-    const app = buildApp(sql, { work: { sub: "2002", email: "ada@work.example", verified: true } })
+    const app = buildApp(sql, {
+      work: { sub: "2002", email: "ada@work.example", verified: true, hd: "work.example" },
+    })
     const laptop = browser(app)
     const id = await provenPasswordAccount(app, laptop, "ada@example.com")
     const link = await laptop.post("/auth/methods/google/link", { password: PASSWORD })
@@ -2229,7 +2299,9 @@ Deno.test("a link finishes in the session that started it, and in no other of th
 
 Deno.test("a password reset ends a link in progress with the session that started it", async () => {
   await withSchema(async (sql) => {
-    const app = buildApp(sql, { work: { sub: "2002", email: "ada@work.example", verified: true } })
+    const app = buildApp(sql, {
+      work: { sub: "2002", email: "ada@work.example", verified: true, hd: "work.example" },
+    })
     const owner = browser(app)
     const id = await provenPasswordAccount(app, owner, "ada@example.com")
     const link = await owner.post("/auth/methods/google/link", { password: PASSWORD })
@@ -2253,6 +2325,7 @@ Deno.test("a password reset while the provider answers ends the link", async () 
         sub: "2002",
         email: "ada@work.example",
         verified: true,
+        hd: "work.example",
         meanwhile: () => resetByLink(app, "ada@example.com"),
       },
     })

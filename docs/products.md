@@ -136,12 +136,23 @@ nobody until the product adds three secrets and puts its own name there:
 ### Nightly sync
 
 Keep GitHub Actions enabled for the schedule and the default branch named `main`.
-After recording `.seed/commit` and `.seed/skip`, add one Actions repository secret under
-**Settings → Secrets and variables → Actions → New repository secret**. Name it `SEED_SYNC_TOKEN`.
+After recording `.seed/commit` and `.seed/skip`, create a GitHub Actions environment named
+`seed-sync` under **Settings → Environments → New environment**. Set **Deployment branches and
+tags** to **Selected branches** and allow only `main`. Add `SEED_SYNC_TOKEN` as an environment
+secret inside `seed-sync`.
 Use a fine-grained personal access token for this product alone. Give it read and write access to
 Contents, Workflows, Issues and Pull requests. Give it read access to Actions and Commit
 statuses. Use an account that can squash merge after the required checks pass. Renew the
 secret before the token expires.
+
+On a private repository, environments and deployment branch rules require GitHub Pro, Team, or
+Enterprise. Without a paid plan, a repository secret is available to workflows on any branch, so
+keep push rights limited to people trusted with `main`.
+
+An existing product that stores `SEED_SYNC_TOKEN` as a repository secret keeps working after
+this workflow update: GitHub creates the `seed-sync` environment automatically and falls back to
+the repository secret until you restrict `seed-sync` to `main`, add `SEED_SYNC_TOKEN` as an
+environment secret in `seed-sync`, and delete the repository secret.
 
 The built-in token cannot push new workflow files. Its pull request runs need approval.
 See [GitHub's token guide](https://docs.github.com/en/actions/concepts/security/github_token).
@@ -175,6 +186,14 @@ Both commands compare the two remote main branches, leaving local edits alone.
   range in one issue, filed with the `p1-tooling` label and updated on later nights. An update
   keeps the labels people set. Take those changes manually below. The next clean run closes the
   issue. A run with the same inputs makes no new commit.
+
+When untranslated texts arrive from Seed through the nightly sync, wait for Seed's next daily
+translation batch to arrive in a later sync. Translate them in the product only when a release
+cannot wait. For a product's own English changes, install `infra/ci/seed-translations@.service`
+and `infra/ci/seed-translations@.timer` with `~/.config/seed-translations/<product>.env` setting
+`TRANSLATIONS_GITHUB_REPO`, `TRANSLATIONS_REPO_DIR`, `TRANSLATIONS_REMOTE`,
+`TRANSLATIONS_STATE_DIR` and `TRANSLATIONS_BRANCH` (see
+[Daily translation batch timer](releases.md#daily-translation-batch-timer)).
 
 To undo a sync, disable the **Seed sync** workflow in Actions, then revert the sync's pull
 request. The revert also restores the earlier `.seed/commit`, so an enabled workflow would take
@@ -313,6 +332,17 @@ or `i18n/site/pricing/`. See the [website folder list](start-a-product.md) for s
 Add a folder to `.seed/skip` only if the product owns all its text and has replaced or removed
 every page using it. Otherwise a later Seed page could ask for a key missing even in English.
 If you delete a folder, remove its import and spread from every `i18n/site/<language>.ts`.
+
+Every namespace (`app`, `admin`, `site`, `mail`, `errors`) has an `overrides/` folder that stays
+empty in Seed and is spread last in each `i18n/<namespace>/<language>.ts` joining file. Put
+product-specific replacements for Seed sentences there instead of editing Seed's feature catalogs
+(or `i18n/errors/base/` and `i18n/mail/base/`), and add the explicit folder paths
+`i18n/app/overrides/`, `i18n/admin/overrides/`, `i18n/site/overrides/`, `i18n/mail/overrides/`, and
+`i18n/errors/overrides/` to `.seed/skip` (Git pathspecs do not treat `i18n/*/overrides/` as a
+directory exclusion) so Seed syncs leave your wording untouched. Every key in `overrides/en.ts` must
+exist in the namespace's non-override English catalog; `i18n/i18n.test.ts` fails on unknown keys or
+if `overrides` is not spread last. To override a non-English sentence, add the same key in
+`overrides/en.ts` as well so placeholder, tag, plural, and unknown-key checks still run.
 
 Leave `refs/seed/tip` unchanged until you finish. Only after resolving and staging every
 conflict, or verifying that every change was skipped, record the commit yourself:

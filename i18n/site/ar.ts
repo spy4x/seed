@@ -10,6 +10,7 @@ import newsletterTexts from "./newsletter/ar.ts"
 import pagesTexts from "./pages/ar.ts"
 import pricingTexts from "./pricing/ar.ts"
 import shellTexts from "./shell/ar.ts"
+import overridesTexts from "./overrides/ar.ts"
 
 export default {
   ...adminTourTexts,
@@ -23,4 +24,5 @@ export default {
   ...pagesTexts,
   ...pricingTexts,
   ...shellTexts,
+  ...overridesTexts,
 } satisfies Catalog

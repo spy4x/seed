@@ -8,6 +8,7 @@ import guestsTexts from "./guests/en.ts"
 import importTexts from "./import/en.ts"
 import notesTexts from "./notes/en.ts"
 import shellTexts from "./shell/en.ts"
+import overridesTexts from "./overrides/en.ts"
 
 export default {
   ...accountTexts,
@@ -19,4 +20,5 @@ export default {
   ...importTexts,
   ...notesTexts,
   ...shellTexts,
+  ...overridesTexts,
 } satisfies Catalog

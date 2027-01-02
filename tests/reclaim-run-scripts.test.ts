@@ -14,6 +14,7 @@ const ROOT = new URL(`../`, import.meta.url)
 
 const COPIED = [
   `infra/scripts/close-fds.sh`,
+  `infra/scripts/container-provider.sh`,
   `infra/scripts/e2e-local-reclaim.sh`,
   `tests/integration/run-throwaway.sh`,
   `tests/files/run.sh`,
