@@ -8,7 +8,7 @@ import { CopyButton } from "@spy4x/preact-ui/copy-button"
 import { Field } from "@spy4x/preact-ui/field"
 import { Input } from "@spy4x/preact-ui/input"
 import { SettingGroup } from "@spy4x/preact-ui/setting-row"
-import { useAppText } from "../shell/i18n.ts"
+import { useAppText } from "../shell/+lib.ts"
 
 /** What {@link ReferralLink} takes. */
 export interface ReferralLinkProps {

@@ -32,8 +32,7 @@ import { ADMIN_CATALOG_PATHS } from "./catalog.tsx"
 import { StatsActivation } from "./stats-activation.tsx"
 import { ExternalButton, listOf, percent, StaleNotice } from "./stats-shared.tsx"
 import { countAxisTop } from "./dashboard-screen.tsx"
-import { useAdminText } from "../shell/i18n.ts"
-import type { Navigate } from "../shell/progressive.tsx"
+import { type Navigate, useAdminText } from "../shell/+lib.ts"
 
 /** The Stats page. */
 export const ADMIN_STATS_PATH = `/stats`

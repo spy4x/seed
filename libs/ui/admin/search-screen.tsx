@@ -21,7 +21,7 @@ import {
   SEARCH_INSIGHTS_PERIODS,
   type SearchInsightsPeriod,
 } from "@domain/search-insights"
-import { useAdminText } from "../shell/i18n.ts"
+import { useAdminText } from "../shell/+lib.ts"
 import { ExternalButton } from "./stats-shared.tsx"
 
 /** The Search insights page. */

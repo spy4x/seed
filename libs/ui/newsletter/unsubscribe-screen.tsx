@@ -2,9 +2,7 @@ import type { JSX } from "preact"
 import { Button } from "@spy4x/preact-ui/button"
 import { Stack } from "@spy4x/preact-ui/layout"
 import { useFocusOnChange } from "@spy4x/preact-ui/use-focus-on-change"
-import { AuthCard } from "../shell/auth-card.tsx"
-import { useAppText } from "../shell/i18n.ts"
-import { type Navigate, ScreenForm } from "../shell/progressive.tsx"
+import { AuthCard, type Navigate, ScreenForm, useAppText } from "../shell/+lib.ts"
 import { FormError, Outcome } from "./subscribe-screen.tsx"
 
 /**

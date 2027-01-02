@@ -20,8 +20,7 @@ import {
   AdminTokenNewScreen,
 } from "./token-screen.tsx"
 import { roleLabel, roleTone } from "./users-screen.tsx"
-import { useAdminText } from "../shell/i18n.ts"
-import type { Navigate } from "../shell/progressive.tsx"
+import { type Navigate, useAdminText } from "../shell/+lib.ts"
 
 /** The create page's address. */
 export const ADMIN_OPERATOR_TOKEN_NEW_PATH = `${ADMIN_OPERATOR_TOKENS_PATH}/new`

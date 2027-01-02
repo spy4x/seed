@@ -30,8 +30,7 @@ import {
 } from "./blog-channels.tsx"
 import type { BlogShareChange } from "./blog-sharing.tsx"
 import { RESULT_WORDS, type SharingDialog } from "./blog-sharing-dialogs.tsx"
-import { ScreenForm } from "../shell/progressive.tsx"
-import { useAdminText } from "../shell/i18n.ts"
+import { ScreenForm, useAdminText } from "../shell/+lib.ts"
 
 /** The clipboard port `CopyButton` takes. */
 export type CopyPort = ComponentProps<typeof CopyButton>[`copy`]

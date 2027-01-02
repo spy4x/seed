@@ -14,7 +14,7 @@ import {
   type PostVideoThumbnailCandidate,
 } from "@domain/blog"
 import type { AdminBlogVideoAction } from "./blog-video.tsx"
-import { useAdminText } from "../shell/i18n.ts"
+import { useAdminText } from "../shell/+lib.ts"
 
 const ASSETS = [`captions`, `thumbnail`] as const
 

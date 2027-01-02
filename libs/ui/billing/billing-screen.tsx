@@ -34,8 +34,7 @@ import {
   type SeatPrice,
   yearlySavingOf,
 } from "@domain/billing"
-import { useAppText } from "../shell/i18n.ts"
-import { type Message, messageText } from "../shell/message.ts"
+import { type Message, messageText, useAppText } from "../shell/+lib.ts"
 import { OwnedPlanText, PlanConfirming, type PlanOfferActions, PlanOffers } from "./plan-offer.tsx"
 import { FoundingMemberPrice, PriceLine, SoldOutNotice, usePricePhrase } from "./founding-price.tsx"
 import { PortalRows } from "./portal-rows.tsx"

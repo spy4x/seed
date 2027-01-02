@@ -7,8 +7,7 @@ import type { GroupColor, GroupRole } from "@domain/groups"
 import { groupInitial, GroupMark, GroupRowMark } from "./group-appearance.tsx"
 import { NEW_GROUP_PATH, roleName } from "./groups-screen.tsx"
 import type { Translator } from "@spy4x/platform/universal/i18n"
-import { useAppText } from "../shell/i18n.ts"
-import { type Navigate, SCREEN_PATHS } from "../shell/progressive.tsx"
+import { type Navigate, SCREEN_PATHS, useAppText } from "../shell/+lib.ts"
 import { isolate } from "@spy4x/preact-ui/bdi"
 
 /** One group of the switcher: its name, and the person's role in it. */

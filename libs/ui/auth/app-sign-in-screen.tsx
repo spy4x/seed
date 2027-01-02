@@ -2,8 +2,7 @@ import type { JSX } from "preact"
 import { Button } from "@spy4x/preact-ui/button"
 import { LoadingSpinner } from "@spy4x/preact-ui/loading-spinner"
 import { AuthCard } from "./auth-screen.tsx"
-import { useAppText } from "../shell/i18n.ts"
-import { type Navigate, SCREEN_PATHS } from "../shell/progressive.tsx"
+import { type Navigate, SCREEN_PATHS, useAppText } from "../shell/+lib.ts"
 
 export interface AppSignInScreenProps {
   /**

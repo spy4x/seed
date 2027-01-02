@@ -15,9 +15,15 @@ import { Link } from "@spy4x/preact-ui/link"
 import { Modal } from "@spy4x/preact-ui/modal"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import { PlanRefusalNotice } from "../billing/+lib.ts"
-import { GROUP_PATHS, type Navigate, NOTE_PATHS, ScreenForm } from "../shell/progressive.tsx"
-import { useAppText } from "../shell/i18n.ts"
-import { type Message, messageText } from "../shell/message.ts"
+import {
+  GROUP_PATHS,
+  type Message,
+  messageText,
+  type Navigate,
+  NOTE_PATHS,
+  ScreenForm,
+  useAppText,
+} from "../shell/+lib.ts"
 import { userValue } from "./notes-screen.tsx"
 import { isolate } from "@spy4x/preact-ui/bdi"
 

@@ -16,13 +16,13 @@ import { ADMIN_GROUP_PATHS } from "./groups-list.tsx"
 import {
   type EnglishWordsOption,
   type PageCommand,
+  quoted,
   SETTINGS_ALIASES,
   shortcutKeys,
   SHORTCUTS_ALIASES,
   SIGN_OUT_ALIASES,
   themeCommand,
-} from "../shell/palette-commands.ts"
-import { quoted } from "../shell/palette-commands.ts"
+} from "../shell/+app.ts"
 
 /** What a picked command asks the admin app to do. */
 export type AdminSearchChoice =

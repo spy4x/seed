@@ -24,8 +24,7 @@ import {
 import type { AdminGroupDetail } from "@domain/groups"
 import { UserRole } from "@domain/identity"
 import { billingPlanName } from "./billing-list.tsx"
-import { ScreenForm } from "../shell/progressive.tsx"
-import { useAdminText } from "../shell/i18n.ts"
+import { ScreenForm, useAdminText } from "../shell/+lib.ts"
 
 /**
  * A gift of a paid plan on the admin group page: the gift a group has, the two actions on it and
