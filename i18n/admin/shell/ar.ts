@@ -59,8 +59,10 @@ export default {
     "other": "{count} محظور",
   },
   "AdminDashboard.newThisWeek": "الجدد هذا الأسبوع",
-  "AdminDashboard.activeToday": "نشطون اليوم",
-  "AdminDashboard.activeThisWeek": "نشطون هذا الأسبوع",
+  "AdminDashboard.activeToday": "نشطون اليوم (UTC)",
+  "AdminDashboard.activeThisWeek": "نشطون خلال آخر 7 أيام",
+  "AdminDashboard.visitHistory":
+    "نحتفظ بوقت آخر زيارة فقط لكل شخص، لذا قد تختفي الزيارات السابقة التي اقتصرت على القراءة من أعداد النشطين.",
   "AdminDashboard.blocked": "محظورون",
   "AdminDashboard.cannotSignIn": "لا يستطيعون تسجيل الدخول",
   "AdminDashboard.groups": "المجموعات",
@@ -84,9 +86,6 @@ export default {
     "many": "{total} خلال {count} يومًا",
     "other": "{total} خلال {count} يوم",
   },
-  "AdminDashboard.activeTitle": "الأشخاص النشطون يوميًا",
-  "AdminDashboard.activeSeries": "أشخاص نشطون",
-  "AdminDashboard.busiestDay": "أكثر الأيام نشاطًا: {count}",
   "AdminDashboard.chartLabel": {
     "zero": "{title}، آخر {count} يوم",
     "one": "{title}، آخر يوم",

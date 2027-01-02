@@ -14,6 +14,7 @@ for (
     [`missing credentials`, null, [], `UMAMI_API_TOKEN`],
     [`missing goal`, { ...setup, goal: null }, [], `Set SIGNALS_GOAL_EVENT`],
     [`app event`, { ...setup, goal: `signed-up` }, [`--apply`], `app`],
+    [`app event trial-started`, { ...setup, goal: `trial-started` }, [`--apply`], `app`],
     [`unknown event`, { ...setup, goal: setup.baseUrl }, [], `website event`],
     [`unknown argument`, setup, [setup.token], `Usage`],
     [`duplicate apply`, setup, [`--apply`, `--apply`], `Usage`],

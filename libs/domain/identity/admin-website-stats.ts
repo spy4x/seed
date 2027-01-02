@@ -34,6 +34,7 @@ export const ACTIVATION_STEPS = [
   `signed-up`,
   `first-note`,
   `invited-member`,
+  `trial-started`,
   `upgraded`,
 ] as const
 
