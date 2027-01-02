@@ -3,7 +3,7 @@ import { expect } from "@std/expect"
 import postgres from "postgres"
 import { CommandBus } from "@spy4x/platform/cqrs"
 import { BillingEventType, type SubscriptionEvent, SubscriptionStatus } from "@spy4x/billing"
-import { DEFAULT_GRACE_DAYS, groupPlanId, PlanError, PRO_PLAN_ID } from "@domain/billing"
+import { DEFAULT_GRACE_DAYS, groupPlans, PlanError, PRO_PLAN_ID } from "@domain/billing"
 import {
   BillingGiftOutcome,
   endBillingGift,
@@ -55,7 +55,7 @@ function noteBus(sql: postgres.Sql, usage?: EntitlementGateDependencies["usage"]
   const bus = new CommandBus()
   bus.use(createEntitlementGate({
     billingEnabled: true,
-    planOf: (groupId) => groupPlanId(billing, groupId, new Date(), DEFAULT_GRACE_DAYS, TEST_PLANS),
+    planOf: (groupId) => groupPlans(billing, groupId, new Date(), DEFAULT_GRACE_DAYS, TEST_PLANS),
     plans: TEST_PLANS,
     roleOf: groups.roleOf,
     usage: usage ?? testUsage({ maxNotes: (groupId) => notes.count(groupId) }),

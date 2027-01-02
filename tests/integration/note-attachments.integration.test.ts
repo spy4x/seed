@@ -638,7 +638,7 @@ Deno.test("note attachments against Postgres", async (t) => {
           bus.use(createEntitlementGate({
             billingEnabled: true,
             plans: [plan],
-            planOf: () => Promise.resolve(FREE_PLAN_ID),
+            planOf: () => Promise.resolve({ planId: FREE_PLAN_ID, ownerPlanId: null }),
             roleOf: groups.roleOf,
             usage: testUsage({ maxNotes: (id) => notes.count(id) }),
           }, ENTITLEMENT_NEEDS))
