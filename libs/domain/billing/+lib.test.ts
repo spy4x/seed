@@ -187,6 +187,7 @@ describe("billing domain", () => {
       .toEqual({
         enabled: false,
         planId: FREE_PLAN_ID,
+        ownerPlanId: null,
         status: null,
         currentPeriodEnd: null,
         cancelAtPeriodEnd: false,

@@ -248,6 +248,16 @@ export interface GroupPlans {
   ownerPlanId: string | null
 }
 
+/** The live personal plan the subscription gives at `now`, or `null`. */
+export function livePersonalPlanId(
+  subscription: StoredPersonalSubscription | null,
+  now: Date,
+  graceDays: number,
+  plans: readonly Plan[] = PLANS,
+): string | null {
+  return subscribedPlanId(subscription, now, graceDays, plans, isUserPlan)
+}
+
 /**
  * The group's own plan at `now` and its current owner's personal one. The owner is read from the
  * group, never taken from the caller. A personal subscription follows the same status, grace and end
@@ -268,7 +278,7 @@ export async function groupPlans(
     groupPlanId(billing, groupId, now, graceDays, plans, products),
     billing.ownerSubscriptionOf(groupId),
   ])
-  return { planId, ownerPlanId: subscribedPlanId(personal, now, graceDays, plans, isUserPlan) }
+  return { planId, ownerPlanId: livePersonalPlanId(personal, now, graceDays, plans) }
 }
 
 /** Days before the end of a trial that its owner is told it is ending. */
