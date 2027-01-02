@@ -347,6 +347,9 @@ The timer rechecks a recorded commit without dispatching again. It also follows 
 decides whether to dispatch. A null main means the
 tick could not confirm the tip. A service exit of zero can still mean work is pending.
 
+An empty answer, such as when GitHub's hourly request limit is used up, exits 4. systemd then runs
+the check again every 15 minutes, and marks the service failed after about two hours of it.
+
 On the scheduler workstation, use the installed script to select a tested commit.
 
 ```sh
