@@ -7,10 +7,21 @@ export type Connection = Pick<RequestInfo, "ip" | "userAgent">
 
 // Beside the actor: the library's operation call has no slot for it, and a client must not set it.
 const connections = new WeakMap<Actor, Connection>()
+const clients = new WeakMap<Actor, string>()
 
 /** Keeps where `actor`'s calls come from. Unknown and empty values are left out. */
 export function rememberConnection(actor: Actor, { ip, userAgent }: Connection): void {
   connections.set(actor, { ...(ip && { ip }), ...(userAgent && { userAgent }) })
+}
+
+/** Keeps the client address (`signUpClient`) that `actor`'s operation call came from. */
+export function rememberClient(actor: Actor, client: string): void {
+  clients.set(actor, client)
+}
+
+/** The client address (`signUpClient`) that `actor`'s operation call came from, when known. */
+export function operationClient(actor: Actor): string | undefined {
+  return clients.get(actor)
 }
 
 /**

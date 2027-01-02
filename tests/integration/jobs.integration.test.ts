@@ -31,6 +31,7 @@ import {
   BLOG_VIDEO_SEND_JOB,
 } from "@domain/blog"
 import { CATALOG_INDEXNOW_JOB } from "@domain/catalog"
+import { SITE_INDEXNOW_JOB } from "@server/jobs/site-indexnow-job.ts"
 import { DATA_EXPORT_BUILD_JOB } from "@server/auth/data-export.ts"
 import { IMPORT_COMMIT_JOB, IMPORT_READ_JOB } from "@server/imports/postgres-import-repository.ts"
 import { IMAGE_PROCESS_JOB, IMAGE_WIDTHS_JOB } from "@server/files/images.ts"
@@ -49,6 +50,7 @@ import {
 import { enqueueEmailCodeMail, removeStaleEmailCodeRequests } from "@server/jobs/email-code-mail.ts"
 import { emailChanges } from "@server/auth/email-verification.ts"
 import { REFERRAL_REWARDS_JOB } from "@server/billing/referral-rewards.ts"
+import { SUBSCRIPTION_REFRESH_JOB } from "@server/billing/subscription-refresh.ts"
 import type { EmailMessage } from "@spy4x/email/message"
 import type { EmailSender } from "@spy4x/email/sender"
 import { createPostgresAuthStore } from "@spy4x/server/auth/postgres"
@@ -1128,12 +1130,14 @@ const BULK_KINDS = [
   BLOG_SHARE_READ_JOB,
   BLOG_VIDEO_SEND_JOB,
   REFERRAL_REWARDS_JOB,
+  SUBSCRIPTION_REFRESH_JOB,
   OUTBOX_CLEANUP_JOB,
   BLOG_PUBLISH_JOB,
   BLOG_CROSSPOST_JOB,
   ...Object.values(BLOG_POST_JOBS),
   BLOG_INDEXNOW_JOB,
   CATALOG_INDEXNOW_JOB,
+  SITE_INDEXNOW_JOB,
 ]
 
 /**

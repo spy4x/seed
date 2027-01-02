@@ -91,6 +91,7 @@ function fakeGoogle(request: Request): Promise<Response> {
       sub: "google-ada",
       email: "ada@example.com",
       email_verified: true,
+      hd: "example.com",
       name: "Ada Lovelace",
     }))
   }

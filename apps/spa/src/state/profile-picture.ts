@@ -3,6 +3,7 @@ import { RealtimeRequestError } from "@spy4x/realtime"
 import { formatBytes } from "@spy4x/platform/universal/format-number"
 import type { FileRejection } from "@spy4x/preact-ui/file-input"
 import {
+  GUEST_REFUSAL_CODE,
   PICTURE_MAX_BYTES,
   pictureContentType,
   type SignedPictureUpload,
@@ -12,6 +13,7 @@ import { viewOnlyRefusal } from "../i18n.ts"
 import { callCommand } from "../modules.ts"
 import type { KeyedMessage } from "@ui/shell/message.ts"
 import { putWithProgress } from "./attachments.ts"
+import { guestRefusal } from "./guest-refusal.ts"
 import { preferencesState } from "./preferences.ts"
 import { sessionState } from "./session.ts"
 
@@ -32,6 +34,8 @@ export interface PictureDependencies {
   setUser(user: User): void
   /** The locale sizes are written in: the one the person's dates follow. */
   locale(): string
+  /** Called when the server refuses a guest account's picture upload. */
+  onGuestRefused?(): void
 }
 
 const NETWORK: KeyedMessage = { key: `ProfilePicture.network` }
@@ -117,7 +121,11 @@ export function createPictureStore(dependencies: PictureDependencies) {
       dependencies.setUser(user)
       announcement.value = { key: `ProfilePicture.saved` }
     } catch (cause) {
-      refuse(viewOnlyRefusal(cause) ?? refusalOf(cause, file, dependencies.locale()))
+      if (cause instanceof RealtimeRequestError && cause.reason === GUEST_REFUSAL_CODE) {
+        dependencies.onGuestRefused?.()
+      } else {
+        refuse(viewOnlyRefusal(cause) ?? refusalOf(cause, file, dependencies.locale()))
+      }
     } finally {
       // Its failure only leaves the upload waiting until it expires.
       if (signed) await dependencies.cancel({ id: signed.id }).catch(() => {})
@@ -170,4 +178,7 @@ export const pictureCalls: PictureDependencies = {
   release: (url) => URL.revokeObjectURL(url),
   setUser: (user) => sessionState.value = { ...sessionState.value, user },
   locale: () => preferencesState.format.peek().locale,
+  onGuestRefused: () => {
+    guestRefusal.value = `picture`
+  },
 }

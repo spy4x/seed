@@ -10,8 +10,7 @@ import { Notice } from "@spy4x/preact-ui/notice"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import { AuthCard } from "./auth-screen.tsx"
-import { useAppText } from "../shell/i18n.ts"
-import { type Navigate, SCREEN_PATHS, withNext } from "../shell/progressive.tsx"
+import { type Navigate, SCREEN_PATHS, useAppText, withNext } from "../shell/+lib.ts"
 import { useWaited } from "../notes/+lib.ts"
 import {
   GUEST_PATHS,

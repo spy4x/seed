@@ -21,7 +21,7 @@ import {
 import { PANEL_ROW, PanelRows } from "./detail-parts.tsx"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import type { Translator } from "@spy4x/platform/universal/i18n"
-import { useAdminText } from "../shell/i18n.ts"
+import { useAdminText } from "../shell/+lib.ts"
 
 /**
  * A panel's count, as a heading that takes focus after a confirmed revoke or removal, so focus

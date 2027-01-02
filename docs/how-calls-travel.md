@@ -17,7 +17,9 @@ An edit of a note's title, from one tab until another tab of a member shows it.
    [How offline writes sync](offline-writes.md) has the queue's rules.
 3. **Port.** `callCommand` (`apps/spa/src/modules.ts`) sends it through the user's calls port
    (`apps/spa/src/state/realtime-call.ts`): over the socket while it is open
-   (`apps/spa/src/realtime/index.ts`), otherwise as `POST /api/call/note.update`.
+   (`apps/spa/src/realtime/index.ts`), otherwise as `POST /api/call/note.update`. Slow or paid
+   calls that must not be resent over HTTP after a socket drop use `callCommandOverHttp` or
+   `callQueryOverHttp` instead, which always go over HTTP.
 4. **Operation.** The API's socket (`apps/api/routes/ws.ts`) and the call route
    (`apps/api/routes/call.ts`) serve one table of operations (`apps/api/services/realtimeHub.ts`).
    `note.update` (`apps/api/features/notes/operations.ts`) parses the payload and puts a

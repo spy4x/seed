@@ -17,12 +17,19 @@ import type {
   GroupImportProblem,
   GroupImportSummary,
 } from "@domain/groups"
-import { type Navigate, SCREEN_PATHS, ScreenForm } from "../shell/progressive.tsx"
+import {
+  fieldText,
+  known,
+  type Message,
+  messageText,
+  type Navigate,
+  say,
+  SCREEN_PATHS,
+  ScreenForm,
+  useAppText,
+} from "../shell/+lib.ts"
 import { FORM_WIDTH } from "../notes/+lib.ts"
 import type { Translator } from "@spy4x/platform/universal/i18n"
-import { useAppText } from "../shell/i18n.ts"
-import { type Message, messageText, say } from "../shell/message.ts"
-import { fieldText, known } from "../shell/message.ts"
 
 /** Where the import page stands: nothing chosen, a file being checked, checked, or refused. */
 export type GroupImportState =

@@ -29,10 +29,9 @@ import {
   UserRole,
 } from "@domain/identity"
 import { ADMIN_PATHS, ADMIN_SEARCH_DELAY } from "./frame.tsx"
-import type { Navigate } from "../shell/progressive.tsx"
+import { type Navigate, useAdminText } from "../shell/+lib.ts"
 import { OnDay, When } from "@spy4x/preact-ui/format"
 import type { Translator } from "@spy4x/platform/universal/i18n"
-import { useAdminText } from "../shell/i18n.ts"
 
 const ROLES = [UserRole.VIEWER, UserRole.OPERATOR, UserRole.SUPERVISOR, UserRole.ADMIN]
 

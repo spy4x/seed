@@ -30,6 +30,7 @@ import {
   type UploadPurpose,
   type UploadRefusal,
 } from "@server/files/upload-ledger.ts"
+import type { GuestClientUploadBudget } from "@server/files/guest-upload-budget.ts"
 import { attachmentFiles, type AttachmentKind } from "./kind.ts"
 import { asPool } from "../db/as-pool.ts"
 
@@ -129,6 +130,8 @@ export class PostgresAttachmentRepository implements AttachmentRepository {
     private readonly kind: AttachmentKind,
     /** Every kind the product serves, this one included: the group's caps count them all. */
     private readonly kinds: readonly AttachmentKind[],
+    /** Shared hourly budget across all guests of one client address. */
+    private readonly guestClientBudget?: GuestClientUploadBudget,
   ) {
     this.sql = asPool(sql)
   }
@@ -186,11 +189,21 @@ export class PostgresAttachmentRepository implements AttachmentRepository {
   async createUpload(
     upload: PendingAttachmentUpload,
     budget: AttachmentUploadBudget,
+    options?: { client?: string },
   ): Promise<void> {
-    const refusal = await reserveUpload(this.sql, {
-      ...upload,
-      recordKind: this.kind.name,
-    }, budget)
+    const refusal = await reserveUpload(
+      this.sql,
+      {
+        ...upload,
+        recordKind: this.kind.name,
+      },
+      budget,
+      {
+        attachmentTables: this.kinds.map((kind) => kind.table),
+        client: options?.client,
+        guestClientBudget: this.guestClientBudget,
+      },
+    )
     if (refusal) throw uploadRefusalError(refusal)
   }
 

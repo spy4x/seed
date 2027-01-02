@@ -26,10 +26,15 @@ import {
   type ImportSummary,
 } from "@domain/imports"
 import type { PlanRefusal } from "@domain/billing"
-import { useAppText } from "../shell/i18n.ts"
-import { type Message, messageText } from "../shell/message.ts"
+import {
+  IMPORT_PATHS,
+  type Message,
+  messageText,
+  type Navigate,
+  ScreenForm,
+  useAppText,
+} from "../shell/+lib.ts"
 import type { ImportKindView, ImportKindWords, ImportOptions } from "./import-kinds.ts"
-import { IMPORT_PATHS, type Navigate, ScreenForm } from "../shell/progressive.tsx"
 import {
   CancelImport,
   IMPORT_MAPPER_ID,

@@ -229,7 +229,12 @@ export async function readAdminUserParts(sql: postgres.Sql, userId: number): Pro
       g.owner_user_id = m.user_id AND EXISTS (
         SELECT 1 FROM subscriptions s
         WHERE s.group_id = g.id AND s.status IN ${sql(live)}
-          AND NOT s.cancel_at_period_end
+          AND NOT (
+            s.cancel_at_period_end OR (
+              s.cancel_at IS NOT NULL
+              AND (s.current_period_end IS NULL OR s.cancel_at <= s.current_period_end)
+            )
+          )
       ) AS billing_continues
     FROM group_members m
     JOIN groups g ON g.id = m.group_id AND g.deleted_at IS NULL

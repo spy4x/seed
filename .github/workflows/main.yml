@@ -1,0 +1,40 @@
+# The full `check` of a push to `main` in spy4x/seed, on GitHub's machines. .woodpecker/ci.yml
+# skips it there and keeps the secret scan and the audit; a product runs it on Woodpecker, so
+# this job skips itself outside spy4x/seed (docs/woodpecker-ci-setup.md, "Pull request steps on
+# GitHub"). The steps are those of `check` in browser.yml, without the pull request's variables, so
+# every test runs. No `concurrency`: a later push must not cancel an earlier commit's result.
+# tests/github-browser-workflow.test.ts keeps it in step with Woodpecker.
+name: main
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: github.repository == 'spy4x/seed'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    container:
+      image: antonshubin/template-ci:3@sha256:c4d20a24d925f57ef3c28a407722321310e63ce98c64a116014375ab66016250
+    env:
+      CI_PIPELINE_EVENT: push
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # tests/migration-names.test.ts reads main's migration names from origin/main.
+          fetch-depth: 0
+          persist-credentials: false
+      # The job runs as another user than the checkout's owner, so git would refuse it.
+      - run: git config --global --add safe.directory "$PWD"
+      - run: |
+          if [ -f linked.txt ]; then
+            sh infra/scripts/linked.sh install
+          else
+            timeout 300 deno install --frozen || { sleep 10; timeout 300 deno install --frozen; } || { sleep 30; timeout 300 deno install --frozen; }
+          fi
+      - run: timeout 300 deno cache --frozen apps e2e infra/scripts libs tests/*.test.ts tests/integration || { sleep 10; timeout 300 deno cache --frozen apps e2e infra/scripts libs tests/*.test.ts tests/integration; } || { sleep 30; timeout 300 deno cache --frozen apps e2e infra/scripts libs tests/*.test.ts tests/integration; }
+      - run: deno task check

@@ -87,10 +87,10 @@ interface OutboxProcessorOptions {
  * subscription still renews for a plan it owns. Without one, a seat sync left in the table
  * does nothing.
  *
- * With a `provider`, the welcome note of a new account respects the group's plan cap, counting the
- * plan with `graceDays`; without one, nothing caps it. The billing notice mails say what
- * `graceDays` and `trialRequiresCard` make true. `sampleData` adds to a new account's starter data
- * (`StarterDataPlan`).
+ * With a `provider`, the welcome note of a new account respects the group's and its current
+ * owner's combined plan cap, counting both plans with `graceDays`; without one, nothing caps it.
+ * The billing notice mails say what `graceDays` and `trialRequiresCard` make true. `sampleData`
+ * adds to a new account's starter data (`StarterDataPlan`).
  *
  * A row that fails is retried by {@link JOB_RETRY}; every failed attempt is logged through `log`
  * with the row's kind and the error's name, and the last one as abandoned. Every line of a run,

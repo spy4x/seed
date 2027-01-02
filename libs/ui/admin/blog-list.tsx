@@ -23,9 +23,8 @@ import {
   type BlogPostStatus,
 } from "@domain/blog"
 import { ADMIN_SEARCH_DELAY } from "./frame.tsx"
-import type { Navigate } from "../shell/progressive.tsx"
+import { type Navigate, useAdminText } from "../shell/+lib.ts"
 import type { Translator } from "@spy4x/platform/universal/i18n"
-import { useAdminText } from "../shell/i18n.ts"
 
 /** The blog module's pages in the admin app. */
 export const ADMIN_BLOG_PATHS = {

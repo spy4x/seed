@@ -63,7 +63,7 @@ import { HONEYPOT_FIELD_NAME } from "@spy4x/platform/universal/honeypot"
 import { BrandMark } from "@spy4x/preact-ui/brand-mark"
 import { IconSprout } from "@spy4x/preact-icons"
 import { checkAddresses } from "./admin-video-addresses.ts"
-import { clickLike, moveLike, typeLike } from "./human-mouse.ts"
+import { clickLike, moveLike, typeLike } from "../../media/demo/recipe/human-mouse.ts"
 import { Recorder } from "./screencast.ts"
 import {
   box,
@@ -287,7 +287,7 @@ async function play(
     await rec.begin()
   }
   /**
-   * Glides to `target`, scrolling it into view as `clickLike` does, and presses the button
+   * Glides to `target`, scrolling it into view first, and presses the button
    * without letting go: a shot that ends on a link ends here, before the next page starts loading,
    * and the release follows after the cut.
    */
@@ -333,7 +333,7 @@ async function play(
   // Dashboard without the layer, so no pointer, caption or label.
   await page.goto(`/`)
   await page.getByRole(`heading`, { level: 1, name: `Dashboard` }).waitFor()
-  await page.locator(`[data-e2e=admin-chart-active]`).waitFor()
+  await page.locator(`[data-e2e=admin-chart-sign-ups]`).waitFor()
   await settle(page)
   await video(page, `__video.bare(true)`)
   const opening = `${frames}/opening.png`
@@ -346,16 +346,16 @@ async function play(
   await shot(null, () => pause(page, 3000))
   await card(null)
 
-  // 1. Dashboard: the top of the screen, then down to the chart of who was active each day, zoomed.
+  // 1. Dashboard: the top of the screen, then down to the daily sign-ups chart, zoomed.
   await shot(`The last 30 days at a glance`, async () => {
     await pause(page, 2000)
-    const chart = page.locator(`[data-e2e=admin-chart-active]`)
+    const chart = page.locator(`[data-e2e=admin-chart-sign-ups]`)
     await scrollTo(page, chart)
     await zoomOn(page, await box(chart))
     await pause(page, 2600)
   })
   await unzoom(page)
-  await clickLike(page, pointer, page.getByRole(`link`, { name: `Users` }), H)
+  await clickLike(page, pointer, page.getByRole(`link`, { name: `Users` }))
   await page.getByRole(`heading`, { level: 1, name: `Users` }).waitFor()
   await moveLike(page, pointer, { x: 1100, y: 700 })
 
@@ -365,7 +365,7 @@ async function play(
     await pause(page, 500)
     const filters = page.locator(`[data-e2e=admin-users-filters]`)
     const field = filters.locator(`[data-e2e=filter-search]`)
-    await typeLike(page, pointer, field, PERSON.search, H)
+    await typeLike(page, pointer, field, PERSON.search)
     // The seed has exactly three people named Hartley; the list narrows to them.
     await page.getByText(/^3 people$/).waitFor()
     await pause(page, 500)
@@ -384,7 +384,7 @@ async function play(
   // 3. The person's page on its Sessions tab, opened off the record, zoomed in on the tabs and her
   // two sessions.
   await page.getByRole(`heading`, { level: 1, name: PERSON.name }).waitFor()
-  await clickLike(page, pointer, page.getByRole(`tab`, { name: /Sessions/ }), H)
+  await clickLike(page, pointer, page.getByRole(`tab`, { name: /Sessions/ }))
   const sessions = page.locator(`[data-e2e=admin-user-sessions]`)
   await sessions.locator(`li`).first().waitFor()
   checkAddresses(`The Sessions tab`, await sessions.innerText())
@@ -398,7 +398,7 @@ async function play(
 
   // 4. End all sessions: the confirmation, zoomed in, then confirmed.
   await shot(`Every action asks first`, async () => {
-    await clickLike(page, pointer, page.locator(`[data-e2e=admin-sessions-end-all-open]`), H)
+    await clickLike(page, pointer, page.locator(`[data-e2e=admin-sessions-end-all-open]`))
     const dialog = page.locator(`[data-e2e=admin-action-dialog]`)
     await dialog.waitFor()
     await pause(page, 400)
@@ -412,7 +412,7 @@ async function play(
     await pause(page, 2600)
     await video(page, `__video.unzoom()`)
     await pause(page, 700)
-    await clickLike(page, pointer, page.locator(`[data-e2e=admin-action-submit]`), H)
+    await clickLike(page, pointer, page.locator(`[data-e2e=admin-action-submit]`))
     await dialog.waitFor({ state: `hidden` })
     await pause(page, 1600)
   })
@@ -423,7 +423,7 @@ async function play(
   })
 
   // 5. The audit log, zoomed in on its newest row: the one just written.
-  await clickLike(page, pointer, page.getByRole(`link`, { name: `Audit log` }), H)
+  await clickLike(page, pointer, page.getByRole(`link`, { name: `Audit log` }))
   await page.getByRole(`heading`, { level: 1, name: `Audit log` }).waitFor()
   await moveLike(page, pointer, { x: 1150, y: 260 })
   const rows = page.locator(`table tbody tr`)
@@ -440,7 +440,7 @@ async function play(
 
   // 6. Billing: its figures and first customers, then a hard cut to one customer's page with a
   // refund in its history.
-  await clickLike(page, pointer, page.getByRole(`link`, { name: `Billing` }), H)
+  await clickLike(page, pointer, page.getByRole(`link`, { name: `Billing` }))
   await page.getByRole(`heading`, { level: 1, name: `Billing` }).waitFor()
   const customers = page.locator(`table tbody tr`)
   await customers.first().waitFor()
@@ -454,7 +454,7 @@ async function play(
     await pause(page, 2600)
     await cut(async () => {
       await unzoom(page)
-      await clickLike(page, pointer, page.getByRole(`link`, { name: customer }), H)
+      await clickLike(page, pointer, page.getByRole(`link`, { name: customer }))
       await page.getByRole(`heading`, { level: 1, name: customer }).waitFor()
       await page.getByText(/refunded$/).first().waitFor()
       await moveLike(page, pointer, { x: 1000, y: 620 })
@@ -469,7 +469,7 @@ async function play(
   await unzoom(page)
 
   // 7. Newsletter: its numbers and how the list grew, slightly zoomed in.
-  await clickLike(page, pointer, page.getByRole(`link`, { name: `Newsletter` }), H)
+  await clickLike(page, pointer, page.getByRole(`link`, { name: `Newsletter` }))
   await page.getByRole(`heading`, { level: 1, name: `Newsletter` }).waitFor()
   await page.locator(`[data-e2e=admin-newsletter-chart]`).waitFor()
   await moveLike(page, pointer, { x: 1100, y: 700 })
@@ -483,7 +483,7 @@ async function play(
   await unzoom(page)
 
   // 8. Blog: its newest posts, Seed's own in several languages, with their status and sharing.
-  await clickLike(page, pointer, page.getByRole(`link`, { name: `Blog`, exact: true }), H)
+  await clickLike(page, pointer, page.getByRole(`link`, { name: `Blog`, exact: true }))
   await page.getByRole(`heading`, { level: 1, name: `Blog` }).waitFor()
   const posts = page.locator(`[data-e2e=admin-blog-row]`)
   await posts.nth(3).waitFor()
@@ -498,7 +498,7 @@ async function play(
   await unzoom(page)
 
   // 9. Jobs: the work the server does in the background, by state, and its newest runs.
-  await clickLike(page, pointer, page.getByRole(`link`, { name: `Jobs`, exact: true }), H)
+  await clickLike(page, pointer, page.getByRole(`link`, { name: `Jobs`, exact: true }))
   await page.getByRole(`heading`, { level: 1, name: `Jobs` }).waitFor()
   const runs = page.locator(`[data-e2e=admin-jobs-list] tbody tr`)
   await runs.nth(2).waitFor()
@@ -514,7 +514,7 @@ async function play(
 
   // 10. System: the health banner and the services at the top, then down to the API's build,
   // zoomed in: the version and the commit it runs.
-  await clickLike(page, pointer, page.getByRole(`link`, { name: `System` }), H)
+  await clickLike(page, pointer, page.getByRole(`link`, { name: `System` }))
   await page.getByRole(`heading`, { level: 1, name: `System` }).waitFor()
   await page.locator(`[data-e2e=admin-system-summary]`).waitFor()
   const build = page.locator(`[data-e2e=admin-system-build]`)

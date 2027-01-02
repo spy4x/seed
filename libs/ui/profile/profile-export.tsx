@@ -10,7 +10,7 @@ import { useFocusFallback } from "@spy4x/preact-ui/use-focus-after-removal"
 import { formatBytes } from "@spy4x/platform/universal/format-number"
 import { DataExportStatus, type DataExportView } from "@domain/identity"
 import { Rich } from "@spy4x/preact-ui/i18n"
-import { useAppText } from "../shell/i18n.ts"
+import { useAppText } from "../shell/+lib.ts"
 
 /** The id of the row's control, which a link or a command can focus: `#your-data`. */
 export const DATA_EXPORT_ANCHOR = "your-data"

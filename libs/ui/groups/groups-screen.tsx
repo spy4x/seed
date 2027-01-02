@@ -1,11 +1,12 @@
 import type { ComponentChildren, JSX } from "preact"
 import { useEffect, useLayoutEffect, useRef } from "preact/hooks"
-import { IconChevronDown, IconChevronRight, IconPlus } from "@spy4x/preact-icons"
+import { IconCheck, IconChevronDown, IconPlus } from "@spy4x/preact-icons"
 import { Button } from "@spy4x/preact-ui/button"
 import { Card } from "@spy4x/preact-ui/card"
 import { DropdownItem } from "@spy4x/preact-ui/dropdown"
 import { EmptyState } from "@spy4x/preact-ui/empty-state"
 import { ErrorState } from "@spy4x/preact-ui/error-state"
+import { HoverCard } from "@spy4x/preact-ui/hover-card"
 import { Stack } from "@spy4x/preact-ui/layout"
 import { useFocusAfterRemoval } from "@spy4x/preact-ui/use-focus-after-removal"
 import { Link } from "@spy4x/preact-ui/link"
@@ -13,12 +14,10 @@ import { Rich } from "@spy4x/preact-ui/i18n"
 import { GROUP_RESTORE_DAYS, type GroupColor, GroupRole } from "@domain/groups"
 import { GroupRowMark } from "./group-appearance.tsx"
 import { ListLoading } from "../notes/+lib.ts"
-import { PageAction, PageHeader } from "@spy4x/preact-ui/page-header"
-import { GROUP_PATHS, type Navigate } from "../shell/progressive.tsx"
+import { MoreMenu, PageAction, PageHeader } from "@spy4x/preact-ui/page-header"
+import { GROUP_PATHS, type Message, messageText, type Navigate, useAppText } from "../shell/+lib.ts"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { ONE_DAY_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constants"
-import { useAppText } from "../shell/i18n.ts"
-import { type Message, messageText } from "../shell/message.ts"
 
 /** The page that creates a group: the same editor as a group's own page, with empty fields. */
 export const NEW_GROUP_PATH = GROUP_PATHS.new
@@ -58,6 +57,10 @@ export interface GroupsScreenProps {
   selectedId: string | null
   /** Follows a link without a page load; without it every link is an ordinary one. */
   navigate?: Navigate
+  /** Switches the app to the given group from the hover preview or row menu. */
+  onSelect?: (groupId: string) => void
+  /** Extra product-specific rows rendered inside each group's hover card. */
+  previewDetails?: (group: GroupRow) => ComponentChildren
   /** The list is being fetched. */
   loading: boolean
   /** Why the list could not be read, or `null`. */
@@ -93,9 +96,10 @@ export function roleName(t: Translator<string>, role: GroupRole): string {
 }
 
 /**
- * The groups page: one row per group, the whole row a link to the group's page, with the person's
- * role and "Current" on the group the notes show. "New group" in the header opens the create page;
- * its "More actions" menu opens the import page.
+ * The groups page: one row per group, each row's name a link to the group's page with a hover
+ * preview card and an overflow menu for switching and settings, plus the person's role and
+ * "Current" on the group the notes show. "New group" in the header opens the create page; its
+ * "More actions" menu opens the import page.
  * Deleted groups the person can still restore sit under a closed disclosure, each with Restore.
  */
 export function GroupsScreen(
@@ -103,6 +107,8 @@ export function GroupsScreen(
     groups,
     selectedId,
     navigate,
+    onSelect,
+    previewDetails,
     loading,
     error: rawError,
     loadError: rawLoadError = null,
@@ -242,6 +248,8 @@ export function GroupsScreen(
                   group={group}
                   current={group.id === selectedId}
                   navigate={navigate}
+                  onSelect={onSelect}
+                  previewDetails={previewDetails}
                 />
               ))}
             </ul>
@@ -327,38 +335,163 @@ function membersText(t: Translator<string>, count: number): string {
   return count === 1 ? t.t(`Groups.onlyYou`) : t.t(`Groups.members`, { count })
 }
 
+/** Formats the first few member names and an optional remaining count in the user's locale. */
+function memberNames(
+  t: Translator<string>,
+  named: readonly string[],
+  rest: number,
+): ComponentChildren {
+  const parts = rest > 0 ? [...named, t.t(`Groups.moreMembers`, { count: rest })] : [...named]
+  const formatted = new Intl.ListFormat(t.language, { type: `conjunction` }).formatToParts(parts)
+  let index = 0
+  return formatted.map((part) => {
+    if (part.type !== `element`) return part.value
+    const currentIndex = index++
+    const isMore = rest > 0 && currentIndex === named.length
+    return isMore ? part.value : <bdi key={currentIndex} translate={false}>{part.value}</bdi>
+  })
+}
+
+/** Member count and names summary for a group's hover card. */
+function MembersSummary(
+  { t, group }: { t: Translator<string>; group: GroupRow },
+): JSX.Element | null {
+  const named = (group.members ?? []).map((member) => member.name.trim()).filter(Boolean)
+  if (group.memberCount === 1) return <p>{t.t(`Groups.onlyYou`)}</p>
+  if (group.memberCount !== undefined && group.memberCount > 1) {
+    const rest = Math.max(0, group.memberCount - named.length)
+    return (
+      <>
+        <p>{t.t(`Groups.members`, { count: group.memberCount })}</p>
+        {named.length > 0 && <p class="text-muted">{memberNames(t, named, rest)}</p>}
+      </>
+    )
+  }
+  if (named.length > 0) return <p class="text-muted">{memberNames(t, named, 0)}</p>
+  return null
+}
+
 /**
- * One group's row: its mark, its name and "Current" on the current group, its role, how many
- * members it has and its description. The name is a link stretched over the whole row, so a tap anywhere opens the group's
- * page, and a screen reader hears one link per group.
+ * One group's row: its mark, its name link with a hover preview card, its meta line (with
+ * "Current" on the current group), and an overflow menu for switching and opening settings.
  */
 function GroupItem(
-  { group, current, navigate }: { group: GroupRow; current: boolean; navigate?: Navigate },
+  {
+    group,
+    current,
+    navigate,
+    onSelect,
+    previewDetails,
+  }: {
+    group: GroupRow
+    current: boolean
+    navigate?: Navigate
+    onSelect?: (groupId: string) => void
+    previewDetails?: (group: GroupRow) => ComponentChildren
+  },
 ): JSX.Element {
   const t = useAppText()
+  const rowRef = useRef<HTMLLIElement>(null)
+  const returnFocus = useRef(false)
+  const focusLink = () =>
+    rowRef.current?.querySelector<HTMLElement>(`[data-e2e=group-open]`)?.focus()
+  useLayoutEffect(() => {
+    if (!returnFocus.current) return
+    returnFocus.current = false
+    focusLink()
+  }, [current])
+  const handleSelect = () => {
+    returnFocus.current = true
+    onSelect?.(group.id)
+    queueMicrotask(() => {
+      if (returnFocus.current) focusLink()
+    })
+  }
+  const canSwitch = Boolean(onSelect && !current)
   return (
-    <li class="relative transition-colors hover:bg-hover" data-e2e={`group-${group.id}`}>
+    <li ref={rowRef} data-e2e={`group-${group.id}`}>
       <div class="flex min-h-14 items-center gap-3 px-4 py-3 sm:px-6">
         <GroupRowMark name={group.name} color={group.color} emoji={group.emoji} />
         <div class="flex min-w-0 flex-1 flex-col gap-1">
-          <span class="flex min-w-0 items-baseline gap-2">
-            <Link
-              href={GROUP_PATHS.settings(group.id)}
-              navigate={navigate}
-              aria-label={current ? t.t(`Groups.currentNamed`, { name: group.name }) : undefined}
-              class="line-clamp-2 min-w-0 break-words text-sm font-medium text-foreground after:absolute after:inset-0 focus-visible:outline-hidden focus-visible:after:ring-2 focus-visible:after:ring-focus focus-visible:after:ring-inset"
-              title={group.name}
-              data-e2e="group-open"
+          <span class="flex min-w-0 items-baseline gap-2 text-sm">
+            <HoverCard
+              key={String(current)}
+              label={group.name}
+              class="wrap-anywhere"
+              dataE2E="group-hover-card"
+              trigger={
+                <Link
+                  href={GROUP_PATHS.settings(group.id)}
+                  navigate={navigate}
+                  aria-label={current
+                    ? t.t(`Groups.currentNamed`, { name: group.name })
+                    : undefined}
+                  class="inline-flex max-w-full min-h-11 items-center sm:min-h-9 rounded-sm font-medium text-foreground underline-offset-2 hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus"
+                  data-e2e="group-open"
+                >
+                  <span
+                    class="min-w-0 line-clamp-2 break-words"
+                    translate={false}
+                    data-e2e="group-item-name"
+                  >
+                    <bdi>{group.name}</bdi>
+                  </span>
+                </Link>
+              }
             >
-              <span translate={false} data-e2e="group-item-name">{group.name}</span>
-            </Link>
-            {current && (
-              <span class="shrink-0 text-sm text-muted" aria-hidden="true" data-e2e="group-current">
-                {t.t(`Groups.current`)}
-              </span>
-            )}
+              <div class="flex flex-col gap-1">
+                <p class="font-semibold break-words">
+                  <bdi>{group.name}</bdi>
+                </p>
+                <MembersSummary t={t} group={group} />
+                {group.description?.trim() && (
+                  <p
+                    class="line-clamp-3 break-words text-muted"
+                    dir="auto"
+                    translate={false}
+                  >
+                    {group.description}
+                  </p>
+                )}
+                {previewDetails?.(group)}
+                <div class="mt-2 flex flex-wrap gap-1">
+                  {canSwitch && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      class="min-h-11 max-w-full whitespace-normal sm:min-h-9"
+                      onClick={handleSelect}
+                      data-e2e="group-preview-switch"
+                    >
+                      {t.t(`GroupEditor.switch`)}
+                    </Button>
+                  )}
+                  <Button
+                    variant="ghost"
+                    class="min-h-11 max-w-full whitespace-normal sm:min-h-9"
+                    href={GROUP_PATHS.settings(group.id)}
+                    navigate={navigate}
+                    data-e2e="group-preview-settings"
+                  >
+                    {t.t(`Groups.settings`)}
+                  </Button>
+                </div>
+              </div>
+            </HoverCard>
           </span>
           <span class="line-clamp-2 max-w-full text-sm text-muted">
+            {current && (
+              <span aria-hidden="true">
+                <span
+                  class="inline-flex items-center gap-1 align-middle"
+                  data-e2e="group-current"
+                >
+                  <IconCheck class="size-4 shrink-0 text-selected" aria-hidden="true" />
+                  {t.t(`Groups.current`)}
+                </span>
+                {` · `}
+              </span>
+            )}
             {roleName(t, group.role)}
             {group.memberCount !== undefined && (
               <span data-e2e="group-item-members">{` · ${membersText(t, group.memberCount)}`}</span>
@@ -371,7 +504,22 @@ function GroupItem(
             )}
           </span>
         </div>
-        <IconChevronRight aria-hidden="true" class="size-4 shrink-0 text-muted" />
+        <div class="relative -my-2 -me-2 shrink-0">
+          <MoreMenu label={t.t(`Groups.actions`, { name: group.name })} dataE2E="group-item-menu">
+            {canSwitch && (
+              <DropdownItem onClick={handleSelect} dataE2E="group-item-switch">
+                {t.t(`GroupEditor.switch`)}
+              </DropdownItem>
+            )}
+            <DropdownItem
+              href={GROUP_PATHS.settings(group.id)}
+              navigate={navigate}
+              dataE2E="group-item-settings"
+            >
+              {t.t(`Groups.settings`)}
+            </DropdownItem>
+          </MoreMenu>
+        </div>
       </div>
     </li>
   )

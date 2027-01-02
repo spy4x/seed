@@ -41,7 +41,7 @@ import {
 } from "./blog-draft.ts"
 import type { AdminBlogEditorScreenProps } from "./blog-editor.tsx"
 import { ADMIN_BLOG_PATHS } from "./blog-list.tsx"
-import { useAdminText } from "../shell/i18n.ts"
+import { useAdminText } from "../shell/+lib.ts"
 
 /** A field's counter: `112 of 155`, in the warning colour past what search results show. */
 function Counter({ length, shown, id }: { length: number; shown: number; id: string }) {

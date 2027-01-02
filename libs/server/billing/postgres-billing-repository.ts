@@ -14,8 +14,10 @@ import {
   type BillingApplyOutcome,
   BillingNoticeKind,
   type BillingRepository,
+  endsWithinPeriod,
   findPlan,
   type GroupPurchase,
+  isEnding,
   ownedCovers,
   ownedPlanId,
   parseGroupReference,
@@ -54,6 +56,7 @@ import {
   PLAN_GRANTING_STATUSES,
   refusalOf,
   storeSubscription,
+  type SubscriptionHistory,
 } from "./subscription-store.ts"
 
 interface SubscriptionRow extends postgres.Row, StoredSubscription {}
@@ -138,6 +141,7 @@ export class PostgresBillingRepository implements BillingRepository {
           status,
           current_period_end,
           cancel_at_period_end,
+          cancel_at,
           past_due_since,
           trial_end,
           quantity,
@@ -157,6 +161,7 @@ export class PostgresBillingRepository implements BillingRepository {
         status: row.status,
         currentPeriodEnd: row.currentPeriodEnd,
         cancelAtPeriodEnd: row.cancelAtPeriodEnd,
+        cancelAt: row.cancelAt,
         pastDueSince: row.pastDueSince,
         trialEnd: row.trialEnd,
         quantity: row.quantity,
@@ -364,83 +369,91 @@ export class PostgresBillingRepository implements BillingRepository {
         return await recordPurchaseRefund(transaction, event.refund.paymentId, event.occurredAt)
       }
       if (!isSubscriptionEvent(event)) return "ignored"
+      return await this.applySubscriptionInTx(transaction, event, unknownPrice)
+    })
+    return unknownPrice && outcome !== "canceling" && outcome !== "refused"
+      ? "unknown_price"
+      : outcome
+  }
 
-      const subscription = event.subscription
-      const named = await lockPersonNamed(transaction, subscription.reference)
-      const group = named === null ? await findGroup(transaction, subscription) : null
-      if (!group) {
-        const userId = named ?? await lockPersonPaying(transaction, subscription.customerId)
-        if (userId === null) return "ignored"
-        return await applyPersonalEvent(transaction, userId, event, unknownPrice)
-      }
+  /**
+   * Applies a provider subscription snapshot through the webhook rules without recording a
+   * `billing_events` row, so nightly refresh never distorts webhook delivery metrics.
+   */
+  async refreshSubscription(
+    event: SubscriptionEvent & SubscriptionHistory,
+  ): Promise<BillingApplyOutcome> {
+    const unknownPrice = event.subscription.planId === null &&
+      PLAN_GRANTING_STATUSES.includes(event.subscription.status)
+    const outcome = await this.sql.begin((transaction: postgres.TransactionSql) =>
+      this.applySubscriptionInTx(transaction, event, unknownPrice)
+    )
+    return unknownPrice && outcome !== "canceling" && outcome !== "refused"
+      ? "unknown_price"
+      : outcome
+  }
 
-      const [{ held, refused, replaced }] = await transaction<
-        { held: boolean; refused: boolean; replaced: boolean }[]
-      >`
-        SELECT EXISTS (
-          SELECT 1 FROM subscriptions
-          WHERE group_id = ${group.id} AND provider_subscription_id = ${subscription.id}
-        ) AS held, EXISTS (
-          SELECT 1 FROM billing_duplicate_subscriptions
-          WHERE provider_subscription_id = ${subscription.id}
-        ) AS refused, EXISTS (
-          SELECT 1 FROM billing_replaced_subscriptions
-          WHERE group_id = ${group.id} AND provider_subscription_id = ${subscription.id}
-        ) AS replaced
+  private async applySubscriptionInTx(
+    transaction: postgres.TransactionSql,
+    event: SubscriptionEvent & SubscriptionHistory,
+    unknownPrice: boolean,
+  ): Promise<BillingApplyOutcome> {
+    const subscription = event.subscription
+    const named = await lockPersonNamed(transaction, subscription.reference)
+    const group = named === null ? await findGroup(transaction, subscription) : null
+    if (!group) {
+      const userId = named ?? await lockPersonPaying(transaction, subscription.customerId)
+      if (userId === null) return "ignored"
+      return await applyPersonalEvent(transaction, userId, event, unknownPrice)
+    }
+
+    const [{ held, refused, replaced }] = await transaction<
+      { held: boolean; refused: boolean; replaced: boolean }[]
+    >`
+      SELECT EXISTS (
+        SELECT 1 FROM subscriptions
+        WHERE group_id = ${group.id} AND provider_subscription_id = ${subscription.id}
+      ) AS held, EXISTS (
+        SELECT 1 FROM billing_duplicate_subscriptions
+        WHERE provider_subscription_id = ${subscription.id}
+      ) AS refused, EXISTS (
+        SELECT 1 FROM billing_replaced_subscriptions
+        WHERE group_id = ${group.id} AND provider_subscription_id = ${subscription.id}
+      ) AS replaced
+    `
+    if (!held && refused) {
+      return PLAN_GRANTING_STATUSES.includes(subscription.status) ? "canceling" : "stale"
+    }
+    // Who opened the checkout of a subscription the group does not hold; `null` when its
+    // reference is from before checkouts named the payer.
+    const payerUserId = held
+      ? null
+      : parseGroupReference(subscription.reference)?.payerUserId ?? null
+    if (payerUserId !== null && payerUserId !== group.ownerUserId) {
+      await transaction`
+        INSERT INTO billing_handed_over_customers (
+          provider_customer_id, group_id, previous_owner_user_id
+        ) VALUES (
+          ${subscription.customerId}, ${group.id},
+          (SELECT id FROM users WHERE id = ${payerUserId})
+        )
+        ON CONFLICT (provider_customer_id) DO NOTHING
       `
-      if (!held && refused) {
-        return PLAN_GRANTING_STATUSES.includes(subscription.status) ? "canceling" : "stale"
-      }
-      // Who opened the checkout of a subscription the group does not hold; `null` when its
-      // reference is from before checkouts named the payer.
-      const payerUserId = held
-        ? null
-        : parseGroupReference(subscription.reference)?.payerUserId ?? null
-      if (payerUserId !== null && payerUserId !== group.ownerUserId) {
-        await transaction`
-          INSERT INTO billing_handed_over_customers (
-            provider_customer_id, group_id, previous_owner_user_id
-          ) VALUES (
-            ${subscription.customerId}, ${group.id},
-            (SELECT id FROM users WHERE id = ${payerUserId})
-          )
-          ON CONFLICT (provider_customer_id) DO NOTHING
-        `
-      }
-      // A customer handed over by a transfer of ownership only runs out the subscription
-      // the group holds: none of its subscriptions takes the group back, even one that pays.
-      const [handedOver] = await transaction<{ providerSubscriptionId: string | null }[]>`
-        SELECT provider_subscription_id FROM billing_handed_over_customers
-        WHERE provider_customer_id = ${subscription.customerId}
-      `
-      if ((!held && group.deletedAt !== null) || (payerUserId !== null && handedOver)) {
-        // The subscription held at the transfer was paid for before it, so it is never refunded.
-        if (
-          PLAN_GRANTING_STATUSES.includes(subscription.status) &&
-          handedOver?.providerSubscriptionId !== subscription.id
-        ) {
-          // A payment for a canceled plan the group replaced predates the transfer or deletion.
-          if (replaced) return "stale"
-          await recordDuplicateSubscription(
-            transaction,
-            { key: "group_id", id: group.id },
-            subscription,
-          )
-          return "canceling"
-        }
-        return await refusalOf(transaction, subscription)
-      }
-      const owned = ownedPlanId(
-        await purchasedProductsOf(transaction, group.id),
-        this.plans,
-        this.products,
-      )
-      // A subscription paid for after the group bought its plan outright is refunded, like a
-      // second subscription.
+    }
+    // A customer handed over by a transfer of ownership only runs out the subscription
+    // the group holds: none of its subscriptions takes the group back, even one that pays.
+    const [handedOver] = await transaction<{ providerSubscriptionId: string | null }[]>`
+      SELECT provider_subscription_id FROM billing_handed_over_customers
+      WHERE provider_customer_id = ${subscription.customerId}
+    `
+    if ((!held && group.deletedAt !== null) || (payerUserId !== null && handedOver)) {
+      // The subscription held at the transfer was paid for before it, so it is never refunded.
       if (
-        !held && PLAN_GRANTING_STATUSES.includes(subscription.status) &&
-        ownedCovers(owned, subscription.planId, this.plans)
+        PLAN_GRANTING_STATUSES.includes(subscription.status) &&
+        handedOver?.providerSubscriptionId !== subscription.id
       ) {
+        // A payment for a canceled plan the group replaced predates the transfer or deletion.
+        if (replaced) return "stale"
         await recordDuplicateSubscription(
           transaction,
           { key: "group_id", id: group.id },
@@ -448,80 +461,101 @@ export class PostgresBillingRepository implements BillingRepository {
         )
         return "canceling"
       }
-      const stored = await storeSubscription(
+      return await refusalOf(transaction, subscription)
+    }
+    const owned = ownedPlanId(
+      await purchasedProductsOf(transaction, group.id),
+      this.plans,
+      this.products,
+    )
+    // A subscription paid for after the group bought its plan outright is refunded, like a
+    // second subscription.
+    if (
+      !held && PLAN_GRANTING_STATUSES.includes(subscription.status) &&
+      ownedCovers(owned, subscription.planId, this.plans)
+    ) {
+      await recordDuplicateSubscription(
         transaction,
-        { table: "subscriptions", key: "group_id", id: group.id },
-        event,
-        { unknownPrice, handedOver: handedOver !== undefined },
+        { key: "group_id", id: group.id },
+        subscription,
       )
-      if (typeof stored === "string") return stored
-      const { before, planId, period } = stored
-      const unreserved = await recordFoundingSubscription(
-        transaction,
-        group.id,
-        event,
-        unknownPrice && before?.providerSubscriptionId === subscription.id,
-      )
-      const applied = unreserved ? "founding_unreserved" : "applied"
-      const covered = ownedCovers(owned, planId, this.plans)
-      // A subscription still renewing for a plan the group owns, such as one resumed in the portal.
-      if (
-        covered && subscription.status !== SubscriptionStatus.Canceled &&
-        !subscription.cancelAtPeriodEnd
-      ) {
-        await queueOwnedPlanCancel(transaction, group.id)
-      }
+      return "canceling"
+    }
+    const stored = await storeSubscription(
+      transaction,
+      { table: "subscriptions", key: "group_id", id: group.id },
+      event,
+      { unknownPrice, handedOver: handedOver !== undefined },
+    )
+    if (typeof stored === "string") return stored
+    const { before, planId, period } = stored
+    const unreserved = await recordFoundingSubscription(
+      transaction,
+      group.id,
+      event,
+      unknownPrice && before?.providerSubscriptionId === subscription.id,
+    )
+    const applied = unreserved ? "founding_unreserved" : "applied"
+    const covered = ownedCovers(owned, planId, this.plans)
+    // A subscription still renewing for a plan the group owns, such as one resumed in the portal.
+    if (
+      covered && subscription.status !== SubscriptionStatus.Canceled &&
+      !endsWithinPeriod({
+        cancelAtPeriodEnd: subscription.cancelAtPeriodEnd,
+        cancelAt: subscription.cancelAt ?? null,
+        currentPeriodEnd: subscription.currentPeriodEnd,
+      })
+    ) {
+      await queueOwnedPlanCancel(transaction, group.id)
+    }
 
-      // One customer pays for one group. A customer another group or a person already holds stays
-      // with them, so an event naming it is still applied instead of failing on the unique index
-      // forever. A handed-over customer written back here stays handed over: `customerOf` reads
-      // through `billing_handed_over_customers`.
-      await transaction`
-        INSERT INTO billing_customers (group_id, provider_customer_id)
-        SELECT ${group.id}, ${subscription.customerId}
-        WHERE NOT EXISTS (
-          SELECT 1 FROM billing_customers
-          WHERE provider_customer_id = ${subscription.customerId} AND group_id <> ${group.id}
-        )
-        AND NOT EXISTS (
-          SELECT 1 FROM user_billing_customers
-          WHERE provider_customer_id = ${subscription.customerId}
-        )
-        ON CONFLICT (group_id) DO UPDATE SET provider_customer_id = EXCLUDED.provider_customer_id
-      `
-      await scheduleNotices(transaction, group.id, event.occurredAt, before, subscription)
-      // A per-member subscription that bills another count than the group has, such as a checkout
-      // started before someone joined, is corrected by the worker.
-      // A group that owns the plan is not billed for more seats.
-      if (
-        !covered && subscription.status !== SubscriptionStatus.Canceled &&
-        planId !== null && findPlan(planId, this.plans)?.perSeat &&
-        subscription.quantity !==
-          await new PostgresInvitationRepository(transaction).countMembers(group.id)
-      ) {
-        await queueSeatSync(transaction, group.id)
-      }
-      // Scheduling or undoing cancellation changes the date label on open Billing tabs.
-      // A renewal that only moves the date stays quiet. The owner pays, so the change is theirs.
-      // A deleted group still records it so a restore shows the plan the provider reported.
-      const changed = before === undefined || before.planId !== planId ||
-        before.status !== subscription.status || before.billingPeriod !== period ||
-        before.cancelAtPeriodEnd !== subscription.cancelAtPeriodEnd
-      if (!changed) return applied
-      await recordGroupChange(
-        transaction,
-        group.id,
-        group.ownerUserId,
-        BILLING_EVENTS.planChanged,
-        {
-          allowDeleted: true,
-        },
+    // One customer pays for one group. A customer another group or a person already holds stays
+    // with them, so an event naming it is still applied instead of failing on the unique index
+    // forever. A handed-over customer written back here stays handed over: `customerOf` reads
+    // through `billing_handed_over_customers`.
+    await transaction`
+      INSERT INTO billing_customers (group_id, provider_customer_id)
+      SELECT ${group.id}, ${subscription.customerId}
+      WHERE NOT EXISTS (
+        SELECT 1 FROM billing_customers
+        WHERE provider_customer_id = ${subscription.customerId} AND group_id <> ${group.id}
       )
-      return applied
-    })
-    return unknownPrice && outcome !== "canceling" && outcome !== "refused"
-      ? "unknown_price"
-      : outcome
+      AND NOT EXISTS (
+        SELECT 1 FROM user_billing_customers
+        WHERE provider_customer_id = ${subscription.customerId}
+      )
+      ON CONFLICT (group_id) DO UPDATE SET provider_customer_id = EXCLUDED.provider_customer_id
+    `
+    await scheduleNotices(transaction, group.id, event.occurredAt, before, subscription)
+    // A per-member subscription that bills another count than the group has, such as a checkout
+    // started before someone joined, is corrected by the worker.
+    // A group that owns the plan is not billed for more seats.
+    if (
+      !covered && subscription.status !== SubscriptionStatus.Canceled &&
+      planId !== null && findPlan(planId, this.plans)?.perSeat &&
+      subscription.quantity !==
+        await new PostgresInvitationRepository(transaction).countMembers(group.id)
+    ) {
+      await queueSeatSync(transaction, group.id)
+    }
+    // Scheduling or undoing cancellation changes the date label on open Billing tabs.
+    // A renewal that only moves the date stays quiet. The owner pays, so the change is theirs.
+    // A deleted group still records it so a restore shows the plan the provider reported.
+    const changed = before === undefined || before.planId !== planId ||
+      before.status !== subscription.status || before.billingPeriod !== period ||
+      before.cancelAtPeriodEnd !== subscription.cancelAtPeriodEnd ||
+      (before.cancelAt?.getTime() ?? null) !== (subscription.cancelAt?.getTime() ?? null)
+    if (!changed) return applied
+    await recordGroupChange(
+      transaction,
+      group.id,
+      group.ownerUserId,
+      BILLING_EVENTS.planChanged,
+      {
+        allowDeleted: true,
+      },
+    )
+    return applied
   }
 }
 
@@ -542,19 +576,21 @@ async function scheduleNotices(
   if (pastDue && (!same || before.status !== SubscriptionStatus.PastDue)) {
     await scheduleBillingNotice(sql, BillingNoticeKind.PaymentFailed, groupId, occurredAt)
   }
+  const ending = isEnding({ ...after, cancelAt: after.cancelAt ?? null })
+  const beforeEnding = before !== undefined && isEnding(before)
   // Payment failure takes priority. Queue the cancellation only once it can be mailed.
   const recovered = before?.status === SubscriptionStatus.PastDue &&
     (after.status === SubscriptionStatus.Active || after.status === SubscriptionStatus.Trialing)
   if (
-    after.cancelAtPeriodEnd && !pastDue && after.status !== SubscriptionStatus.Canceled &&
-    (!same || !before.cancelAtPeriodEnd || recovered)
+    ending && !pastDue && after.status !== SubscriptionStatus.Canceled &&
+    (!same || !beforeEnding || recovered)
   ) {
     await scheduleBillingNotice(sql, BillingNoticeKind.PlanEnding, groupId, occurredAt)
   }
   if (
     after.status === SubscriptionStatus.Trialing && after.trialEnd !== null &&
     (before?.trialEnd?.getTime() !== after.trialEnd.getTime() ||
-      (before.cancelAtPeriodEnd && !after.cancelAtPeriodEnd))
+      (beforeEnding && !ending))
   ) {
     await scheduleBillingNotice(
       sql,

@@ -2,7 +2,7 @@
 import { expect } from "@std/expect"
 import { fromFileUrl } from "@std/path"
 import { parse } from "@std/yaml"
-import { runsFor, stages, type Step } from "./woodpecker-when.ts"
+import { IMAGES, runsFor, stages, type Step } from "./woodpecker-when.ts"
 
 const DIR = fromFileUrl(new URL("../.woodpecker/", import.meta.url))
 
@@ -32,7 +32,7 @@ Deno.test("every image in a workflow is pinned by its digest", async () => {
 Deno.test("a CI service starts from an entrypoint list, never from commands", async () => {
   // A `commands` list runs under a shell that ignores the stop signal, so the run killed the
   // service after 20 s and showed it failed on a green pipeline.
-  for (const path of [`ci.yml`, `ci-browser.yml`, `e2e-full.yml`]) {
+  for (const path of [`ci.yml`, `ci-browser.yml`, `e2e-shards.yml`]) {
     const { services } = parse(await Deno.readTextFile(`${DIR}${path}`)) as {
       services: Record<string, { commands?: unknown; entrypoint?: unknown }>
     }
@@ -97,7 +97,7 @@ Deno.test("an image step beside check builds from an archive without tests/", as
   const ci = parse(await Deno.readTextFile(`${DIR}ci.yml`)) as { steps: Record<string, Step> }
   const archive =
     `tar -czf /kaniko/context.tar.gz --exclude ./tests --exclude ./node_modules --exclude ./.git .`
-  for (const event of [`push`, `pull_request`, `pull_request_metadata`]) {
+  for (const event of [`cron:nightly`, `tag`, `pull_request`, `pull_request_metadata`]) {
     const beside = stages(ci, event, `main`, [`deno.lock`]).find((names) => names.includes(`check`))
     const images = (beside ?? []).filter((name) =>
       ci.steps[name].commands?.some((line) => line.startsWith(`executor `))
@@ -122,7 +122,10 @@ Deno.test("the weekly image scan starts only on its own cron, never on a pull re
 })
 
 const read = async (file: string) =>
-  parse(await Deno.readTextFile(DIR + file)) as { steps: Record<string, Step> }
+  parse(await Deno.readTextFile(DIR + file)) as {
+    steps: Record<string, Step>
+    services?: Record<string, Step>
+  }
 
 Deno.test(`every run fetches linked commits before it installs, audits or builds an app image`, async () => {
   const runs = [`push`, `cron`, `tag`, `pull_request`, `pull_request_metadata`]
@@ -162,5 +165,85 @@ Deno.test(`every pull request checks its linked libraries last, whatever it chan
   for (const event of [`push`, `tag`, `cron`]) {
     expect(runsFor(step, event, `main`), `linked-libraries decides a merge, not a ${event}.`)
       .toBe(false)
+  }
+})
+
+/** The image steps that run for `event` on `main` when `changed` files changed. */
+const imagesFor = async (event: string, changed: string[]) => {
+  const steps = (await read(`ci.yml`)).steps
+  return IMAGES.filter((name) => steps[name] && runsFor(steps[name], event, `main`, changed))
+}
+
+Deno.test("a pull request that changes only source, a push to main and the hourly run build no image, and a tag and the nightly run build all nine", async () => {
+  const files = [
+    `docs/screenshots/a.png`,
+    `README.md`,
+    `tests/x.test.ts`,
+    `.claude/x.md`,
+    `apps/mpa/routes/index.tsx`,
+    `libs/server/db/x.ts`,
+    `i18n/de.json`,
+    `docs/billing.md`,
+    `media/demo/demo.webm`,
+    `apps/api/+main.ts`,
+    `infra/compose/x.yml`,
+  ]
+  for (const file of files) {
+    expect({ file, images: await imagesFor(`pull_request`, [file]) }).toEqual({ file, images: [] })
+  }
+  const fix = `Build the images on the nightly run and a tag: fix image_when in .woodpecker/ci.yml.`
+  for (const changed of [[`apps/api/+main.ts`], [`deno.lock`, `.woodpecker/ci.yml`]]) {
+    expect(await imagesFor(`push`, changed), fix).toEqual([])
+  }
+  expect(await imagesFor(`cron:hourly`, []), fix).toEqual([])
+  expect(await imagesFor(`cron:nightly`, []), fix).toEqual(IMAGES)
+  // release.yml publishes the images one by one and waits for ci, so all nine must build first.
+  expect(await imagesFor(`tag`, []), fix).toEqual(IMAGES)
+})
+
+Deno.test("the registry service runs exactly when the image steps do", async () => {
+  const registry = (await read(`ci.yml`)).services!.registry
+  expect(registry).toBeDefined()
+  for (
+    const event of [
+      `pull_request`,
+      `pull_request_metadata`,
+      `push`,
+      `tag`,
+      `cron:nightly`,
+      `cron:hourly`,
+    ]
+  ) {
+    for (const changed of [[`apps/api/+main.ts`], [`apps/admin/dockerfile.prod`]]) {
+      expect({ event, changed, runs: runsFor(registry, event, `main`, changed) }).toEqual({
+        event,
+        changed,
+        runs: (await imagesFor(event, changed)).length > 0,
+      })
+    }
+  }
+})
+
+Deno.test("a pull request that changes a Dockerfile, .dockerignore, the manifest, the lockfile or the workflow builds all nine images", async () => {
+  const files = [
+    `Dockerfile.base`,
+    `apps/api/dockerfile`,
+    `apps/api/dockerfile.node`,
+    `apps/api/dockerfile.bun`,
+    `apps/spa/dockerfile.prod`,
+    `apps/mpa/dockerfile.prod`,
+    `apps/mpa/dockerfile.node`,
+    `apps/mpa/dockerfile.bun`,
+    `apps/admin/dockerfile.prod`,
+    `.dockerignore`,
+    `deno.jsonc`,
+    `deno.lock`,
+    `.woodpecker/ci.yml`,
+  ]
+  for (const file of files) {
+    expect({ file, images: await imagesFor(`pull_request`, [file]) }).toEqual({
+      file,
+      images: IMAGES,
+    })
   }
 })

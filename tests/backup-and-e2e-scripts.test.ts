@@ -485,6 +485,7 @@ async function runBackupScript(dir: string, engineBody: string) {
     `infra/backup/test-local.sh`,
     `infra/compose/compose.shared.yml`,
     `infra/scripts/close-fds.sh`,
+    `infra/scripts/container-provider.sh`,
     `infra/scripts/e2e-local-reclaim.sh`,
   ]
   for (const path of [...real, ...HANDED]) {
@@ -563,6 +564,7 @@ Deno.test(`infra/scripts/e2e-local.sh keeps both databases in bounded memory and
       [`${dir}/deno`]: `case "$*" in *e2e-local-plan.ts*) echo "pass dev " ;; esac`,
       [`${dir}/openssl`]: `echo fake`,
       [`${dir}/curl`]: `exit 0`,
+      [`${dir}/getent`]: `exit 0`,
     }
     for (const [path, body] of Object.entries(fakes)) {
       await Deno.writeTextFile(path, `#!/usr/bin/env bash\n${body}\n`)
@@ -726,6 +728,17 @@ Deno.test(`infra/scripts/e2e-local.sh picks all distinct ports via e2e-local-por
     pickIndex,
     `infra/scripts/e2e-local.sh must call spare_ports after the Postgres/Valkey container block closes`,
   ).toBeGreaterThan(containersEnd)
+})
+
+Deno.test(`infra/scripts/e2e-local.sh builds the SPA for nginx in its own scratch folder, never in apps/spa, where another step builds it too`, async () => {
+  const script = await read(`infra/scripts/e2e-local.sh`)
+  const fix = `In infra/scripts/e2e-local.sh, build into "$SCRATCH/spa/dist" and copy from there.`
+  expect(script.match(/deno task spa:build.*/g), fix).toEqual([
+    `deno task spa:build --outDir "$SCRATCH/spa/dist" --emptyOutDir \\`,
+  ])
+  expect(script, fix).toContain(`cp -r "$SCRATCH/spa/dist/." "$html/"`)
+  expect(script, fix).toContain(`cp "$SCRATCH/spa/security-headers.conf" /etc/nginx/spa/`)
+  expect(script, fix).not.toMatch(/apps\/spa\/(dist|security-headers)/)
 })
 
 Deno.test(`infra/scripts/e2e-local.sh gives the second of two passes E2E_OFFLINE_TIMEOUT, 300 s by default, and names the pass's deadline in its timeout message`, async () => {

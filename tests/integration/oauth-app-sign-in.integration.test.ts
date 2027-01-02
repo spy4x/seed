@@ -69,7 +69,7 @@ async function fakeGoogle(request: Request): Promise<Response> {
       : json({ error: "invalid_grant" }, 400)
   }
   if (url === GOOGLE_USERINFO_ENDPOINT) {
-    return json({ sub: "1001", email: "ada@example.com", email_verified: true })
+    return json({ sub: "1001", email: "ada@example.com", email_verified: true, hd: "example.com" })
   }
   throw new Error(`the test reached for the network: ${request.url}`)
 }

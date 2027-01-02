@@ -16,9 +16,8 @@ import { type AdminJobDetail, AdminJobState } from "@domain/identity"
 import { CatalogThumbnail } from "./catalog.tsx"
 import { ADMIN_PATHS } from "./frame.tsx"
 import { ADMIN_GROUP_PATHS } from "./groups-list.tsx"
-import { type Navigate } from "../shell/progressive.tsx"
+import { type Navigate, useAdminText } from "../shell/+lib.ts"
 import { Rich } from "@spy4x/preact-ui/i18n"
-import { useAdminText } from "../shell/i18n.ts"
 import {
   ADMIN_JOB_PATHS,
   AtClock,

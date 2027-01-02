@@ -9,10 +9,8 @@ import { Notice } from "@spy4x/preact-ui/notice"
 import { PageHeader } from "@spy4x/preact-ui/page-header"
 import { canManageInvitations, type GroupRole } from "@domain/groups"
 import { InviteForm, type InviteFormProps } from "./group-invitations.tsx"
-import { GROUP_PATHS, SCREEN_PATHS } from "../shell/progressive.tsx"
+import { GROUP_PATHS, type Message, messageText, SCREEN_PATHS, useAppText } from "../shell/+lib.ts"
 import { FORM_WIDTH, useWaited } from "../notes/+lib.ts"
-import { useAppText } from "../shell/i18n.ts"
-import { type Message, messageText } from "../shell/message.ts"
 
 export interface InvitationNewScreenProps extends Omit<InviteFormProps, "groupId" | "actorRole"> {
   /** The group's id, from the address. */

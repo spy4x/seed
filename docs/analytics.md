@@ -2,7 +2,7 @@
 
 The public website (`apps/mpa`) can count visits and clicks in a self-hosted
 [Umami](https://umami.is). It is off until you turn it on. Umami sets no cookies and stores no
-personal data, and the tracker honours Do Not Track. The app (the SPA) sends four events of its
+personal data, and the tracker honours Do Not Track. The app (the SPA) sends five events of its
 own, and only when you set its own website id ([The app's events](#the-apps-events)).
 
 ## Turn it on
@@ -115,8 +115,9 @@ nearest element that has one.
 3. Run `deno task signals:reports`. It reads saved reports and previews changes. Check which
    clicks count. If three links lead to sign-up but only the banner sends `sign-up`, that
    goal misses the other two. Every occurrence of the selected event on the website counts,
-   including links outside the list. A click shows intent. Account creation (`signed-up`)
-   and upgrades (`upgraded`) belong to the separate app id. Verify payments in billing.
+   including links outside the list. A click shows intent. Account creation (`signed-up`), trial
+   starts (`trial-started`) and upgrades (`upgraded`) belong to the separate app id. Verify
+   payments in billing.
 4. Reserve the distinct names `Signals website goal` and `Signals website funnel`. An existing
    match will be edited, even if created by hand. Resolve collisions first. Keep the names
    stable when changing events. The funnel starts on any page and allows 60 minutes for the
@@ -172,10 +173,11 @@ an unknown website id.
 The app's steps need `SPA_UMAMI_WEBSITE_ID` ([The app's events](#the-apps-events)) in place of
 `MPA_UMAMI_WEBSITE_ID`, and each half works without the other.
 
-- **From sign-up to upgrade**: a card with how often `signed-up`, `first-note`, `invited-member`
-  and `upgraded` fired in the period, and each as a share of `signed-up`. These are event counts,
-  not the same people followed from step to step, so a share can pass 100%. With no sign-ups there
-  is no share. In the demo, while a setting is missing, the card shows sample numbers and says so.
+- **From sign-up to upgrade**: a card with how often `signed-up`, `first-note`, `invited-member`,
+  `trial-started` and `upgraded` fired in the period, and each as a share of `signed-up`. These are
+  event counts, not the same people followed from step to step, so a share can pass 100%. With no
+  sign-ups there is no share. In the demo, while a setting is missing, the card shows sample
+  numbers and says so.
 
 - **What it shows**: visits, order clicks and the order rate over 7, 30 or 90 days, including today.
   The comparison starts 7, 30 or 90 days earlier at midnight UTC and ends at the same UTC time
@@ -213,11 +215,12 @@ guest may register weeks later.
 
 ## The app's events
 
-The app (the SPA) sends four events, so a founder can see whether people who sign up reach a first
+The app (the SPA) sends five events, so a founder can see whether people who sign up reach a first
 useful action. `signed-up`, `first-note` and `invited-member` each fire once per person (see the
-known limit below); `upgraded` fires once per group checkout, so a person who upgrades two groups
-sends it twice. They are off until you turn them on, and they send nothing when the browser sends
-Do Not Track (`navigator.doNotTrack` is `1`), as the website's tracker does.
+known limit below); `trial-started` and `upgraded` each fire once per group checkout, so a person
+who starts a trial or upgrades two groups sends the matching event twice. They are off until you
+turn them on, and they send nothing when the browser sends Do Not Track (`navigator.doNotTrack` is
+`1`), as the website's tracker does.
 
 1. In the same Umami, add a second website for the app and copy its id.
 2. Set `SPA_UMAMI_WEBSITE_ID=<the app's website id>` in the env file and deploy. The app posts to
@@ -231,12 +234,18 @@ Do Not Track (`navigator.doNotTrack` is `1`), as the website's tracker does.
    ([Stats in the admin app](#stats-in-the-admin-app)). The token's user must be able to view the
    app's website.
 
-| Event            | Fires                                                                                                                                                                                                              |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `signed-up`      | A sign-in code creates an account or keeps a guest account, a password sign-up succeeds, a provider creates or keeps an account, or a first passkey keeps a guest account. Guest starts and sign-ins do not count. |
-| `first-note`     | This tab reads the onboarding answer and the "note created" step (the welcome note does not count) is done now, and the tab's last answer for the same person had it open.                                         |
-| `invited-member` | The same for the "member invited" step.                                                                                                                                                                            |
-| `upgraded`       | The Billing tab shows the "You're on Pro" toast after the checkout (`?checkout=done`). A reload does not send it again, because the query is gone.                                                                 |
+| Event            | Fires                                                                                                                                                                                                                                      |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `signed-up`      | A sign-in code creates an account or keeps a guest account, a password sign-up succeeds, a provider creates or keeps an account, or a first passkey keeps a guest account. Guest starts and sign-ins do not count.                         |
+| `first-note`     | This tab reads the onboarding answer and the "note created" step (the welcome note does not count) is done now, and the tab's last answer for the same person had it open.                                                                 |
+| `invited-member` | The same for the "member invited" step.                                                                                                                                                                                                    |
+| `trial-started`  | The Billing tab shows the trial-started toast after `?checkout=done` with a trialing subscription. A reload does not send it again, because the query is gone.                                                                             |
+| `upgraded`       | The Billing tab shows the paid toast after `?checkout=done` for a non-trial subscription. Trial-to-paid conversions via webhook and one-time purchases do not fire `upgraded`. A reload does not send it again, because the query is gone. |
+
+Transition note: earlier `upgraded` counts included trial starts before `trial-started` was split
+out. Neither `trial-started` nor `upgraded` proves cash collection; verify collected cash and first
+payers in billing and the daily signals report
+([self-improving.md](self-improving.md#billing-measures)).
 
 Sent: the event's name, the host name, the browser's language and the address `/`. The address is
 always `/`, never the real one, because a real address can hold an invitation token or a group's id.

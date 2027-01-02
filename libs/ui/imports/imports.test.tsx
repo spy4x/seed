@@ -12,7 +12,7 @@ import { act } from "preact/test-utils"
 import { type ImportCheckResult, ImportStatus } from "@domain/imports"
 import { NOTE_RESTORE_DAYS } from "@domain/notes"
 import { importKindView, withLinkedOptions } from "./import-kinds.ts"
-import { IMPORT_PATHS, NOTE_PATHS } from "../shell/progressive.tsx"
+import { IMPORT_PATHS, NOTE_PATHS } from "../shell/+lib.ts"
 import { IMPORT_MAPPER_ID, ImportNewScreen, type ImportNewScreenProps } from "./import-screen.tsx"
 import {
   BANK,

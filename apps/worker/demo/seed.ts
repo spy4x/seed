@@ -22,6 +22,8 @@ import { seedSearchCounts } from "./search-counts.ts"
 import { sampleFile } from "./sample-files.ts"
 import { writeFeedback } from "./feedback.ts"
 import { prove, signUp, SignUpRefusedError as SeedRefusedError } from "../sign-up.ts"
+import { saveStrategyReports } from "@server/signals/strategy.ts"
+import { ONE_DAY_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constants"
 import {
   DAY,
   fakeDemoData,
@@ -188,6 +190,10 @@ async function populate(sql: postgres.Sql, options: DemoSeedOptions): Promise<bo
   }
   await orderIdsByTime(sql, `audit_events`, firstAudit)
   await orderIdsByTime(sql, `auth_audits`, firstSignInAudit)
+  // Use only the demo's own dated events and build comparisons in chronological order.
+  for (let day = 13; day >= 0; day--) {
+    await saveStrategyReports(sql, new Date(now.getTime() - day * ONE_DAY_IN_MILLISECONDS), true)
+  }
   return true
 }
 

@@ -12,9 +12,15 @@ import { Turnstile, type TurnstileProps } from "@spy4x/preact-ui/turnstile"
 import { MAILED_CODE_PATTERN, SIGN_IN_CODE_MINUTES } from "@domain/identity"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import { AuthCard, SignedInCard } from "./auth-screen.tsx"
-import { HoneypotField, honeypotOf } from "../shell/honeypot.tsx"
-import { useAppText } from "../shell/i18n.ts"
-import { type Navigate, SCREEN_PATHS, ScreenForm, withNext } from "../shell/progressive.tsx"
+import {
+  HoneypotField,
+  honeypotOf,
+  type Navigate,
+  SCREEN_PATHS,
+  ScreenForm,
+  useAppText,
+  withNext,
+} from "../shell/+lib.ts"
 
 /**
  * The messages of the sign-in code page that the API does not word itself, by their
@@ -197,7 +203,7 @@ export interface SignInCodeScreenProps {
   /** Why sending failed for another reason: too many codes, offline, or the server. */
   error: string | null
   pending: boolean
-  /** Called with the honeypot field's value, which the request carries (`../shell/honeypot.tsx`). */
+  /** Called with the honeypot field's value, which the request carries (`../shell/+lib.ts`). */
   onSubmit: (honeypot: string) => void
   /** A guest account is open in this browser: the form says what signing in does to it. */
   guest?: boolean

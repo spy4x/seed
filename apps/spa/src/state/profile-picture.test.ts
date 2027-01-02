@@ -4,7 +4,7 @@ import { type Message, say } from "@ui/shell/message.ts"
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { RealtimeRequestError } from "@spy4x/realtime"
-import type { User } from "@domain/identity"
+import { GUEST_REFUSAL_CODE, type User } from "@domain/identity"
 import { createPictureStore, type PictureDependencies } from "./profile-picture.ts"
 
 const EN = createTranslator({ language: "en", catalogs: [{ source: appEn }] })
@@ -146,6 +146,26 @@ describe(`profile picture store`, () => {
     expect(store.error.value).toEqual({ key: `Reason.VIEW_ONLY` })
     await store.remove()
     expect(store.error.value).toEqual({ key: `Reason.VIEW_ONLY` })
+  })
+
+  it(`opens the guest refusal dialog without an inline error when a guest uploads a picture`, async () => {
+    let refused = 0
+    const { store } = setUp({
+      sign: () =>
+        Promise.reject(
+          new RealtimeRequestError(`forbidden`, `no`, { action: `picture` }, {
+            reason: GUEST_REFUSAL_CODE,
+          }),
+        ),
+      onGuestRefused: () => {
+        refused++
+      },
+    })
+    await store.choose(file())
+    expect(refused).toBe(1)
+    expect(store.error.value).toBeNull()
+    expect(store.preview.value).toBeNull()
+    expect(store.status.value).toBe(`idle`)
   })
 
   it(`removes the picture and says so, or says the removal failed`, async () => {

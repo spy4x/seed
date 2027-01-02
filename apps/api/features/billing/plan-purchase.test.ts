@@ -60,6 +60,7 @@ const subscription = (planId: string, status = BillingStatus.Active): StoredSubs
   status,
   currentPeriodEnd: new Date("2026-11-01T00:00:00Z"),
   cancelAtPeriodEnd: false,
+  cancelAt: null,
   pastDueSince: null,
   trialEnd: null,
   quantity: 1,
@@ -108,6 +109,7 @@ function stack(
     giftOf: () => Promise.resolve(gift),
     purchasesOf: () => Promise.resolve([]),
     purchasedProductsOf: () => Promise.resolve(bought),
+    ownerSubscriptionOf: () => Promise.resolve(null),
   }
   const provider = {
     createCheckout: (request: CheckoutRequest) => {

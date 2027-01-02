@@ -16,11 +16,9 @@ import {
   PRODUCT_ACTIVITY_KINDS,
   type ProductActivityKind,
 } from "@domain/groups"
-import { type Navigate, NOTE_PATHS } from "../shell/progressive.tsx"
+import { type Message, messageText, type Navigate, NOTE_PATHS, useAppText } from "../shell/+lib.ts"
 import { useFormat, When } from "@spy4x/preact-ui/format"
 import { formatMoney } from "@spy4x/platform/universal/money-core"
-import { useAppText } from "../shell/i18n.ts"
-import { type Message, messageText } from "../shell/message.ts"
 import { roleName } from "./groups-screen.tsx"
 import { ListLoading } from "../notes/+lib.ts"
 import { zoneLabel } from "@spy4x/time/tz"

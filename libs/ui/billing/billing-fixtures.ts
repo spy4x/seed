@@ -17,9 +17,11 @@ export const NOW = new Date("2026-10-21T12:00:00Z")
 export const FREE_OWNER: GroupBilling = {
   enabled: true,
   planId: FREE_PLAN_ID,
+  ownerPlanId: null,
   status: null,
   currentPeriodEnd: null,
   cancelAtPeriodEnd: false,
+  cancelAt: null,
   trialEnd: null,
   notice: null,
   owned: false,

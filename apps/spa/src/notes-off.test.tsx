@@ -403,9 +403,11 @@ describe("the billing screen with the notes off", () => {
     const free: GroupBilling = {
       enabled: true,
       planId: FREE_PLAN_ID,
+      ownerPlanId: null,
       status: null,
       currentPeriodEnd: null,
       cancelAtPeriodEnd: false,
+      cancelAt: null,
       trialEnd: null,
       notice: null,
       owned: false,
