@@ -107,8 +107,10 @@ Choose what happens to `.github/workflows/browser.yml`:
   `GITHUB_BROWSER_REPO` (`tests/woodpecker-when.ts`), and require the `browser` check in branch
   protection. The workflow runs its slow jobs only for a
   [high-risk change](woodpecker-ci-setup.md#pull-request-steps-on-github), because Seed tests `main`
-  every hour. A product without an hourly run makes `needsFull` in `infra/scripts/browser-plan.ts`
-  return `true`, so every pull request runs them.
+  every hour. A product can run the same
+  [hourly scheduler](woodpecker-ci-setup.md#products-built-on-seed) with its own environment file.
+  Without an hourly run, `needsFull` in `infra/scripts/browser-plan.ts`
+  returns `true`, so every pull request runs them.
 
 `.woodpecker/nightly-notice.yml` names `spy4x/seed` too, so in a product a red nightly run tells
 nobody until the product adds three secrets and puts its own name there:
