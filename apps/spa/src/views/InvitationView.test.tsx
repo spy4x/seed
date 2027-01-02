@@ -4,8 +4,9 @@
  */
 
 import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { afterAll, afterEach, beforeAll, beforeEach, describe, it } from "@std/testing/bdd"
 import { stub } from "@std/testing/mock"
+import { FakeTime } from "@std/testing/time"
 import { Window } from "happy-dom"
 import { render } from "preact"
 import { act } from "preact/test-utils"
@@ -17,6 +18,7 @@ import { groupsStore } from "../state/groups.ts"
 import { selectionStore } from "../state/selection.ts"
 import { createInvitationsStore, type InvitationFetch } from "../state/invitations.ts"
 import { MyInvitationsView } from "./InvitationView.tsx"
+import { passTime } from "@ui/shell/clock-testing.ts"
 
 const window = new Window({ url: "http://app.localhost/groups" })
 const own = { document: globalThis.document }
@@ -31,12 +33,19 @@ afterAll(async () => {
 })
 
 let root: HTMLElement | null = null
+/** The clock the answers and effects run on, so a test moves it instead of sleeping. */
+let time: FakeTime
+
+beforeEach(() => {
+  time = new FakeTime()
+})
 
 afterEach(async () => {
   if (root) await act(() => render(null, root!))
   document.body.innerHTML = ""
   root = null
   configureModules({})
+  time.restore()
 })
 
 const invitation = (id: string, groupName: string) => ({
@@ -56,17 +65,24 @@ const invitation = (id: string, groupName: string) => ({
  * updates a moment apart are two renders here, as they are in a browser. Effects run 100 ms after
  * a render where there is no `requestAnimationFrame`.
  */
-const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 250))
+const settle = () => passTime(time, 250)
 
 /**
- * Waits until `check` holds, for at most five seconds, so a loaded machine that renders late does
- * not fail a test that asserts the state after the render.
+ * Moves the clock until `check` holds, for at most five seconds of it, so a state that takes
+ * longer than {@link settle} to draw does not fail the test that asserts it.
  */
 async function until(check: () => boolean): Promise<void> {
   const deadline = Date.now() + 5_000
   while (!check() && Date.now() < deadline) {
-    await new Promise((resolve) => setTimeout(resolve, 10))
+    await passTime(time, 10)
   }
+}
+
+/** Reads the invitations again, moving the clock so the fake API can answer. */
+async function read(store: ReturnType<typeof createInvitationsStore>): Promise<void> {
+  const done = store.loadMine()
+  await passTime(time, 10)
+  await done
 }
 
 /**
@@ -193,13 +209,13 @@ describe("MyInvitationsView", () => {
   it("keeps earlier rows actionable and a refused decline separate from a failed refresh", async () => {
     const { held, store } = await page([invitation("i-1", "Team")], 409)
     held.readStatus = 503
-    await act(() => store.loadMine())
+    await act(() => read(store))
     await press("Decline the invitation to Team")
     await until(() => focused() === "invitation-answer-error")
     expect(document.querySelector("[data-e2e=my-invitations-retry]")).not.toBeNull()
     expect(focused()).toBe("invitation-answer-error")
     held.readStatus = 200
-    await act(() => store.loadMine())
+    await act(() => read(store))
     expect(document.querySelectorAll("[data-e2e=my-invitations-retry]")).toHaveLength(0)
     expect(document.querySelector("[data-e2e=invitation-answer-error]")).not.toBeNull()
   })
@@ -228,7 +244,7 @@ describe("MyInvitationsView", () => {
 
     // The refused invitation was withdrawn meanwhile, and the list is read again.
     held.rows = held.rows.slice(1)
-    await store.loadMine()
+    await read(store)
     await settle()
     await until(() => document.querySelectorAll(`[data-e2e=invitation-card]`).length === 1)
 

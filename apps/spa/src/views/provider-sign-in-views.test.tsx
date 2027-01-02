@@ -7,7 +7,7 @@
  */
 
 import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { afterAll, afterEach, beforeAll, beforeEach, describe, it } from "@std/testing/bdd"
 import { FakeTime } from "@std/testing/time"
 import { Window } from "happy-dom"
 import { render, type VNode } from "preact"
@@ -33,6 +33,7 @@ import { AuthView } from "./AuthView.tsx"
 import { ConfirmSignUpView } from "./ConfirmSignUpView.tsx"
 import { ProfileView } from "./ProfileView.tsx"
 import { emailStore } from "../state/email.ts"
+import { passTime } from "@ui/shell/clock-testing.ts"
 
 const window = new Window({ url: "http://app.localhost/" })
 const own = {
@@ -75,6 +76,12 @@ afterAll(async () => {
 })
 
 let root: HTMLElement | null = null
+/** The clock the page's requests and effects run on, so a test moves it instead of sleeping. */
+let time: FakeTime
+
+beforeEach(() => {
+  time = new FakeTime()
+})
 
 afterEach(async () => {
   if (root) await act(() => render(null, root!))
@@ -85,10 +92,11 @@ afterEach(async () => {
   kept = memoryStorage()
   tabKept = memoryStorage()
   toasts.clear()
+  time.restore()
 })
 
 /** Lets the pending requests answer and the page draw what they changed. */
-const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 250))
+const settle = () => passTime(time, 250)
 
 /**
  * An API that answers each `METHOD /path` in `routes` with its status and body, and anything else
@@ -646,7 +654,6 @@ describe("the sign-in page's passkey autofill", () => {
    * whose autofill requests wait until aborted, and hands it to `run`.
    */
   async function withPasskeyPage(focused: boolean, run: (page: PasskeyPage) => Promise<void>) {
-    const time = new FakeTime()
     const page: PasskeyPage = {
       focused,
       started: 0,
@@ -721,7 +728,6 @@ describe("the sign-in page's passkey autofill", () => {
       await act(() => render(null, root!))
       root = null
     } finally {
-      time.restore()
       delete scope.PublicKeyCredential
       if (hasFocus) Object.defineProperty(document, "hasFocus", hasFocus)
       else delete (document as { hasFocus?: unknown }).hasFocus

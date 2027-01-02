@@ -6,6 +6,7 @@
 import { effect } from "@preact/signals"
 import { expect } from "@std/expect"
 import { afterAll, afterEach, beforeAll, beforeEach, describe, it } from "@std/testing/bdd"
+import { FakeTime } from "@std/testing/time"
 import { Window } from "happy-dom"
 import { render } from "preact"
 import { act } from "preact/test-utils"
@@ -20,6 +21,7 @@ import { themeStore } from "../state/theme.ts"
 import { toasts } from "../state/toasts.ts"
 import { AppShell } from "./AppShell.tsx"
 import { GuestTakenView } from "./GuestViews.tsx"
+import { passTime } from "@ui/shell/clock-testing.ts"
 
 const window = new Window({ url: `http://app.localhost/` })
 const NAMES = [
@@ -171,10 +173,11 @@ const ENTRIES: Record<string, () => Promise<void>> = {
 async function searchFor(text: string): Promise<void> {
   await click(find(`[data-e2e=search-root] button[aria-haspopup=dialog]`)!)
   const field = find(`[data-e2e=search] input`) as HTMLInputElement
+  using time = new FakeTime()
   await act(async () => {
     field.value = text
     field.dispatchEvent(new window.Event(`input`, { bubbles: true }) as unknown as Event)
-    await new Promise((resolve) => setTimeout(resolve, 300))
+    await passTime(time, 300)
   })
 }
 

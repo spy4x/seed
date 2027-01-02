@@ -4,7 +4,8 @@
  * and where the person ends for each answer.
  */
 import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { afterAll, afterEach, beforeAll, beforeEach, describe, it } from "@std/testing/bdd"
+import { FakeTime } from "@std/testing/time"
 import { Window } from "happy-dom"
 import { render } from "preact"
 import { act } from "preact/test-utils"
@@ -14,6 +15,7 @@ import { OAUTH_NOTICES } from "@domain/identity"
 import { memoryStorage } from "@spy4x/platform/browser/storage"
 import { AppSignInView } from "./AppSignInView.tsx"
 import { AuthView } from "./AuthView.tsx"
+import { passTime } from "@ui/shell/clock-testing.ts"
 
 const ORIGIN = `http://app.localhost`
 const VERIFIER_KEY = `app-sign-in:verifier`
@@ -66,6 +68,12 @@ afterAll(async () => {
 })
 
 let root: HTMLElement | null = null
+/** The clock the page's effects run on, so a test moves it instead of sleeping. */
+let time: FakeTime
+
+beforeEach(() => {
+  time = new FakeTime()
+})
 
 afterEach(async () => {
   if (root) await act(() => render(null, root!))
@@ -75,10 +83,11 @@ afterEach(async () => {
   delete (globalThis as { Capacitor?: unknown }).Capacitor
   kept = memoryStorage()
   loaded = []
+  time.restore()
 })
 
 /** Lets the pending requests answer and the page draw what they changed. */
-const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 100))
+const settle = () => passTime(time, 100)
 
 /** A native bridge with `plugins` available, as Capacitor injects it; it is never called here. */
 function inApp(plugins = [`App`, `Browser`]) {

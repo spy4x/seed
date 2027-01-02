@@ -5,6 +5,7 @@
  */
 import { expect } from "@std/expect"
 import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { FakeTime } from "@std/testing/time"
 import { Window } from "happy-dom"
 import { render } from "preact"
 import { act } from "preact/test-utils"
@@ -20,6 +21,7 @@ import { leaveGuard } from "../state/leave.ts"
 import { demoMode, demoSignUpUrl } from "../state/demo.ts"
 import { sessionState } from "../state/session.ts"
 import { ENGLISH } from "@ui/shell/i18n-testing.ts"
+import { passTime } from "@ui/shell/clock-testing.ts"
 import { ApiTokenNewView } from "./ApiTokenNewView.tsx"
 
 const window = new Window({ url: "http://app.localhost/tokens/new" })
@@ -209,18 +211,27 @@ describe("ApiTokenNewView", () => {
   })
 
   it("keeps a name and password typed as the page opens", async () => {
-    const { store, sent } = await page((draw) => draw())
-    for (
-      const [selector, value] of [
-        ["[data-e2e=api-token-name]", "Zapier"],
-        ["[data-e2e=api-token-password]", "correct horse"],
-      ]
-    ) {
-      const field = find(selector) as HTMLInputElement
-      field.value = value
-      field.dispatchEvent(new window.Event("input", { bubbles: true }) as unknown as Event)
+    // The effects wait on a timer, so the clock is faked before the render that sets it, and real
+    // again before `submit`, which waits on a timer of its own.
+    const time = new FakeTime()
+    let opened: Awaited<ReturnType<typeof page>>
+    try {
+      opened = await page((draw) => draw())
+      for (
+        const [selector, value] of [
+          ["[data-e2e=api-token-name]", "Zapier"],
+          ["[data-e2e=api-token-password]", "correct horse"],
+        ]
+      ) {
+        const field = find(selector) as HTMLInputElement
+        field.value = value
+        field.dispatchEvent(new window.Event("input", { bubbles: true }) as unknown as Event)
+      }
+      await passTime(time, 100)
+    } finally {
+      time.restore()
     }
-    await new Promise((resolve) => setTimeout(resolve, 100))
+    const { store, sent } = opened
 
     expect(store.values.value).toMatchObject({ name: "Zapier", password: "correct horse" })
     await submit("[data-e2e=api-token-name]")

@@ -8,6 +8,7 @@
 import "@preact/signals"
 import { expect } from "@std/expect"
 import { afterAll, afterEach, beforeAll, beforeEach, describe, it } from "@std/testing/bdd"
+import { FakeTime } from "@std/testing/time"
 import { Window } from "happy-dom"
 import { render } from "preact"
 import { act } from "preact/test-utils"
@@ -17,6 +18,7 @@ import { groupsStore } from "../state/groups.ts"
 import { selectionStore } from "../state/selection.ts"
 import { TAG_MESSAGES, type TagItem, tagsStore } from "../state/tags.ts"
 import { TagsView } from "./TagsView.tsx"
+import { passTime } from "@ui/shell/clock-testing.ts"
 
 const window = new Window({ url: "http://app.localhost/tags" })
 const NAMES = ["document", "location", "history", "getComputedStyle"] as const
@@ -143,8 +145,9 @@ async function click(element: HTMLElement): Promise<void> {
 describe("TagsView", () => {
   it("shows the group loading and opens no tags while no group is selected", async () => {
     selectionStore.groupId.value = null
+    using time = new FakeTime()
     await mount()
-    await act(() => new Promise((resolve) => setTimeout(resolve, 350)))
+    await act(() => passTime(time, 350))
 
     expect(text()).toContain("Loading the group…")
     expect(text()).not.toContain("This group does not exist.")
@@ -165,8 +168,9 @@ describe("TagsView", () => {
   it("shows the tags loading while the tags are read", async () => {
     tagsStore.loading.value = true
     tagsStore.tags.value = []
+    using time = new FakeTime()
     await mount()
-    await act(() => new Promise((resolve) => setTimeout(resolve, 350)))
+    await act(() => passTime(time, 350))
 
     expect(text()).toContain("Loading tags…")
     expect(text()).not.toContain("No tags yet")
@@ -175,8 +179,9 @@ describe("TagsView", () => {
   it("shows the tags loading while the groups are read", async () => {
     groupsStore.loading.value = true
     tagsStore.tags.value = []
+    using time = new FakeTime()
     await mount()
-    await act(() => new Promise((resolve) => setTimeout(resolve, 350)))
+    await act(() => passTime(time, 350))
 
     expect(text()).toContain("Loading tags…")
     expect(text()).not.toContain("No tags yet")
