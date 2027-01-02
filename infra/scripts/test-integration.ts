@@ -91,11 +91,20 @@ export function integrationArgs(args: string[], related: string[] = []): string[
   ]
 }
 
+/** Limits integration tests to changed imports, running all of them when any `RUNS_ALL` path changes. */
+export function integrationRelatedFlags(
+  changed: boolean,
+  env?: (name: string) => string | undefined,
+  run?: (args: string[]) => Promise<string>,
+): Promise<{ flags: string[]; note?: string }> {
+  return relatedFlags(changed, env, run, RUNS_ALL)
+}
+
 if (import.meta.main) {
   const { paths, changed } = splitArgs(Deno.args)
   const { flags: related, note } = paths.length
     ? { flags: [], note: `` }
-    : await relatedFlags(changed, undefined, undefined, RUNS_ALL)
+    : await integrationRelatedFlags(changed)
   if (note) console.log(`test:integration: ${note}`)
   const child = new Deno.Command(`deno`, {
     args: integrationArgs(Deno.args, related),

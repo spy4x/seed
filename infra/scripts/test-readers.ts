@@ -78,7 +78,6 @@ const RUN_ALL = [
   `package.json`,
   `linked.txt`, // Pins the library commits that `deno.jsonc` links to.
   `.woodpecker`,
-  `libs/server/db/migrations`,
   `libs/server/db/schema.sql`,
   `libs/server/blog/seed-posts`,
   `e2e/fixtures`,
@@ -97,7 +96,6 @@ const RUN_ALL = [
  * tests read the database's two and name them in `RUNS_ALL` (`test-integration.ts`).
  */
 const READ_BY_WHOLE_GROUPS = [
-  `libs/server/db/migrations`,
   `libs/server/db/schema.sql`,
   `e2e/fixtures`,
   `apps/mpa/testdata`,
@@ -137,7 +135,11 @@ export interface Change {
  * under a path in `full` always runs every test.
  */
 export function runAllReason(changes: Change[], full: string[] = []): string | undefined {
-  for (const { path, deleted } of changes.filter((change) => runsAll(change.path))) {
+  for (
+    const { path, deleted } of changes.filter((change) =>
+      runsAll(change.path) || full.some((root) => covers(root, change.path))
+    )
+  ) {
     // Other tests check links and lists of files, and no list of readers covers those.
     if (deleted) return `${path} was deleted or renamed`
     if (!scoped(path) || full.some((root) => covers(root, path))) {

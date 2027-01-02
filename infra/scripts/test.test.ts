@@ -58,13 +58,18 @@ Deno.test("runs every test when a change is one the import graph cannot see", ()
     expect(runAllReason([view, { path, deleted: false }])).toContain(path)
   }
   expect(runAllReason([{ path: `apps/spa/src/views/notes.tsx`, deleted: false }])).toBeUndefined()
+  expect(
+    runAllReason([{
+      path: `libs/server/db/migrations/2027_01_01_180000_probe.sql`,
+      deleted: false,
+    }]),
+  ).toBeUndefined()
 })
 
 /** Paths whose readers are known, so a change to one runs only those on a pull request. */
 const SCOPED = [
   `libs/server/blog/seed-posts/hello.md`,
   `.woodpecker/release.yml`,
-  `libs/server/db/migrations/2026_11_03_0001_users_onboarding.sql`,
   `libs/server/db/schema.sql`,
   `e2e/fixtures/app.ts`,
   `apps/mpa/testdata/post-figures/a.json`,
