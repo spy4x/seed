@@ -50,8 +50,8 @@ steps:
   check:
     image: antonshubin/template-ci:3@sha256:c4d20a24d925f57ef3c28a407722321310e63ce98c64a116014375ab66016250
     when:
-      - event: [push, tag, cron]
-      - event: [pull_request, pull_request_metadata]
+      - event: [tag, cron]
+      - event: [push, pull_request, pull_request_metadata]
         evaluate: *not_on_github
     depends_on:
       - name: install

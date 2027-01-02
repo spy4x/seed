@@ -23,8 +23,9 @@ It also accepts `nightly` and `hourly` on `main` (below). `ci-browser.yml` runs 
 pushes to `main`. A tag
 `ci-image-<n>` runs only `ci-image.yml` ([The CI image](#the-ci-image)). The `image-scan` cron runs
 only `image-scan.yml` ([The weekly image scan](#the-weekly-image-scan)). A push to `main` runs
-`install`, `audit`, `check` and `secrets`. The pull request already ran the rest, and the nightly
-run builds the images and the Android app. A push to any other branch runs
+`install`, `audit`, `check` and `secrets`. In `spy4x/seed`, its `check` runs
+[on GitHub](#pull-request-steps-on-github) instead. The pull request already ran the rest, and the
+nightly run builds the images and the Android app. A push to any other branch runs
 nothing. Open a pull request to run the pipeline. This is the one list of CI's steps. Other pages
 link here.
 
@@ -552,6 +553,9 @@ Then every push to the default branch that passes `ci.yml` deploys itself the sa
 runs no `ci-browser.yml`, so the deploy waits for `ci` alone. Seed keeps it off
 and deploys its own demo from `.woodpecker/demo-deploy.yml`, which a product deletes (paused while
 the demo runs on a machine CI may not reach).
+This is safe only while the `ci` workflow includes `check` on a push, so a product that runs its
+pull requests' tests on GitHub
+[keeps that one on Woodpecker](products.md#the-github-browser-workflow).
 
 1. Copy the file: `cp .woodpecker/deploy.yml.example .woodpecker/deploy.yml`. Change `main` in its
    `when` when the default branch has another name. For a private repository, give the deploy
@@ -597,9 +601,8 @@ branch runs the deploy. A failed deploy turns that push pipeline red; fix it bef
    This applies to pushes on every branch. To roll back, reselect `push` in the same setting.
 4. If you host your own agents, set `WOODPECKER_AGENT_LABELS=size=small,lane=*` on a general
    build agent. Keep any existing labels in the comma-separated list. The wildcard `lane=*`
-   matches every lane, including `now/` for pushes to `main`, release tags and pull requests
-   from `now/…` branches. The pipeline stays pending until an available agent matches both
-   `size` and `lane`.
+   matches every lane, including `now/` for pushes to `main`, release tags and pull requests.
+   The pipeline stays pending until an available agent matches both `size` and `lane`.
 5. Check that a pull request without `[WIP]` in its title shows both statuses,
    `ci/woodpecker/pr/ci` and `ci/woodpecker/pr/ci-browser` (`gh pr checks <number>`).
 6. In the forge's branch protection of `main`, require both statuses.
@@ -610,9 +613,20 @@ For a pull request of `spy4x/seed`, `check`, `lighthouse`, `browser`, `e2e-smoke
 and `runtimes` run in GitHub Actions (`.github/workflows/browser.yml`), free for a public
 repository, instead of Woodpecker: the pull request conditions of those steps in `ci-browser.yml`
 and `ci.yml` carry `CI_REPO != "spy4x/seed"`. The secret scan (`secrets`), `backup-restore`,
-`alert-rules`, tags, pushes to `main` and the nightly run stay on Woodpecker, and
+`alert-rules`, tags, pushes to `main` (without `check`) and the nightly run stay on Woodpecker, and
 `ci/woodpecker/pr/ci` and `ci/woodpecker/pr/ci-browser` still report. Those two statuses say
 nothing about `check` or `lighthouse`: the GitHub check `browser` does.
+
+A push to `main` of `spy4x/seed` runs its full `check` on GitHub too
+(`.github/workflows/main.yml`, GitHub check `check`), with every test, as on Woodpecker. No later
+push cancels it, so each main commit keeps its result. The push's `secrets` and `audit` stay on
+Woodpecker, so `ci/woodpecker/push/ci` says nothing about `check`: a green `main` needs both. The
+job skips itself in any other repository.
+
+Because the tests of a pull request run on GitHub, its `ci` and `ci-browser` workflows are short.
+Both take the reserved `now/` lane from any branch, rather than wait for a general agent. That
+includes the pull requests whose changed files also build images or the Android app there, which
+take longer: a workflow's lane cannot depend on the changed files.
 
 The GitHub jobs `check`, `lighthouse`, `browser-pages`, `e2e-smoke`, `integration` and `runtimes`
 run the same commands in the same images, and `tests/github-browser-workflow.test.ts` fails when
@@ -702,7 +716,7 @@ What to do when it fails: [Retry a release](releases.md#retry-a-release).
 The browser image (`infra/ci/playwright.dockerfile`) adds `unzip`, `nginx`, `vips` with HEIC and
 AVIF support for the worker, Deno and a Deno cache (`DENO_DIR=/opt/deno`) with Lighthouse CI to
 the Playwright image. The Dockerfile sets the versions of Playwright, Deno and Lighthouse CI.
-Update the browser image tag and digest in all seven workflows together:
+Update the browser image tag and digest in all eight workflows together:
 
 - `.woodpecker/ci-browser.yml` (`browser`, `lighthouse`, `e2e-smoke`)
 - `.woodpecker/e2e-shards.yml`
@@ -712,6 +726,7 @@ Update the browser image tag and digest in all seven workflows together:
 - `.woodpecker/wip.yml` (`check`)
 - `.github/workflows/browser.yml` (`check`, `lighthouse`, `browser-pages`, `e2e-smoke`,
   `integration`)
+- `.github/workflows/main.yml` (`check`)
 
 `infra/ci/runtimes.dockerfile` is the image for the `runtimes` step of `ci.yml`: the Node image plus
 `unzip`, Deno and Bun. The step and its copy, the `runtimes` job of `.github/workflows/browser.yml`,

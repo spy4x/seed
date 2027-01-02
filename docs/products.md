@@ -88,24 +88,39 @@ the proxies send those to the API, for apps that connect over OAuth
 
 Seed runs a pull request's `check`, `lighthouse`, `browser`, `e2e-smoke`, `integration` and
 `runtimes` on GitHub
-([how](woodpecker-ci-setup.md#pull-request-steps-on-github)). A product runs them on Woodpecker
-with nothing to change. Two more jobs of the workflow have no Woodpecker step: `shell-tests` runs
+([how](woodpecker-ci-setup.md#pull-request-steps-on-github)), and the full `check` of a push to
+`main` in `.github/workflows/main.yml`. A product runs them all on Woodpecker, and `main.yml` skips
+itself there. One thing does need a change: Seed's short pull request workflows take the reserved
+`now/` lane, which a product's tests would fill. A product that runs its tests on Woodpecker sets
+`route_pull_request` and `route_pull_request_metadata` in `.woodpecker/ci.yml` and
+`.woodpecker/ci-browser.yml` to `{ lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}" }`, and the expected
+lane of those events in `tests/ci-lane.test.ts` to the branch's first four characters.
+
+Two more jobs of `browser.yml` have no Woodpecker step: `shell-tests` runs
 `infra/scripts/*.test.sh`, the tests of Seed's own merge and sync scripts, of the linked libraries
 and of the deploy's copies, and fails when there is none, and `file-store` runs the
 [file store suite](files.md#check-it-works) for a high-risk change.
 Choose what happens to `.github/workflows/browser.yml`:
 
-- **Woodpecker only:** delete it, `infra/scripts/browser-plan.ts`,
+- **Woodpecker only:** delete it, `.github/workflows/main.yml`, `infra/scripts/browser-plan.ts`,
   `infra/scripts/browser-plan.test.ts`, `tests/github-browser-workflow.test.ts` and
-  `infra/scripts/shell-tests.sh`, and list the five in `.seed/skip`. In `infra/scripts/test.ts`,
+  `infra/scripts/shell-tests.sh`, and list the six in `.seed/skip`. In `infra/scripts/test.ts`,
   delete the group that holds `browser-plan.test.ts` and the workflow's test. Nothing then runs a
   `infra/scripts/*.test.sh`, though the test guard still accepts one, and the file store suite
   runs only by hand. Left in place with GitHub Actions enabled, the workflow runs the other six
   steps a second time, and a private repository pays for the minutes.
 - **GitHub too:** replace `spy4x/seed` with the product's `<owner>/<name>` in the `evaluate`
-  conditions of `.woodpecker/ci-browser.yml`, `.woodpecker/ci.yml` and `.woodpecker/wip.yml` and in
-  `GITHUB_BROWSER_REPO` (`tests/woodpecker-when.ts`), and require the `browser` check in branch
-  protection. The workflow runs its slow jobs only for a
+  conditions of `.woodpecker/ci-browser.yml`, `.woodpecker/ci.yml` and `.woodpecker/wip.yml`,
+  in the `if` of `.github/workflows/main.yml` and in `GITHUB_BROWSER_REPO`
+  (`tests/woodpecker-when.ts`), keep the `now/` lane above, and require the `browser` check in
+  branch protection. A product that deploys every push to `main` (it has `.woodpecker/deploy.yml`)
+  [deploys as soon as `ci` passes](woodpecker-ci-setup.md#deploy-on-every-push-to-main), so it keeps
+  that push's `check` on Woodpecker instead: give `check` in `.woodpecker/ci.yml` and
+  `.woodpecker/wip.yml` the `when` conditions `event: [push, tag, cron]`, with no repository
+  condition, and `event: [pull_request, pull_request_metadata]`, with `evaluate: *not_on_github`.
+  Then delete `.github/workflows/main.yml` and list it in `.seed/skip`.
+  `tests/github-browser-workflow.test.ts` expects this once `deploy.yml` exists, with no edit of its
+  own. `browser.yml` runs its slow jobs only for a
   [high-risk change](woodpecker-ci-setup.md#pull-request-steps-on-github), because Seed tests `main`
   after merges, on an hourly timer. A product can run the same
   [hourly scheduler](woodpecker-ci-setup.md#products-built-on-seed) with its own environment file.
@@ -298,6 +313,17 @@ or `i18n/site/pricing/`. See the [website folder list](start-a-product.md) for s
 Add a folder to `.seed/skip` only if the product owns all its text and has replaced or removed
 every page using it. Otherwise a later Seed page could ask for a key missing even in English.
 If you delete a folder, remove its import and spread from every `i18n/site/<language>.ts`.
+
+Every namespace (`app`, `admin`, `site`, `mail`, `errors`) has an `overrides/` folder that stays
+empty in Seed and is spread last in each `i18n/<namespace>/<language>.ts` joining file. Put
+product-specific replacements for Seed sentences there instead of editing Seed's feature catalogs
+(or `i18n/errors/base/` and `i18n/mail/base/`), and add the explicit folder paths
+`i18n/app/overrides/`, `i18n/admin/overrides/`, `i18n/site/overrides/`, `i18n/mail/overrides/`, and
+`i18n/errors/overrides/` to `.seed/skip` (Git pathspecs do not treat `i18n/*/overrides/` as a
+directory exclusion) so Seed syncs leave your wording untouched. Every key in `overrides/en.ts` must
+exist in the namespace's non-override English catalog; `i18n/i18n.test.ts` fails on unknown keys or
+if `overrides` is not spread last. To override a non-English sentence, add the same key in
+`overrides/en.ts` as well so placeholder, tag, plural, and unknown-key checks still run.
 
 Leave `refs/seed/tip` unchanged until you finish. Only after resolving and staging every
 conflict, or verifying that every change was skipped, record the commit yourself:
