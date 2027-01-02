@@ -23,6 +23,8 @@ const TOPICS: { named: RegExp; sample: string; others: Record<string, string> }[
     others: {
       "apps/mpa/blog-covers.test.ts": `asks for a file outside the covers folder, by name`,
       "apps/mpa/lighthouse/posts.test.ts": `reads only its own fixture posts`,
+      "infra/scripts/container-provider.test.ts":
+        `symlinks grep into a restricted PATH and reads no blog posts`,
       "infra/scripts/test-integration.test.ts": `passes the folder's name to the change selection`,
       "infra/scripts/test.test.ts": `passes paths as examples to the change selection`,
       "libs/server/blog/seed-posts/covers/blog-cover.test.ts": `reads only the covers`,

@@ -39,6 +39,7 @@ export const READERS: { pattern: RegExp; tests: string[]; integration?: string[]
     tests: [
       `apps/mpa/lighthouse/run.test.ts`,
       `infra/scripts/browser-plan.test.ts`,
+      `infra/scripts/container-provider.test.ts`,
       `tests/backup-and-e2e-scripts.test.ts`,
       `tests/ci-browser-paths.test.ts`,
       `tests/ci-browser-tests.test.ts`,
