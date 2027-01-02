@@ -121,3 +121,16 @@ Deno.test("no build step of a release holds a secret", async () => {
     ).toEqual({ step: name, secret: false })
   }
 })
+
+Deno.test("the release guard configures hourly gate env and holds no secret", async () => {
+  const steps = Object.fromEntries(await releaseSteps(``))
+  const guard = steps.guard
+  expect(guard, `Missing guard step in ${RELEASE}.`).toBeDefined()
+  expect(JSON.stringify(guard)).not.toContain(`from_secret`)
+  expect(guard.environment).toMatchObject({
+    HOURLY_GITHUB_REPO: `spy4x/seed`,
+    HOURLY_WOODPECKER_REPO_ID: `15`,
+    HOURLY_WOODPECKER_URL: `https://ci.antonshubin.com`,
+    HOURLY_WORKFLOW_SHARDS: `{}`,
+  })
+})
