@@ -88,8 +88,8 @@ The webhook keeps these rules:
 - A bad signature gets 400. An event the app does not handle gets 200, so Stripe stops sending it.
   A failure while storing gets 500, so Stripe retries.
 
-`invoice.paid` and `invoice.payment_failed` are stored, so repeats are skipped, but change nothing
-yet.
+`invoice.paid` records receipts in `billing_invoices` for reporting and past-due grace
+eligibility; `invoice.payment_failed` is stored to skip repeats.
 
 ## Trials
 
@@ -144,11 +144,42 @@ first past-due event. After that it gets the Free plan's limits. Nothing is dele
   old price an operator replaced: the past-due event starts the grace period, the group keeps the
   plan it had until the grace ends, and a payment that makes the subscription active again keeps
   that plan.
-- **Only a subscription that has paid gets the grace period.** A trial whose first charge fails goes
-  straight to past due, so the group is on Free from the trial's end. The grace keeps a paying
-  customer whose card expired; it does not lengthen a free trial. A late active event still
-  establishes eligibility for grace on that subscription. Reading an active status on a trial
-  event does not.
+- **Only a subscription that has paid gets the grace period.** Stripe moves a trialing subscription
+  to `active` before attempting the first charge, so grace reads payment receipts in
+  `billing_invoices` for that subscription (`hasPaid`), not `ever_active` alone. A trial whose first
+  charge fails has only its `$0` creation invoice and gets no grace, so the group is on Free from
+  the failure. A subscription with no receipt covering its start (within 24 hours of
+  `active_since`) falls back to `ever_active`. Reading an active status on a trial event does not
+  grant grace.
+
+Verified on 2027-01-02 with a Stripe test clock (`Stripe-Version: 2026-09-30.endive`,
+`billing_mode: flexible`, 14-day trial):
+
+- **Failed first trial charge** (`pm_card_chargeCustomerFail`):
+  - Invoices: `subscription_create` (`status: "paid"`, `amount_due: 0`, `amount_paid: 0`,
+    `attempt_count: 0`); `subscription_cycle` (`status: "open"`, `amount_due: 1000`,
+    `amount_paid: 0`, `attempt_count: 1`).
+  - Observed order: `invoice.paid` and `invoice.payment_succeeded` (`subscription_create`, 0/0,
+    `paid: true`), `customer.subscription.created` (`trialing`),
+    `customer.subscription.trial_will_end` (`trialing`), `invoice.created` (`draft`,
+    `subscription_cycle`, 1000/0), `customer.subscription.updated` (`active` from `trialing`,
+    before the charge attempt), `charge.failed` (`amount: 1000`, `paid: false`,
+    `failure_code: "card_declined"`), `payment_intent.payment_failed` (`amount: 1000`),
+    `customer.subscription.updated` (`past_due` from `active`), `invoice.payment_failed` (`open`,
+    `subscription_cycle`, 1000/0, `attempt_count: 1`).
+  - Final subscription status: `past_due`.
+- **Paid trial conversion, then failed renewal** (`pm_card_visa`, switched to
+  `pm_card_chargeCustomerFail` after conversion):
+  - Invoices: `subscription_create` (`paid`, 0/0, `attempt_count: 0`); first `subscription_cycle`
+    (`paid`, 1000/1000, `attempt_count: 1`); renewal `subscription_cycle` (`open`, 1000/0,
+    `attempt_count: 1`).
+  - Observed order: `invoice.paid` (`subscription_create`, 0/0), `customer.subscription.created`
+    (`trialing`); at trial end `customer.subscription.updated` (`active` from `trialing`),
+    `charge.succeeded` (1000), `payment_intent.succeeded`, `invoice.paid` (`subscription_cycle`,
+    1000/1000, `paid: true`); at renewal `customer.subscription.updated` (`active`),
+    `charge.failed` (1000, `card_declined`), `payment_intent.payment_failed`,
+    `customer.subscription.updated` (`past_due` from `active`), `invoice.payment_failed` (1000/0).
+  - Final subscription status: `past_due`.
 
 Stripe's retry window, up to about two months, is a separate clock. The grace period bounds free
 use however long Stripe retries. When the retries end, the setting from step 9 of

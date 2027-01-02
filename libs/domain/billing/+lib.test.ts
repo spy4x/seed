@@ -154,6 +154,42 @@ describe("billing domain", () => {
       .toEqual({ kind: BillingNoticeKind.PaymentFailed, at: FAILED_AT, daysLeft: 0 })
   })
 
+  it("bases past-due grace on hasPaid when present, and falls back to everActive when absent", () => {
+    const weekLater = new Date(FAILED_AT.getTime() + DEFAULT_GRACE_DAYS * DAY)
+    const unpaidActive = {
+      ...subscription(BillingStatus.PastDue),
+      everActive: true,
+      hasPaid: false,
+    }
+    const paidActive = {
+      ...subscription(BillingStatus.PastDue),
+      everActive: true,
+      hasPaid: true,
+    }
+    const paidNeverActive = {
+      ...subscription(BillingStatus.PastDue),
+      everActive: false,
+      hasPaid: true,
+    }
+    const unknownPaid = {
+      ...subscription(BillingStatus.PastDue),
+      everActive: true,
+      hasPaid: undefined,
+    }
+    const unknownUnpaid = {
+      ...subscription(BillingStatus.PastDue),
+      everActive: false,
+      hasPaid: undefined,
+    }
+
+    expect(graceEndsAt(unpaidActive, DEFAULT_GRACE_DAYS)).toEqual(FAILED_AT)
+    expect(effectivePlanId(unpaidActive, FAILED_AT, DEFAULT_GRACE_DAYS)).toBe(FREE_PLAN_ID)
+    expect(graceEndsAt(paidActive, DEFAULT_GRACE_DAYS)).toEqual(weekLater)
+    expect(graceEndsAt(paidNeverActive, DEFAULT_GRACE_DAYS)).toEqual(weekLater)
+    expect(graceEndsAt(unknownPaid, DEFAULT_GRACE_DAYS)).toEqual(weekLater)
+    expect(graceEndsAt(unknownUnpaid, DEFAULT_GRACE_DAYS)).toEqual(FAILED_AT)
+  })
+
   it("ends the grace period the configured number of days after it began, only when past due", () => {
     expect(graceEndsAt(subscription(BillingStatus.PastDue), 7))
       .toEqual(new Date("2026-10-08T10:00:00Z"))
