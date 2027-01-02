@@ -105,6 +105,7 @@ Deno.test("a paid personal checkout is stored on the person's account, and on no
       quantity: 1,
       period: BillingPeriod.Monthly,
       everActive: true,
+      hasPaid: true,
     })
     expect(await personal.customerOf(userId)).toBe("cus_1")
     expect([await billing.get(groupId), await billing.customerOf(groupId)]).toEqual([null, null])
