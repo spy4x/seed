@@ -1,0 +1,8 @@
+[Unit]
+Description=Check for pending %i translations and open or update one issue
+
+[Service]
+Type=oneshot
+EnvironmentFile=%h/.config/seed-translations/%i.env
+ExecStart=/usr/bin/bash %h/.local/lib/seed-translations.sh
+TimeoutStartSec=10min

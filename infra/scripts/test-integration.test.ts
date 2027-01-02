@@ -1,8 +1,13 @@
 /// <reference lib="deno.ns" />
 import { expect } from "@std/expect"
-import { integrationArgs, READS, RUNS_ALL, splitArgs } from "./test-integration.ts"
-import { READERS } from "./test-readers.ts"
-import { relatedFlags } from "./test.ts"
+import {
+  integrationArgs,
+  integrationRelatedFlags,
+  READS,
+  RUNS_ALL,
+  splitArgs,
+} from "./test-integration.ts"
+import { READERS, runsAll } from "./test-readers.ts"
 
 const BASE = [
   `test`,
@@ -79,16 +84,23 @@ Deno.test("consumes --changed only as a task flag and respects explicit integrat
 
 /** The flags a pull request that changes `path` gives the integration tests. */
 const flagsFor = async (path: string) =>
-  (await relatedFlags(
+  (await integrationRelatedFlags(
     false,
     (name) => name === `CI_PIPELINE_EVENT` ? `pull_request` : `main`,
     () => Promise.resolve(`M\0${path}\0`),
-    RUNS_ALL,
   )).flags
 
 Deno.test("runs every integration test when the database's structure changes", async () => {
-  for (const path of [`libs/server/db/migrations/x.sql`, `libs/server/db/schema.sql`]) {
-    expect(await flagsFor(path)).toEqual([])
+  const migration = `libs/server/db/migrations/2027_01_01_180000_probe.sql`
+  expect(runsAll(migration)).toBe(false)
+  for (const path of [migration, `libs/server/db/schema.sql`]) {
+    const result = await integrationRelatedFlags(
+      false,
+      (name) => name === `CI_PIPELINE_EVENT` ? `pull_request` : `main`,
+      () => Promise.resolve(`M\0apps/spa/src/views/notes.tsx\0A\0${path}\0`),
+    )
+    expect(result.flags).toEqual([])
+    expect(result.note).toContain(path)
   }
 })
 

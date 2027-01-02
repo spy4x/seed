@@ -102,8 +102,9 @@ recorded() {
 }
 unfetched=yes blocked
 uncommitted=" D libs/server/db/migrations/a.sql" blocked
-# Only a pass of every required check on this exact commit counts.
-for result in missing pending failure error; do
+# Only a pass of every required check on this exact commit counts. A Woodpecker check that
+# reported on it has to pass too.
+for result in pending failure error; do
   ci=$result blocked
   ci_browser=$result blocked
 done
@@ -113,7 +114,7 @@ runs="[$passed,{\"id\":3,\"conclusion\":\"skipped\",\"app\":{\"slug\":\"github-a
 runs='[{"id":4,"conclusion":"success","app":{"slug":"other"}}]' blocked
 offline=yes blocked
 offline_runs=yes blocked
-stale=yes blocked # A migration merged since CI now sorts after one of this pull request's.
+stale=yes blocked # An invalid or backdated migration blocks merge.
 [[ ! -e $HOME/merged && ! -e $HOME/.local/state/seed-merge/last ]]
 merged=false interrupted=yes blocked
 recorded 1
@@ -135,6 +136,10 @@ deny=yes blocked
 # A merge that gh would refuse by itself stops before the record, so it holds up nobody else.
 export pr=3
 mergeable=false state=dirty blocked "#3 conflicts with main"
+# Woodpecker runs nothing on a pull request now, so its missing checks do not block: these reach
+# the refusal of the merge state, which comes after the checks.
+ci=missing ci_browser=missing mergeable=false state=dirty blocked "#3 conflicts with main"
+ci=missing mergeable=false state=dirty blocked "#3 conflicts with main"
 recorded 1
 state=blocked blocked "Branch protection blocks #3"
 recorded 1

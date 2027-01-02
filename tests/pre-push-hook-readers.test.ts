@@ -21,7 +21,7 @@ import {
 
 const POST = `libs/server/blog/seed-posts/x.md`
 const CI = `.woodpecker/ci.yml`
-const MIGRATION = `libs/server/db/migrations/x.sql`
+const SCHEMA = `libs/server/db/schema.sql`
 /** A reader of CI files under tests/, which the scoped check's `rules` part would run too. */
 const RULE_READER = `tests/ci-images.test.ts`
 
@@ -133,10 +133,10 @@ Deno.test(`two pushed branches, a post and code, run the scoped check plus the r
     ])
   }))
 
-Deno.test(`a blog post with a migration runs the full check and names the migration`, () =>
+Deno.test(`a blog post with a RUN_ALL file runs the full check and names the file`, () =>
   withReaders(async (repo) => {
-    const push = await pushFiles(repo, [POST, MIGRATION])
-    expect(push.output).toContain(because(MIGRATION))
+    const push = await pushFiles(repo, [POST, SCHEMA])
+    expect(push.output).toContain(because(SCHEMA))
     expect(await repo.calls()).toEqual(FULL_CHECK)
   }))
 
@@ -172,12 +172,12 @@ Deno.test(`a renamed blog post runs the full check`, () =>
   }, [POST]))
 
 for (const path of [POST, CI]) {
-  Deno.test(`merging a main that gained a migration keeps a ${path} branch narrow`, () =>
+  Deno.test(`merging a main that gained a RUN_ALL file keeps a ${path} branch narrow`, () =>
     withReaders(async (repo) => {
       await repo.git([`switch`, `-qc`, `feature`])
       await commitFiles(repo, [path])
       await repo.git([`switch`, `-q`, `main`])
-      await onMain(repo, [MIGRATION])
+      await onMain(repo, [SCHEMA])
       await repo.git([`switch`, `-q`, `feature`])
       expect((await repo.git([`merge`, `-q`, `--no-edit`, `main`])).code).toBe(0)
       const push = await repo.git([`push`, `origin`, `feature`], 0)

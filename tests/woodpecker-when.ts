@@ -57,8 +57,8 @@ export interface Step {
  * check there). Branch patterns are compared as plain names: this pipeline uses no glob. As in
  * Woodpecker, `path` counts on a pull request (with its title edits) and a push only, never on a
  * tag or a cron run. `cron:<name>` is the run of one schedule; plain `cron` holds for a condition on
- * any schedule. Of `evaluate`, only `CI_REPO != "<owner>/<name>"` is read: tests compare
- * other expressions as text.
+ * any schedule. Of `evaluate`, only a leading `CI_REPO != "<owner>/<name>"`, alone or before `&&`,
+ * is read: tests compare other expressions as text.
  */
 export function runsFor(
   step: Step,
@@ -78,7 +78,7 @@ export function runsFor(
       (!schedule || !condition.cron || condition.cron === schedule) &&
       (event === `tag` || branches.length === 0 || branches.includes(branch)) &&
       (!pathCounts || pathHolds(condition.path, changed)) &&
-      condition.evaluate?.match(/^CI_REPO != "([^"]+)"$/)?.[1] !== repo
+      condition.evaluate?.match(/^CI_REPO != "([^"]+)"(?: && |$)/)?.[1] !== repo
   })
 }
 
@@ -105,7 +105,7 @@ export function blockingSteps(
 
 /**
  * The stages Woodpecker runs for `event` on `branch` when `changed` files changed, as lists of step
- * names. A step's stage is one past the latest stage of the steps it depends on, and a stage starts
+ * names: none when the workflow's own `when` does not hold. A step's stage is one past the latest stage of the steps it depends on, and a stage starts
  * only when the one before it has ended (the top of `.woodpecker/ci.yml`). As in Woodpecker 3, a
  * dependency on a step that does not run is dropped when it is optional, and fails the whole
  * pipeline otherwise: this throws then.
@@ -117,6 +117,7 @@ export function stages(
   changed: string[] = [],
   repo = PRODUCT_REPO,
 ): string[][] {
+  if (!runsFor(workflow, event, branch, changed, repo)) return []
   const steps = Object.entries(workflow.steps ?? {}).filter(([, step]) =>
     runsFor(step, event, branch, changed, repo)
   )

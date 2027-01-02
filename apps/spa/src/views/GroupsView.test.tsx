@@ -6,7 +6,9 @@ import { act } from "preact/test-utils"
 import { renderToString } from "preact-render-to-string"
 import { Router } from "wouter-preact"
 import { memoryLocation } from "wouter-preact/memory-location"
+import { GroupRole } from "@domain/groups"
 import { groupsStore } from "../state/groups.ts"
+import { selectionStore } from "../state/selection.ts"
 import { GroupsView } from "./GroupsView.tsx"
 
 /** The view on the server: the router needs a path, because there is no `location`. */
@@ -61,19 +63,29 @@ describe("GroupsView", () => {
 
 describe("GroupsView in a browser", () => {
   const window = new Window({ url: "http://app.localhost/groups" })
-  const NAMES = ["document", "location", "history", "getComputedStyle", "fetch"] as const
+  const NAMES = [
+    "document",
+    "HTMLElement",
+    "location",
+    "history",
+    "getComputedStyle",
+    "fetch",
+  ] as const
   const own = Object.fromEntries(
     NAMES.map((name) => [name, (globalThis as Record<string, unknown>)[name]]),
   )
   const realRefresh = groupsStore.refresh
+  const realSelect = selectionStore.select
 
   beforeAll(() => {
     // Preact draws into `document`, the router reads `location` and `history`, and the
     // invitations read the page starts is refused, so the view never reaches a server.
+    // HoverCard checks `showPopover` on `HTMLElement.prototype`.
     const refuse = () =>
       Promise.resolve(Response.json({ error: { code: "NO", message: "No" } }, { status: 503 }))
     Object.assign(globalThis, {
       document: window.document,
+      HTMLElement: window.HTMLElement,
       location: window.location,
       history: window.history,
       getComputedStyle: window.getComputedStyle.bind(window),
@@ -88,6 +100,7 @@ describe("GroupsView in a browser", () => {
 
   afterEach(() => {
     groupsStore.refresh = realRefresh
+    selectionStore.select = realSelect
     groupsStore.reset()
   })
 
@@ -116,6 +129,58 @@ describe("GroupsView in a browser", () => {
       await act(() => root.querySelector<HTMLElement>("[data-e2e=groups-retry]")!.click())
 
       expect(reads).toEqual(["rest"])
+    } finally {
+      await act(() => draw(null, root))
+      root.remove()
+    }
+  })
+
+  it("calls selectionStore.select when switching to a group from the row menu", async () => {
+    const switched: string[] = []
+    selectionStore.select = (groupId) => {
+      switched.push(groupId)
+      return Promise.resolve()
+    }
+    groupsStore.loading.value = false
+    groupsStore.groups.value = [
+      {
+        id: "g-1",
+        name: "Personal",
+        role: GroupRole.OWNER,
+        authorizationRevision: "1",
+        changeSequence: "1",
+        updatedAt: "2026-01-01T00:00:00.000Z",
+      },
+      {
+        id: "g-2",
+        name: "Team",
+        role: GroupRole.EDITOR,
+        authorizationRevision: "1",
+        changeSequence: "1",
+        updatedAt: "2026-01-01T00:00:00.000Z",
+      },
+    ]
+    selectionStore.groupId.value = "g-1"
+    const root = window.document.createElement("div") as unknown as HTMLElement
+    window.document.body.appendChild(root as never)
+    const { hook } = memoryLocation({ path: "/groups" })
+    try {
+      await act(() =>
+        draw(
+          <Router hook={hook}>
+            <GroupsView />
+          </Router>,
+          root,
+        )
+      )
+
+      const item = root.querySelector<HTMLElement>(
+        "[data-e2e=group-g-2] [data-e2e=group-item-switch]",
+      )
+      if (!item) throw new Error("missing group-item-switch")
+      await act(() => item.click())
+
+      expect(switched).toEqual(["g-2"])
     } finally {
       await act(() => draw(null, root))
       root.remove()

@@ -267,6 +267,31 @@ Deno.test("db-migrate exits non-zero and says so when a migration fails", async 
   }
 })
 
+Deno.test("db-migrate applies legacy counter files before UTC files in era order", async () => {
+  const dir = await Deno.makeTempDir()
+  const folder = `${dir}/libs/server/db/migrations`
+  try {
+    await Deno.mkdir(folder, { recursive: true })
+    await Deno.writeTextFile(
+      `${folder}/2027_02_11_0005_legacy.sql`,
+      `CREATE TABLE applied_order (pos serial PRIMARY KEY, name text NOT NULL);
+       INSERT INTO applied_order (name) VALUES ('legacy');`,
+    )
+    await Deno.writeTextFile(
+      `${folder}/2027_01_01_180000_probe.sql`,
+      `INSERT INTO applied_order (name) VALUES ('utc');`,
+    )
+    await withDatabase(async (env, database) => {
+      const run = await runMigrate(dir, env)
+      expect(run.code).toBe(0)
+      const rows = await database`SELECT name FROM applied_order ORDER BY pos`
+      expect(rows.map((row) => row.name)).toEqual([`legacy`, `utc`])
+    })
+  } finally {
+    await Deno.remove(dir, { recursive: true })
+  }
+})
+
 Deno.test("db-migrate exits 1 and names DB_HOST when it is unset", async () => {
   const run = await runMigrate(REPO, { DB_HOST: `` })
   expect(run.code).toBe(1)

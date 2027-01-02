@@ -1,19 +1,20 @@
 /// <reference lib="deno.ns" />
 import type postgres from "postgres"
+import { compareMigrationFiles } from "@spy4x/server/db"
 
 /**
- * The migrations as production applies them: every `.sql` file in the folder, in file-name order.
+ * The migrations as production applies them: every `.sql` file in the folder, in runner order.
  * A test that builds its schema from here gets a new migration without anyone editing the test.
  */
 
 export const MIGRATIONS_DIR = "libs/server/db/migrations"
 
-/** Every migration file name in the folder, sorted, which is the order the runner applies them. */
+/** Every migration file name in the folder, sorted in the order the runner applies them. */
 export function migrationNames(): string[] {
   return [...Deno.readDirSync(MIGRATIONS_DIR)]
     .filter((entry) => entry.isFile && entry.name.endsWith(".sql"))
     .map((entry) => entry.name)
-    .sort()
+    .sort(compareMigrationFiles)
 }
 
 /**

@@ -83,17 +83,19 @@ const own = {
   document: globalThis.document,
   FormData: globalThis.FormData,
   getComputedStyle: globalThis.getComputedStyle,
+  HTMLElement: globalThis.HTMLElement,
   location: globalThis.location,
 }
 
 beforeAll(() => {
   // Preact draws into `document`; EnhancedForm reads a form with `new FormData(form)`, which only
   // the DOM's own FormData can do. Opening a dialog locks the page's scroll, which reads the
-  // page's computed overflow.
+  // page's computed overflow. HoverCard checks `showPopover` on `HTMLElement.prototype`.
   Object.assign(globalThis, {
     document: window.document,
     FormData: window.FormData,
     getComputedStyle: window.getComputedStyle.bind(window),
+    HTMLElement: window.HTMLElement,
     // A link follows `navigate` only to the page's own origin, which it reads from `location`.
     location: window.location,
   })
@@ -256,7 +258,7 @@ describe("GroupsScreen", () => {
     expect(has("[data-e2e=group-new-empty]")).toBe(true)
   })
 
-  it("makes each whole row one link to its group's page, with the role and no other control", async () => {
+  it("links each group's name to its page and puts its actions in the row menu", async () => {
     await mount(<GroupsScreen {...defaults} />)
     expect(texts("[data-e2e=group-item-name]")).toEqual(["Team", "Family", "Solo"])
     expect(find(`[data-e2e=group-${groupId}]`).textContent).toContain("Owner")
@@ -264,12 +266,10 @@ describe("GroupsScreen", () => {
     const link = find("[data-e2e=group-g-2] [data-e2e=group-open]")
     expect(link.tagName).toBe("A")
     expect(link.getAttribute("href")).toBe(GROUP_PATHS.settings("g-2"))
-    // The link's box covers the row, so a tap anywhere on it opens the group.
-    expect(link.className).toContain("after:absolute")
-    expect(link.className).toContain("after:inset-0")
+    expect(link.getAttribute("title")).toBeNull()
     for (const id of [groupId, "g-2"]) {
-      expect(root!.querySelectorAll(`[data-e2e=group-${id}] a, [data-e2e=group-${id}] button`))
-        .toHaveLength(1)
+      expect(has(`[data-e2e=group-${id}] [data-e2e=group-open]`)).toBe(true)
+      expect(has(`[data-e2e=group-${id}] [data-e2e=group-item-menu]`)).toBe(true)
     }
     expect(has("[data-e2e=group-settings]")).toBe(false)
     expect(has(`[aria-label^="Members of"]`)).toBe(false)

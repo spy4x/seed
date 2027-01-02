@@ -5,6 +5,7 @@ import {
   personalReferenceUserId,
   type StoredPersonalSubscription,
 } from "@domain/billing"
+import { hasPaid, joinReceipts } from "./payment-evidence.ts"
 import { type Refusal, storeSubscription } from "./subscription-store.ts"
 
 /**
@@ -48,19 +49,21 @@ async function readPersonalSubscription(
 ): Promise<StoredPersonalSubscription | null> {
   const [row] = await sql<StoredPersonalSubscription[]>`
     SELECT
-      provider_subscription_id,
-      plan_id,
-      status,
-      current_period_end,
-      cancel_at_period_end,
-      cancel_at,
-      past_due_since,
-      trial_end,
-      quantity,
-      billing_period AS period,
-      ever_active
-    FROM user_subscriptions
-    WHERE user_id = (${userId})
+      s.provider_subscription_id,
+      s.plan_id,
+      s.status,
+      s.current_period_end,
+      s.cancel_at_period_end,
+      s.cancel_at,
+      s.past_due_since,
+      s.trial_end,
+      s.quantity,
+      s.billing_period AS period,
+      s.ever_active,
+      ${hasPaid(sql)} AS has_paid
+    FROM user_subscriptions s
+    ${joinReceipts(sql)}
+    WHERE s.user_id = (${userId})
   `
   return row ?? null
 }

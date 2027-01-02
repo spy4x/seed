@@ -86,12 +86,11 @@ the proxies send those to the API, for apps that connect over OAuth
 
 ## The GitHub browser workflow
 
-Seed runs a pull request's `check`, `lighthouse`, `browser`, `e2e-smoke`, `integration` and
-`runtimes` on GitHub
-([how](woodpecker-ci-setup.md#pull-request-steps-on-github)), and the full `check` of a push to
-`main` in `.github/workflows/main.yml`. A product runs them all on Woodpecker, and `main.yml` skips
-itself there. One thing does need a change: Seed's short pull request workflows take the reserved
-`now/` lane, which a product's tests would fill. A product that runs its tests on Woodpecker sets
+Seed checks a pull request on GitHub alone
+([how](woodpecker-ci-setup.md#pull-request-steps-on-github)), and runs the full `check` of a push to
+`main` in `.github/workflows/main.yml`. A product runs it all on Woodpecker, and `main.yml` skips
+itself there. One thing does need a change: Seed's pull request workflows take the reserved `now/`
+lane, which a product's tests would fill. A product that runs its tests on Woodpecker sets
 `route_pull_request` and `route_pull_request_metadata` in `.woodpecker/ci.yml` and
 `.woodpecker/ci-browser.yml` to `{ lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}" }`, and the expected
 lane of those events in `tests/ci-lane.test.ts` to the branch's first four characters.
@@ -107,13 +106,18 @@ Choose what happens to `.github/workflows/browser.yml`:
   `infra/scripts/shell-tests.sh`, and list the six in `.seed/skip`. In `infra/scripts/test.ts`,
   delete the group that holds `browser-plan.test.ts` and the workflow's test. Nothing then runs a
   `infra/scripts/*.test.sh`, though the test guard still accepts one, and the file store suite
-  runs only by hand. Left in place with GitHub Actions enabled, the workflow runs the other six
+  runs only by hand. Left in place with GitHub Actions enabled, the workflow runs the Woodpecker
   steps a second time, and a private repository pays for the minutes.
 - **GitHub too:** replace `spy4x/seed` with the product's `<owner>/<name>` in the `evaluate`
   conditions of `.woodpecker/ci-browser.yml`, `.woodpecker/ci.yml` and `.woodpecker/wip.yml`,
   in the `if` of `.github/workflows/main.yml` and in `GITHUB_BROWSER_REPO`
-  (`tests/woodpecker-when.ts`), keep the `now/` lane above, and require the `browser` check in
-  branch protection. A product that deploys every push to `main` (it has `.woodpecker/deploy.yml`)
+  (`tests/woodpecker-when.ts`), and keep the `now/` lane above. That includes the `evaluate` of
+  each workflow's own `when`, which turns the whole workflow off for a pull request. In branch
+  protection, require `browser` and remove `ci/woodpecker/pr/ci` and `ci/woodpecker/pr/ci-browser`
+  before you merge that change: a pull request reports neither any more, so it could never merge
+  while they are required. From then on a `[WIP]` title does not keep the required check from
+  reporting, so what keeps such a pull request from merging is your review. A
+  product that deploys every push to `main` (it has `.woodpecker/deploy.yml`)
   [deploys as soon as `ci` passes](woodpecker-ci-setup.md#deploy-on-every-push-to-main), so it keeps
   that push's `check` on Woodpecker instead: give `check` in `.woodpecker/ci.yml` and
   `.woodpecker/wip.yml` the `when` conditions `event: [push, tag, cron]`, with no repository
@@ -187,6 +191,14 @@ Both commands compare the two remote main branches, leaving local edits alone.
   keeps the labels people set. Take those changes manually below. The next clean run closes the
   issue. A run with the same inputs makes no new commit.
 
+When untranslated texts arrive from Seed through the nightly sync, wait for Seed's next daily
+translation batch to arrive in a later sync. Translate them in the product only when a release
+cannot wait. For a product's own English changes, install `infra/ci/seed-translations@.service`
+and `infra/ci/seed-translations@.timer` with `~/.config/seed-translations/<product>.env` setting
+`TRANSLATIONS_GITHUB_REPO`, `TRANSLATIONS_REPO_DIR`, `TRANSLATIONS_REMOTE`,
+`TRANSLATIONS_STATE_DIR` and `TRANSLATIONS_BRANCH` (see
+[Daily translation batch timer](releases.md#daily-translation-batch-timer)).
+
 To undo a sync, disable the **Seed sync** workflow in Actions, then revert the sync's pull
 request. The revert also restores the earlier `.seed/commit`, so an enabled workflow would take
 the same commit again that night. Enable it once Seed has a tested fix.
@@ -240,11 +252,15 @@ GitHub token with it again.
 
 ### Migrations
 
-Seed and the product share a counter. Never rename a migration already on the product's `main`.
+New Seed and product migrations use UTC timestamps (`YYYY_MM_DD_HHMMSS_words_in_snake_case.sql`).
+Existing legacy counter files (`YYYY_MM_DD_NNNN_*`) stay untouched and always run before UTC
+timestamp files under era-aware ordering (`compareMigrationFiles`). Never rename a migration
+already on the product's `main`.
+
 After the patch, run `git fetch origin main` and `deno task test tests/migration-names.test.ts`.
-Apply the suggested moves to the incoming files as one batch, in the order printed. Moving only
-the first file can put a table change before the file that creates the table. Update any tests
-that name the moved files and rerun the check.
+It checks that new migrations have a valid UTC timestamp no more than 1 hour in the future, share
+no recorded stem, and sort after the newest migration at the branch's fork point. Parallel
+migrations with distinct UTC timestamps do not need renumbering.
 
 An incoming migration may add a column or table that the product already added in a migration of its
 own. Applying both fails, so delete the incoming file and list it in `.seed/skip`. First copy

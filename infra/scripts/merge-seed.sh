@@ -34,15 +34,16 @@ if [[ -f $dir/last ]]; then
 fi
 
 head=$(git rev-parse HEAD)
-# The checks branch protection requires, read for this exact commit. GitHub would refuse the merge
-# too, but only after the attempt is recorded, which holds up every other pull request.
+# Branch protection requires `browser` alone. A Woodpecker pull request check that reported on this
+# exact commit has to pass too: a commit pushed before GitHub ran the secret scan has it only there.
 checks=$(gh api "repos/$repo/commits/$head/status?per_page=100" &&
   gh api "repos/$repo/commits/$head/check-runs?check_name=browser&per_page=100") ||
   stop "Could not read the checks of $head. Retry."
 missing=$(jq -rs '
   (.[0].statuses | map({(.context): .state}) | add // {}) +
   {browser: (.[1].check_runs | map(select(.app.slug == "github-actions")) | max_by(.id).conclusion)}
-  | . as $results | ["ci/woodpecker/pr/ci", "ci/woodpecker/pr/ci-browser", "browser"]
+  | . as $results
+  | [("ci/woodpecker/pr/ci", "ci/woodpecker/pr/ci-browser" | select(in($results))), "browser"]
   | map(select($results[.] != "success") | "\(.) is \($results[.] // "missing or running")")
   | join(", ")' <<< "$checks")
 [[ -z $missing ]] || stop "On $head, $missing. Every required check must pass first."
@@ -52,14 +53,14 @@ export PR_IS_MINE_STATE
 PR_IS_MINE_STATE=$(mktemp -d)
 trap 'find "$PR_IS_MINE_STATE" -delete' EXIT
 "$HOME/sync/code/dotfiles/tools/pr-is-mine.sh" "$repo" "$1" "$PWD"
-# A migration merged since this PR's CI run can sort after one of its own, with no git conflict.
+# A migration must be valid, not deleted/renamed, and ordered after its branch's fork point.
 # The test reads the files on disk, while GitHub merges the commit. The flag overrides a git config
 # that hides untracked files.
 changed=$(git status --porcelain --untracked-files=all -- \
   libs/server/db/migrations tests/migration-names.test.ts infra/scripts/{early-guards,git-at}.ts)
 [[ -z $changed ]] || stop "Commit or undo the changes to the migrations and their test, then push."
 deno task test tests/migration-names.test.ts ||
-  stop "Rename the migration as the test says, push and let CI run again."
+  stop "Fix the migration naming problem the test reports, push and let CI run again."
 # gh refuses these states itself and merges nothing, so stop before the attempt is recorded. GitHub
 # computes the state in the background. It stays unknown for a merged pull request, whose retry goes on.
 for try in 1 2 3 4 5; do
