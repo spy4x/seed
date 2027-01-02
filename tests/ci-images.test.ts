@@ -2,7 +2,7 @@
 import { expect } from "@std/expect"
 import { fromFileUrl } from "@std/path"
 import { parse } from "@std/yaml"
-import { runsFor, stages, type Step } from "./woodpecker-when.ts"
+import { IMAGES, runsFor, stages, type Step } from "./woodpecker-when.ts"
 
 const DIR = fromFileUrl(new URL("../.woodpecker/", import.meta.url))
 
@@ -110,6 +110,128 @@ Deno.test("an image step beside check builds from an archive without tests/", as
       expect(first, fix).toBe(archive)
       expect(build, fix).toMatch(/^executor --context tar:\/\/\/kaniko\/context\.tar\.gz /)
     }
+  }
+})
+
+const CI = `.woodpecker/ci.yml`
+const workflow = async () =>
+  parse(await Deno.readTextFile(`${DIR}ci.yml`)) as {
+    steps: Record<string, Step>
+    services: Record<string, Step>
+  }
+
+/** The image steps that run for `event` on `main` when `changed` files changed. */
+const imagesFor = async (event: string, changed: string[]) => {
+  const steps = (await workflow()).steps ?? {}
+  return IMAGES.filter((name) => steps[name] && runsFor(steps[name], event, `main`, changed))
+}
+
+Deno.test("a pull request that changes only source builds no image, a push to main and the hourly run none, and a tag and the nightly run all nine", async () => {
+  const files = [
+    `docs/screenshots/a.png`,
+    `README.md`,
+    `tests/x.test.ts`,
+    `.claude/x.md`,
+    `apps/mpa/routes/index.tsx`,
+    `libs/server/db/x.ts`,
+    `i18n/de.json`,
+    `docs/billing.md`,
+    `media/demo/demo.webm`,
+    `apps/api/+main.ts`,
+    `infra/compose/x.yml`,
+  ]
+  for (const file of files) {
+    expect({ file, images: await imagesFor(`pull_request`, [file]) }).toEqual({ file, images: [] })
+  }
+  const changed = [`apps/api/+main.ts`, `deno.lock`]
+  for (const event of [`push`, `cron:hourly`]) {
+    expect(
+      { event, images: await imagesFor(event, changed) },
+      `Nine image builds hold an agent for minutes: keep ${event} out of image_when in ${CI}.`,
+    ).toEqual({ event, images: [] })
+  }
+  // release.yml publishes the base before it builds the images that start from it, so the tag's
+  // own ci.yml must have built them all.
+  for (const event of [`tag`, `cron:nightly`]) {
+    expect(
+      { event, images: await imagesFor(event, changed) },
+      `No push to main builds the images, so ${event} must: list it in image_when in ${CI}.`,
+    ).toEqual({ event, images: IMAGES })
+  }
+})
+
+Deno.test("the registry service runs exactly when the image steps do", async () => {
+  const ci = await workflow()
+  const registry = ci.services?.registry as Step
+  expect(registry).toBeDefined()
+  for (
+    const event of [
+      `pull_request`,
+      `pull_request_metadata`,
+      `push`,
+      `tag`,
+      `cron:hourly`,
+      `cron:nightly`,
+    ]
+  ) {
+    for (const changed of [[`apps/api/+main.ts`], [`apps/admin/dockerfile.prod`]]) {
+      expect({ event, changed, runs: runsFor(registry, event, `main`, changed) }).toEqual({
+        event,
+        changed,
+        runs: (await imagesFor(event, changed)).length > 0,
+      })
+    }
+  }
+})
+
+Deno.test("a pull request that changes a Dockerfile, .dockerignore, the manifest, the lockfile or the workflow builds all nine images", async () => {
+  const files = [
+    `Dockerfile.base`,
+    `apps/api/dockerfile`,
+    `apps/api/dockerfile.node`,
+    `apps/api/dockerfile.bun`,
+    `apps/spa/dockerfile.prod`,
+    `apps/mpa/dockerfile.prod`,
+    `apps/mpa/dockerfile.node`,
+    `apps/mpa/dockerfile.bun`,
+    `apps/admin/dockerfile.prod`,
+    `.dockerignore`,
+    `deno.jsonc`,
+    `deno.lock`,
+    `.woodpecker/ci.yml`,
+  ]
+  for (const file of files) {
+    expect({ file, images: await imagesFor(`pull_request`, [file]) }).toEqual({
+      file,
+      images: IMAGES,
+    })
+  }
+})
+
+Deno.test("a pull request and its title edit build the Android app only when they change the app, the task or the workflow", async () => {
+  const android = (await workflow()).steps?.android
+  expect(android).toBeDefined()
+  for (const event of [`pull_request`, `pull_request_metadata`]) {
+    for (const file of [`apps/android/capacitor.config.json`, `deno.jsonc`, CI]) {
+      expect({ event, file, runs: runsFor(android!, event, `main`, [file]) }).toEqual({
+        event,
+        file,
+        runs: true,
+      })
+    }
+    for (const file of [`apps/spa/src/main.tsx`, `deno.lock`, `docs/android.md`]) {
+      expect({ event, file, runs: runsFor(android!, event, `main`, [file]) }).toEqual({
+        event,
+        file,
+        runs: false,
+      })
+    }
+  }
+  for (const [event, builds] of [[`cron:nightly`, true], [`tag`, true], [`cron:hourly`, false]]) {
+    expect(
+      { event, builds: runsFor(android!, `${event}`, `main`, []) },
+      `The nightly run and a release tag build the Android app, and no other run on main: set the when of android in ${CI}.`,
+    ).toEqual({ event, builds })
   }
 })
 

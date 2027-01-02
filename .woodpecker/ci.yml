@@ -572,8 +572,8 @@ steps:
     # The step lives here, not in a workflow of its own, so the `[WIP]` rule and the
     # `pull_request_metadata` twins at the top hold for it without a copy, and a red build blocks
     # the merge through `ci/woodpecker/pr/ci`. A pull request builds it only when it changes the
-    # app, the task (deno.jsonc) or this file; the nightly run and a tag always do. Unlike the task, the
-    # install and the Gradle distribution download are tried three times, five minutes each, so one
+    # app, the task (deno.jsonc) or this file; the nightly run and a tag always do. Unlike the task,
+    # the install and the Gradle distribution download are tried three times, five minutes each, so one
     # dropped download does not fail the run; the build runs once, so a failed build is not retried.
     image: ghcr.io/cirruslabs/android-sdk:36@sha256:f9b3ea9ed2b5fc9522adae82c7b4622ab7aa54207ef532c8e615a347dca08f31
     when:

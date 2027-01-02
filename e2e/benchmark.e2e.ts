@@ -8,7 +8,8 @@ import { payForGroup, signUpWithCode } from "./fixtures/sign-up.ts"
 
 /**
  * The benchmark page on a small group: choose it, run every measure, and read the results
- * line. The dev server serves the SPA here, which is what opens the page.
+ * line. The page exists on the public demo and in a development build, and CI serves the SPA built
+ * for production, so the app gets a demo's runtime config here.
  */
 
 const apiBase = "http://app.localhost"
@@ -44,6 +45,13 @@ async function pressOnPage(page: Page, key: string): Promise<void> {
   await page.keyboard.press(key)
 }
 
+test.beforeEach(({ page }) =>
+  page.route("**/config.json", async (route) => {
+    const config = await (await route.fetch()).json()
+    await route.fulfill({ json: { ...config, demo: true } })
+  })
+)
+
 // Keep the service worker from handling the module request before Playwright can abort it.
 test.use({ serviceWorkers: "block" })
 
@@ -60,7 +68,8 @@ test("retries a failed benchmark load, runs every measure on a small group with 
     const groupId = await smallGroup(page, "Bench small", 6)
 
     await page.route(
-      (url) => url.pathname.endsWith("/BenchmarkView.tsx"),
+      // The module on the dev server, its hashed file in a build.
+      (url) => /\/BenchmarkView(\.tsx|-[\w-]+\.js)$/.test(url.pathname),
       (route) => route.abort(),
       { times: 1 },
     )

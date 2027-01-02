@@ -39,8 +39,8 @@
 #     bundle behind nginx with `apps/spa/nginx.conf`. The builds keep no image of their steps,
 #     and the two images they make carry a label that names this run and are removed by it at
 #     the end. Every run therefore builds from the start, which takes a minute or two.
-# Left unset, it is `built` with `E2E_BUILT=nginx`, as in CI. Otherwise the specs that start the app with no network (`OFFLINE_SPECS` of
-# `e2e-local-plan.ts`) get the built SPA and every other spec the dev server
+# Left unset, it is `built` with `E2E_BUILT=nginx`, as in CI. Otherwise the specs that start the
+# app with no network (`OFFLINE_SPECS` of `e2e-local-plan.ts`) get the built SPA and every other spec the dev server
 # (docs/offline-app-shell.md says why). One Playwright pass has one server, so a run makes two
 # passes when it needs both: the dev server first, then the built SPA in its place.
 #   deno task e2e:local                                            two passes: every spec
@@ -560,7 +560,8 @@ export default defineConfig({
     ci: !!Deno.env.get("CI"),
     chromium: devices["Desktop Chrome"],
     // No trace in CI: it costs seconds per page load from a dev server, which sends about 620
-    // modules, and CI throws the file away with the container. A local run keeps the base config's trace.
+    // modules, and CI throws the file away with the container. A local run keeps the base
+    // config's trace.
     use: {
       actionTimeout: 30_000,
       // The admin app's first load on a cold dev server is slow on a busy host.
