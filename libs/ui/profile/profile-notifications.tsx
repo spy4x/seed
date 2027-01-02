@@ -9,9 +9,8 @@ import { useFormat } from "@spy4x/preact-ui/format"
 import { TOUCH_TARGET } from "@spy4x/preact-ui/page-header"
 import { SettingList, SettingRow } from "@spy4x/preact-ui/setting-row"
 import type { UserPushTokenPublic } from "@domain/identity"
-import { ScreenForm } from "../shell/progressive.tsx"
+import { ScreenForm, useAppText } from "../shell/+lib.ts"
 import { Rich } from "@spy4x/preact-ui/i18n"
-import { useAppText } from "../shell/i18n.ts"
 
 /** What {@link PushDevicesSection} takes. */
 export interface PushDevicesSectionProps {

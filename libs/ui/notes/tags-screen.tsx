@@ -17,9 +17,14 @@ import {
   type NotesGroup,
 } from "./notes-screen.tsx"
 import { noteCountText, TagBadge, tagDeleteMessage, type TagRow } from "./tag-parts.tsx"
-import { type Navigate, NOTE_PATHS, TAG_PATHS } from "../shell/progressive.tsx"
-import { useAppText } from "../shell/i18n.ts"
-import { type Message, messageText } from "../shell/message.ts"
+import {
+  type Message,
+  messageText,
+  type Navigate,
+  NOTE_PATHS,
+  TAG_PATHS,
+  useAppText,
+} from "../shell/+lib.ts"
 import { Isolated } from "@spy4x/preact-ui/bdi"
 
 export type { TagRow }

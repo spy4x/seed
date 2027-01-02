@@ -27,8 +27,7 @@ import { isolate } from "@spy4x/preact-ui/bdi"
 import { LanguageDialog, languageName, languageNameIn } from "@spy4x/preact-ui/language-picker"
 import type { AccountMenuLanguage } from "@spy4x/preact-system/account-menu"
 import { textDirection } from "@spy4x/platform/universal/i18n"
-import { useAdminText, useAppText } from "../shell/i18n.ts"
-import { matching, TimeZonePicker } from "../shell/time-zone-picker.tsx"
+import { matching, TimeZonePicker, useAdminText, useAppText } from "../shell/+lib.ts"
 
 /** The fields "Language and region" edits; the theme is under Appearance. */
 export type RegionPreferences = Pick<

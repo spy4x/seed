@@ -18,7 +18,7 @@ import {
 import { useFormat } from "@spy4x/preact-ui/format"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { RetentionSection } from "./dashboard-retention.tsx"
-import { useAdminText } from "../shell/i18n.ts"
+import { useAdminText } from "../shell/+lib.ts"
 
 /**
  * A change as a stat card's second line, in the operator's language: `+3 vs previous 7 days`,

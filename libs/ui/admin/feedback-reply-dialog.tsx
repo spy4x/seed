@@ -9,8 +9,7 @@ import { Field } from "@spy4x/preact-ui/field"
 import { Textarea } from "@spy4x/preact-ui/input"
 import { Stack } from "@spy4x/preact-ui/layout"
 import { Modal } from "@spy4x/preact-ui/modal"
-import { ScreenForm } from "../shell/progressive.tsx"
-import { useAdminText } from "../shell/i18n.ts"
+import { ScreenForm, useAdminText } from "../shell/+lib.ts"
 
 /** Why the last send failed, in the operator's language, by where it is shown. */
 export interface FeedbackReplyErrors {

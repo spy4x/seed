@@ -14,7 +14,7 @@ import {
   type Product,
   PRODUCTS,
 } from "@domain/billing"
-import { useAdminText } from "../shell/i18n.ts"
+import { useAdminText } from "../shell/+lib.ts"
 import { PurchaseList } from "../billing/+lib.ts"
 
 /**

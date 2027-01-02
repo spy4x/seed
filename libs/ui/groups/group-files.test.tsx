@@ -19,7 +19,7 @@ import {
   problemText,
 } from "./group-import-screen.tsx"
 import { GroupsScreen } from "./groups-screen.tsx"
-import { GROUP_PATHS } from "../shell/progressive.tsx"
+import { GROUP_PATHS } from "../shell/+lib.ts"
 import { createTranslator } from "@spy4x/platform/universal/i18n"
 import appEn from "@i18n/app/en.ts"
 import appRu from "@i18n/app/ru.ts"

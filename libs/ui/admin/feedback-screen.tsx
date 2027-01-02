@@ -27,8 +27,7 @@ import {
 } from "./feedback-reply-dialog.tsx"
 import { ADMIN_PATHS } from "./frame.tsx"
 import { ListCard, ListEmpty } from "../notes/+lib.ts"
-import type { Navigate } from "../shell/progressive.tsx"
-import { useAdminText } from "../shell/i18n.ts"
+import { type Navigate, useAdminText } from "../shell/+lib.ts"
 
 export interface AdminFeedbackScreenProps {
   status: FeedbackFilter

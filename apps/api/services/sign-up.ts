@@ -200,6 +200,8 @@ export function createSignUpOperations(own: SignInParts): SignUpOperations {
     try {
       const kept = await db.begin(async (tx) => {
         await tx.lockUser(guestId)
+        const existing = await tx.user.findOne({ id: guestId })
+        if (!existing?.guestSince) throw new GuestKeepRefused()
         const key = await tx.authStore.addKey(guestId, {
           method: PASSWORD_METHOD,
           subject: request.email,
@@ -208,22 +210,21 @@ export function createSignUpOperations(own: SignInParts): SignUpOperations {
           provenAt: now,
         })
         const started = await guests.keep(c, tx, guestId, key.id, PASSWORD_METHOD)
-        if (!started) return null
+        if (!started) throw new GuestKeepRefused()
         await tx.signUpRequest.remove(request.id)
         const user = await tx.user.findOne({ id: guestId })
         if (!user) throw new Error("User not found")
         return { user, ...started }
       })
       deleteCookie(c, PASSWORD_SIGN_UP_COOKIE, signUpCookieOptions)
-      if (!kept) return { outcome: SignUpOutcome.Expired }
       await cookie.set(c, kept.session, kept.cookieValue)
       return {
         outcome: SignUpOutcome.GuestKept,
         signedIn: { user: kept.user, session: kept.session },
       }
     } catch (error) {
-      // Another account took the address between the check and the write.
-      if (error instanceof AuthConflictError) {
+      // Another account took the address or the user stopped being a guest before the write.
+      if (error instanceof GuestKeepRefused || error instanceof AuthConflictError) {
         await endSignUp(c, request.id)
         return { outcome: SignUpOutcome.Expired }
       }
@@ -410,3 +411,6 @@ export function createSignUpOperations(own: SignInParts): SignUpOperations {
     },
   }
 }
+
+/** Rolls back a guest conversion when the user is no longer a guest under lock. */
+class GuestKeepRefused extends Error {}

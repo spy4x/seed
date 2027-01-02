@@ -23,9 +23,8 @@ import {
 } from "@domain/identity"
 import { useFormat, When } from "@spy4x/preact-ui/format"
 import { Rich } from "@spy4x/preact-ui/i18n"
-import { useAdminText } from "../shell/i18n.ts"
+import { type Navigate, useAdminText } from "../shell/+lib.ts"
 import { ADMIN_JOB_PATHS } from "./jobs-screen.tsx"
-import type { Navigate } from "../shell/progressive.tsx"
 
 /**
  * Each state's word and colour. The word always shows, so the colour is never the only sign.

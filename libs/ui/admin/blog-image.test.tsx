@@ -18,7 +18,7 @@ import {
   insertBlogImage,
   NO_BLOG_IMAGE_DIALOG,
 } from "./blog-image.tsx"
-import { ScreenForm } from "../shell/progressive.tsx"
+import { ScreenForm } from "../shell/+lib.ts"
 
 const window = new Window({ url: `http://admin.localhost/blog/posts/1` })
 const own = {

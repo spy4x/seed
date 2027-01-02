@@ -16,9 +16,14 @@ import { TAG_NAME_MAX_LENGTH, type TagColor } from "@domain/tags"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import { ListEmpty, NoGroup, type NotesGroup, userValue, useWaited } from "./notes-screen.tsx"
 import { colorStyle, TagBadge, tagDeleteMessage, type TagRow } from "./tag-parts.tsx"
-import { type Navigate, ScreenForm, TAG_PATHS } from "../shell/progressive.tsx"
-import { useAppText } from "../shell/i18n.ts"
-import { type Message, messageText } from "../shell/message.ts"
+import {
+  type Message,
+  messageText,
+  type Navigate,
+  ScreenForm,
+  TAG_PATHS,
+  useAppText,
+} from "../shell/+lib.ts"
 import { Isolated } from "@spy4x/preact-ui/bdi"
 
 /** What the tag's fields show: what the person typed, or the tag as saved. */

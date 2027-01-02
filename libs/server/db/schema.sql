@@ -2529,3 +2529,10 @@ CREATE TABLE group_import_upload_parts (
     data BYTEA NOT NULL,
     PRIMARY KEY (upload_id, part)
 );
+
+-- #1379: each website address the hourly `site.indexnow` job knows, with its sitemap `lastmod`.
+-- See migration 2027_02_11_0007_site_indexnow_pages.sql.
+CREATE TABLE site_indexnow_pages (
+    url TEXT PRIMARY KEY,
+    lastmod TEXT NOT NULL
+);

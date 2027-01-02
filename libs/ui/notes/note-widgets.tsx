@@ -7,7 +7,7 @@ import type { Formatters } from "@spy4x/time/format"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import type { CountWidgetResult, OverviewPeriods, SeriesWidgetResult } from "@domain/groups"
 import { NOTE_WIDGET_IDS } from "@domain/notes"
-import { useAppText } from "../shell/i18n.ts"
+import { useAppText } from "../shell/+lib.ts"
 
 /** What a widget's drawing knows besides its data. */
 export interface WidgetDrawContext {

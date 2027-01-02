@@ -19,12 +19,11 @@ import {
   type EmailStep,
   EmailUnavailable,
 } from "./email-screen.tsx"
-import { profilePath, ScreenForm } from "../shell/progressive.tsx"
+import { profilePath, ScreenForm, useAppText } from "../shell/+lib.ts"
 import type { ProviderProof } from "../auth/+lib.ts"
 import { DataExportErrorState, DataExportRow, type DataExportRowProps } from "./profile-export.tsx"
 import { PictureErrorState, PictureRow, type PictureRowProps } from "./profile-picture.tsx"
 import { Rich } from "@spy4x/preact-ui/i18n"
-import { useAppText } from "../shell/i18n.ts"
 
 /** What the name dialog shows: the typed names, their errors and whether a save is in flight. */
 export interface NameEditProps {

@@ -5,10 +5,9 @@ import { useFormat, When as Ago } from "@spy4x/preact-ui/format"
 import { Link } from "@spy4x/preact-ui/link"
 import { type AdminJobPhoto, type AdminJobRow, AdminJobState } from "@domain/identity"
 import { ADMIN_CATALOG_PATHS } from "./catalog.tsx"
-import { type Navigate } from "../shell/progressive.tsx"
+import { type Navigate, useAdminText } from "../shell/+lib.ts"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import type { Translator } from "@spy4x/platform/universal/i18n"
-import { useAdminText } from "../shell/i18n.ts"
 
 /** The Jobs module's pages in the admin app. */
 export const ADMIN_JOB_PATHS = {

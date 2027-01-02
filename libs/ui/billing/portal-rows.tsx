@@ -5,7 +5,7 @@ import { Button } from "@spy4x/preact-ui/button"
 import { useFormat } from "@spy4x/preact-ui/format"
 import { SettingList, SettingRow } from "@spy4x/preact-ui/setting-row"
 import { BillingPeriod, type GroupBilling, isEnding, type Plan, priceOf } from "@domain/billing"
-import { useAppText } from "../shell/i18n.ts"
+import { useAppText } from "../shell/+lib.ts"
 import { day, price } from "./money.ts"
 
 /**

@@ -5,7 +5,7 @@ import { ToggleChips } from "@spy4x/preact-ui/toggle-chips"
 import { isHexColor, readableTextColor } from "@spy4x/platform/universal/color"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { DEFAULT_TAG_COLOR, type TagColor } from "@domain/tags"
-import { useAppText } from "../shell/i18n.ts"
+import { useAppText } from "../shell/+lib.ts"
 
 /** One tag as the screens show it. */
 export interface TagRow {

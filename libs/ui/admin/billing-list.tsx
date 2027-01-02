@@ -39,13 +39,12 @@ import {
   seatsOf,
 } from "@domain/billing"
 import { adminGroupPersonName } from "./groups-list.tsx"
-import type { Navigate } from "../shell/progressive.tsx"
+import { type Navigate, useAdminText } from "../shell/+lib.ts"
 import { ADMIN_SEARCH_DELAY } from "./frame.tsx"
 import { useFormat, When } from "@spy4x/preact-ui/format"
 import type { Formatters } from "@spy4x/time/format"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import type { Translator } from "@spy4x/platform/universal/i18n"
-import { useAdminText } from "../shell/i18n.ts"
 
 /** The billing module's pages in the admin app. */
 export const ADMIN_BILLING_PATHS = {

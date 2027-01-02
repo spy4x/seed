@@ -56,12 +56,10 @@ import {
   planLabel,
 } from "./groups-list.tsx"
 import { GroupMark } from "../groups/+lib.ts"
-import { type Navigate, ScreenForm } from "../shell/progressive.tsx"
+import { type Navigate, ScreenForm, SCROLLING_TABS, useAdminText } from "../shell/+lib.ts"
 import { useFormat, When } from "@spy4x/preact-ui/format"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import type { Translator } from "@spy4x/platform/universal/i18n"
-import { useAdminText } from "../shell/i18n.ts"
-import { SCROLLING_TABS } from "../shell/tab-row.ts"
 import { isolate, Isolated } from "@spy4x/preact-ui/bdi"
 import { zoneLabel } from "@spy4x/time/tz"
 import { type AdminPageCommand, adminPageCommand } from "./palette-commands.ts"

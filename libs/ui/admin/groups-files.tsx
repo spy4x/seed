@@ -21,10 +21,9 @@ import {
 } from "@domain/groups"
 import { ADMIN_PATHS } from "./frame.tsx"
 import { adminGroupPersonName } from "./groups-list.tsx"
-import { ScreenForm } from "../shell/progressive.tsx"
+import { ScreenForm, useAdminText } from "../shell/+lib.ts"
 import { useFormat } from "@spy4x/preact-ui/format"
 import type { Translator } from "@spy4x/platform/universal/i18n"
-import { useAdminText } from "../shell/i18n.ts"
 import type { AdminGroupScreenProps } from "./groups-detail.tsx"
 
 /** "37 of 100 files · 41 MB of 200 MB", or without "of" for a cap the plan does not set. */

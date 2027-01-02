@@ -9,15 +9,15 @@ import { Tour, type TourStep } from "@spy4x/preact-ui/tour"
 import type { PlanRefusals } from "@domain/billing"
 import type { OnboardingSteps } from "@domain/identity"
 import type { Translator } from "@spy4x/platform/universal/i18n"
-import { useAppText } from "../shell/i18n.ts"
-import { focusPageHeading, GUEST_PATHS } from "../auth/+lib.ts"
 import {
   GROUP_PATHS,
   type Navigate,
   NOTE_PATHS,
   profilePath,
   SCREEN_PATHS,
-} from "../shell/progressive.tsx"
+  useAppText,
+} from "../shell/+lib.ts"
+import { focusPageHeading, GUEST_PATHS } from "../auth/+lib.ts"
 import { TOUR_TARGETS } from "./tour-targets.ts"
 
 /**

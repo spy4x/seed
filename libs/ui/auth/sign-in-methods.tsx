@@ -13,12 +13,10 @@ import { OnDay, When } from "@spy4x/preact-ui/format"
 import { TOUCH_TARGET } from "@spy4x/preact-ui/page-header"
 import { SettingGroup, SettingList, SettingRow } from "@spy4x/preact-ui/setting-row"
 import { OAUTH_PROVIDER_NAMES, type OAuthProviderId, type SignInMethod } from "@domain/identity"
-import { profilePath, ScreenForm } from "../shell/progressive.tsx"
+import { type Message, profilePath, say, ScreenForm, useAppText } from "../shell/+lib.ts"
 import { type ProviderProof, ProviderProofNotice } from "./provider-proof.tsx"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import type { Translator } from "@spy4x/platform/universal/i18n"
-import { type Message, say } from "../shell/message.ts"
-import { useAppText } from "../shell/i18n.ts"
 import { Isolated } from "@spy4x/preact-ui/bdi"
 
 /** The message shown when linking or unlinking failed without a message of its own. */

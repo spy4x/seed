@@ -9,7 +9,7 @@ import {
   type OverviewWidget,
 } from "../overview/+lib.ts"
 import { drawSeries, type WidgetView } from "../notes/+lib.ts"
-import { useAdminText } from "../shell/i18n.ts"
+import { useAdminText } from "../shell/+lib.ts"
 
 /** The operator chart uses UTC calendar days, independent of the group's zone. */
 export const ADMIN_OVERVIEW_VIEWS: Readonly<Record<string, WidgetView>> = {
