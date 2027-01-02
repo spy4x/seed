@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { FakeTime } from "@std/testing/time"
 import { sha256Hex } from "@spy4x/platform/tokens"
 import { SecondFactorStatus, SessionManager } from "@spy4x/server/sign-in"

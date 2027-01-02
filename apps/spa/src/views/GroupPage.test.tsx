@@ -2,8 +2,7 @@
  * The group page's route: the addresses it takes over from before the tabs, and what it does with
  * one it does not know.
  */
-import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import { Window } from "happy-dom"
 import { render } from "preact"
 import { act } from "preact/test-utils"

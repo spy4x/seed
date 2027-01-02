@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { it } from "@std/testing/bdd"
+import { expect, it } from "vitest"
 import { ADMIN_ENTRY_BUDGET_BYTES, checkAdminEntryBudget } from "./bundle-budget.ts"
 
 it(`passes when the entry chunk is under or exactly at the budget`, () => {

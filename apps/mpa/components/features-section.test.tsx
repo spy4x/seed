@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { renderToString } from "preact-render-to-string"
 import { FeatureSection } from "./features-section.tsx"
 

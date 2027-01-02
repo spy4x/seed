@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { createLastSignIn } from "@spy4x/platform/browser/last-sign-in"
 import { memoryStorage } from "@spy4x/platform/browser/storage"
 import type { SignInMethod } from "@domain/identity"

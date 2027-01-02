@@ -1,6 +1,5 @@
-import { expect } from "@std/expect"
+import { describe, expect, it } from "vitest"
 import { NAME_MAX_LENGTH } from "@domain/identity"
-import { describe, it } from "@std/testing/bdd"
 import type { SignIn } from "../services/sign-in.ts"
 import type { SignInParts } from "../services/sign-in-parts.ts"
 import { createViewAsOperations } from "../services/view-as.ts"

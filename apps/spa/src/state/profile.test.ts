@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { afterEach, describe, it } from "@std/testing/bdd"
+import { afterEach, describe, expect, it } from "vitest"
 import { RealtimeRequestError } from "@spy4x/realtime"
 import { PictureState, type User, type UserPushTokenPublic } from "@domain/identity"
 import { memoryReads } from "./memory-reads.ts"

@@ -1,6 +1,5 @@
 /** `afterPalette` and `clickAfterPalette`: a palette command that acts once the palette closed. */
-import { expect } from "@std/expect"
-import { afterAll, describe, it } from "@std/testing/bdd"
+import { afterAll, describe, expect, it } from "vitest"
 import { Window } from "happy-dom"
 import { afterPalette, clickAfterPalette } from "./palette-attach.ts"
 

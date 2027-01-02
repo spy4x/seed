@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { afterEach, describe, it } from "@std/testing/bdd"
+import { afterEach, describe, expect, it } from "vitest"
 import { GUEST_REFUSAL_CODE, type User } from "@domain/identity"
 import { GroupRole } from "@domain/groups"
 import { EMPTY_INVITATION_DRAFT } from "@ui/groups/group-invitations.tsx"

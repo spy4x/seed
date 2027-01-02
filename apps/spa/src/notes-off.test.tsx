@@ -4,8 +4,7 @@
  * The tags and the API tokens stay, so each piece that leads to them is checked to stay too.
  * The screens' own tests check what each draws with `notes={false}` (`libs/ui`).
  */
-import { expect } from "@std/expect"
-import { afterEach, describe, it } from "@std/testing/bdd"
+import { afterEach, describe, expect, it } from "vitest"
 import { renderToString } from "preact-render-to-string"
 import { Router } from "wouter-preact"
 import type { User } from "@domain/identity"

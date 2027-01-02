@@ -1,5 +1,4 @@
-/// <reference lib="deno.ns" />
-import { expect } from "@std/expect"
+import { expect, test } from "vitest"
 import { createAssetLinksRoute } from "./assetlinks.ts"
 
 const APP = {
@@ -9,7 +8,7 @@ const APP = {
   ],
 }
 
-Deno.test("assetlinks.json answers the app's statement as JSON when the Android app is set", async () => {
+test("assetlinks.json answers the app's statement as JSON when the Android app is set", async () => {
   const response = await createAssetLinksRoute(APP).request(`/assetlinks.json`)
 
   expect(response.status).toBe(200)
@@ -27,7 +26,7 @@ Deno.test("assetlinks.json answers the app's statement as JSON when the Android 
   }])
 })
 
-Deno.test("assetlinks.json answers 404 when the Android app is not set", async () => {
+test("assetlinks.json answers 404 when the Android app is not set", async () => {
   const response = await createAssetLinksRoute(null).request(`/assetlinks.json`)
 
   expect(response.status).toBe(404)

@@ -1,5 +1,4 @@
-/// <reference lib="deno.ns" />
-import { expect } from "@std/expect"
+import { expect, test } from "vitest"
 import type { TimerPort } from "@spy4x/platform/server/throttled-saver"
 import { wireWorkerDemo, type WorkerDemoDeps } from "./wiring.ts"
 
@@ -90,7 +89,7 @@ async function flushMicrotasks(): Promise<void> {
   for (let i = 0; i < 5; i++) await Promise.resolve()
 }
 
-Deno.test(`DEMO_MODE unset disables sampleData and startReset`, async () => {
+test(`DEMO_MODE unset disables sampleData and startReset`, async () => {
   const h = makeHarness()
   try {
     const demo = wireWorkerDemo({}, h.deps)
@@ -105,7 +104,7 @@ Deno.test(`DEMO_MODE unset disables sampleData and startReset`, async () => {
   }
 })
 
-Deno.test(`DEMO_MODE values other than "true" disable sampleData and startReset`, async () => {
+test(`DEMO_MODE values other than "true" disable sampleData and startReset`, async () => {
   for (const value of [``, `false`, `1`, `TRUE`]) {
     const h = makeHarness()
     try {
@@ -122,7 +121,7 @@ Deno.test(`DEMO_MODE values other than "true" disable sampleData and startReset`
   }
 })
 
-Deno.test(`DEMO_MODE="true" forwards userId to seedUser via sampleData`, async () => {
+test(`DEMO_MODE="true" forwards userId to seedUser via sampleData`, async () => {
   const h = makeHarness()
   try {
     const demo = wireWorkerDemo({ DEMO_MODE: `true` }, h.deps)
@@ -134,7 +133,7 @@ Deno.test(`DEMO_MODE="true" forwards userId to seedUser via sampleData`, async (
   }
 })
 
-Deno.test(`DEMO_MODE="true" startReset runs first tick when unseeded and stops on abort`, async () => {
+test(`DEMO_MODE="true" startReset runs first tick when unseeded and stops on abort`, async () => {
   const h = makeHarness()
   try {
     const demo = wireWorkerDemo({ DEMO_MODE: `true` }, h.deps)
@@ -150,7 +149,7 @@ Deno.test(`DEMO_MODE="true" startReset runs first tick when unseeded and stops o
   }
 })
 
-Deno.test(`DEMO_MODE="true" startReset skips reset when already seeded`, async () => {
+test(`DEMO_MODE="true" startReset skips reset when already seeded`, async () => {
   const h = makeHarness({
     isSeeded: () => {
       h.calls.isSeeded++
@@ -169,7 +168,7 @@ Deno.test(`DEMO_MODE="true" startReset skips reset when already seeded`, async (
   }
 })
 
-Deno.test(`DEMO_MODE="true" startReset does not run when signal is already aborted`, async () => {
+test(`DEMO_MODE="true" startReset does not run when signal is already aborted`, async () => {
   const h = makeHarness()
   h.controller.abort()
   const demo = wireWorkerDemo({ DEMO_MODE: `true` }, h.deps)
@@ -180,7 +179,7 @@ Deno.test(`DEMO_MODE="true" startReset does not run when signal is already abort
   expect(h.calls.errors).toEqual([])
 })
 
-Deno.test(`DEMO_MODE="true" startReset reports reset rejection through onError`, async () => {
+test(`DEMO_MODE="true" startReset reports reset rejection through onError`, async () => {
   const failure = new Error(`reset boom`)
   const h = makeHarness({
     reset: () => {

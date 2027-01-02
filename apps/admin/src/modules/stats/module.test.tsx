@@ -2,8 +2,7 @@
  * The Stats page in the admin app, wired as `app.tsx` wires it, driven in a browser DOM
  * (happy-dom): an address naming a source the server does not know drops that source.
  */
-import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import { Window } from "happy-dom"
 import { render } from "preact"
 import { act } from "preact/test-utils"

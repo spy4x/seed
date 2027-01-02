@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { signInRedirect, signOutRedirect } from "./sign-in-gate.ts"
 import { SPA_ROUTE_PATHS, SPA_ROUTES } from "./spa-paths.ts"
 

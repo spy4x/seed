@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { isNativeApp } from "./native-app.ts"
 
 /** An iPhone's webview, as WKWebView reports it before the app appends anything. */

@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { type Env, Hono, type MiddlewareHandler } from "hono"
 import { inspectRoutes } from "hono/dev"
 import { CATALOG_DEFAULT_SETTINGS } from "@domain/catalog"

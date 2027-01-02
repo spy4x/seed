@@ -1,4 +1,5 @@
-import { expect } from "@std/expect"
+import { readFile } from "node:fs/promises"
+import { expect, test } from "vitest"
 import type { Catalog } from "@spy4x/platform/universal/i18n"
 import { SITE_LANGUAGES } from "./languages.ts"
 import {
@@ -41,7 +42,7 @@ function anchor(heading: string): string {
   return heading.trim().toLowerCase().replace(/[^\p{L}\p{N} _-]/gu, ``).replace(/ /g, `-`)
 }
 
-Deno.test(`every site language has every checklist item's words`, async () => {
+test(`every site language has every checklist item's words`, async () => {
   const missing: string[] = []
   for (const [language, catalog] of await siteCatalogs()) {
     if (language !== `en`) continue
@@ -50,7 +51,7 @@ Deno.test(`every site language has every checklist item's words`, async () => {
   expect(missing).toEqual([])
 })
 
-Deno.test(`each item id is unique, stable in form and starts with its section's id`, () => {
+test(`each item id is unique, stable in form and starts with its section's id`, () => {
   const ids = CHECKLIST_ITEMS.map((item) => item.id)
   expect(new Set(ids).size).toBe(ids.length)
   expect(new Set(CHECKLIST.map((section) => section.id)).size).toBe(CHECKLIST.length)
@@ -61,7 +62,7 @@ Deno.test(`each item id is unique, stable in form and starts with its section's 
   }
 })
 
-Deno.test(`every "Built into Seed" mark cites a file, heading or page that exists`, async () => {
+test(`every "Built into Seed" mark cites a file, heading or page that exists`, async () => {
   const pages = new Set(SITE_PAGES.map((page) => page.path))
   const problems: string[] = []
   for (const { id, seed } of CHECKLIST_ITEMS) {
@@ -71,7 +72,7 @@ Deno.test(`every "Built into Seed" mark cites a file, heading or page that exist
       if (!pages.has(file)) problems.push(`${id}: no site page ${file}`)
       continue
     }
-    const text = await Deno.readTextFile(new URL(file, ROOT)).catch(() => undefined)
+    const text = await readFile(new URL(file, ROOT), `utf8`).catch(() => undefined)
     if (text === undefined) {
       problems.push(`${id}: no file ${file}`)
       continue
@@ -90,20 +91,20 @@ Deno.test(`every "Built into Seed" mark cites a file, heading or page that exist
   expect(problems).toEqual([])
 })
 
-Deno.test(`receipts need operator verification and link to the billing steps`, () => {
+test(`receipts need operator verification and link to the billing steps`, () => {
   const receipts = CHECKLIST_ITEMS.find((item) => item.id === `billing-receipts`)
   expect(receipts?.seed?.path).toBe(`docs/billing.md#verify-receipts-and-invoice-history`)
   expect(receipts?.seed?.coverage).toBe(Coverage.Partial)
 })
 
-Deno.test(`a partly covered item says what is left to the reader`, () => {
+test(`a partly covered item says what is left to the reader`, () => {
   const silent = CHECKLIST_ITEMS.filter((item) =>
     item.seed?.coverage === Coverage.Partial && !item.seed.left
   )
   expect(silent.map((item) => item.id)).toEqual([])
 })
 
-Deno.test(`the counts the page states are computed from the list`, () => {
+test(`the counts the page states are computed from the list`, () => {
   expect(CHECKLIST_COUNTS).toEqual({
     items: CHECKLIST_ITEMS.length,
     sections: CHECKLIST.length,
@@ -112,7 +113,7 @@ Deno.test(`the counts the page states are computed from the list`, () => {
   expect(SITE_PAGES.some((page) => page.path === CHECKLIST_PATH)).toBe(true)
 })
 
-Deno.test(`a proof link opens a published guide on the site, and anything else on GitHub`, () => {
+test(`a proof link opens a published guide on the site, and anything else on GitHub`, () => {
   const local = (path: string) => `/de${path}`
   // A proof names a guide by its file in `docs/`: a list kept in a folder has none to open.
   const guide = PUBLISHED_GUIDES.find(({ file, slug }) => file === `docs/${slug}.md`)

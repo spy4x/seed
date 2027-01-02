@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { it } from "@std/testing/bdd"
+import { expect, it } from "vitest"
 import { signal } from "@preact/signals"
 import { createFormatters } from "@spy4x/time/format"
 import { createOperatorFormat, OWN_PREFERENCES_PATH } from "./preferences.ts"

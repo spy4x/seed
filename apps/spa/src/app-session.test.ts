@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { afterEach, beforeEach, describe, it } from "@std/testing/bdd"
+import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { memoryStorage } from "@spy4x/platform/browser/storage"
 import { watchAppSession } from "./app-session.ts"
 import * as modules from "./modules.ts"

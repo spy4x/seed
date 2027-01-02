@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import type { TelegramConversationStore, TelegramUpdate } from "@spy4x/integrations/telegram"
 import { Hono, type MiddlewareHandler } from "hono"
 import type { TelegramLinkCodeResponse } from "@domain/identity"

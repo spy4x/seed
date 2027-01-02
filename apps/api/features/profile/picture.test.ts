@@ -1,5 +1,4 @@
-/// <reference lib="deno.ns" />
-import { expect } from "@std/expect"
+import { expect, test } from "vitest"
 import {
   AuthAuditEventType,
   PICTURE_MAX_BYTES,
@@ -195,7 +194,7 @@ async function refusal(promise: Promise<unknown>): Promise<string> {
   return (error as PictureError).code
 }
 
-Deno.test("a picture is signed to a staging key and kept in the ledger with no record", async () => {
+test("a picture is signed to a staging key and kept in the ledger with no record", async () => {
   const { sign, uploads } = setUp()
   const signed = await sign()
   expect(signed.url).toBe(`https://app.example.test/uploads/tmp/1`)
@@ -208,13 +207,13 @@ Deno.test("a picture is signed to a staging key and kept in the ledger with no r
   })
 })
 
-Deno.test("a phone's HEIC photo of 10 MiB is signed like any picture", async () => {
+test("a phone's HEIC photo of 10 MiB is signed like any picture", async () => {
   const { sign } = setUp()
   const signed = await sign(7, `image/heic`, 10 * 1024 * 1024)
   expect(signed.headers).toEqual({ "content-type": `image/heic` })
 })
 
-Deno.test("a GIF, a PDF and a file over the limit are refused before anything is kept", async () => {
+test("a GIF, a PDF and a file over the limit are refused before anything is kept", async () => {
   const { sign, uploads } = setUp()
   expect(await refusal(sign(7, `image/gif`))).toBe(`FILE_TYPE`)
   expect(await refusal(sign(7, `application/pdf`))).toBe(`FILE_TYPE`)
@@ -222,19 +221,19 @@ Deno.test("a GIF, a PDF and a file over the limit are refused before anything is
   expect(uploads.size).toBe(0)
 })
 
-Deno.test("with files off, a picture upload is refused with FilesOffError and nothing is kept", async () => {
+test("with files off, a picture upload is refused with FilesOffError and nothing is kept", async () => {
   const { sign, uploads } = setUp({ filesOff: true })
   const error = await sign().then(() => null, (cause) => cause)
   expect(error).toBeInstanceOf(FilesOffError)
   expect(uploads.size).toBe(0)
 })
 
-Deno.test("the shared ledger's refusals reach the person as the picture's own", async () => {
+test("the shared ledger's refusals reach the person as the picture's own", async () => {
   expect(await refusal(setUp({ refuse: `UPLOAD_BUDGET` }).sign())).toBe(`UPLOAD_BUDGET`)
   expect(await refusal(setUp({ refuse: `UPLOADS_PENDING` }).sign())).toBe(`UPLOADS_PENDING`)
 })
 
-Deno.test("a confirm moves the bytes to pictures/<id>, deletes the old picture and tells the person's tabs", async () => {
+test("a confirm moves the bytes to pictures/<id>, deletes the old picture and tells the person's tabs", async () => {
   const { sign, confirm, calls, emitted, forgotten, picture } = setUp({ picture: OLD_PICTURE })
   const { id } = await sign()
   const { user } = await confirm(id)
@@ -246,7 +245,7 @@ Deno.test("a confirm moves the bytes to pictures/<id>, deletes the old picture a
   expect(emitted.map((event) => event.data.user.pictureId)).toEqual([id])
 })
 
-Deno.test("only the person who signed a picture confirms it", async () => {
+test("only the person who signed a picture confirms it", async () => {
   const { sign, confirm } = setUp()
   const { id } = await sign(7)
   expect(await refusal(confirm(id, 8))).toBe(`UPLOAD_NOT_FOUND`)
@@ -254,7 +253,7 @@ Deno.test("only the person who signed a picture confirms it", async () => {
   expect(await refusal(confirm(id, 7))).toBe(`UPLOAD_NOT_FOUND`)
 })
 
-Deno.test("a file whose bytes are not the image it claims is refused and the picture stays", async () => {
+test("a file whose bytes are not the image it claims is refused and the picture stays", async () => {
   const { sign, confirm, emitted, picture } = setUp({
     confirm: FileRefusal.Content,
     picture: OLD_PICTURE,
@@ -265,14 +264,14 @@ Deno.test("a file whose bytes are not the image it claims is refused and the pic
   expect(emitted).toEqual([])
 })
 
-Deno.test("a picture confirmed after its account went away is deleted from the store", async () => {
+test("a picture confirmed after its account went away is deleted from the store", async () => {
   const { sign, confirm, calls } = setUp({ gone: true })
   const { id } = await sign()
   expect(await refusal(confirm(id))).toBe(`UPLOAD_NOT_FOUND`)
   expect(calls).toContain(`delete pictures/${id}`)
 })
 
-Deno.test("a picture saved by a commit whose answer was lost keeps its file", async () => {
+test("a picture saved by a commit whose answer was lost keeps its file", async () => {
   const { sign, confirm, calls, queued, picture } = setUp({
     loseAnswer: new Error(`write CONNECTION_CLOSED`),
   })
@@ -285,7 +284,7 @@ Deno.test("a picture saved by a commit whose answer was lost keeps its file", as
   expect(queued).toEqual([])
 })
 
-Deno.test("a store failure after the copy during picture confirm deletes the copy or queues its deletion (#1602)", async () => {
+test("a store failure after the copy during picture confirm deletes the copy or queues its deletion (#1602)", async () => {
   const transient = setUp({
     confirmError: new Error(`getRange failed`),
     failConfirmOnce: true,
@@ -345,7 +344,7 @@ Deno.test("a store failure after the copy during picture confirm deletes the cop
   expect(await refusal(filesOff.confirm(offId))).toBe(`UPLOAD_NOT_FOUND`)
 })
 
-Deno.test("picture confirm keeps the claim on refusal, set error, cancel, and surfaces store error if unclaim throws", async () => {
+test("picture confirm keeps the claim on refusal, set error, cancel, and surfaces store error if unclaim throws", async () => {
   const refused = setUp({ confirm: FileRefusal.Content })
   const ref = await refused.sign()
   expect(await refusal(refused.confirm(ref.id))).toBe(`FILE_CONTENT`)
@@ -374,14 +373,14 @@ Deno.test("picture confirm keeps the claim on refusal, set error, cancel, and su
   await expect(unclaimErr.confirm(ue.id)).rejects.toThrow(`s3 down`)
 })
 
-Deno.test("a store that does not answer leaves the old picture queued for the worker", async () => {
+test("a store that does not answer leaves the old picture queued for the worker", async () => {
   const { sign, confirm, forgotten } = setUp({ picture: OLD_PICTURE, storeDown: true })
   const { id } = await sign()
   await confirm(id)
   expect(forgotten).toEqual([`pictures/${id}`])
 })
 
-Deno.test("a cancelled upload can no longer be confirmed, and only its signer cancels it", async () => {
+test("a cancelled upload can no longer be confirmed, and only its signer cancels it", async () => {
   const { sign, cancel, confirm } = setUp()
   const mine = await sign(7)
   await cancel(mine.id, 8)
@@ -389,7 +388,7 @@ Deno.test("a cancelled upload can no longer be confirmed, and only its signer ca
   expect(await refusal(confirm(mine.id))).toBe(`UPLOAD_NOT_FOUND`)
 })
 
-Deno.test("removing the picture deletes its file and tells the person's tabs; with none it changes nothing", async () => {
+test("removing the picture deletes its file and tells the person's tabs; with none it changes nothing", async () => {
   const withPicture = setUp({ picture: OLD_PICTURE })
   const { user } = await withPicture.remove()
   expect(user.pictureId).toBe(null)
@@ -402,7 +401,7 @@ Deno.test("removing the picture deletes its file and tells the person's tabs; wi
   expect(without.emitted).toEqual([])
 })
 
-Deno.test("the audit row of a new picture and of a removed one say which it was (#453)", () => {
+test("the audit row of a new picture and of a removed one say which it was (#453)", () => {
   expect(pictureAuditIdentifier({ id: OLD_PICTURE, contentType: `image/png` })).toBe(`picture`)
   expect(pictureAuditIdentifier(null)).toBe(`picture-removed`)
 })
@@ -453,7 +452,7 @@ function pictureStoreDb(options: { picture?: string | null; gone?: boolean } = {
   }
 }
 
-Deno.test("createPictureStore audits a new picture and a removed one, and writes no audit row when removing none (#1623)", async () => {
+test("createPictureStore audits a new picture and a removed one, and writes no audit row when removing none (#1623)", async () => {
   const { store, audits, transactions } = pictureStoreDb()
 
   // Removing when the person has no picture changes nothing and writes no audit row.

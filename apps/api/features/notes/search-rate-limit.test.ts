@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { createKvStore, type RateLimitStore } from "@spy4x/platform/rate-limit"
 import { createNoteSearchLimit, NOTE_SEARCHES_PER_USER } from "./search-rate-limit.ts"
 

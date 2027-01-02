@@ -3,8 +3,7 @@
  * each route calls its own endpoint, shows its own screen, links to its own create page, revokes
  * its own token, and clears its secret on Done.
  */
-import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import { Window } from "happy-dom"
 import { render } from "preact"
 import { act } from "preact/test-utils"

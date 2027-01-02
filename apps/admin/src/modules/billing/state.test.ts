@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { it } from "@std/testing/bdd"
+import { expect, it } from "vitest"
 import { isUuid } from "@spy4x/platform/universal/uuid"
 import { createToastStore } from "@spy4x/preact-signals/toast"
 import { type AdminBillingDetail, BillingPeriod, BillingStatus, PRO_PLAN_ID } from "@domain/billing"

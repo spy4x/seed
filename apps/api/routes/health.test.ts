@@ -1,5 +1,4 @@
-/// <reference lib="deno.ns" />
-import { expect } from "@std/expect"
+import { expect, test } from "vitest"
 import { createHealthRoute } from "./health.ts"
 
 async function health(isDbConnected: boolean, isCacheConnected: boolean, isFilesUp = true) {
@@ -12,7 +11,7 @@ async function health(isDbConnected: boolean, isCacheConnected: boolean, isFiles
   return { status: response.status, body: await response.json() }
 }
 
-Deno.test("health reports ok when the database, the cache and the file store answer", async () => {
+test("health reports ok when the database, the cache and the file store answer", async () => {
   const { status, body } = await health(true, true)
 
   expect(status).toBe(200)
@@ -22,14 +21,14 @@ Deno.test("health reports ok when the database, the cache and the file store ans
   })
 })
 
-Deno.test("health reports degraded, still 200, when only the file store is down", async () => {
+test("health reports degraded, still 200, when only the file store is down", async () => {
   const { status, body } = await health(true, true, false)
 
   expect(status).toBe(200)
   expect(body).toMatchObject({ status: "degraded", checks: { database: true, files: false } })
 })
 
-Deno.test("health with files off never asks the file store and reports ok without a files check", async () => {
+test("health with files off never asks the file store and reports ok without a files check", async () => {
   const route = createHealthRoute({
     isDbConnected: () => Promise.resolve(true),
     isCacheConnected: () => Promise.resolve(true),
@@ -43,14 +42,14 @@ Deno.test("health with files off never asks the file store and reports ok withou
   expect(body.checks).toEqual({ database: true, cache: true })
 })
 
-Deno.test("health reports degraded, still 200, when only the cache is down", async () => {
+test("health reports degraded, still 200, when only the cache is down", async () => {
   const { status, body } = await health(true, false)
 
   expect(status).toBe(200)
   expect(body).toMatchObject({ status: "degraded", checks: { database: true, cache: false } })
 })
 
-Deno.test("health reports down with 503 when the database is down", async () => {
+test("health reports down with 503 when the database is down", async () => {
   const { status, body } = await health(false, true)
 
   expect(status).toBe(503)

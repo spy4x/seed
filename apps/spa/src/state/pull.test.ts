@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { signal } from "@preact/signals"
 import { userChangeGroupId } from "@domain/identity"
 import { createChangeCheck, createPull } from "./pull.ts"

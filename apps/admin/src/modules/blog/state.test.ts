@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { it } from "@std/testing/bdd"
+import { expect, it } from "vitest"
 import { createToastStore } from "@spy4x/preact-signals/toast"
 import type { BlogPost, BlogProblem, BlogRevision } from "@domain/blog"
 import type { FigurePreview } from "./figure-preview.tsx"

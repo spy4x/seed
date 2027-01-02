@@ -3,8 +3,7 @@
  * chooser is asked to take focus, the group is selected, and the page that shows its conflicts
  * opens. Only the composition root may import the offline folder, so the test passes its own ports.
  */
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { reviewChanges, type ReviewPorts } from "./review-changes.ts"
 
 /** Ports that record what "Review changes" did, with the notes on or off. */

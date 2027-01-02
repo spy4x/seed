@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { Hono } from "hono"
 import { MAX_JSON_BODY_BYTES, readApiJson, readFeatureJson } from "./json-body.ts"
 

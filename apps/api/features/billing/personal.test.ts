@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { Hono } from "hono"
 import { CommandBus } from "@spy4x/platform/cqrs"
 import type { BillingProvider, CheckoutRequest, PortalRequest } from "@spy4x/billing"

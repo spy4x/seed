@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { afterAll, beforeAll, describe, it } from "@std/testing/bdd"
+import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { installLocalStorage } from "@spy4x/platform/browser/testing"
 import type { InstallPromptStore } from "@spy4x/preact-signals/install-prompt"
 

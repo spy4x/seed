@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { it } from "@std/testing/bdd"
+import { expect, it } from "vitest"
 
 it(`takes a link's language before the language setting reads the device's choice`, async () => {
   const stored = new Map<string, string>()

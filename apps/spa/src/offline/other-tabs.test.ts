@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { afterEach, beforeEach, describe, it } from "@std/testing/bdd"
+import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { FakeChannel } from "@spy4x/realtime/testing"
 import { browserChannels, type OfflineTransport, startOffline, stopOffline } from "./index.ts"
 import { createMemoryStorage } from "./memory-storage.ts"

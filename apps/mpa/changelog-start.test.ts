@@ -1,26 +1,33 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { execFile } from "node:child_process"
+import { mkdtemp, rm } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import process from "node:process"
+import { promisify } from "node:util"
+import { describe, expect, it } from "vitest"
 import { gitAt, readChangelog } from "./changelog-write.ts"
+
+const execFileAsync = promisify(execFile)
 
 /**
  * Runs `git` in `cwd` with no inherited environment (a hook's `GIT_DIR`) or config, committing at
  * `date`; its trimmed output.
  */
 async function run(cwd: string, args: string[], date = `2026-10-01T10:00:00Z`): Promise<string> {
-  const output = await new Deno.Command(`git`, {
-    args: [`-c`, `user.name=Test`, `-c`, `user.email=test@example.com`, ...args],
-    cwd,
-    clearEnv: true,
-    env: {
-      GIT_CONFIG_GLOBAL: `/dev/null`,
-      GIT_CONFIG_NOSYSTEM: `1`,
-      GIT_AUTHOR_DATE: date,
-      GIT_COMMITTER_DATE: date,
+  const { stdout } = await execFileAsync(
+    `git`,
+    [`-c`, `user.name=Test`, `-c`, `user.email=test@example.com`, ...args],
+    {
+      cwd,
+      env: {
+        GIT_CONFIG_GLOBAL: `/dev/null`,
+        GIT_CONFIG_NOSYSTEM: `1`,
+        GIT_AUTHOR_DATE: date,
+        GIT_COMMITTER_DATE: date,
+      },
     },
-    stderr: `piped`,
-  }).output()
-  if (!output.success) throw new Error(new TextDecoder().decode(output.stderr))
-  return new TextDecoder().decode(output.stdout).trim()
+  )
+  return stdout.trim()
 }
 
 /** Commits an empty change with `subject` on the current branch; its hash. */
@@ -39,7 +46,7 @@ async function commit(cwd: string, subject: string, day: number): Promise<string
 async function withRepo(
   body: (repo: { dir: string; start: string; stray: string }) => Promise<void>,
 ): Promise<void> {
-  const dir = await Deno.makeTempDir({ prefix: `changelog-start-` })
+  const dir = await mkdtemp(join(tmpdir(), `changelog-start-`))
   try {
     await run(dir, [`init`, `-q`, `-b`, `main`])
     await commit(dir, `feat: old app screen (#1)`, 1)
@@ -77,7 +84,7 @@ async function withRepo(
     await run(dir, [`switch`, `-q`, `main`])
     await body({ dir, start, stray })
   } finally {
-    await Deno.remove(dir, { recursive: true })
+    await rm(dir, { recursive: true, force: true })
   }
 }
 
@@ -111,11 +118,11 @@ describe(`readChangelog with a start commit`, () => {
 
   it(`reads the repository at cwd when the environment carries another one's GIT_DIR`, async () => {
     await withRepo(async ({ dir }) => {
-      const other = await Deno.makeTempDir({ prefix: `changelog-start-other-` })
+      const other = await mkdtemp(join(tmpdir(), `changelog-start-other-`))
       try {
         await run(other, [`init`, `-q`, `-b`, `main`])
         await commit(other, `feat: from another repository`, 1)
-        Deno.env.set(`GIT_DIR`, `${other}/.git`)
+        process.env.GIT_DIR = `${other}/.git`
 
         const data = await readChangelog(gitAt(dir), true, null)
 
@@ -128,8 +135,8 @@ describe(`readChangelog with a start commit`, () => {
           `Old app screen.`,
         ])
       } finally {
-        Deno.env.delete(`GIT_DIR`)
-        await Deno.remove(other, { recursive: true })
+        delete process.env.GIT_DIR
+        await rm(other, { recursive: true, force: true })
       }
     })
   })

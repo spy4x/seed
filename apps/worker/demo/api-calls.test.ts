@@ -1,13 +1,12 @@
-/// <reference lib="deno.ns" />
-import { expect } from "@std/expect"
+import { expect, test } from "vitest"
 import { apiCallRows, FAKE_API_CALL_DAYS, FAKE_API_CALL_GROUPS, fakeApiCalls } from "./api-calls.ts"
 
-Deno.test("fake API calls are the same for the same seed and differ for another seed", () => {
+test("fake API calls are the same for the same seed and differ for another seed", () => {
   expect(fakeApiCalls(7, 10)).toEqual(fakeApiCalls(7, 10))
   expect(fakeApiCalls(7, 10)).not.toEqual(fakeApiCalls(8, 10))
 })
 
-Deno.test("fake API calls go to a few distinct groups, on the last 30 days, never zero", () => {
+test("fake API calls go to a few distinct groups, on the last 30 days, never zero", () => {
   const calls = fakeApiCalls(7, 10)
   const groups = new Set(calls.map((day) => day.group))
 
@@ -19,7 +18,7 @@ Deno.test("fake API calls go to a few distinct groups, on the last 30 days, neve
   }
 })
 
-Deno.test("fake API call rows name their group and UTC day, and skip a group that was not made", () => {
+test("fake API call rows name their group and UTC day, and skip a group that was not made", () => {
   const now = new Date(`2026-12-16T00:30:00Z`)
   const days = [
     { group: 0, daysAgo: 0, calls: 5 },

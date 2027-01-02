@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { CommandBus } from "@spy4x/platform/cqrs"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { createIdempotencyMiddleware, MemoryIdempotencyStore } from "@spy4x/server/idempotency"

@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import type { MiddlewareHandler } from "hono"
 import { canRead, type WidgetDefinition } from "@domain/groups"
 import { NoteError } from "@domain/notes"

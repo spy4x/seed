@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { afterEach, beforeEach, describe, it } from "@std/testing/bdd"
+import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { IDBFactory } from "fake-indexeddb"
 import { RealtimeRequestError } from "@spy4x/realtime"
 import { createMemoryOutboxStore } from "@spy4x/realtime/outbox"

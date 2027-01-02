@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { it } from "@std/testing/bdd"
+import { expect, it } from "vitest"
 import { ADMIN_API_MODULES } from "../../../api/routes/admin/registry.ts"
 import { ADMIN_USER_TABS } from "@ui/admin/user-screen.tsx"
 import { ADMIN_MODULES, adminPersonTabs, shownModules } from "./registry.ts"

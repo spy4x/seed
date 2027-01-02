@@ -3,8 +3,7 @@
  * must come from the same key snapshot and proven-address facts so they cannot disagree
  * (spy4x/seed#1606).
  */
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import type { AuthKey, AuthStore } from "@spy4x/server/auth"
 import { createGoogleOAuthProvider } from "@spy4x/server/auth/oauth-google"
 import { EMAIL_CODE_METHOD } from "@spy4x/server/auth/email-code"

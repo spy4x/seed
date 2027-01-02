@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { attachmentCalls } from "./attachments.ts"
 
 const GROUP = `0199c3a0-0000-7000-8000-000000000001`

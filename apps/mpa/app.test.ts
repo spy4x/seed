@@ -1,7 +1,6 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { stub } from "@std/testing/mock"
-import { App, registerIslands } from "@spy4x/preact-server"
+import { App, registerIslands, type ServeInfo } from "@spy4x/preact-server"
 import { h } from "preact"
 import { isSiteLanguage } from "@domain/identity"
 import { handler as subscribe } from "./routes/[[lang]]/subscribe/index.ts"
@@ -26,7 +25,7 @@ const sameOrigin = { origin: config.webAppOrigin, "sec-fetch-site": "same-origin
 const info = {
   remoteAddr: { transport: "tcp", hostname: "192.0.2.7", port: 4000 },
   completed: Promise.resolve(),
-} as Deno.ServeHandlerInfo<Deno.NetAddr>
+} as ServeInfo
 
 /** A fake API that answers every call with `answer()` and records each request's JSON body. */
 function fakeApi(answer: (path: string, method: string) => Response) {

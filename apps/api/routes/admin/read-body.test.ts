@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { type } from "arktype"
 import { Hono } from "hono"
 import { JSON_BODY_WRONG_TYPE } from "@spy4x/server/http/bounded-body"

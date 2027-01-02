@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { afterEach, beforeEach, it } from "@std/testing/bdd"
+import { afterEach, beforeEach, expect, it } from "vitest"
 import { installLocalStorage } from "@spy4x/platform/browser/testing"
 import {
   checkGuestQueue,

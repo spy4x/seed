@@ -1,5 +1,5 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { readFile, stat } from "node:fs/promises"
+import { describe, expect, it } from "vitest"
 import { fromFileUrl } from "@std/path"
 import { denoFileSystem } from "@spy4x/platform/server/deno-fs"
 import { readSeedPosts } from "@server/blog/seed-posts.ts"
@@ -10,7 +10,7 @@ const calculator = `how-the-speed-check-measures-a-live-figure`
 const guide = `how-the-website-speed-check-works`
 const translation = `wie-der-speedtest-eine-interaktive-grafik-misst`
 
-const read = (file: string) => Deno.readTextFile(fromFileUrl(new URL(file, import.meta.url)))
+const read = (file: string) => readFile(fromFileUrl(new URL(file, import.meta.url)), `utf8`)
 const fixtures = () =>
   readSeedPosts(denoFileSystem, fromFileUrl(new URL(`./posts/`, import.meta.url)))
 
@@ -49,7 +49,7 @@ describe(`the Lighthouse run's blog`, () => {
     expect(post.segments).toContainEqual(
       expect.objectContaining({ kind: `component`, tag: `CostCalculator` }),
     )
-    await Deno.stat(new URL(`../../../libs/ui/blog/islands/CostCalculator.tsx`, import.meta.url))
+    await stat(new URL(`../../../libs/ui/blog/islands/CostCalculator.tsx`, import.meta.url))
     expect(readNext.map((next) => [next.language, next.slug])).toEqual([[`en`, guide]])
     expect(post.translations).toEqual([{ language: `de`, slug: translation }])
     const linked = await app.request(`/api/blog/posts/${post.translations[0].slug}`)

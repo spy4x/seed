@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import type { MiddlewareHandler } from "hono"
 import { DataExportStatus, type DataExportView } from "@domain/identity"
 import type { DataExportRequestResult } from "@server/auth/data-export.ts"

@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { createApi, errorMessage } from "./api.ts"
 
 /** A fake API: records the one request it gets and answers with `response`. */

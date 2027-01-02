@@ -1,5 +1,4 @@
-/// <reference lib="deno.ns" />
-import { expect } from "@std/expect"
+import { expect, test } from "vitest"
 import { failOpen, type ICacheStorage } from "@spy4x/platform/cache"
 import { createCacheService } from "./cache-service.ts"
 
@@ -26,7 +25,7 @@ class MemoryCacheStorage implements ICacheStorage {
   }
 }
 
-Deno.test("cache service revives a cached expiresAt as a Date", async () => {
+test("cache service revives a cached expiresAt as a Date", async () => {
   const cache = createCacheService(new MemoryCacheStorage())
   const expiresAt = new Date(Date.now() + 60_000)
 
@@ -72,7 +71,7 @@ function untrustedFixture() {
   return { storage, reports, cache, advance: (ms: number) => (time += ms) }
 }
 
-Deno.test("a failing cache read is a miss and the value is computed and returned", async () => {
+test("a failing cache read is a miss and the value is computed and returned", async () => {
   const storage = new FlakyCacheStorage()
   storage.down = true
   const cache = createCacheService(storage, () => {})
@@ -85,7 +84,7 @@ Deno.test("a failing cache read is a miss and the value is computed and returned
   expect(await cache.get("user_1")).toBeNull()
 })
 
-Deno.test("a failing cache read or write is reported, not thrown", async () => {
+test("a failing cache read or write is reported, not thrown", async () => {
   const { storage, reports, cache } = untrustedFixture()
   await cache.get("warm-up") // a first successful operation clears the cache and trusts it
   storage.down = true
@@ -96,7 +95,7 @@ Deno.test("a failing cache read or write is reported, not thrown", async () => {
   expect(reports).toEqual(["get"])
 })
 
-Deno.test("a failing cache delete is reported, not thrown", async () => {
+test("a failing cache delete is reported, not thrown", async () => {
   const { storage, reports, cache } = untrustedFixture()
   await cache.get("warm-up") // a first successful operation clears the cache and trusts it
   storage.down = true
@@ -106,7 +105,7 @@ Deno.test("a failing cache delete is reported, not thrown", async () => {
   expect(reports).toEqual(["del"])
 })
 
-Deno.test("a row cached before an outage is not served after it when its delete was skipped", async () => {
+test("a row cached before an outage is not served after it when its delete was skipped", async () => {
   const { storage, cache, advance } = untrustedFixture()
   await cache.set("user_1", `{"mfa":false}`, 60)
   storage.down = true
@@ -118,7 +117,7 @@ Deno.test("a row cached before an outage is not served after it when its delete 
   expect(await cache.get("user_1")).toBeNull()
 })
 
-Deno.test("a failed cache write marks the cache untrusted so the old row is not served", async () => {
+test("a failed cache write marks the cache untrusted so the old row is not served", async () => {
   const { storage, reports, cache, advance } = untrustedFixture()
   await cache.set("user_1", `{"mfa":false}`, 60)
   expect(await cache.get("user_1")).toBe(`{"mfa":false}`)
@@ -134,7 +133,7 @@ Deno.test("a failed cache write marks the cache untrusted so the old row is not 
   expect(await cache.get("user_1")).toBeNull()
 })
 
-Deno.test("an untrusted cache does not touch storage before the retry is due", async () => {
+test("an untrusted cache does not touch storage before the retry is due", async () => {
   const { storage, cache, advance } = untrustedFixture()
   storage.down = true
   await cache.get("user_1")
@@ -148,7 +147,7 @@ Deno.test("an untrusted cache does not touch storage before the retry is due", a
   expect(storage.calls).toBe(callsAfterFailure)
 })
 
-Deno.test("a cache trusts storage again only after a reset succeeds and then stores values", async () => {
+test("a cache trusts storage again only after a reset succeeds and then stores values", async () => {
   const { storage, reports, cache, advance } = untrustedFixture()
   await cache.set("user_1", `{"old":true}`, 60)
   storage.down = true
@@ -166,7 +165,7 @@ Deno.test("a cache trusts storage again only after a reset succeeds and then sto
   expect(reports).toEqual(["get", "reset"])
 })
 
-Deno.test("a new cache service clears what an earlier process left before trusting it", async () => {
+test("a new cache service clears what an earlier process left before trusting it", async () => {
   const storage = new MemoryCacheStorage()
   await storage.set("user_1", JSON.stringify({ id: 1, mfa: 1 }))
   const cache = createCacheService(storage, () => {})

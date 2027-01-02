@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { directDbEnv, listenPostgresEnv } from "./db-direct.ts"
 import { postgresEnv } from "../../../libs/server/db/postgres-env.ts"
 

@@ -1,6 +1,5 @@
-import { expect } from "@std/expect"
+import { afterEach, describe, expect, it } from "vitest"
 import { installLocalStorage } from "@spy4x/platform/browser/testing"
-import { afterEach, describe, it } from "@std/testing/bdd"
 import type { User } from "@domain/identity"
 import { GROUP_IMPORT_MAX_BYTES } from "@domain/groups"
 import {

@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { NOTE_SEARCH_MAX_LENGTH } from "@domain/notes"
 import { TEST_PLANS, testUsage } from "../../../../libs/domain/billing/test-plans.ts"

@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { reportSearch, type UmamiTracker } from "./site-search.tsx"
 
 /** A tracker that records what it was told, as Umami's `window.umami` would send it. */

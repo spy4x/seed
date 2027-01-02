@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { canSignOut } from "./session.ts"
 
 const user = { id: 1, firstName: "Test", lastName: "User" }

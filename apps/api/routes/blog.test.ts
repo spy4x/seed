@@ -1,6 +1,4 @@
-/// <reference lib="deno.ns" />
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import type { PublicBlogComment, PublicBlogPost } from "@domain/blog"
 import { DEFAULT_LANGUAGE, LANGUAGES, SITE_LANGUAGES } from "@domain/identity"
 import { BLOG_POST_NOT_FOUND, createPublicBlogRoute, type PublicBlogReads } from "./blog.ts"

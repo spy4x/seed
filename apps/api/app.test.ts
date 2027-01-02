@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { type Context, Hono, type MiddlewareHandler } from "hono"
 import { CommandBus, QueryBus } from "@spy4x/platform/cqrs"
 import { buildAuthData } from "./_testing/fake-auth.ts"

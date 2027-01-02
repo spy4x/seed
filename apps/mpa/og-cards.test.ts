@@ -1,6 +1,5 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
-import { App } from "@spy4x/preact-server"
+import { describe, expect, it } from "vitest"
+import { App, type ServeInfo } from "@spy4x/preact-server"
 import { denoFileSystem } from "@spy4x/platform/server/deno-fs"
 import { readSeedPosts } from "@server/blog/seed-posts.ts"
 import { CARDS, handler } from "./routes/blog/og/[file].ts"
@@ -10,7 +9,7 @@ import type { State } from "./utils.ts"
 const info = {
   remoteAddr: { transport: "tcp", hostname: "192.0.2.7", port: 4000 },
   completed: Promise.resolve(),
-} as Deno.ServeHandlerInfo<Deno.NetAddr>
+} as ServeInfo
 
 const serve = new App<State>().get("/blog/og/:file", handler.GET!).handler()
 const get = (name: string) => serve(new Request(`https://www.example.com/blog/og/${name}`), info)

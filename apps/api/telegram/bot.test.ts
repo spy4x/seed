@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import type { TelegramConversationStore } from "@spy4x/integrations/telegram"
 import { GroupSelectedQuery } from "@domain/groups"
 import { type Actor, UserMFAStatus } from "@domain/identity"

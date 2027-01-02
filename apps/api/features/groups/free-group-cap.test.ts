@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { FREE_PLAN_ID, PRO_PLAN_ID } from "@domain/billing"
 import { GroupError } from "@domain/groups"
 import { createFreeGroupCap, createFreeImportCap } from "./free-group-cap.ts"

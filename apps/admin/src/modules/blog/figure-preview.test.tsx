@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { it } from "@std/testing/bdd"
+import { expect, it } from "vitest"
 import { type } from "arktype"
 import type { BlogPreviewBody } from "@domain/blog"
 import type { PostFigureModule } from "@ui/blog/post-figures.tsx"

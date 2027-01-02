@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import type { TelegramLinkCodeResponse, TelegramStatusResponse } from "@domain/identity"
 import { TELEGRAM_FAILURES } from "@ui/profile/profile-telegram.tsx"
 import { createTelegramStore, type TelegramHttp } from "./telegram.ts"

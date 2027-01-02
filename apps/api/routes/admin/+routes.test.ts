@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { Hono, type MiddlewareHandler } from "hono"
 import { SecondFactorStatus } from "@spy4x/server/sign-in"
 import {

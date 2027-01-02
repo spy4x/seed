@@ -1,6 +1,5 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
-import { App } from "@spy4x/preact-server"
+import { describe, expect, it } from "vitest"
+import { App, type ServeInfo } from "@spy4x/preact-server"
 import { isSiteLanguage } from "@domain/identity"
 import AppWrapper from "./routes/_app.tsx"
 import Layout from "./routes/_layout.tsx"
@@ -28,7 +27,7 @@ const site = config.webAppOrigin
 const info = {
   remoteAddr: { transport: "tcp", hostname: "192.0.2.7", port: 4000 },
   completed: Promise.resolve(),
-} as Deno.ServeHandlerInfo<Deno.NetAddr>
+} as ServeInfo
 
 /** The starters with a page and no column on /compare: slug and name. */
 const MORE_STARTERS = [
@@ -307,21 +306,22 @@ describe("the page of Seed against one alternative", () => {
     [`ar`, `supastarter`, `Supastarter`, `rtl`],
     [`de`, `makerkit`, `Makerkit`, `ltr`],
   ] as const).filter(([language]) => isSiteLanguage(language))
-  it("answers another language's address in that language, its title naming the product", {
-    ignore: translated.length === 0,
-  }, async () => {
-    for (const [language, slug, product, dir] of translated) {
-      const { status, html } = await get(`/${language}/compare/${slug}`)
-      const title = textOf(html.match(/<title>([\s\S]*?)<\/title>/)?.[1] ?? ``)
-      const page = COMPARE_PAGES.find((candidate) => candidate.slug === slug)!
+  it.skipIf(translated.length === 0)(
+    "answers another language's address in that language, its title naming the product",
+    async () => {
+      for (const [language, slug, product, dir] of translated) {
+        const { status, html } = await get(`/${language}/compare/${slug}`)
+        const title = textOf(html.match(/<title>([\s\S]*?)<\/title>/)?.[1] ?? ``)
+        const page = COMPARE_PAGES.find((candidate) => candidate.slug === slug)!
 
-      expect(status, language).toBe(200)
-      expect(html, language).toMatch(new RegExp(`<html lang="${language}" dir="${dir}"`))
-      expect(title, language).toContain(product)
-      expect(title, language).toBe(comparePageHead(siteTranslator(language), page).title)
-      expect(title, language).not.toBe(comparePageHead(siteTranslator(`en`), page).title)
-    }
-  })
+        expect(status, language).toBe(200)
+        expect(html, language).toMatch(new RegExp(`<html lang="${language}" dir="${dir}"`))
+        expect(title, language).toContain(product)
+        expect(title, language).toBe(comparePageHead(siteTranslator(language), page).title)
+        expect(title, language).not.toBe(comparePageHead(siteTranslator(`en`), page).title)
+      }
+    },
+  )
 
   it("leaves out a row's note that explains only another product", async () => {
     expect(await noteOf(`/compare/shipfast`, `Free to use`)).toBe(``)

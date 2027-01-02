@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import type { Catalog } from "@spy4x/platform/universal/i18n"
 import uiDe from "@spy4x/preact-ui/i18n/de"
 import uiEn from "@spy4x/preact-ui/i18n/en"

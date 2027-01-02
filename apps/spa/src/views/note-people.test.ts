@@ -1,6 +1,5 @@
 /** `personName`: how the notes screens name a note's author and last editor. */
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { PictureState } from "@domain/identity"
 import { personName, personPicture } from "./note-people.ts"
 import { createTranslator } from "@spy4x/platform/universal/i18n"

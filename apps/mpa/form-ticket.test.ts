@@ -1,7 +1,6 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { FakeTime } from "@std/testing/time"
-import { App } from "@spy4x/preact-server"
+import { App, type ServeInfo } from "@spy4x/preact-server"
 import { handler as subscribe } from "./routes/[[lang]]/subscribe/index.ts"
 import { pageMiddleware } from "./middleware.ts"
 import type { MpaConfig } from "./config.ts"
@@ -15,7 +14,7 @@ const config: MpaConfig = {
 const info = {
   remoteAddr: { transport: "tcp", hostname: "192.0.2.7", port: 4000 },
   completed: Promise.resolve(),
-} as Deno.ServeHandlerInfo<Deno.NetAddr>
+} as ServeInfo
 const pageView = { accept: "text/html" }
 
 /** A fake API that answers every call with `answer(path)` and records each call's path. */

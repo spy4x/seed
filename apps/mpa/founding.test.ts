@@ -1,8 +1,7 @@
 /** The website's founding price: what `/features` and `/pricing` show for each offer answer. */
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { formatMoney } from "@spy4x/platform/universal/money-core"
-import { App } from "@spy4x/preact-server"
+import { App, type ServeInfo } from "@spy4x/preact-server"
 import { PLANS, PRO_PLAN_ID } from "@domain/billing"
 import { isSiteLanguage } from "@domain/identity"
 import { pageMiddleware } from "./middleware.ts"
@@ -33,7 +32,7 @@ const config = {
 const info = {
   remoteAddr: { transport: "tcp", hostname: "192.0.2.7", port: 4000 },
   completed: Promise.resolve(),
-} as Deno.ServeHandlerInfo<Deno.NetAddr>
+} as ServeInfo
 
 const view = (component: unknown) => component as Parameters<App<State>["appWrapper"]>[0]
 
@@ -108,18 +107,19 @@ describe("the website's founding price", () => {
     expect(text).toContain(`These are not Seed's prices`)
   })
 
-  it("says the recommendation and the regular price in the page's language", {
-    ignore: !isSiteLanguage(`de`),
-  }, async () => {
-    answer = offering(63)
-    const { html } = await page(`/de/features`)
-    const plans = demoPlansOf(html)
+  it.skipIf(!isSiteLanguage(`de`))(
+    "says the recommendation and the regular price in the page's language",
+    async () => {
+      answer = offering(63)
+      const { html } = await page(`/de/features`)
+      const plans = demoPlansOf(html)
 
-    expect(perCard(html, `Empfohlen`)).toEqual([[`Free`, 0], [`Pro`, 1]])
-    expect(count(plans, `>regulärer Preis <s>`)).toBe(2)
-    expect(plans).not.toContain(`Recommended`)
-    expect(plans).not.toContain(`regular price`)
-  })
+      expect(perCard(html, `Empfohlen`)).toEqual([[`Free`, 0], [`Pro`, 1]])
+      expect(count(plans, `>regulärer Preis <s>`)).toBe(2)
+      expect(plans).not.toContain(`Recommended`)
+      expect(plans).not.toContain(`regular price`)
+    },
+  )
 
   it("asks once a page, and only on pages that show a price", async () => {
     answer = offering(63)
@@ -142,23 +142,26 @@ describe("the website's founding price", () => {
     expect(jsonLd).not.toContain(`founding`)
   })
 
-  it("keeps the currency sign beside the letters of every price in Arabic", {
-    ignore: !isSiteLanguage(`ar`),
-  }, async () => {
-    answer = offering(63)
-    const price = (amount: number) =>
-      formatMoney(amount, PRO.currency, `ar`, { trailingZeroDisplay: `stripIfInteger` })
-        .replace(/\s+/g, ` `)
+  it.skipIf(!isSiteLanguage(`ar`))(
+    "keeps the currency sign beside the letters of every price in Arabic",
+    async () => {
+      answer = offering(63)
+      const price = (amount: number) =>
+        formatMoney(amount, PRO.currency, `ar`, { trailingZeroDisplay: `stripIfInteger` })
+          .replace(/\s+/g, ` `)
 
-    for (const path of [`/ar/pricing`, `/ar/features`]) {
-      const text = (await page(path)).text
-      for (const amount of [300, 3000, 400, 4000]) {
-        const [, ...after] = text.split(price(amount))
-        expect(after.length, `${path} ${amount}`).toBeGreaterThan(0)
-        for (const rest of after) expect(rest.startsWith(`\u200e`), `${path} ${amount}`).toBe(true)
+      for (const path of [`/ar/pricing`, `/ar/features`]) {
+        const text = (await page(path)).text
+        for (const amount of [300, 3000, 400, 4000]) {
+          const [, ...after] = text.split(price(amount))
+          expect(after.length, `${path} ${amount}`).toBeGreaterThan(0)
+          for (const rest of after) {
+            expect(rest.startsWith(`\u200e`), `${path} ${amount}`).toBe(true)
+          }
+        }
       }
-    }
-  })
+    },
+  )
 
   const without: [string, typeof answer][] = [
     [`no place is left`, offering(0)],

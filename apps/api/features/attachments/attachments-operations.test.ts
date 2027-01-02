@@ -1,5 +1,4 @@
-/// <reference lib="deno.ns" />
-import { expect } from "@std/expect"
+import { expect, test } from "vitest"
 import { createAttachmentOperations } from "./attachments.ts"
 import { attachmentKinds } from "@server/attachments/registry.ts"
 import { NOTES_OFF, NOTES_ON } from "@server/notes/setup.ts"
@@ -35,7 +34,7 @@ function recordingOperations(
   return { operations, sent, run }
 }
 
-Deno.test("with the notes off, attachment operations are unknown and another kind's stay", () => {
+test("with the notes off, attachment operations are unknown and another kind's stay", () => {
   const on = Object.keys(recordingOperations(attachmentKinds(NOTES_ON)).operations)
   expect(on).toEqual([
     `attachment.sign`,
@@ -56,7 +55,7 @@ Deno.test("with the notes off, attachment operations are unknown and another kin
   ])
 })
 
-Deno.test("an operation names its kind from its registration, and a payload naming one is refused", async () => {
+test("an operation names its kind from its registration, and a payload naming one is refused", async () => {
   const { run, sent } = recordingOperations([...attachmentKinds(NOTES_ON), TASK_OPERATIONS])
   const file = { groupId: GROUP, name: `scan.pdf`, contentType: `application/pdf`, size: 10 }
 

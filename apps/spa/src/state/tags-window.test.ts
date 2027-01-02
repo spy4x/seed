@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { ReadRefused } from "@spy4x/realtime/read-cache"
 import { createTagsStore, type TagItem, type TagsDependencies } from "./tags.ts"
 

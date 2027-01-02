@@ -3,8 +3,7 @@
  * screen's own tests cannot show is who gets the form, that the secret is gone after leaving, and
  * when leaving asks first.
  */
-import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, beforeEach, describe, it } from "@std/testing/bdd"
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest"
 import { Window } from "happy-dom"
 import { render } from "preact"
 import { act } from "preact/test-utils"

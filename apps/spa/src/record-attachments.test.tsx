@@ -4,9 +4,8 @@
  * hook. The server is a fake calls port that answers each of the kind's operations, so the test
  * also shows which operation each step sends.
  */
+import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import "@preact/signals"
-import { expect } from "@std/expect"
-import { afterAll, beforeAll, describe, it } from "@std/testing/bdd"
 import { Window } from "happy-dom"
 import { render } from "preact"
 import { act } from "preact/test-utils"

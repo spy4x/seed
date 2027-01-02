@@ -4,8 +4,7 @@
  * because only the composition root may import the offline layer from outside it. The switches with
  * nothing unsent, and where they lead, are in `views/approval-return.test.tsx`.
  */
-import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, beforeEach, describe, it } from "@std/testing/bdd"
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest"
 import { Window } from "happy-dom"
 import { render } from "preact"
 import { act } from "preact/test-utils"

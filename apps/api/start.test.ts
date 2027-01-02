@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { ShutdownSignalError } from "@spy4x/platform/server/shutdown-signal"
 import { apiListenAddress, runApi } from "./start.ts"
 

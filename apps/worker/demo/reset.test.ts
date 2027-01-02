@@ -1,8 +1,7 @@
-/// <reference lib="deno.ns" />
-import { expect } from "@std/expect"
+import { expect, test } from "vitest"
 import { demoDay, demoResetTask } from "./reset.ts"
 
-Deno.test("demoDay follows Los Angeles, daylight saving included", () => {
+test("demoDay follows Los Angeles, daylight saving included", () => {
   // 06:59 UTC in summer is 23:59 the day before in Los Angeles; 07:00 is midnight.
   expect(demoDay(new Date("2026-07-02T06:59:00Z"))).toBe("2026-07-01")
   expect(demoDay(new Date("2026-07-02T07:00:00Z"))).toBe("2026-07-02")
@@ -33,7 +32,7 @@ function harness(seeded: boolean) {
   }
 }
 
-Deno.test("the reset keeps a seeded demo after a start and wipes it at the next midnight", async () => {
+test("the reset keeps a seeded demo after a start and wipes it at the next midnight", async () => {
   const h = harness(true)
   await h.task()
   await h.task()
@@ -47,7 +46,7 @@ Deno.test("the reset keeps a seeded demo after a start and wipes it at the next 
   expect(h.resets()).toBe(1)
 })
 
-Deno.test("the reset seeds at once when the demo is missing", async () => {
+test("the reset seeds at once when the demo is missing", async () => {
   const h = harness(false)
   await h.task()
   expect(h.resets()).toBe(1)
@@ -55,7 +54,7 @@ Deno.test("the reset seeds at once when the demo is missing", async () => {
   expect(h.resets()).toBe(1)
 })
 
-Deno.test("a failed reset is tried again on the next check", async () => {
+test("a failed reset is tried again on the next check", async () => {
   const h = harness(true)
   await h.task()
   h.at("2026-07-02T07:01:00Z")

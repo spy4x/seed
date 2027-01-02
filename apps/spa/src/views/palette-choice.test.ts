@@ -1,6 +1,5 @@
 /** `runChoice`: what the shell does with each palette pick. */
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import type { SearchChoice } from "@ui/shell/search-palette.tsx"
 import { type ChoicePorts, runChoice } from "./palette-choice.ts"
 

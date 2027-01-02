@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { encodeBase64Url } from "@std/encoding"
 import { createKvStore, type RateLimitStore } from "@spy4x/platform/rate-limit"
 import { HONEYPOT_FIELD_NAME } from "@spy4x/platform/universal/honeypot"

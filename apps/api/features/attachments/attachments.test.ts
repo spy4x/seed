@@ -1,5 +1,4 @@
-/// <reference lib="deno.ns" />
-import { expect } from "@std/expect"
+import { expect, test } from "vitest"
 import { type AttachmentRules, type Entitlements, PlanError } from "@domain/billing"
 import { GroupBusyError, GroupRole } from "@domain/groups"
 import {
@@ -321,7 +320,7 @@ function setUp(
   return { ...memory, ...store, tasks, dependencies, actor, signAs, confirmAs, accesses }
 }
 
-Deno.test("an editor's upload is signed to a staging key and waits for its confirm", async () => {
+test("an editor's upload is signed to a staging key and waits for its confirm", async () => {
   const { signAs, pending, calls, budgets } = setUp()
 
   const signed = await signAs(EDITOR)
@@ -332,7 +331,7 @@ Deno.test("an editor's upload is signed to a staging key and waits for its confi
   expect(budgets).toEqual([ATTACHMENT_UPLOAD_BUDGET])
 })
 
-Deno.test("the sign handler forwards the remembered client address to createUpload", async () => {
+test("the sign handler forwards the remembered client address to createUpload", async () => {
   const { dependencies, actor, clients } = setUp()
   const sign = createAttachmentSignHandler(dependencies)
   const caller = actor(EDITOR)
@@ -353,7 +352,7 @@ Deno.test("the sign handler forwards the remembered client address to createUplo
   expect(clients).toEqual([`203.0.113.7`])
 })
 
-Deno.test("a viewer and a stranger are refused before anything is signed", async () => {
+test("a viewer and a stranger are refused before anything is signed", async () => {
   const { signAs, calls, actor, dependencies } = setUp()
   await expect(signAs(VIEWER)).rejects.toMatchObject({ code: `ROLE_INSUFFICIENT` })
   const stranger = createAttachmentSignHandler(dependencies)
@@ -371,7 +370,7 @@ Deno.test("a viewer and a stranger are refused before anything is signed", async
   expect(calls).toEqual([])
 })
 
-Deno.test("each file rule refuses before signing: type, size and a full note", async () => {
+test("each file rule refuses before signing: type, size and a full note", async () => {
   const typed = setUp()
   await expect(typed.signAs(EDITOR, { name: `photo.heic`, contentType: `image/heic` })).rejects
     .toMatchObject({ code: `FILE_TYPE` })
@@ -385,7 +384,7 @@ Deno.test("each file rule refuses before signing: type, size and a full note", a
   await expect(full.signAs(EDITOR)).rejects.toMatchObject({ code: `RECORD_FULL`, limit: 1 })
 })
 
-Deno.test("a group at its plan's file or byte cap is refused with the plan's answer", async () => {
+test("a group at its plan's file or byte cap is refused with the plan's answer", async () => {
   const files = setUp({ limits: { maxAttachments: 1 } })
   await files.confirmAs(EDITOR, (await files.signAs(EDITOR)).id)
   const refusal = await files.signAs(EDITOR).catch((error) => error)
@@ -400,13 +399,13 @@ Deno.test("a group at its plan's file or byte cap is refused with the plan's ans
   await bytes.signAs(EDITOR, { size: 500 })
 })
 
-Deno.test("a plan that raises the file size limit lets a larger file in, with no other change", async () => {
+test("a plan that raises the file size limit lets a larger file in, with no other change", async () => {
   const raised = setUp({ rules: { maxFileBytes: 5 * MB } })
   const signed = await raised.signAs(EDITOR, { size: 3 * MB })
   expect(raised.pending.get(signed.id)?.size).toBe(3 * MB)
 })
 
-Deno.test("only the person who signed an upload confirms it, and only once", async () => {
+test("only the person who signed an upload confirms it, and only once", async () => {
   const { signAs, confirmAs, calls, stored } = setUp()
   const { id } = await signAs(EDITOR)
 
@@ -422,21 +421,21 @@ Deno.test("only the person who signed an upload confirms it, and only once", asy
   }])
 })
 
-Deno.test("a viewer cannot confirm, and the upload stays for its owner", async () => {
+test("a viewer cannot confirm, and the upload stays for its owner", async () => {
   const { signAs, confirmAs, pending } = setUp()
   const { id } = await signAs(EDITOR)
   await expect(confirmAs(VIEWER, id)).rejects.toMatchObject({ code: `ROLE_INSUFFICIENT` })
   expect(pending.has(id)).toBe(true)
 })
 
-Deno.test("a file whose bytes are not its type is refused and never added", async () => {
+test("a file whose bytes are not its type is refused and never added", async () => {
   const { signAs, confirmAs, stored } = setUp({ confirm: FileRefusal.Content })
   const { id } = await signAs(EDITOR, { name: `invoice.pdf` })
   await expect(confirmAs(EDITOR, id)).rejects.toMatchObject({ code: `FILE_CONTENT` })
   expect(stored.size).toBe(0)
 })
 
-Deno.test("a confirmed file the group has no room for is deleted from the store", async () => {
+test("a confirmed file the group has no room for is deleted from the store", async () => {
   const { signAs, confirmAs, calls, failNextAdd } = setUp()
   const { id } = await signAs(EDITOR)
   failNextAdd(new PlanError(`PLAN_LIMIT_REACHED`, `maxAttachments`, 1, false, `full`))
@@ -445,7 +444,7 @@ Deno.test("a confirmed file the group has no room for is deleted from the store"
   expect(calls.at(-1)).toEqual({ method: `delete`, args: [`attachments/${id}`] })
 })
 
-Deno.test("a save that commits and then loses its connection keeps the file", async () => {
+test("a save that commits and then loses its connection keeps the file", async () => {
   const { signAs, confirmAs, calls, queued, stored, loseNextAnswer } = setUp()
   const { id } = await signAs(EDITOR)
   loseNextAnswer(new Error(`write CONNECTION_CLOSED`))
@@ -457,7 +456,7 @@ Deno.test("a save that commits and then loses its connection keeps the file", as
   expect(queued).toEqual([])
 })
 
-Deno.test("a save that fails with no known refusal leaves the file for the clean-up", async () => {
+test("a save that fails with no known refusal leaves the file for the clean-up", async () => {
   const { signAs, confirmAs, calls, queued, failNextAdd } = setUp({ failDelete: true })
   const { id } = await signAs(EDITOR)
   failNextAdd(new Error(`terminating connection due to administrator command`))
@@ -468,7 +467,7 @@ Deno.test("a save that fails with no known refusal leaves the file for the clean
   expect(queued).toEqual([])
 })
 
-Deno.test("a save refused by the attachment rules or the kind's own error deletes the file at once", async () => {
+test("a save refused by the attachment rules or the kind's own error deletes the file at once", async () => {
   for (
     const refusal of [
       new GroupBusyError(),
@@ -486,7 +485,7 @@ Deno.test("a save refused by the attachment rules or the kind's own error delete
   }
 })
 
-Deno.test("a kind whose missing record is a plain Error does not make every Error a refusal", async () => {
+test("a kind whose missing record is a plain Error does not make every Error a refusal", async () => {
   const { signAs, confirmAs, calls, tasks } = setUp()
   const { id } = await signAs(EDITOR, {}, TASK_KIND.name)
   tasks.failNextAdd(new Error(`connection reset`))
@@ -497,7 +496,7 @@ Deno.test("a kind whose missing record is a plain Error does not make every Erro
   expect(tasks.queued).toEqual([])
 })
 
-Deno.test("a store failure after the copy during attachment confirm deletes the copy or queues its deletion (#1602)", async () => {
+test("a store failure after the copy during attachment confirm deletes the copy or queues its deletion (#1602)", async () => {
   const transient = setUp({ confirmError: new Error(`getRange failed`), failConfirmOnce: true })
   const first = await transient.signAs(EDITOR)
   await expect(transient.confirmAs(EDITOR, first.id)).rejects.toThrow(`getRange failed`)
@@ -540,7 +539,7 @@ Deno.test("a store failure after the copy during attachment confirm deletes the 
   })
 })
 
-Deno.test("attachment confirm keeps the claim on refusal, add error, cancel, and surfaces store error if unclaim throws", async () => {
+test("attachment confirm keeps the claim on refusal, add error, cancel, and surfaces store error if unclaim throws", async () => {
   const refused = setUp({ confirm: FileRefusal.Content })
   const ref = await refused.signAs(EDITOR)
   await expect(refused.confirmAs(EDITOR, ref.id)).rejects.toMatchObject({ code: `FILE_CONTENT` })
@@ -569,7 +568,7 @@ Deno.test("attachment confirm keeps the claim on refusal, add error, cancel, and
   await expect(unclaimErr.confirmAs(EDITOR, ue.id)).rejects.toThrow(`s3 down`)
 })
 
-Deno.test("removing a file deletes its object and forgets the queued deletion", async () => {
+test("removing a file deletes its object and forgets the queued deletion", async () => {
   const setup = setUp()
   const { id } = await setup.signAs(EDITOR)
   await setup.confirmAs(EDITOR, id)
@@ -591,7 +590,7 @@ Deno.test("removing a file deletes its object and forgets the queued deletion", 
   expect(setup.forgotten).toEqual([`attachments/${id}`])
 })
 
-Deno.test("a view-as download records the operator, group, file and request before returning the link", async () => {
+test("a view-as download records the operator, group, file and request before returning the link", async () => {
   const { signAs, confirmAs, dependencies, accesses } = setUp()
   const { id } = await signAs(EDITOR)
   await confirmAs(EDITOR, id)
@@ -625,7 +624,7 @@ Deno.test("a view-as download records the operator, group, file and request befo
   await expect(download(context)).rejects.toThrow(`audit unavailable`)
 })
 
-Deno.test("a refused or unsigned view-as download records no file access", async () => {
+test("a refused or unsigned view-as download records no file access", async () => {
   const { signAs, confirmAs, dependencies, accesses } = setUp()
   const { id } = await signAs(EDITOR)
   await confirmAs(EDITOR, id)
@@ -647,7 +646,7 @@ Deno.test("a refused or unsigned view-as download records no file access", async
   expect(accesses).toEqual([])
 })
 
-Deno.test("a download is signed for a member of the file's group only, with its confirmed type", async () => {
+test("a download is signed for a member of the file's group only, with its confirmed type", async () => {
   const setup = setUp()
   const { id } = await setup.signAs(EDITOR, { name: `scan.pdf` })
   await setup.confirmAs(EDITOR, id)
@@ -672,14 +671,14 @@ Deno.test("a download is signed for a member of the file's group only, with its 
   )).rejects.toMatchObject({ code: `GROUP_NOT_FOUND` })
 })
 
-Deno.test("with files off, an upload is refused with FilesOffError and nothing waits for a confirm", async () => {
+test("with files off, an upload is refused with FilesOffError and nothing waits for a confirm", async () => {
   const { signAs, pending } = setUp({ filesOff: true })
 
   await expect(signAs(EDITOR)).rejects.toBeInstanceOf(FilesOffError)
   expect(pending.size).toBe(0)
 })
 
-Deno.test("the list gives a member the note's files and the group's room under its plan", async () => {
+test("the list gives a member the note's files and the group's room under its plan", async () => {
   const setup = setUp()
   await setup.confirmAs(EDITOR, (await setup.signAs(EDITOR, { size: 700 })).id)
   const list = createAttachmentListHandler(setup.dependencies)
@@ -704,7 +703,7 @@ Deno.test("the list gives a member the note's files and the group's room under i
   })
 })
 
-Deno.test("an upload signed for one kind cannot be confirmed through another", async () => {
+test("an upload signed for one kind cannot be confirmed through another", async () => {
   const { signAs, confirmAs, pending, stored } = setUp()
   const { id } = await signAs(EDITOR)
 
@@ -716,7 +715,7 @@ Deno.test("an upload signed for one kind cannot be confirmed through another", a
   expect(stored.get(id)?.kind).toBe(NOTE_KIND.name)
 })
 
-Deno.test("a file of one kind cannot be removed or downloaded through another", async () => {
+test("a file of one kind cannot be removed or downloaded through another", async () => {
   const setup = setUp()
   const { id } = await setup.signAs(EDITOR)
   await setup.confirmAs(EDITOR, id)
@@ -735,7 +734,7 @@ Deno.test("a file of one kind cannot be removed or downloaded through another", 
   expect(setup.stored.has(id)).toBe(true)
 })
 
-Deno.test("the group's file and byte caps count the files of every kind together", async () => {
+test("the group's file and byte caps count the files of every kind together", async () => {
   const files = setUp({ limits: { maxAttachments: 1 } })
   await files.confirmAs(EDITOR, (await files.signAs(EDITOR)).id)
   await expect(files.signAs(EDITOR, {}, TASK_KIND.name)).rejects.toMatchObject({
@@ -749,7 +748,7 @@ Deno.test("the group's file and byte caps count the files of every kind together
   })
 })
 
-Deno.test("the per-record cap counts one record's files, not another kind's", async () => {
+test("the per-record cap counts one record's files, not another kind's", async () => {
   const setup = setUp({ rules: { maxPerRecord: 1 } })
   await setup.confirmAs(EDITOR, (await setup.signAs(EDITOR)).id)
 
@@ -757,7 +756,7 @@ Deno.test("the per-record cap counts one record's files, not another kind's", as
   expect(setup.pending.get(signed.id)).toMatchObject({ kind: TASK_KIND.name, recordId: TASK })
 })
 
-Deno.test("a record that is not live answers with its own kind's error before anything is signed", async () => {
+test("a record that is not live answers with its own kind's error before anything is signed", async () => {
   const { signAs, calls, pending, dependencies, actor } = setUp()
   await expect(signAs(EDITOR, {}, TASK_KIND.name, NOTE)).rejects.toThrow(`TASK_NOT_FOUND`)
   await expect(signAs(EDITOR, {}, NOTE_KIND.name, TASK)).rejects.toMatchObject({
@@ -789,7 +788,7 @@ Deno.test("a record that is not live answers with its own kind's error before an
   ).rejects.toMatchObject({ code: `NOTE_NOT_FOUND` })
 })
 
-Deno.test("a kind the API does not serve is refused before anything is signed", async () => {
+test("a kind the API does not serve is refused before anything is signed", async () => {
   const { signAs, calls } = setUp()
   await expect(signAs(EDITOR, {}, `invoice`, NOTE)).rejects.toMatchObject({
     code: `INVALID_REQUEST`,

@@ -2,8 +2,7 @@
  * The open page's palette commands: a view hands them over while it is shown and takes them back
  * when it goes, in a browser DOM (happy-dom).
  */
-import { expect } from "@std/expect"
-import { afterAll, beforeAll, describe, it } from "@std/testing/bdd"
+import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { Window } from "happy-dom"
 import { render } from "preact"
 import { act } from "preact/test-utils"

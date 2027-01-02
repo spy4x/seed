@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { afterEach, beforeEach, describe, it } from "@std/testing/bdd"
+import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { FakeTime } from "@std/testing/time"
 import { ReadRefused } from "@spy4x/realtime/read-cache"
 import { configureModules, startModules, stopChanges } from "../modules.ts"

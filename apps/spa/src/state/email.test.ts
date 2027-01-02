@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import type { ApiResult } from "@spy4x/platform/api"
 import type { EmailStatus } from "@domain/identity"
 import { createEmailStore, type EmailFetch } from "./email.ts"

@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { DEFAULT_LOCKOUT_POLICY, lockDelayMs } from "@spy4x/server/lockout"
 
 // The counter takes the library's default policy. These tests pin it in the template's own

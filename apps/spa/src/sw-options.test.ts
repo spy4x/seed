@@ -1,4 +1,3 @@
-/// <reference lib="deno.ns" />
 /**
  * The app reads `/config.json` before it renders, so the service worker must store it with the app
  * shell and answer from that copy when the network fails: otherwise the app cannot start offline.
@@ -6,7 +5,7 @@
  * worker scope.
  */
 
-import { expect } from "@std/expect"
+import { expect, test } from "vitest"
 import { installOfflineShell, type ShellScope } from "@spy4x/platform/browser/offline-shell"
 import { shellOptions } from "./sw-options.ts"
 
@@ -53,7 +52,7 @@ function loadWorker(network: (path: string) => Response | Error, buildId = `abc1
   return { caches, handlers }
 }
 
-Deno.test(`the worker stores /config.json with the page when it installs`, async () => {
+test(`the worker stores /config.json with the page when it installs`, async () => {
   const { caches, handlers } = loadWorker((path) =>
     path === `/`
       ? new Response(`<script src="/assets/a.js"></script>`, {
@@ -68,7 +67,7 @@ Deno.test(`the worker stores /config.json with the page when it installs`, async
   expect(await caches.get(`shell-abc123`)?.get(`/config.json`)?.text()).toBe(`{"env":"prod"}`)
 })
 
-Deno.test(`the worker answers /config.json from its copy when the network fails`, async () => {
+test(`the worker answers /config.json from its copy when the network fails`, async () => {
   let online = true
   const { handlers } = loadWorker((path) =>
     online ? new Response(`{"env":"prod"}`) : new Error(`offline ${path}`)
@@ -90,7 +89,7 @@ Deno.test(`the worker answers /config.json from its copy when the network fails`
   expect(await (await ask(`/config.json`))!.text()).toBe(`{"env":"prod"}`)
 })
 
-Deno.test(`the worker leaves /api and /ws requests to the network`, () => {
+test(`the worker leaves /api and /ws requests to the network`, () => {
   const { handlers } = loadWorker(() => new Response(`x`))
   for (const path of [`/api/notes`, `/ws`, `/ws/socket`]) {
     let answered = false
@@ -103,7 +102,7 @@ Deno.test(`the worker leaves /api and /ws requests to the network`, () => {
   }
 })
 
-Deno.test(`the worker stores nothing of an attachment image it fetches`, async () => {
+test(`the worker stores nothing of an attachment image it fetches`, async () => {
   const { caches, handlers } = loadWorker(() =>
     new Response(`png`, { headers: { "content-type": `image/png` } })
   )
@@ -132,7 +131,7 @@ function answers(buildId: string, path: string): boolean {
   return answered
 }
 
-Deno.test(`the worker leaves the OAuth paths to the network, and still answers the app's own pages`, () => {
+test(`the worker leaves the OAuth paths to the network, and still answers the app's own pages`, () => {
   for (
     const path of [
       `/.well-known/oauth-authorization-server`,
@@ -154,16 +153,16 @@ const DEV_MODULES = [
   `/node_modules/.vite/deps/preact.js?v=1a2b3c4d`,
 ]
 
-Deno.test(`the dev server's worker leaves the app's modules to the browser`, () => {
+test(`the dev server's worker leaves the app's modules to the browser`, () => {
   for (const path of DEV_MODULES) expect(answers(`dev`, path), path).toBe(false)
   expect(answers(`dev`, `/config.json`)).toBe(true)
 })
 
-Deno.test(`a built worker still answers those paths, as it answers any file outside /api and /ws`, () => {
+test(`a built worker still answers those paths, as it answers any file outside /api and /ws`, () => {
   for (const path of DEV_MODULES) expect(answers(`abc123`, path), path).toBe(true)
 })
 
-Deno.test(`a new build stores the shell under a new cache name and drops the old one`, async () => {
+test(`a new build stores the shell under a new cache name and drops the old one`, async () => {
   const { caches, handlers } = loadWorker(() => new Response(`x`), `two`)
   caches.set(`shell-one`, new Map())
   let waiting: Promise<unknown> = Promise.resolve()

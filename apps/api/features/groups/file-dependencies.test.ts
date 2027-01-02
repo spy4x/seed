@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { FREE_PLAN_ID } from "@domain/billing"
 import { GroupImportCommand, type MoveAllAllowances } from "@domain/groups"
 import { UserMFAStatus } from "@domain/identity"

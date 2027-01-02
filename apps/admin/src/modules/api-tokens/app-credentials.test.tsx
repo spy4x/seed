@@ -2,8 +2,7 @@
  * The operator's app credentials page, drawn by the module's own route over a fake API: what a row
  * says, whose credentials offer Delete, the confirm, and the page numbers in the address.
  */
-import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import { Window } from "happy-dom"
 import { render } from "preact"
 import { act } from "preact/test-utils"

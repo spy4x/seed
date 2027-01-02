@@ -1,5 +1,4 @@
-/// <reference lib="deno.ns" />
-import { expect } from "@std/expect"
+import { expect, test } from "vitest"
 import { createDevRoute, type DevRouteDeps } from "./dev.ts"
 
 const expectedOrigin = "https://app.example.com"
@@ -45,7 +44,7 @@ const originCases = [
 
 for (const path of postPaths) {
   for (const [scenario, headers, status] of originCases) {
-    Deno.test(`POST ${path} (${scenario}) returns ${status} for invalid input`, async () => {
+    test(`POST ${path} (${scenario}) returns ${status} for invalid input`, async () => {
       const request = new Request(`http://local${path}`, {
         method: "POST",
         headers: { "Content-Type": "application/json", ...headers },
@@ -57,7 +56,7 @@ for (const path of postPaths) {
     })
   }
 
-  Deno.test(`POST ${path} refuses outside development`, async () => {
+  test(`POST ${path} refuses outside development`, async () => {
     const response = await devRoute(false, false, false).request(path, { method: "POST" })
     expect(response.status).toBe(403)
   })
@@ -71,7 +70,7 @@ const FREE_PLAN_ROWS = [
 ]
 
 for (const row of FREE_PLAN_ROWS) {
-  Deno.test(
+  test(
     `the free plan route answers allowsNothing ${row.allowsNothing} when billing is ${
       row.billingOn ? "on" : "off"
     } and the catalog's free plan allows ${row.catalog ? "nothing" : "something"}`,
@@ -83,12 +82,12 @@ for (const row of FREE_PLAN_ROWS) {
   )
 }
 
-Deno.test("the free plan route refuses outside development", async () => {
+test("the free plan route refuses outside development", async () => {
   const response = await devRoute(true, true, false).request("/free-plan")
   expect(response.status).toBe(403)
 })
 
-Deno.test("POST /search-counts returns today's row or null", async () => {
+test("POST /search-counts returns today's row or null", async () => {
   const expectedRow = {
     sessions: 3,
     empty: 1,

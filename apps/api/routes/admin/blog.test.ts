@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import type { MiddlewareHandler } from "hono"
 import { UserRole } from "@domain/identity"
 import { BlogError, type BlogPost, type BlogRevision, BlogVersionConflictError } from "@domain/blog"

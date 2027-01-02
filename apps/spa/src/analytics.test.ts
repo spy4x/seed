@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { configureAnalytics, track } from "./analytics.ts"
 
 const ID = "0199f1a2-0000-7000-8000-00000000e2e0"

@@ -1,8 +1,7 @@
 // Every id the SPA makes is a UUID version 7 (docs/ids.md). These tests run the stores on the
 // page's own dependencies (`onlineGroups`, `onlineNotes`, `onlineTags`), with only the network
 // calls replaced, so the id is the one a person's browser would send.
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import type { CallPort } from "@spy4x/realtime/calls"
 import { createCollections } from "@spy4x/realtime/collections"
 import { createMemoryOutboxStore } from "@spy4x/realtime/outbox"

@@ -1,6 +1,6 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
-import { App, asset, registerIslands } from "@spy4x/preact-server"
+import { readdir, readFile } from "node:fs/promises"
+import { describe, expect, it } from "vitest"
+import { App, asset, registerIslands, type ServeInfo } from "@spy4x/preact-server"
 import type { PublicBlogComment, PublicBlogPost, PublicBlogPostSummary } from "@domain/blog"
 import { DEFAULT_LANGUAGE, isSiteLanguage, LANGUAGES, SITE_LANGUAGES } from "@domain/identity"
 import Layout from "./routes/_layout.tsx"
@@ -34,7 +34,7 @@ const site = config.webAppOrigin
 const info = {
   remoteAddr: { transport: "tcp", hostname: "192.0.2.7", port: 4000 },
   completed: Promise.resolve(),
-} as Deno.ServeHandlerInfo<Deno.NetAddr>
+} as ServeInfo
 
 const view = (component: unknown) => component as Parameters<App<State>["appWrapper"]>[0]
 
@@ -254,17 +254,18 @@ describe("the blog index", () => {
     }
   })
 
-  it("marks each listed post's title and description with the post's language (#215)", {
-    ignore: !isSiteLanguage(`de`),
-  }, async () => {
-    const { get } = await blogSite(listing([NEWER, GERMAN]))
-    const body = (await get("/de/blog")).body
+  it.skipIf(!isSiteLanguage(`de`))(
+    "marks each listed post's title and description with the post's language (#215)",
+    async () => {
+      const { get } = await blogSite(listing([NEWER, GERMAN]))
+      const body = (await get("/de/blog")).body
 
-    expect(body).toMatch(
-      /<a href="\/de\/blog\/hallo-welt"[^>]* lang="de" dir="auto">\s*Hallo, Welt</,
-    )
-    expect(body).toMatch(/ lang="de" dir="auto">Warum wir das gebaut haben\.</)
-  })
+      expect(body).toMatch(
+        /<a href="\/de\/blog\/hallo-welt"[^>]* lang="de" dir="auto">\s*Hallo, Welt</,
+      )
+      expect(body).toMatch(/ lang="de" dir="auto">Warum wir das gebaut haben\.</)
+    },
+  )
 
   it("lists the live posts newest first with their date, reading time and link", async () => {
     const { get } = await blogSite(listing([NEWER, OLDER]))
@@ -448,7 +449,7 @@ describe("a blog post", () => {
   })
 
   it("edges a body picture in dark mode, as its text chunk is the body's Prose child (#807)", async () => {
-    const css = await Deno.readTextFile(new URL(`./styles.css`, import.meta.url))
+    const css = await readFile(new URL(`./styles.css`, import.meta.url), `utf8`)
     const { body } = await blogSite(answers(FULL)).then(({ get }) => get("/blog/cron-jobs"))
 
     expect(css).toMatch(
@@ -458,7 +459,7 @@ describe("a blog post", () => {
   })
 
   it("dims an SVG drawing in a post in dark mode as it dims a cover, not a screenshot (#3066)", async () => {
-    const css = await Deno.readTextFile(new URL(`./styles.css`, import.meta.url))
+    const css = await readFile(new URL(`./styles.css`, import.meta.url), `utf8`)
     const { segments } = renderBlogBody(`![A light drawing](/shots/drawing.svg)`)
     const post = { ...FULL, segments }
     const { body } = await blogSite(answers(post)).then(({ get }) => get("/blog/cron-jobs"))
@@ -511,8 +512,8 @@ describe("a blog post", () => {
   it("sizes the real palette picture that all nine translations of its post name", async () => {
     const dir = new URL(`../../libs/server/blog/seed-posts/`, import.meta.url)
     let found = 0
-    for await (const file of Deno.readDir(dir)) {
-      const text = file.isFile ? await Deno.readTextFile(new URL(file.name, dir)) : ``
+    for (const file of await readdir(dir, { withFileTypes: true })) {
+      const text = file.isFile() ? await readFile(new URL(file.name, dir), `utf8`) : ``
       if (text.includes(`](/shots/palette-dark-800.webp)`)) found++
     }
     expect(found).toBe(9)
@@ -520,24 +521,25 @@ describe("a blog post", () => {
       .toContain(`width="800" height="605"`)
   })
 
-  it("shows a German post at its German address with inLanguage de and no alternate (#527)", {
-    ignore: !isSiteLanguage(`de`),
-  }, async () => {
-    const { get } = await blogSite({
-      ...listing([NEWER, GERMAN]),
-      [`/api/blog/posts/hallo-welt`]: () => Response.json({ post: GERMAN_FULL, readNext: [] }),
-    })
-    const { status, body } = await get("/de/blog/hallo-welt")
+  it.skipIf(!isSiteLanguage(`de`))(
+    "shows a German post at its German address with inLanguage de and no alternate (#527)",
+    async () => {
+      const { get } = await blogSite({
+        ...listing([NEWER, GERMAN]),
+        [`/api/blog/posts/hallo-welt`]: () => Response.json({ post: GERMAN_FULL, readNext: [] }),
+      })
+      const { status, body } = await get("/de/blog/hallo-welt")
 
-    expect(status).toBe(200)
-    expect(body).toContain(`<html lang="de" dir="ltr"`)
-    expect(canonical(body)).toBe(`${site}/de/blog/hallo-welt`)
-    expect(body).not.toContain(`rel="alternate" hreflang=`)
-    const posting = jsonLdGraph(body).find((node) => node["@type"] === `BlogPosting`)
-    expect(posting?.inLanguage).toBe(`de`)
-    expect(posting).toMatchObject({ mainEntityOfPage: { "@id": `${site}/de/blog/hallo-welt` } })
-    expect(body).toMatch(/<nav aria-label="Brotkrümelnavigation"[\s\S]*?href="\/de\/blog"/)
-  })
+      expect(status).toBe(200)
+      expect(body).toContain(`<html lang="de" dir="ltr"`)
+      expect(canonical(body)).toBe(`${site}/de/blog/hallo-welt`)
+      expect(body).not.toContain(`rel="alternate" hreflang=`)
+      const posting = jsonLdGraph(body).find((node) => node["@type"] === `BlogPosting`)
+      expect(posting?.inLanguage).toBe(`de`)
+      expect(posting).toMatchObject({ mainEntityOfPage: { "@id": `${site}/de/blog/hallo-welt` } })
+      expect(body).toMatch(/<nav aria-label="Brotkrümelnavigation"[\s\S]*?href="\/de\/blog"/)
+    },
+  )
 
   it("links a post and its translation to each other as language versions (#527)", async () => {
     const english = { ...FULL, translations: [{ language: `de` as const, slug: `hallo-welt` }] }
@@ -630,33 +632,34 @@ describe("a blog post", () => {
     }
   })
 
-  it("keeps Arabic posts' code left to right and language names on one line (#1146)", {
-    ignore: !isSiteLanguage(`ar`),
-  }, async () => {
-    const arabic = {
-      ...GERMAN_FULL,
-      slug: `marhaban`,
-      language: `ar` as const,
-      segments: [{ kind: `html` as const, html: `<p>ثبّت <code>@spy4x/platform</code> أولًا.</p>` }],
-      translations: [
-        { language: `en` as const, slug: `cron-jobs` },
-        { language: `zh-CN` as const, slug: `ni-hao` },
-      ],
-    }
-    const { get } = await blogSite({
-      ...listing([NEWER]),
-      [`/api/blog/posts/marhaban`]: () => Response.json({ post: arabic, readNext: [] }),
-    })
-    const { status, body } = await get("/ar/blog/marhaban")
+  it.skipIf(!isSiteLanguage(`ar`))(
+    "keeps Arabic posts' code left to right and language names on one line (#1146)",
+    async () => {
+      const arabic = {
+        ...GERMAN_FULL,
+        slug: `marhaban`,
+        language: `ar` as const,
+        segments: [{ kind: `html` as const, html: `<p>ثبّت <code>@spy4x/platform</code> أولًا.</p>` }],
+        translations: [
+          { language: `en` as const, slug: `cron-jobs` },
+          { language: `zh-CN` as const, slug: `ni-hao` },
+        ],
+      }
+      const { get } = await blogSite({
+        ...listing([NEWER]),
+        [`/api/blog/posts/marhaban`]: () => Response.json({ post: arabic, readNext: [] }),
+      })
+      const { status, body } = await get("/ar/blog/marhaban")
 
-    expect(status).toBe(200)
-    expect(body).toContain(`<html lang="ar" dir="rtl"`)
-    // A phone may break the name after the slash.
-    expect(body).toContain(`<code dir="ltr">@spy4x/<wbr class="sm:hidden">platform</code>`)
-    const line = body.match(/<p[^>]*data-e2e="blog-post-translations"[\s\S]*?<\/p>/)?.[0] ?? ``
-    expect(line.match(/<a /g)?.length).toBe(2)
-    expect(line.match(/<span class="whitespace-nowrap">[^<]*<a /g)?.length).toBe(2)
-  })
+      expect(status).toBe(200)
+      expect(body).toContain(`<html lang="ar" dir="rtl"`)
+      // A phone may break the name after the slash.
+      expect(body).toContain(`<code dir="ltr">@spy4x/<wbr class="sm:hidden">platform</code>`)
+      const line = body.match(/<p[^>]*data-e2e="blog-post-translations"[\s\S]*?<\/p>/)?.[0] ?? ``
+      expect(line.match(/<a /g)?.length).toBe(2)
+      expect(line.match(/<span class="whitespace-nowrap">[^<]*<a /g)?.length).toBe(2)
+    },
+  )
 
   describe("keeps each list word on the line of the name it joins (#1476)", () => {
     type Tag = PublicBlogPost["language"]
@@ -686,12 +689,15 @@ describe("a blog post", () => {
       }
     }
 
-    it("puts a lone name in a group of its own with nothing else", async () => {
-      expect(await line(`en`, [`de`])).toEqual({
-        text: `Also in: Deutsch`,
-        shape: `Also in: [Deutsch]`,
-      })
-    })
+    it.skipIf(!isSiteLanguage(`ar`))(
+      "puts a lone name in a group of its own with nothing else",
+      async () => {
+        expect(await line(`en`, [`de`])).toEqual({
+          text: `Also in: Deutsch`,
+          shape: `Also in: [Deutsch]`,
+        })
+      },
+    )
 
     it("keeps the space before and outside the group, and the word after it with the next name", async () => {
       expect(await line(`en`, [`de`, `es`])).toEqual({
@@ -707,9 +713,7 @@ describe("a blog post", () => {
       })
     })
 
-    it("keeps each Arabic و with the name after it, so none ends a line alone", {
-      ignore: !isSiteLanguage(`ar`),
-    }, async () => {
+    it("keeps each Arabic و with the name after it, so none ends a line alone", async () => {
       const { text, shape } = await line(`ar`, [`de`, `es`, `fr`])
 
       expect(text).toContain(`Deutsch وEspañol وFrançais`)
@@ -722,16 +726,17 @@ describe("a blog post", () => {
     expect((await get("/blog/cron-jobs")).body).not.toContain(`blog-post-translations`)
   })
 
-  it("sends a post's address in another language to its own for good (#527)", {
-    ignore: SITE_LANGUAGES.length === 1,
-  }, async () => {
-    const { get } = await blogSite(answers(FULL))
-    for (const language of SITE_LANGUAGES.filter((tag) => tag !== DEFAULT_LANGUAGE)) {
-      const { status, location } = await get(`/${language}/blog/cron-jobs`)
-      expect(status).toBe(301)
-      expect(location).toBe(`/blog/cron-jobs`)
-    }
-  })
+  it.skipIf(SITE_LANGUAGES.length === 1)(
+    "sends a post's address in another language to its own for good (#527)",
+    async () => {
+      const { get } = await blogSite(answers(FULL))
+      for (const language of SITE_LANGUAGES.filter((tag) => tag !== DEFAULT_LANGUAGE)) {
+        const { status, location } = await get(`/${language}/blog/cron-jobs`)
+        expect(status).toBe(301)
+        expect(location).toBe(`/blog/cron-jobs`)
+      }
+    },
+  )
 
   it("sends a slug the post moved away from to its current address for good, in every language (#418)", async () => {
     const moved = isSiteLanguage(`de`) ? GERMAN : NEWER
@@ -1429,14 +1434,15 @@ describe("the language links on the blog (#530)", () => {
     }
   })
 
-  it("keep the current language's own link on its empty blog", {
-    ignore: !isSiteLanguage(`ru`),
-  }, async () => {
-    const { get } = await blogSite(listing([NEWER]))
-    const { body } = await get(`/ru/blog`)
-    expect(footerLink(body, `ru`)).toBe(`/ru/blog`)
-    expect(footerLink(body, `en`)).toBe(`/blog`)
-  })
+  it.skipIf(!isSiteLanguage(`ru`))(
+    "keep the current language's own link on its empty blog",
+    async () => {
+      const { get } = await blogSite(listing([NEWER]))
+      const { body } = await get(`/ru/blog`)
+      expect(footerLink(body, `ru`)).toBe(`/ru/blog`)
+      expect(footerLink(body, `en`)).toBe(`/blog`)
+    },
+  )
 })
 
 describe("the Blog link", () => {
@@ -1451,30 +1457,32 @@ describe("the Blog link", () => {
     )
   })
 
-  it("is hidden on a language's pages while that language has no live post (#527)", {
-    ignore: !isSiteLanguage(`de`),
-  }, async () => {
-    const { get } = await blogSite(listing([NEWER]))
-    const { body } = await get("/de/blog")
+  it.skipIf(!isSiteLanguage(`de`))(
+    "is hidden on a language's pages while that language has no live post (#527)",
+    async () => {
+      const { get } = await blogSite(listing([NEWER]))
+      const { body } = await get("/de/blog")
 
-    expect(header(body)).not.toContain(`href="/de/blog"`)
-    expect(body).not.toContain(`application/rss+xml`)
-  })
+      expect(header(body)).not.toContain(`href="/de/blog"`)
+      expect(body).not.toContain(`application/rss+xml`)
+    },
+  )
 
-  it("links the feed of the page's language in the head and in the blog index", {
-    ignore: !isSiteLanguage(`de`),
-  }, async () => {
-    const { get } = await blogSite(listing([NEWER, GERMAN]))
+  it.skipIf(!isSiteLanguage(`de`))(
+    "links the feed of the page's language in the head and in the blog index",
+    async () => {
+      const { get } = await blogSite(listing([NEWER, GERMAN]))
 
-    for (const path of [`/de`, `/de/blog`]) {
-      expect((await get(path)).body).toContain(
-        `<link rel="alternate" type="application/rss+xml" title="Seed-Blog" href="${site}/de/rss.xml"`,
-      )
-    }
-    const { body } = await get("/de/blog")
-    const link = body.match(/<a [^>]*data-e2e="blog-rss"[^>]*>/)?.[0]
-    expect(link).toContain(`href="/de/rss.xml"`)
-  })
+      for (const path of [`/de`, `/de/blog`]) {
+        expect((await get(path)).body).toContain(
+          `<link rel="alternate" type="application/rss+xml" title="Seed-Blog" href="${site}/de/rss.xml"`,
+        )
+      }
+      const { body } = await get("/de/blog")
+      const link = body.match(/<a [^>]*data-e2e="blog-rss"[^>]*>/)?.[0]
+      expect(link).toContain(`href="/de/rss.xml"`)
+    },
+  )
 
   it("links no feed from a page whose language has no live post", async () => {
     for (

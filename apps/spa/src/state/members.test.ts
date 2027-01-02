@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { RealtimeRequestError } from "@spy4x/realtime"
 import { ENGLISH } from "@ui/shell/i18n-testing.ts"
 import { messageText } from "@ui/shell/message.ts"

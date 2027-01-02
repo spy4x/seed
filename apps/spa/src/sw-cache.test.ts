@@ -1,11 +1,10 @@
-/// <reference lib="deno.ns" />
 /**
  * A sign-out leaves nothing of a person on the device (spy4x/seed#1722): an older service worker
  * stored every same-origin response, attachment images included, so the sign-out deletes every
  * entry of the worker's cache that is not part of the app shell.
  */
 
-import { expect } from "@std/expect"
+import { expect, test } from "vitest"
 import { clearBrowserStorage } from "./browser-storage.ts"
 import { clearWorkerCache } from "./sw-cache.ts"
 
@@ -53,7 +52,7 @@ function page(caches: ReturnType<typeof fakeCaches>[`storage`]) {
   return { caches, location: { origin: ORIGIN }, navigator: { serviceWorker: {} } }
 }
 
-Deno.test(`the clear keeps the app shell and deletes a stored attachment image`, async () => {
+test(`the clear keeps the app shell and deletes a stored attachment image`, async () => {
   const caches = fakeCaches({ "shell-abc123": [...SHELL, IMAGE] })
 
   await clearWorkerCache(page(caches.storage))
@@ -61,7 +60,7 @@ Deno.test(`the clear keeps the app shell and deletes a stored attachment image`,
   expect(caches.paths()).toEqual({ "shell-abc123": SHELL })
 })
 
-Deno.test(`the clear empties every build's cache of files and leaves other caches alone`, async () => {
+test(`the clear empties every build's cache of files and leaves other caches alone`, async () => {
   const caches = fakeCaches({
     "shell-one": [`/`, IMAGE],
     "shell-two": [`/`, IMAGE],
@@ -73,7 +72,7 @@ Deno.test(`the clear empties every build's cache of files and leaves other cache
   expect(caches.paths()).toEqual({ "shell-one": [`/`], "shell-two": [`/`], "other": [IMAGE] })
 })
 
-Deno.test(`the clear creates no cache when the worker stored none`, async () => {
+test(`the clear creates no cache when the worker stored none`, async () => {
   const caches = fakeCaches({})
 
   await clearWorkerCache(page(caches.storage))
@@ -81,7 +80,7 @@ Deno.test(`the clear creates no cache when the worker stored none`, async () => 
   expect(caches.paths()).toEqual({})
 })
 
-Deno.test(`the clear reads no cache in a browser without service workers`, async () => {
+test(`the clear reads no cache in a browser without service workers`, async () => {
   let listed = false
   const caches = { ...fakeCaches({}).storage, keys: () => (listed = true, Promise.resolve([])) }
 
@@ -90,7 +89,7 @@ Deno.test(`the clear reads no cache in a browser without service workers`, async
   expect(listed).toBe(false)
 })
 
-Deno.test(`a cache storage that refuses leaves the clear with a warning, not an error`, async () => {
+test(`a cache storage that refuses leaves the clear with a warning, not an error`, async () => {
   const warn = console.warn
   const warnings: unknown[][] = []
   console.warn = (...args: unknown[]) => void warnings.push(args)
@@ -105,7 +104,7 @@ Deno.test(`a cache storage that refuses leaves the clear with a warning, not an 
   expect(warnings.length).toBe(1)
 })
 
-Deno.test(`a sign-out deletes the attachment image the worker stored`, async () => {
+test(`a sign-out deletes the attachment image the worker stored`, async () => {
   const caches = fakeCaches({ "shell-abc123": [...SHELL, IMAGE] })
   const names = [`caches`, `location`, `navigator`, `localStorage`, `sessionStorage`] as const
   const real = names.map((name) => Object.getOwnPropertyDescriptor(globalThis, name))

@@ -2,9 +2,8 @@
  * The install offer driven in a browser DOM (happy-dom): where keyboard focus is after the card
  * leaves the page.
  */
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import "@preact/signals"
-import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
 import { Window } from "happy-dom"
 import { type ComponentChildren, render } from "preact"
 import { act } from "preact/test-utils"

@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { it } from "@std/testing/bdd"
+import { expect, it } from "vitest"
 import { UserRole } from "@domain/identity"
 import { parseUserRoleArgs, USER_ROLE_USAGE } from "./user-role.ts"
 

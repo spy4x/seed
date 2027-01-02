@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { signal } from "@preact/signals"
 import type { UnsentView, UnsentWait } from "../modules.ts"
 import { createSignOutCheck } from "./sign-out-check.ts"

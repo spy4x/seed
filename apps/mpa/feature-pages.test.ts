@@ -1,6 +1,5 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
-import { App } from "@spy4x/preact-server"
+import { describe, expect, it } from "vitest"
+import { App, type ServeInfo } from "@spy4x/preact-server"
 import AppWrapper from "./routes/_app.tsx"
 import Layout from "./routes/_layout.tsx"
 import Features from "./routes/[[lang]]/features.tsx"
@@ -47,7 +46,7 @@ const site = config.webAppOrigin
 const info = {
   remoteAddr: { transport: "tcp", hostname: "192.0.2.7", port: 4000 },
   completed: Promise.resolve(),
-} as Deno.ServeHandlerInfo<Deno.NetAddr>
+} as ServeInfo
 
 const view = (component: unknown) => component as Parameters<App<State>["appWrapper"]>[0]
 
@@ -163,11 +162,12 @@ describe("the feature pages", () => {
 
   // `/features/admin` itself never reaches this handler on the built server: the router sends it to
   // `routes/features/admin.ts` (e2e/mpa/features.mpa.ts checks it there).
-  it("sends another language's /features/admin to the admin panel's page in that language", {
-    ignore: !isSiteLanguage(`de`),
-  }, async () => {
-    expect(await get(`/de/features/admin`)).toMatchObject({ status: 301, location: `/de/admin` })
-  })
+  it.skipIf(!isSiteLanguage(`de`))(
+    "sends another language's /features/admin to the admin panel's page in that language",
+    async () => {
+      expect(await get(`/de/features/admin`)).toMatchObject({ status: 301, location: `/de/admin` })
+    },
+  )
 
   it("answers a slug that names a property every object has with a 404, not a crash", async () => {
     for (const slug of [`constructor`, `toString`, `__proto__`, `hasOwnProperty`]) {
@@ -197,40 +197,45 @@ describe("the feature pages", () => {
     }
   })
 
-  it("answers another language's address in that language, naming and offering every version", {
-    ignore: !isSiteLanguage(`fr`),
-  }, async () => {
-    const { status, html } = await get(`/fr/features/sign-in`)
+  it.skipIf(!isSiteLanguage(`fr`))(
+    "answers another language's address in that language, naming and offering every version",
+    async () => {
+      const { status, html } = await get(`/fr/features/sign-in`)
 
-    expect(status).toBe(200)
-    expect(html).toMatch(/<html [^>]*lang="fr"/)
-    const alternates = [
-      ...html.matchAll(/<link rel="alternate" hreflang="([^"]+)" href="([^"]+)"/g),
-    ]
-      .map((match) => [match[1], match[2].slice(site.length)])
-    expect(alternates).toEqual([
-      ...SITE_LANGUAGES.map((language) => [
-        language,
-        language === `en` ? `/features/sign-in` : `/${language}/features/sign-in`,
-      ]),
-      [`x-default`, `/features/sign-in`],
-    ])
-    // The language picker goes to the same page in German, not to /de/features.
-    expect(html.includes(`<a href="/de/features/sign-in" hreflang="de"`)).toBe(isSiteLanguage(`de`))
-  })
+      expect(status).toBe(200)
+      expect(html).toMatch(/<html [^>]*lang="fr"/)
+      const alternates = [
+        ...html.matchAll(/<link rel="alternate" hreflang="([^"]+)" href="([^"]+)"/g),
+      ]
+        .map((match) => [match[1], match[2].slice(site.length)])
+      expect(alternates).toEqual([
+        ...SITE_LANGUAGES.map((language) => [
+          language,
+          language === `en` ? `/features/sign-in` : `/${language}/features/sign-in`,
+        ]),
+        [`x-default`, `/features/sign-in`],
+      ])
+      // The language picker goes to the same page in German, not to /de/features.
+      expect(html.includes(`<a href="/de/features/sign-in" hreflang="de"`)).toBe(
+        isSiteLanguage(`de`),
+      )
+    },
+  )
 
-  it("keeps a French page's links to the other feature pages in French", {
-    ignore: !isSiteLanguage(`fr`),
-  }, async () => {
-    const { html } = await get(`/fr/features/sign-in`)
-    const band = html.match(/id="other-features-title"[\s\S]*?data-e2e="feature-page-all"/)?.[0] ??
-      ``
-    const others = [...band.matchAll(/<a [^>]*href="([^"]*\/features\/[^"#]+)"/g)]
-      .map((match) => match[1])
+  it.skipIf(!isSiteLanguage(`fr`))(
+    "keeps a French page's links to the other feature pages in French",
+    async () => {
+      const { html } = await get(`/fr/features/sign-in`)
+      const band =
+        html.match(/id="other-features-title"[\s\S]*?data-e2e="feature-page-all"/)?.[0] ??
+          ``
+      const others = [...band.matchAll(/<a [^>]*href="([^"]*\/features\/[^"#]+)"/g)]
+        .map((match) => match[1])
 
-    expect(others.length).toBeGreaterThanOrEqual(3)
-    for (const href of others) expect(href).toMatch(/^\/fr\/features\//)
-  })
+      expect(others.length).toBeGreaterThanOrEqual(3)
+      for (const href of others) expect(href).toMatch(/^\/fr\/features\//)
+    },
+  )
 
   it("opens a published guide on the site in the page's language, and any other on GitHub", async () => {
     const guide = (html: string) =>
@@ -305,23 +310,24 @@ describe("the feature pages", () => {
     }
   })
 
-  it("describes a translated page in its own language, with its trail in that language", {
-    ignore: !isSiteLanguage(`de`),
-  }, async () => {
-    const german = siteTranslator(`de`)
-    const graph = jsonLdGraph((await get(`/de/features/sign-in`)).html)
-    const webPage = graph.find((entity) => entity["@type"] === `WebPage`)!
-    const trail = graph.find((entity) => entity["@type"] === `BreadcrumbList`) as {
-      itemListElement: { name: string }[]
-    }
+  it.skipIf(!isSiteLanguage(`de`))(
+    "describes a translated page in its own language, with its trail in that language",
+    async () => {
+      const german = siteTranslator(`de`)
+      const graph = jsonLdGraph((await get(`/de/features/sign-in`)).html)
+      const webPage = graph.find((entity) => entity["@type"] === `WebPage`)!
+      const trail = graph.find((entity) => entity["@type"] === `BreadcrumbList`) as {
+        itemListElement: { name: string }[]
+      }
 
-    expect(webPage.inLanguage).toBe(`de`)
-    expect(webPage.url).toBe(`${site}/de/features/sign-in`)
-    const names = trail.itemListElement.map(({ name }) => name)
-    expect(names[1]).toBe(german.t(`SiteNav.features`))
-    expect(names.at(-1)).toBe(german.t(`FeaturePageSignIn.name`))
-    expect(names[1]).not.toBe(english.t(`SiteNav.features`))
-  })
+      expect(webPage.inLanguage).toBe(`de`)
+      expect(webPage.url).toBe(`${site}/de/features/sign-in`)
+      const names = trail.itemListElement.map(({ name }) => name)
+      expect(names[1]).toBe(german.t(`SiteNav.features`))
+      expect(names.at(-1)).toBe(german.t(`FeaturePageSignIn.name`))
+      expect(names[1]).not.toBe(english.t(`SiteNav.features`))
+    },
+  )
 
   it("keeps a page of catalog keys apart from a page of words", () => {
     // @ts-expect-error A page of catalog keys is not a page of words.

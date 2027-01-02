@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { it } from "@std/testing/bdd"
+import { expect, it } from "vitest"
 import { createToastStore } from "@spy4x/preact-signals/toast"
 import {
   ADMIN_NO_FILTER,

@@ -3,9 +3,8 @@
  * plan has room before a file is chosen, and which import waits on the Billing tab. Each test
  * answers the reads itself.
  */
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import { signal } from "@preact/signals"
-import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
 import { Window } from "happy-dom"
 import { type ComponentChild, render } from "preact"
 import { act } from "preact/test-utils"

@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { it } from "@std/testing/bdd"
+import { expect, it } from "vitest"
 import { ConnectionLostError, RealtimeRequestError } from "@spy4x/realtime"
 import { NOTE_TAG_MAX } from "@domain/notes"
 import type { NoteItem } from "../state/notes.ts"

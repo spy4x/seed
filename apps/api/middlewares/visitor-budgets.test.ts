@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { type Env, Hono, type MiddlewareHandler } from "hono"
 import { generousLimits } from "../_testing/auth-routes.ts"
 import { memoryKv } from "../_testing/token-api-app.ts"

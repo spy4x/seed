@@ -1,5 +1,4 @@
-/// <reference lib="deno.ns" />
-import { expect } from "@std/expect"
+import { expect, test } from "vitest"
 import { isRefusedInDemo } from "./demo-guard.ts"
 
 const ID = `0190f5a1-0000-7000-8000-000000000001`
@@ -117,7 +116,7 @@ const ALLOWED: readonly string[] = [
   `/newsletter/subscribers/export`,
 ]
 
-Deno.test("isRefusedInDemo refuses every action that reaches past the demo's own data", () => {
+test("isRefusedInDemo refuses every action that reaches past the demo's own data", () => {
   for (const path of REFUSED) {
     for (const method of [`POST`, `PUT`, `PATCH`, `DELETE`]) {
       expect(isRefusedInDemo(method, `/api/admin${path}`), `${method} ${path}`).toBe(true)
@@ -125,7 +124,7 @@ Deno.test("isRefusedInDemo refuses every action that reaches past the demo's own
   }
 })
 
-Deno.test("isRefusedInDemo refuses reading any group's files or profile pictures", () => {
+test("isRefusedInDemo refuses reading any group's files or profile pictures", () => {
   for (const path of REFUSED_READS) {
     for (const method of [`GET`, `HEAD`]) {
       expect(isRefusedInDemo(method, `/api/admin${path}`), `${method} ${path}`).toBe(true)
@@ -133,7 +132,7 @@ Deno.test("isRefusedInDemo refuses reading any group's files or profile pictures
   }
 })
 
-Deno.test("isRefusedInDemo sees through encoded, doubled, trailing and upper-case slashes", () => {
+test("isRefusedInDemo sees through encoded, doubled, trailing and upper-case slashes", () => {
   for (
     const path of [
       `/api/admin//blog/posts`,
@@ -168,7 +167,7 @@ Deno.test("isRefusedInDemo sees through encoded, doubled, trailing and upper-cas
   }
 })
 
-Deno.test("isRefusedInDemo lets the demo's own data be read and changed", () => {
+test("isRefusedInDemo lets the demo's own data be read and changed", () => {
   for (const path of ALLOWED) {
     expect(isRefusedInDemo(`POST`, `/api/admin${path}`), `POST ${path}`).toBe(false)
   }

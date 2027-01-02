@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { createQuotaMeter, type QuotaKey, type QuotaStore } from "@spy4x/server/quota"
 import { CatalogError, type CatalogItem, type CatalogLinkSource } from "@domain/catalog"
 import {

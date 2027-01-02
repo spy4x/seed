@@ -1,5 +1,5 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { readdir, readFile } from "node:fs/promises"
+import { describe, expect, it } from "vitest"
 import { type } from "arktype"
 import { renderToString } from "preact-render-to-string"
 import { PLANS, PRO_PLAN_ID } from "@domain/billing"
@@ -39,7 +39,7 @@ import OfflineSyncDemo, {
 const runtimeImport = /^\s*import\b(?!\s+type\s+(?!from\b))[^"'`;]*["']arktype["']/m
 
 async function checkIsland(file: URL) {
-  if (runtimeImport.test(await Deno.readTextFile(file))) {
+  if (runtimeImport.test(await readFile(file, `utf8`))) {
     throw new Error(`${file.pathname} imports arktype at runtime, use import type or plain props.`)
   }
 }
@@ -58,8 +58,10 @@ describe(`the figure folder`, () => {
   })
 
   it(`keeps arktype out of every island, which the browser loads with all its exports`, async () => {
-    for await (
-      const entry of Deno.readDir(new URL(`../../libs/ui/blog/islands/`, import.meta.url))
+    for (
+      const entry of await readdir(new URL(`../../libs/ui/blog/islands/`, import.meta.url), {
+        withFileTypes: true,
+      })
     ) {
       if (!entry.name.endsWith(`.tsx`)) continue
       await checkIsland(new URL(`../../libs/ui/blog/islands/${entry.name}`, import.meta.url))
@@ -82,7 +84,7 @@ describe(`the figure folder`, () => {
 
   it(`propagates a missing island file instead of passing the import check`, async () => {
     await expect(checkIsland(new URL(`../../libs/ui/blog/islands/Missing.tsx`, import.meta.url)))
-      .rejects.toThrow(Deno.errors.NotFound)
+      .rejects.toMatchObject({ code: `ENOENT` })
   })
 
   it(`compiles a file's props definition, so its tags are checked`, () => {

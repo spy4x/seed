@@ -1,6 +1,5 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
-import { App } from "@spy4x/preact-server"
+import { describe, expect, it } from "vitest"
+import { App, type ServeInfo } from "@spy4x/preact-server"
 import AppWrapper from "./routes/_app.tsx"
 import Layout from "./routes/_layout.tsx"
 import Pricing, { handler as pricing } from "./routes/[[lang]]/pricing.tsx"
@@ -31,7 +30,7 @@ const site = config.webAppOrigin
 const info = {
   remoteAddr: { transport: "tcp", hostname: "192.0.2.7", port: 4000 },
   completed: Promise.resolve(),
-} as Deno.ServeHandlerInfo<Deno.NetAddr>
+} as ServeInfo
 
 /** A page component, typed for `App.route`. */
 const view = (component: unknown) => component as Parameters<App<State>["appWrapper"]>[0]
@@ -292,7 +291,7 @@ describe("a page's head in each language", () => {
     }
   })
 
-  it("translates the title and description", { ignore: !isSiteLanguage(`de`) }, async () => {
+  it.skipIf(!isSiteLanguage(`de`))("translates the title and description", async () => {
     const { html } = await get(pages, `/de/pricing`)
 
     expect(html).toContain(
@@ -301,9 +300,8 @@ describe("a page's head in each language", () => {
     expect(html).not.toContain(`Seed pricing: a free, MIT-licensed SaaS starter`)
   })
 
-  it(
+  it.skipIf(!isSiteLanguage(`de`))(
     "writes the hire prices the way German writes money",
-    { ignore: !isSiteLanguage(`de`) },
     async () => {
       const german = (await get(pages, `/de/pricing`)).html
 
@@ -315,9 +313,8 @@ describe("a page's head in each language", () => {
     },
   )
 
-  it(
+  it.skipIf(!isSiteLanguage(`ar`))(
     "writes the hire prices the way Arabic writes money",
-    { ignore: !isSiteLanguage(`ar`) },
     async () => {
       const arabic = (await get(pages, `/ar/pricing`)).html
 
@@ -344,17 +341,18 @@ describe("a page's head in each language", () => {
     expect(listSeparator(`de`)).toBe(`, `)
   })
 
-  it("keeps a legal page English at a translated address, says so, and names no alternates", {
-    ignore: !isSiteLanguage(`de`),
-  }, async () => {
-    const { status, html } = await get(pages, `/de/terms`)
+  it.skipIf(!isSiteLanguage(`de`))(
+    "keeps a legal page English at a translated address, says so, and names no alternates",
+    async () => {
+      const { status, html } = await get(pages, `/de/terms`)
 
-    expect(status).toBe(200)
-    expect(html).toContain(`<html lang="de" dir="ltr"`)
-    expect(html).toContain(`Diese Seite gibt es nur auf Englisch.`)
-    expect(html).toContain(`<link rel="canonical" href="${site}/terms"`)
-    expect(html).not.toContain(`rel="alternate" hreflang=`)
-  })
+      expect(status).toBe(200)
+      expect(html).toContain(`<html lang="de" dir="ltr"`)
+      expect(html).toContain(`Diese Seite gibt es nur auf Englisch.`)
+      expect(html).toContain(`<link rel="canonical" href="${site}/terms"`)
+      expect(html).not.toContain(`rel="alternate" hreflang=`)
+    },
+  )
 })
 
 describe("the confirm page a mail links", () => {

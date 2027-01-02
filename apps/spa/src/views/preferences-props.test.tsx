@@ -2,8 +2,7 @@
  * The props of the preferences sections when the dialog saves twice before the first answer: the
  * screen keeps `pending` until the last answer, and shows only the newest save's failure.
  */
-import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, beforeEach, describe, it } from "@std/testing/bdd"
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest"
 import { Window } from "happy-dom"
 import { render } from "preact"
 import { act } from "preact/test-utils"

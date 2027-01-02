@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { GroupRole } from "@domain/groups"
 import { GROUP_PATHS } from "@ui/shell/progressive.tsx"
 import { openImported } from "./GroupImportView.tsx"

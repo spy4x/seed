@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { HONEYPOT_FIELD_NAME } from "@spy4x/platform/universal/honeypot"
 import { PasswordResetOutcome } from "../services/password-reset.ts"
 import { sameOriginWithoutCookieHeaders } from "../_testing/mutation-requests.ts"

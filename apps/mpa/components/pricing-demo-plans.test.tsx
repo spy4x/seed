@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { renderToString } from "preact-render-to-string"
 import { PRO_PLAN_ID } from "@domain/billing"
 import { BillingInterval, PricingTable } from "@spy4x/preact-ui/billing"

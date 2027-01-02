@@ -1,7 +1,6 @@
 /** What the Billing tab hands the panel about a founding price: a refused place and a stale copy. */
+import { describe, expect, it } from "vitest"
 import { type GroupBilling, PLANS, PRO_PLAN_ID } from "@domain/billing"
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
 import { renderToString } from "preact-render-to-string"
 import { Router } from "wouter-preact"
 import { FREE_OWNER } from "@ui/billing/billing-fixtures.ts"
