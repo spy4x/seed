@@ -1,0 +1,8 @@
+[Unit]
+Description=Check the latest %i main commit on both CI providers
+
+[Service]
+Type=oneshot
+EnvironmentFile=%h/.config/seed-hourly/%i.env
+ExecStart=/usr/bin/bash %h/.local/lib/seed-hourly.sh
+TimeoutStartSec=10min
