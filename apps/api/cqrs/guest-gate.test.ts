@@ -7,7 +7,13 @@ import {
   PersonalBillingCheckoutCommand,
 } from "@domain/billing"
 import { GroupImportCommand, GroupInvitationCreateCommand } from "@domain/groups"
-import { type GuestLimitedAction, GuestRefusalError, UserMFAStatus } from "@domain/identity"
+import {
+  type GuestLimitedAction,
+  GuestRefusalError,
+  PictureConfirmCommand,
+  PictureSignCommand,
+  UserMFAStatus,
+} from "@domain/identity"
 import {
   ImportCreateCommand,
   ImportUploadCompleteCommand,
@@ -68,6 +74,8 @@ const LIMITED: [AnyCommandClass, GuestLimitedAction][] = [
   [BillingCheckoutCommand, "billing"],
   [BillingPurchaseCommand, "billing"],
   [PersonalBillingCheckoutCommand, "billing"],
+  [PictureSignCommand, "picture"],
+  [PictureConfirmCommand, "picture"],
 ]
 
 describe("the guest gate", () => {

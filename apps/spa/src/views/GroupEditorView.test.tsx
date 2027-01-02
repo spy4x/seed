@@ -40,6 +40,7 @@ const strangerId = "7b6d8d6c-1af5-4f04-8ae4-b1ee5d111999"
 const subscribed: GroupBilling = {
   enabled: true,
   planId: PRO_PLAN_ID,
+  ownerPlanId: null,
   status: null,
   currentPeriodEnd: null,
   cancelAtPeriodEnd: false,

@@ -4,3 +4,6 @@
  * `vite.config.ts` and the Playwright e2e files load it. A product sets its name here.
  */
 export const PRODUCT_NAME = `Seed`
+
+/** Product source and strategy issue tracker, fixed at build time. */
+export const REPOSITORY_URL = `https://github.com/spy4x/seed`

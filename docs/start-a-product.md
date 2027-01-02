@@ -373,7 +373,7 @@ deno task compose exec worker deno task operator:create seller@example.com
 
 ## The repository's own files
 
-- **Replace** the demo and website links, the CI badge, the author section and the admin video
+- **Replace** the demo and website links, the CI badges, the author section and the admin video
   link in `README.md`.
 - **Set** the licence holder in `LICENSE`. A product under another licence replaces `LICENSE`
   with its own and keeps Seed's MIT notice, which the MIT licence requires for the copied code, in

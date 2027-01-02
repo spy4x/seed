@@ -98,7 +98,7 @@ function fakeGoogle(request: Request): Promise<Response> {
     return Promise.resolve(Response.json({ access_token: "ada", token_type: "bearer" }))
   }
   if (url === GOOGLE_USERINFO_ENDPOINT) {
-    return Promise.resolve(Response.json({ ...ADA, email_verified: true }))
+    return Promise.resolve(Response.json({ ...ADA, email_verified: true, hd: "example.com" }))
   }
   throw new Error(`the test reached for the network: ${request.url}`)
 }

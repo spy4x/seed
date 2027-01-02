@@ -22,6 +22,7 @@ import { DISPUTE_ALERT_JOB } from "../billing/dispute-alerts.ts"
 import { HANDOVER_CANCEL_JOB } from "../billing/handover-cancel.ts"
 import { DUPLICATE_SUBSCRIPTION_JOB } from "../billing/duplicate-subscriptions.ts"
 import { OWNED_PLAN_CANCEL_JOB } from "../billing/owned-plans.ts"
+import { SUBSCRIPTION_REFRESH_JOB } from "../billing/subscription-refresh.ts"
 import {
   ACCOUNT_DELETION_MAIL_JOB,
   ACCOUNT_HARD_DELETE_JOB,
@@ -88,6 +89,7 @@ const QUEUED_KINDS = [
   ...Object.values(BILLING_NOTICE_JOBS),
   ...Object.values(PERSONAL_BILLING_NOTICE_JOBS),
   GIFT_ENDINGS_JOB,
+  SUBSCRIPTION_REFRESH_JOB,
   FOUNDING_RELEASES_JOB,
   GIFT_ENDING_MAIL_JOB,
   REFERRAL_REWARDS_JOB,
@@ -129,12 +131,13 @@ describe(`job registry`, () => {
     }
   })
 
-  it(`repeats the nightly cleanup at 03:00 UTC and the gift endings at 03:30 UTC, and the referral rewards, the sharing results read, the weekly digest queue, the due blog posts and the website's IndexNow check hourly`, () => {
+  it(`repeats the nightly cleanup at 03:00 UTC, gift endings at 03:30 UTC, subscription refresh at 04:15 UTC, and founding releases, referral rewards, sharing results read, weekly digest queue, due blog posts and the website's IndexNow check on their schedules`, () => {
     expect(repeatSchedules(JOBS)).toEqual({
       repeatEveryMs: {},
       repeatCron: {
         [OUTBOX_CLEANUP_JOB]: `0 3 * * *`,
         [GIFT_ENDINGS_JOB]: `30 3 * * *`,
+        [SUBSCRIPTION_REFRESH_JOB]: `15 4 * * *`,
         [FOUNDING_RELEASES_JOB]: `*/5 * * * *`,
         [REFERRAL_REWARDS_JOB]: `41 * * * *`,
         [BLOG_PUBLISH_DUE_JOB]: `29 * * * *`,

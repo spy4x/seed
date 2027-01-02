@@ -50,6 +50,7 @@ const RETURN = `${PAGE}?purchase=done&for=plan&plan=pro&after=${OLD.id}`
 const OWNER: GroupBilling = {
   enabled: true,
   planId: FREE_PLAN_ID,
+  ownerPlanId: null,
   status: null,
   currentPeriodEnd: null,
   cancelAtPeriodEnd: false,

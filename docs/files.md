@@ -118,14 +118,17 @@ kind and profile pictures count together, confirmed or not. More is refused with
 server's disk. The ledger behind it appears in
 [Files and identity reference](files-reference.md).
 
-| Variable                           | What it does                     | Default           |
-| ---------------------------------- | -------------------------------- | ----------------- |
-| `ATTACHMENT_UPLOAD_FILES_PER_HOUR` | Uploads one person signs an hour | 50                |
-| `ATTACHMENT_UPLOAD_BYTES_PER_HOUR` | Bytes one person signs an hour   | 52428800 (50 MiB) |
+| Variable                           | What it does                                                           | Default           |
+| ---------------------------------- | ---------------------------------------------------------------------- | ----------------- |
+| `ATTACHMENT_UPLOAD_FILES_PER_HOUR` | Uploads one person (or all guests of one client address) signs an hour | 50                |
+| `ATTACHMENT_UPLOAD_BYTES_PER_HOUR` | Bytes one person (or all guests of one client address) signs an hour   | 52428800 (50 MiB) |
 
-Both take whole numbers; leave them empty for the defaults. Each account has its own budget. One
-client address can start 5 guest accounts an hour, so a stranger can sign 250 uploads and 250 MiB
-in the first hour from one address, and more as the accounts pile up.
+Both take whole numbers; leave them empty for the defaults. Signed-up accounts each have their own
+hourly budget (at most 1,200 uploads and 1.2 GiB a day per account when billing is off). All guests
+from one client address share one hourly upload budget with the same limits (at most 1,200 uploads
+and 1.2 GiB a day per address across all guests), and each guest account also has a 20 MiB total
+cap across confirmed attachments and unsettled or cancelled uploads until clean-up removes their
+ledger rows. Keeping a guest account keeps its confirmed files and removes both guest limits.
 
 The plan's caps only limit what a group keeps ([attachments](attachments-and-pictures.md)).
 

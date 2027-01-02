@@ -56,9 +56,11 @@ parts are missing:
 
 - API checks (commands, invitations, attachments and admin file caps) and background writes
   (imports and starter data) read the group's own plan and its current owner's live personal plan
-  through `groupPlans`, while group payment identity (Free group caps, stored Free import caps,
-  restoring a Free group and per-member billing) keeps using only the group's own plan. The
-  [billing view](https://github.com/spy4x/seed/issues/3087) still needs wiring.
+  through `groupPlans`, and the group billing read, usage counts, warnings and the invitation role
+  picker combine both through `toGroupBilling` and `livePersonalPlanId`, while group payment
+  identity (Free group caps, stored Free import caps, restoring a Free group and per-member billing)
+  keeps using only the group's own plan. The billing read returns `ownerPlanId` only when the
+  owner's live personal plan raises at least one allowance, and exposes no personal payment details.
 - No screen offers it or shows it ([#2247](https://github.com/spy4x/seed/issues/2247)).
 - The person gets no mail about their trial, a failed payment or a cancellation
   ([#3117](https://github.com/spy4x/seed/issues/3117)).
@@ -177,9 +179,10 @@ list instead, unless the app sells nothing or the owner is a guest. `maxMembers`
 step to invite someone, and `maxAttachments` or `storageBytes` 0 drops Attach files, Retry on a
 failed upload and the palette's Attach; files already on a note stay listed and removable
 (`planRefusalsOf`, `usePlanRefusals`). The group's billing is read only when the catalog has such a
-cap; until it is read, or when the read fails, every action shows and the server still refuses. The
-overview decides on its own: it leaves New note out of an empty group only for an owner who has yet
-to choose a first plan (`needsFirstPlan`).
+cap; until it is read, or when the read fails, every action shows and the server still refuses. A
+lifting `ownerPlanId` removes the corresponding refusal. The overview decides on its own: it leaves
+New note out of an empty group only for an owner who has yet to choose a first plan
+(`needsFirstPlan`, which is also `false` when `ownerPlanId` is set).
 
 **A free plan that allows nothing.** When every cap of the free plan is 0, a product's own caps
 included, except `maxMembers`, which may be 1 (`freePlanAllowsNothing`), a person's own group is of
@@ -254,16 +257,18 @@ SPA, `PlanRefusalNotice` gives the owner a link to the Billing tab and tells any
 owner. At a cap of 0 it says the group's plan does not include the thing, never that the group has
 no paid plan, since a paid plan may set that cap too.
 
-The billing read includes `membersUsed` for every member when the effective plan caps members.
-It counts the owner and excludes pending invitations. With no cap or billing off it is `null`.
+The billing read includes `membersUsed` for every member when the combined plan (the group's own
+plan and any lifting `ownerPlanId`) caps members. It counts the owner and excludes pending
+invitations. With no cap or billing off it is `null`.
 
 **A full note cap shows before typing.** The New note dialog and `/notes/new` show the same notice
-as they open, once the group holds as many notes as its plan allows. The billing read of a group on
-a plan with a note cap carries `notesUsed`, its note count (`null` with no cap or with billing off),
-and `noteCapRefusalOf` makes the refusal of it. The SPA reads it at each opening, never from the
-device's copy (`useNoteCapRefusal`). The notice takes no focus and the form stays usable, because
-only the server decides: another member may delete a note meanwhile, and the person can pick another
-group. When the read fails, no notice shows and the server still refuses.
+as they open, once the group holds as many notes as its combined plan allows. The billing read of a
+group whose combined plan caps notes carries `notesUsed`, its note count (`null` with no cap or with
+billing off), and `noteCapRefusalOf` makes the refusal of it using `ownerPlanId`. The SPA reads it
+at each opening, never from the device's copy (`useNoteCapRefusal`). The notice takes no focus and
+the form stays usable, because only the server decides: another member may delete a note meanwhile,
+and the person can pick another group. When the read fails, no notice shows and the server still
+refuses.
 
 ## Add a limit or a feature
 

@@ -71,14 +71,15 @@ These actions answer 403 with the code `forbidden` and the reason `GUEST_NEEDS_S
 - importing a group, or uploading a file to import records into one;
 - checkout (paying for a plan or a one-time purchase);
 - linking Telegram;
-- commenting on a blog post.
+- commenting on a blog post;
+- setting a profile picture.
 
 Most screens of the SPA keep the button, and pressing it shows the refusal with a "Keep your
 account" button. The page that writes a comment shows that refusal in place of its form. The API
 enforces the limits, not the screens: the command bus's guest gate
-(`apps/api/cqrs/guest-gate.ts`) refuses inviting, push, imports and checkout over REST and the
-socket alike, and `GUEST_LIMITED_PATHS` (`apps/api/middlewares/guest-limits.ts`) refuses the routes
-that send no command.
+(`apps/api/cqrs/guest-gate.ts`) refuses inviting, push, profile pictures, imports and checkout
+over REST and the socket alike, and `GUEST_LIMITED_PATHS` (`apps/api/middlewares/guest-limits.ts`)
+refuses the routes that send no command.
 
 Signing out of a guest account asks first, because nobody can open that account again.
 On the [public demo](demo.md), "Try it now" and the sign-out dialog warn about the daily wipe.
@@ -180,6 +181,10 @@ Support never restores a guest account: nothing proves whose it was.
   given a two-factor code after the checks is not switched to.
 - Every guest on one client address shares one operation budget: 60 writes and 300 reads a minute
   by default. Opening more guest accounts gives a script no more writes.
+- Every guest on one client address shares one hourly upload budget (50 uploads and 50 MiB an hour
+  by default, from `ATTACHMENT_UPLOAD_FILES_PER_HOUR` and `ATTACHMENT_UPLOAD_BYTES_PER_HOUR`), and
+  each guest account has a 20 MiB total cap across confirmed attachments and unsettled uploads.
+  Keeping the account lifts both guest limits and keeps its confirmed files.
 
 ## Next
 

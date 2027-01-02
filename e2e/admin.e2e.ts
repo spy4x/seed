@@ -39,6 +39,78 @@ async function signUp(request: APIRequestContext, email: string) {
 }
 
 test.describe("the admin app", () => {
+  test("strategy history stays keyboard accessible when the report request needs a retry", async ({ browser, request }) => {
+    const email = address("reports")
+    const admin = await browser.newContext({ baseURL: adminBase })
+    try {
+      await signUp(request, email)
+      const promoted = await request.post(`${appBase}/api/test/set-role`, {
+        data: { login: email, role: OPERATOR },
+      })
+      expect(promoted.ok(), await promoted.text()).toBe(true)
+      const ops = await admin.newPage()
+      const card = ops.locator("[data-e2e=strategy-report]")
+      const latest = {
+        cadence: "daily",
+        start: "2026-12-27",
+        end: "2026-12-27",
+        signUps: 4,
+        started: 0,
+        ended: 0,
+        action: "none",
+        previous: null,
+        issues: [],
+      }
+      let failed = true
+      await ops.route("**/api/admin/strategy-reports", (route) => {
+        if (failed) {
+          failed = false
+          return route.fulfill({ status: 503, json: {} })
+        }
+        return route.fulfill({
+          json: [latest, { ...latest, start: "2026-12-25", end: "2026-12-25", issues: [42] }, {
+            ...latest,
+            cadence: "weekly",
+            start: "2026-12-21",
+          }],
+        })
+      })
+      await gotoApp(ops, `${adminBase}/sign-in`, ops.locator("[data-e2e=auth-form-login]"))
+      await ops.locator("[data-e2e=auth-form-login]").fill(email)
+      await ops.locator("[data-e2e=auth-form-password]").fill(password)
+      await ops.locator("[data-e2e=auth-form-submit]").click()
+      await expect(card.getByRole("alert")).toBeVisible()
+      await expect(ops.locator("[data-e2e=admin-dashboard-stats]")).toBeVisible()
+      await card.getByRole("button", { name: "Try again" }).press("Enter")
+      await expect(card.getByRole("radio", { name: "Daily" })).toBeFocused()
+      for (const width of [390, 1440]) {
+        await ops.setViewportSize({ width, height: 900 })
+        const picker = card.getByRole("combobox", { name: "Report date" })
+        await expect(picker).toHaveValue(latest.start)
+        await picker.press("ArrowDown")
+        await expect(picker).toBeFocused()
+        await expect(card.getByRole("link", { name: "#42" })).toHaveAttribute(
+          "href",
+          /\/issues\/42$/,
+        )
+        await card.getByRole("button", { name: "Latest report" }).press("Enter")
+        await expect(picker).toBeFocused()
+        await expect(picker).toHaveValue(latest.start)
+        await card.locator("summary").press("Enter")
+        await expect(card.getByRole("table")).toContainText("Unavailable")
+        await card.locator("summary").press("Enter")
+        await card.getByRole("radio", { name: "Daily" }).press("ArrowRight")
+        const weekly = card.getByRole("radio", { name: "Weekly" })
+        await expect(weekly).toBeFocused()
+        await expect(picker).toHaveValue("2026-12-21")
+        await weekly.press("ArrowLeft")
+      }
+    } finally {
+      await admin.close()
+      await cleanup(request, email)
+    }
+  })
+
   test("an operator finds and blocks a person, whose session ends and whose sign-in is refused", async ({ browser, page, request }) => {
     const operatorEmail = address("ops")
     const targetEmail = address("ada")

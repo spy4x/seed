@@ -14,10 +14,21 @@ their own catalogs; this folder holds only Seed's words.
 | `errors`  | The API's error codes, keyed by code, shown by both apps (#275) | the SPA, admin |
 
 For `app` and `admin`, edit the feature's English file, for example `i18n/app/billing/en.ts` or
-`i18n/admin/audit/en.ts`. Translations and their locks live beside it.
-Each `i18n/<namespace>/<language>.ts` in these namespaces imports and spreads every feature
-so the apps still load one module per language. For a new folder, add a catalog for every
-language (an empty object until translated) and add it to every joining file.
+`i18n/admin/audit/en.ts`. For `errors` and `mail`, edit `i18n/errors/base/en.ts` or
+`i18n/mail/base/en.ts`. Translations and their locks live beside each English file.
+Each `i18n/<namespace>/<language>.ts` imports and spreads every folder in that namespace, with
+`./overrides/<language>.ts` last, so the apps still load one module per language. For a new folder,
+add a catalog for every language (an empty object until translated) and add it to every joining
+file before `./overrides/<language>.ts`.
+
+Every namespace also has an `overrides/` folder (`i18n/<namespace>/overrides/<language>.ts`),
+empty in Seed. A product built on Seed puts its replacement sentences there and lists the explicit
+folder paths `i18n/app/overrides/`, `i18n/admin/overrides/`, `i18n/site/overrides/`,
+`i18n/mail/overrides/`, and `i18n/errors/overrides/` in `.seed/skip` (Git pathspecs do not treat
+`i18n/*/overrides/` as a directory exclusion) so nightly Seed syncs never conflict with product
+wording. Keys in `overrides/en.ts` must already exist in one of the namespace's non-override English
+catalogs. To override a non-English sentence, add the same key in `overrides/en.ts` as well so
+placeholder, tag, plural, and unknown-key checks still run.
 
 The website follows the same pattern by page or area. Edit `i18n/site/home/en.ts` for the home
 page, for example. The [product guide](../docs/start-a-product.md) lists the website folders.
@@ -45,7 +56,12 @@ back to English, so if you change a message's meaning or placeholders, give the 
 new key instead of editing the existing one.
 
 Translations land in a daily batch (one language per agent or person), and releases block until
-every translation is current.
+every translation is current. `seed-translations.timer` runs `infra/scripts/seed-translations.sh`
+every day at 18:00 local time. When any translations are pending on `main`, it opens or updates
+one `p1-tooling` issue listing the per-language counts and commit SHA. Each daily batch is one
+pull request containing translations only: never edit `en.ts`, assign one agent per language, and
+have a separate reader check each new message by back-translation. Run
+`deno task i18n:stamp <language>` **before** merging `origin/main` in, never after.
 
 1. Change the English in `en.ts`, and name the key in the code.
 2. Run `deno task test`. `i18n/i18n.test.ts` fails on empty messages, mismatched placeholders, tags

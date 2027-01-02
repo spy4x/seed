@@ -10,6 +10,7 @@ import newsletterTexts from "./newsletter/ru.ts"
 import peopleTexts from "./people/ru.ts"
 import shellTexts from "./shell/ru.ts"
 import systemTexts from "./system/ru.ts"
+import overridesTexts from "./overrides/ru.ts"
 
 export default {
   ...accessTexts,
@@ -23,4 +24,5 @@ export default {
   ...peopleTexts,
   ...shellTexts,
   ...systemTexts,
+  ...overridesTexts,
 } satisfies Catalog
