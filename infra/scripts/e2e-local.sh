@@ -558,7 +558,8 @@ export default defineConfig({
     baseURL: "http://app.localhost:$FRONT_PORT",
     ci: !!Deno.env.get("CI"),
     chromium: devices["Desktop Chrome"],
-    // No trace in CI: it slows every page load, and CI throws the file away with the container. A local run keeps the base config's trace.
+    // No trace in CI: it slows every page load, and CI throws the file away with the container. A
+    // local run keeps the base config's trace.
     use: {
       actionTimeout: 30_000,
       // The admin app's first load on a cold dev server is slow on a busy host.

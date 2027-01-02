@@ -687,6 +687,13 @@ done
   sharded_expect_failed "unexpected shard 5/4" '.workflows |= map(if .environ.SHARD == "4/4" then .environ.SHARD = "5/4" else . end)'
   sharded_expect_failed "duplicate unsharded ci" '.workflows += [.workflows[0]]'
 
+  # `{}` is the layout before e2e-shards.yml: one e2e-full runs the whole suite.
+  sharded_fixture 2
+  jq '.workflows |= del(.[3:6])' "$HOME/wood-2" > "$HOME/one"
+  mv "$HOME/one" "$HOME/wood-2"
+  HOURLY_WORKFLOW_SHARDS='{}' prod_run || { echo "product (one e2e-full): expected exit 0"; exit 1; }
+  prod_expect "one e2e-full" pass
+
   # Failure issue targets acme/product with product links.
   if [[ $(head -1 "$HOME/body") != '<!-- agent -->' ]] ||
     ! grep -Fq "https://ci.example.test/repos/1/pipeline/1" "$HOME/body" ||

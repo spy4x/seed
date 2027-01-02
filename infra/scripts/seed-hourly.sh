@@ -75,11 +75,10 @@ poll() {
        "e2e-full":["e2e-full"],
        "e2e-shards":["clone","postgres","valkey","e2e-shards"],
        "e2e-switched":["clone","postgres","valkey","e2e-switched"]};
-    # A product whose own e2e-full.yml is the matrix has no e2e-shards.yml.
+    # Without e2e-shards.yml, as in a product that has not taken it yet, e2e-full.yml runs the suite.
     def expected:
-      if $shards|has("e2e-full")
-      then steps | .["e2e-full"]=.["e2e-shards"][:-1]+["e2e-full"] | del(.["e2e-shards"])
-      else steps end;
+      if $shards|has("e2e-shards") then steps
+      else steps | .["e2e-full"]=.["e2e-shards"][:-1]+["e2e-full"] | del(.["e2e-shards"]) end;
     def workflow:
       .name as $name | .state=="success" and .pipeline_id==$record.id and
       (.children|type=="array" and (map(.name)|sort)==(expected[$name]|sort) and

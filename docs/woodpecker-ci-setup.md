@@ -337,7 +337,7 @@ systemctl --user list-timers seed-hourly.timer
 After the first tick, inspect `journalctl --user -u seed-hourly.service` and
 `jq '.main as $sha | {$sha, run:.runs[$sha]}' ~/.local/state/seed-hourly/runs.json`.
 Follow both links and compare both commits with the recorded SHA. Only `pass` means all
-four Woodpecker workflows, their required steps and both GitHub jobs succeeded for that SHA.
+five Woodpecker workflows, their required steps and both GitHub jobs succeeded for that SHA.
 The timer rechecks a recorded commit without dispatching again. It also follows earlier
 `pending` runs and read errors after main moves, for up to a day. A null main means the
 tick could not confirm the tip. A service exit of zero can still mean work is pending.
@@ -392,12 +392,12 @@ HOURLY_WORKFLOW_SHARDS='{"e2e-full":["1/4","2/4","3/4","4/4"]}'
 Use absolute paths because systemd `EnvironmentFile=` does not expand `%h` or `$HOME`.
 `HOURLY_WORKFLOW_SHARDS` is optional. Its default is Seed's layout, the matrix of four in
 `e2e-shards.yml` and one `e2e-full`, so leave it out once the product has those files. The value
-above is for a product whose own `e2e-full.yml` is the matrix. List only workflows that use a Woodpecker
-`SHARD` matrix; every listed workflow must match those exact `environ.SHARD` values, and every
-other workflow must appear once. Invalid values fail before state or API access. Issue
-deduplication filters by `creator=<owner>` derived from `HOURLY_GITHUB_REPO`, and if a product uses
-a separate Woodpecker server, `woodpecker-api.sh` sends `WOODPECKER_CI_TOKEN` to
-`HOURLY_WOODPECKER_URL`.
+above is for a product whose own `e2e-full.yml` is the matrix, and `{}` for one that has not taken
+`e2e-shards.yml` and runs one `e2e-full`. List only workflows that use a Woodpecker `SHARD` matrix;
+every listed workflow must match those exact `environ.SHARD` values, and every other workflow must
+appear once. Invalid values fail before state or API access. Issue deduplication filters by
+`creator=<owner>` derived from `HOURLY_GITHUB_REPO`, and if a product uses a separate Woodpecker
+server, `woodpecker-api.sh` sends `WOODPECKER_CI_TOKEN` to `HOURLY_WOODPECKER_URL`.
 
 Install the script and template units, create the disabled `hourly` cron for `<repo-id>`, and
 start the product's timer:
