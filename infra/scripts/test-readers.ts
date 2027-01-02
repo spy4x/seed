@@ -69,7 +69,8 @@ export function covers(root: string, path: string): boolean {
 /**
  * Changes the import graph cannot see, besides any `deno.json` or `deno.jsonc`: files tests read
  * from disk, and what sets up the run. A pull request that changes one runs every test, except an
- * edit that `scoped` allows. A push that changes one gets the full check, unless `READERS` has it.
+ * edit that `scoped` allows. A push that changes one gets the full check, unless `READERS` has it
+ * or it goes to spy4x/seed, where `.githooks/pre-push` leaves the tests to GitHub.
  */
 const RUN_ALL = [
   `deno.lock`,
