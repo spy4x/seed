@@ -339,6 +339,9 @@ jobs:
     timeout-minutes: 15
     container:
       image: postgres:19.0@sha256:f8f9045d6c44914ba11f543c384de341695e210d2af440c6b82a409de20a80c6
+      # A job container's first process reaps no orphan, so the backup the test kills would leave
+      # its restic a zombie, and `restic unlock` would keep its lock.
+      options: --init
     env:
       PGHOST: postgres
       PGUSER: tester

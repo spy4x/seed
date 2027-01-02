@@ -24,7 +24,7 @@ interface Job {
   "runs-on": string
   "timeout-minutes": number
   outputs?: Record<string, string>
-  container?: { image: string }
+  container?: { image: string; options?: string }
   env?: Record<string, string>
   services?: Record<string, { image: string; env?: Record<string, string>; options?: string }>
   steps: {
@@ -86,6 +86,12 @@ interface Mirror {
   valkey?: string
   /** Set on a job whose one service is the step's Postgres. */
   postgres?: boolean
+  /**
+   * The job's container needs an init. A GitHub job container's first process reaps no orphan, so a
+   * backup the restore test kills would leave its restic a zombie, which `restic unlock` takes for
+   * alive, and the next backup would fail.
+   */
+  init?: boolean
   /** The plan output that says whether the job runs. A job without one always runs. */
   output?: string
   env: Record<string, string>
@@ -163,6 +169,7 @@ const JOBS: Mirror[] = [
     job: `backup-restore`,
     workflow: ci,
     step: `backup-restore`,
+    init: true,
     postgres: true,
     output: `restore`,
     env: {},
@@ -318,12 +325,16 @@ Deno.test(`the changes job plans from the merge commit and passes every answer o
 
 Deno.test(`each GitHub job runs its Woodpecker step's commands in the same image, with the same env and services`, () => {
   for (const mirror of JOBS) {
-    const { job, workflow, step, valkey, postgres, env, first, oneShell, minutes = 30 } = mirror
+    const { job, workflow, step, valkey, postgres, env, first, oneShell, init, minutes = 30 } =
+      mirror
     const ours = github.jobs[job]
     const theirs = workflow.steps[step]
     expect(ours[`runs-on`]).toBe(`ubuntu-latest`)
     expect({ job, minutes: ours[`timeout-minutes`] }).toEqual({ job, minutes })
-    expect({ job, container: ours.container }).toEqual({ job, container: { image: theirs.image } })
+    expect({ job, container: ours.container }).toEqual({
+      job,
+      container: { image: theirs.image, ...(init && { options: `--init` }) },
+    })
     expect({ job, env: ours.env ?? {} }).toEqual({ job, env: { ...theirs.environment, ...env } })
     // GitHub waits for the services' health checks, so the port wait is left out.
     const commands = [
