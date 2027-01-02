@@ -215,14 +215,14 @@ the host with it.
   itself). A new import of the website from another folder adds that folder to the list. The
   separate nightly `e2e-shards` workflows wait for `ci-browser` to finish.
 - `image-node`, `image-bun`, `image-mpa-node` and `image-mpa-bun` build the Node and Bun images of
-  the API and the website with kaniko, pushing nothing. The nightly run and a tag always
-  build them, a push to `main` and the hourly run never, and a pull request only when it changes what decides whether an image builds: the Dockerfiles,
-  `.dockerignore`, `deno.jsonc`, `deno.lock` and `ci.yml` (`image_when` under `variables` in
-  `ci.yml`). A source change that breaks a bundle is caught by the nightly run, to save CPU on the
-  shared CI host and keep the reserved agents free for the next merge. So a repository needs the
-  [nightly cron](#the-nightly-run), or only a release finds such a break. On a tag they all build
-  before `release.yml` starts, because that publishes the base image before it builds the images
-  that start from it.
+  the API and the website with kaniko, pushing nothing. The nightly run and a tag always build them,
+  a push to `main` and the hourly run never, and a pull request only when it changes what decides
+  whether an image builds: the Dockerfiles, `.dockerignore`, `deno.jsonc`, `deno.lock` and `ci.yml`
+  (`image_when` under `variables` in `ci.yml`). A source change that breaks a bundle is caught by
+  the nightly run, to save CPU on the shared CI host and keep the reserved agents free for the next
+  merge. So a repository needs the [nightly cron](#the-nightly-run), or only a release finds such a
+  break. On a tag they all build before `release.yml` starts, because that publishes the base image
+  before it builds the images that start from it.
 - `image-base`, `image-api`, `image-spa`, `image-mpa` and `image-admin` build the production
   Dockerfiles that `deno task deploy` builds (`Dockerfile.base`, `apps/api/dockerfile` and the
   `dockerfile.prod` of the SPA, the website and the admin app), on the same events and paths as
@@ -333,7 +333,8 @@ systemctl --user list-timers seed-hourly.timer
 After the first tick, inspect `journalctl --user -u seed-hourly.service` and
 `jq '.main as $sha | {$sha, run:.runs[$sha]}' ~/.local/state/seed-hourly/runs.json`.
 Follow both links and compare both commits with the recorded SHA. Only `pass` means all
-Woodpecker workflows, `e2e-shards` four times, their required steps and both GitHub jobs succeeded for that SHA.
+Woodpecker workflows, `e2e-shards` four times, their required steps and both GitHub jobs succeeded
+for that SHA.
 The timer rechecks a recorded commit without dispatching again. It also follows earlier
 `pending` runs and read errors after main moves, for up to a day. A null main means the
 tick could not confirm the tip. A service exit of zero can still mean work is pending.

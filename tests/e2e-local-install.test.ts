@@ -197,13 +197,16 @@ linuxTest(
 )
 
 for (const [spa, server] of [[``, `built`], [`dev`, `dev`]]) {
-  linuxTest(`with E2E_BUILT=nginx and E2E_SPA="${spa}", every spec runs against ${server}`, async () => {
-    const script = `E2E_BUILT=nginx E2E_SPA=${spa} exec bash infra/scripts/e2e-local.sh`
-    expect(
-      (await run(`bash`, script, `ok`)).calls.map((call) => call.trim()),
-      `CI sets E2E_BUILT=nginx and runs one pass on the built SPA: in infra/scripts/e2e-local.sh, let it default E2E_SPA to built.`,
-    ).toEqual([`plan ${server}`])
-  })
+  linuxTest(
+    `with E2E_BUILT=nginx and E2E_SPA="${spa}", every spec runs against ${server}`,
+    async () => {
+      const script = `E2E_BUILT=nginx E2E_SPA=${spa} exec bash infra/scripts/e2e-local.sh`
+      expect(
+        (await run(`bash`, script, `ok`)).calls.map((call) => call.trim()),
+        `CI sets E2E_BUILT=nginx and runs one pass on the built SPA: in infra/scripts/e2e-local.sh, let it default E2E_SPA to built.`,
+      ).toEqual([`plan ${server}`])
+    },
+  )
 }
 
 linuxTest(`e2e:local installs once and runs the specs when the install passes`, async () => {

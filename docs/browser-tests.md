@@ -198,9 +198,10 @@ A run that needs both makes two passes: the dev server first, then the built SPA
 - The traces of a pass's failed tests stay in `results/` of its report folder, whatever the
   reporter: open one with `deno run -A npm:playwright@1.57.0 show-trace <trace.zip>`. A run with
   `CI` set records none.
-- `E2E_SPA=dev` or `E2E_SPA=built` puts every spec on that one server, in one pass. CI runs
-  them all on the built SPA, so a spec must pass there too: a spec that passes on your machine can fail in CI because
-  of the built SPA's service worker or security headers. Run it with `E2E_SPA=built` to see that.
+- `E2E_SPA=dev` or `E2E_SPA=built` puts every spec on that one server, in one pass. CI runs them all
+  on the built SPA, so a spec must pass there too: a spec that passes on your machine can fail in CI
+  because of the built SPA's service worker or security headers. Run it with `E2E_SPA=built` to see
+  that.
 
 ## What CI runs
 
