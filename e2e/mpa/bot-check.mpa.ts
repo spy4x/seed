@@ -255,13 +255,14 @@ test("waits until the page is two seconds old, or the API would mail nothing", a
 
 test("does not send an address the visitor changes during that wait", async ({ context, page }) => {
   const posts = subscribePosts(page)
+  await page.clock.install()
   await heldHandOff(context, page, email())
 
   expect(await passEarly(page)).toBe(false)
   await page.locator("[data-e2e=subscribe-email]").fill(email())
 
   // Past the moment its own send falls due.
-  await page.waitForTimeout(2_500)
+  await page.clock.runFor(2_500)
   expect(posts.length).toBe(1)
   await expect(page.locator("[data-e2e=subscribe-submit]")).toBeEnabled()
 })
@@ -282,13 +283,14 @@ test("holds a press made during that wait, then sends it once and the mail goes 
 
 test("drops a press held during that wait once the visitor changes the address again", async ({ context, page }) => {
   const posts = subscribePosts(page)
+  await page.clock.install()
   await heldHandOff(context, page, email())
 
   expect(await passEarly(page, true)).toBe(false)
   await page.locator("[data-e2e=subscribe-email]").fill(email())
 
   // Past the moment the held press falls due.
-  await page.waitForTimeout(2_500)
+  await page.clock.runFor(2_500)
   expect(posts.length).toBe(1)
   await press(page)
   expect(posts.length).toBe(2)

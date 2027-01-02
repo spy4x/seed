@@ -92,6 +92,7 @@ async function signedIn(
 
 test.describe("realtime when the app returns", () => {
   test("reconnects and pulls missed changes as soon as the page is shown again", async ({ page, request }) => {
+    await page.clock.install()
     const { cleanup, dropSockets } = await signedIn(
       { page, request },
       "e2e_resume_pull@example.com",
@@ -107,7 +108,7 @@ test.describe("realtime when the app returns", () => {
       await setVisibility(page, "hidden")
       await dropThenGoOffline(page, dropSockets)
       await seedGroup(page.request, headers, { id: uuidV7(), name: "Made while away" })
-      await page.waitForTimeout(12_000)
+      await page.clock.runFor(12_000)
       await expect(names.filter({ hasText: "Made while away" })).toHaveCount(0)
 
       await page.context().setOffline(false)
@@ -122,6 +123,7 @@ test.describe("realtime when the app returns", () => {
   })
 
   test("shows no warning after a short trip to the background, but shows a later real drop", async ({ page, request }) => {
+    await page.clock.install()
     const { cleanup, dropSockets } = await signedIn(
       { page, request },
       "e2e_resume_quiet@example.com",
@@ -135,7 +137,7 @@ test.describe("realtime when the app returns", () => {
       await recordStatusTexts(page)
       await setVisibility(page, "visible")
       await expect(page.locator("[data-e2e=shell-ws-status]")).toHaveText("Online")
-      await page.waitForTimeout(2_500) // longer than the quiet period
+      await page.clock.runFor(2_500) // longer than the quiet period
 
       const texts = await statusTexts(page)
       expect(texts.filter((text) => text !== "Online")).toEqual([])
