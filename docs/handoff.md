@@ -303,7 +303,8 @@ deno task test:integration:throwaway                                          # 
 deno task test:integration:throwaway tests/integration/notes.integration.test.ts  # one file
 ```
 
-It needs Docker, or Podman with `CONTAINER_PROVIDER=podman` (`tests/integration/run-throwaway.sh`).
+It uses Podman or Docker automatically, preferring Podman when both are installed;
+`CONTAINER_PROVIDER` overrides it (`tests/integration/run-throwaway.sh`).
 Against a Postgres and Valkey of your own, set `DB_*` and `KV_*`, then run
 `deno task test:integration`.
 

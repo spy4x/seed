@@ -121,7 +121,8 @@ export const GROUPS: TestGroup[] = [
       `infra/envs/.env.example,infra/scripts/e2e-local.sh,infra/configs/glitchtip-db.sql,` +
       `infra/agents,.woodpecker/ci.yml,.woodpecker/ci-browser.yml,.woodpecker/wip.yml,` +
       `.woodpecker/e2e-full.yml,.woodpecker/e2e-shards.yml,.woodpecker/e2e-switched.yml,` +
-      `.woodpecker/release.yml,.woodpecker/deploy.yml.example,tests,playwright.config.ts`,
+      `.woodpecker/release.yml,.woodpecker/deploy.yml.example,` +
+      `.github/workflows/seed-sync.yml,tests,playwright.config.ts`,
     ],
     paths: [`tests`],
   },
@@ -242,6 +243,7 @@ export const GROUPS: TestGroup[] = [
     paths: [
       `infra/scripts/heavy.test.ts`,
       `infra/scripts/e2e-local-reclaim.test.ts`,
+      `infra/scripts/container-provider.test.ts`,
       `tests/run-throwaway.test.ts`,
       `tests/reclaim-run-scripts.test.ts`,
       `tests/release-assets.test.ts`,
@@ -303,7 +305,7 @@ export const GROUPS: TestGroup[] = [
   {
     flags: [
       `--allow-read=.woodpecker,infra/backup,infra/compose/compose.shared.yml,infra/scripts/e2e-local.sh,` +
-      `infra/scripts/close-fds.sh,infra/scripts/e2e-local-reclaim.sh,tests`,
+      `infra/scripts/close-fds.sh,infra/scripts/e2e-local-reclaim.sh,infra/scripts/container-provider.sh,tests`,
       `--allow-write=tests`,
       `--allow-run=bash`,
     ],
@@ -327,6 +329,7 @@ export const GROUPS: TestGroup[] = [
       `tests/pre-push-hook-install.test.ts`,
       `tests/pre-push-hook-rules.test.ts`,
       `tests/pre-push-hook-readers.test.ts`,
+      `tests/pre-push-hook-github.test.ts`,
     ],
   },
   // The same fake push, and a real `deno check`.

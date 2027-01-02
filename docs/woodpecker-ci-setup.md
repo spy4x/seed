@@ -23,8 +23,9 @@ It also accepts `nightly` and `hourly` on `main` (below). `ci-browser.yml` runs 
 pushes to `main`. A tag
 `ci-image-<n>` runs only `ci-image.yml` ([The CI image](#the-ci-image)). The `image-scan` cron runs
 only `image-scan.yml` ([The weekly image scan](#the-weekly-image-scan)). A push to `main` runs
-`install`, `audit`, `check` and `secrets`. The pull request already ran the rest, and the nightly
-run builds the images and the Android app. A push to any other branch runs
+`install`, `audit`, `check` and `secrets`. In `spy4x/seed`, its `check` runs
+[on GitHub](#pull-request-steps-on-github) instead. The pull request already ran the rest, and the
+nightly run builds the images and the Android app. A push to any other branch runs
 nothing. Open a pull request to run the pipeline. This is the one list of CI's steps. Other pages
 link here.
 
@@ -124,8 +125,8 @@ the host with it.
   file the pull request changes, since the merge base with its target branch, and the log says how
   many ran and how many were skipped. A blog post or a `.woodpecker/` file runs the tests that read
   it, and a migration or `schema.sql` runs every integration test. `.woodpecker/ci.yml`,
-  `deno.lock`, a `deno.json`, `package.json`, the test scripts and any deleted file of these kinds
-  run them all ([the full list](development.md#which-tests-a-pull-request-runs)).
+  `deno.lock`, a `deno.json`, `package.json`, `linked.txt`, the test scripts and any deleted file of
+  these kinds run them all ([the full list](development.md#which-tests-a-pull-request-runs)).
   A git failure fails the step, so a broken selection shows instead of silently costing a full run.
   Test groups that read the source tree from disk or run a program always run whole. A push to
   `main`, a tag and the nightly run test everything.
@@ -306,8 +307,11 @@ does not match `deno.jsonc` fails the pipeline instead of being rewritten.
 
 ## The hourly check on Seed main
 
-One user timer on the merge workstation checks the latest main commit each hour. It also
-checks once after a missed tick. Keep the user manager running between logins. Use the same
+One user timer on the merge workstation looks at the latest main commit each hour. It also
+checks once after a missed tick. It starts one pair of runs at a time: while an earlier pair is
+unfinished, a tick logs which commit it waits for and dispatches nothing. A pair dispatched more
+than 3 hours ago no longer holds the next one back, and neither does an `unknown` or `error`
+result. Keep the user manager running between logins. Use the same
 account as `merge-seed.sh`, which refuses to merge while the timer starts both runs; a direct
 merge can still land between them. When a provider then runs another commit, the timer drops
 that record and reports nothing. It checks the same commit again if it is still main's tip,
@@ -339,8 +343,12 @@ After the first tick, inspect `journalctl --user -u seed-hourly.service` and
 Follow both links and compare both commits with the recorded SHA. Only `pass` means all
 five Woodpecker workflows, their required steps and both GitHub jobs succeeded for that SHA.
 The timer rechecks a recorded commit without dispatching again. It also follows earlier
-`pending` runs and read errors after main moves, for up to a day. A null main means the
+`pending` runs and read errors after main moves, for up to a day, and asks about them before it
+decides whether to dispatch. A null main means the
 tick could not confirm the tip. A service exit of zero can still mean work is pending.
+
+An empty answer, such as when GitHub's hourly request limit is used up, exits 4. systemd then runs
+the check again every 15 minutes, and marks the service failed after about two hours of it.
 
 On the scheduler workstation, use the installed script to select a tested commit.
 
@@ -366,7 +374,8 @@ after GitHub accepts a write can repeat the report. If 100 or more critical issu
 
 If a dispatch response is lost or the service stops between requests, `unknown` keeps the
 claim. Inspect both providers before manually starting any missing work. Keep the state file
-across restarts and reinstalls. A new main commit gets a separate pair of runs.
+across restarts and reinstalls. A new main commit gets a separate pair of runs, once no earlier
+pair holds it back.
 
 To roll back reporting alone, reinstall the previous scheduler after the active service
 finishes. Keep `runs.json` to preserve dispatch claims and pending reports.
@@ -547,6 +556,9 @@ Then every push to the default branch that passes `ci.yml` deploys itself the sa
 runs no `ci-browser.yml`, so the deploy waits for `ci` alone. Seed keeps it off
 and deploys its own demo from `.woodpecker/demo-deploy.yml`, which a product deletes (paused while
 the demo runs on a machine CI may not reach).
+This is safe only while the `ci` workflow includes `check` on a push, so a product that runs its
+pull requests' tests on GitHub
+[keeps that one on Woodpecker](products.md#the-github-browser-workflow).
 
 1. Copy the file: `cp .woodpecker/deploy.yml.example .woodpecker/deploy.yml`. Change `main` in its
    `when` when the default branch has another name. For a private repository, give the deploy
@@ -568,9 +580,14 @@ the demo runs on a machine CI may not reach).
    default branch. Its push pipeline is the first deploy. `gh pr checks` does not show it; the
    Woodpecker page of that push does.
 
-The step holds the age key and an SSH key that can run Docker on the server, so its secrets are
-limited to the push event: a pull request never sees them. Only code that reached the default
-branch runs the deploy. A failed deploy turns that push pipeline red; fix it before the next merge.
+The step holds the age key and an SSH key that can run Docker on the server. Woodpecker limits
+secrets by event and image, never by branch, and reads the workflow file from the pushed commit.
+Limiting the secrets to the `push` event (or to `cron`/`manual`, or turning on pipeline approval)
+keeps pull requests from outsiders out, but anyone with push rights to the repository can reach
+them. When collaborators can push branches without production access, either run the deploy from
+a GitHub Actions job using an environment limited to `main` (which requires a paid plan on a
+private repository), or deploy from a separate repository that only the owner can push to. A
+failed deploy turns that push pipeline red; fix it before the next merge.
 
 ## Activating a repository
 
@@ -592,9 +609,8 @@ branch runs the deploy. A failed deploy turns that push pipeline red; fix it bef
    This applies to pushes on every branch. To roll back, reselect `push` in the same setting.
 4. If you host your own agents, set `WOODPECKER_AGENT_LABELS=size=small,lane=*` on a general
    build agent. Keep any existing labels in the comma-separated list. The wildcard `lane=*`
-   matches every lane, including `now/` for pushes to `main`, release tags and pull requests
-   from `now/…` branches. The pipeline stays pending until an available agent matches both
-   `size` and `lane`.
+   matches every lane, including `now/` for pushes to `main`, release tags and pull requests.
+   The pipeline stays pending until an available agent matches both `size` and `lane`.
 5. Check that a pull request without `[WIP]` in its title shows both statuses,
    `ci/woodpecker/pr/ci` and `ci/woodpecker/pr/ci-browser` (`gh pr checks <number>`).
 6. In the forge's branch protection of `main`, require both statuses.
@@ -605,9 +621,20 @@ For a pull request of `spy4x/seed`, `check`, `lighthouse`, `browser`, `e2e-smoke
 and `runtimes` run in GitHub Actions (`.github/workflows/browser.yml`), free for a public
 repository, instead of Woodpecker: the pull request conditions of those steps in `ci-browser.yml`
 and `ci.yml` carry `CI_REPO != "spy4x/seed"`. The secret scan (`secrets`), `backup-restore`,
-`alert-rules`, tags, pushes to `main` and the nightly run stay on Woodpecker, and
+`alert-rules`, tags, pushes to `main` (without `check`) and the nightly run stay on Woodpecker, and
 `ci/woodpecker/pr/ci` and `ci/woodpecker/pr/ci-browser` still report. Those two statuses say
 nothing about `check` or `lighthouse`: the GitHub check `browser` does.
+
+A push to `main` of `spy4x/seed` runs its full `check` on GitHub too
+(`.github/workflows/main.yml`, GitHub check `check`), with every test, as on Woodpecker. No later
+push cancels it, so each main commit keeps its result. The push's `secrets` and `audit` stay on
+Woodpecker, so `ci/woodpecker/push/ci` says nothing about `check`: a green `main` needs both. The
+job skips itself in any other repository.
+
+Because the tests of a pull request run on GitHub, its `ci` and `ci-browser` workflows are short.
+Both take the reserved `now/` lane from any branch, rather than wait for a general agent. That
+includes the pull requests whose changed files also build images or the Android app there, which
+take longer: a workflow's lane cannot depend on the changed files.
 
 The GitHub jobs `check`, `lighthouse`, `browser-pages`, `e2e-smoke`, `integration` and `runtimes`
 run the same commands in the same images, and `tests/github-browser-workflow.test.ts` fails when
@@ -670,6 +697,10 @@ pushed. Setup:
 4. Keep GitHub Actions enabled for the GitHub release. It needs no GitHub secret. Restrict who can
    push release tags.
 
+Woodpecker limits `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` by event and image, never by branch
+or tag, so anyone with push rights to the repository can reach them (the same boundary as
+[deploy secrets](#deploy-on-every-push-to-main)).
+
 For `spy4x/seed` (or a product using the hourly scheduler), install the hourly scheduler above
 and follow the [annotated tag instructions](releases.md). Products enabling the release guard also
 pass the same `HOURLY_*` variables and update `spy4x/seed` in `.woodpecker/release.yml` (separate
@@ -697,7 +728,7 @@ What to do when it fails: [Retry a release](releases.md#retry-a-release).
 The browser image (`infra/ci/playwright.dockerfile`) adds `unzip`, `nginx`, `vips` with HEIC and
 AVIF support for the worker, Deno and a Deno cache (`DENO_DIR=/opt/deno`) with Lighthouse CI to
 the Playwright image. The Dockerfile sets the versions of Playwright, Deno and Lighthouse CI.
-Update the browser image tag and digest in all seven workflows together:
+Update the browser image tag and digest in all eight workflows together:
 
 - `.woodpecker/ci-browser.yml` (`browser`, `lighthouse`, `e2e-smoke`)
 - `.woodpecker/e2e-shards.yml`
@@ -707,6 +738,7 @@ Update the browser image tag and digest in all seven workflows together:
 - `.woodpecker/wip.yml` (`check`)
 - `.github/workflows/browser.yml` (`check`, `lighthouse`, `browser-pages`, `e2e-smoke`,
   `integration`)
+- `.github/workflows/main.yml` (`check`)
 
 `infra/ci/runtimes.dockerfile` is the image for the `runtimes` step of `ci.yml`: the Node image plus
 `unzip`, Deno and Bun. The step and its copy, the `runtimes` job of `.github/workflows/browser.yml`,
@@ -733,6 +765,10 @@ curl -s https://hub.docker.com/v2/repositories/antonshubin/template-ci/tags/3 | 
 curl -s https://hub.docker.com/v2/repositories/antonshubin/template-ci/tags/runtimes-2 | jq -r .digest
 ```
 
+As with [releases](#releases), Woodpecker limits `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` by
+event and image, never by branch or tag, so anyone with push rights to the repository can reach
+them.
+
 ## Changing the Deno version
 
 Change `DENO_VERSION` in `infra/envs/.env.example`, then run
@@ -749,9 +785,18 @@ follows them, so also:
 
 ## Running the steps locally
 
+In `spy4x/seed`, GitHub's `check` job runs `deno task check`, so run the short checks locally and
+leave the full check to CI ([AGENTS.md](../AGENTS.md#commands)). A product built on Seed without
+that job runs `deno task check` locally instead.
+
 ```bash
-# The checks, the integration tests on a Postgres and Valkey of their own, and the smoke set
-deno task check
+# The short checks in spy4x/seed (or `deno task check` in a product without GitHub's `check` job)
+deno task test <path>
+deno task guards
+deno task fmt:check
+deno task lint:check
+deno task ts:check
+# The integration tests on a Postgres and Valkey of their own, and the smoke set
 deno task test:integration:throwaway
 deno task e2e:local --smoke
 # The secrets scan of your branch

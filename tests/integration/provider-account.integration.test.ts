@@ -113,7 +113,12 @@ function fakeGoogle(people: Record<string, ProviderPerson>) {
     }
     const person = people[(request.headers.get("authorization") ?? "").replace(/^Bearer /, "")]
     if (person && url === GOOGLE_USERINFO_ENDPOINT) {
-      return json({ sub: person.sub, email: person.email, email_verified: true })
+      return json({
+        sub: person.sub,
+        email: person.email,
+        email_verified: true,
+        hd: person.email.split("@")[1],
+      })
     }
     throw new Error(`the test reached for the network: ${request.url}`)
   }

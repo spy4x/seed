@@ -175,7 +175,17 @@ can affect any test (any `deno.json` or `deno.jsonc`, and `RUN_ALL` in
 no entry in `READERS` in the same file, changes a path git quotes, or has no history shared with
 `origin/main`. It also runs when the hook cannot ask `infra/scripts/test.ts` about the paths, when
 a blog post or CI file with a `READERS` entry is deleted or renamed, and when the checkout has
-none of the test files to run for it. The full check runs
+none of the test files to run for it.
+
+One exception, on a push to `spy4x/seed` itself, told by the URL the push goes to (ssh or https,
+with or without `.git`). GitHub's `check` job runs the tests again on the pull request there, so a
+changed, deleted or renamed path from the list above gets the scoped check instead, with
+`deno task ts:check` on the whole repository: a lockfile or config change can break files it did
+not touch. It records no tree. `FULL_CHECK=1`, a path git quotes, a runner that cannot answer and
+no shared history with `origin/main` still run the full check. A product built on Seed has no such
+GitHub job, so its push keeps the full check.
+
+The full check runs
 `deno install --frozen` with CI's three attempts (after 10 and 30 seconds; each stops after five
 minutes where the host has `timeout`), and then each task `check:all` runs, one after another, in
 CI's locale (`en_US.UTF-8`) on the working tree, all in one `heavy.sh` slot when the machine has
@@ -200,16 +210,17 @@ The scoped check runs for any other code push, in well under the full check's mi
 same install, then `fmt:check` and `lint:check` on the whole repository, `deno check` of the changed
 `.ts` and `.tsx` files together with the Deno and Vite types (`infra/scripts/scoped-types.d.ts`),
 and `deno task test` of each changed test file, of the `<name>.test.ts` or `<name>.test.tsx` next
-to each changed source file, deleted or not, and of the readers above. Its last part, `rules`, runs
-the other `tests/*.test.ts` files with `--no-check`: many read the whole repository, so any file can
-turn one red, and they take about 15 seconds on a 16-core machine. It leaves out `pre-push-hook*`,
-`db-reset-main` and `e2e-local-install`, which take about 40 seconds more and test a few scripts and
-CI files: a change to one of those scripts, the hook included, that breaks its test is caught in
-CI, not here. Everything runs in the same locale and on the working tree, without a `heavy.sh`
-slot. Test files under `tests/integration`, `tests/files` and
-`infra/scripts/video-cut-flow.test.ts` are left to their own tasks. A red part refuses the push the
-same way. Other tests that import a changed file run in CI on the pull request, as do the
-integration tests, which need services.
+to each changed source file, deleted or not, and of the readers above. On a push to any URL but
+`spy4x/seed`'s own, its last part, `rules`, runs the other `tests/*.test.ts` files with
+`--no-check`: many read the whole repository, so any file can turn one red, and they take about 15
+seconds on a 16-core machine. It leaves out `pre-push-hook*`, `db-reset-main` and
+`e2e-local-install`, which take about 40 seconds more and test a few scripts and CI files: a change
+to one of those scripts, the hook included, that breaks its test is caught in CI, not here. A push
+to `spy4x/seed` has no `rules` part: GitHub's `check` job runs those tests on the pull request.
+Everything runs in the same locale and on the working tree, without a `heavy.sh` slot. Test files
+under `tests/integration`, `tests/files` and `infra/scripts/video-cut-flow.test.ts` are left to
+their own tasks. A red part refuses the push the same way. Other tests that import a changed file
+run in CI on the pull request, as do the integration tests, which need services.
 
 A push that changes only internal Markdown runs `deno task fmt:check` instead: root `*.md`, any
 `README.md`, `docs/**/*.md` and `i18n/*.md`, the Markdown part of `markdown_only` in

@@ -56,6 +56,12 @@ export const ATTACHMENT_UPLOAD_BUDGET: AttachmentUploadBudget = {
   bytes: 50 * 1024 * 1024,
 }
 
+/**
+ * The most bytes one guest account may hold in confirmed attachments and unsettled uploads in all,
+ * across every attachment kind (docs/files.md, "Upload budget").
+ */
+export const GUEST_UPLOAD_TOTAL_BYTES = 20 * 1024 * 1024
+
 /** How long an unconfirmed upload is kept before the worker deletes it: one day. */
 export const ATTACHMENT_UPLOAD_HOURS = 24
 
@@ -346,7 +352,11 @@ export interface AttachmentRepository {
    * @throws {AttachmentError} `UPLOADS_PENDING` when {@link ATTACHMENT_PENDING_MAX} uploads wait,
    * `UPLOAD_BUDGET` when this one would pass `budget`.
    */
-  createUpload(upload: PendingAttachmentUpload, budget: AttachmentUploadBudget): Promise<void>
+  createUpload(
+    upload: PendingAttachmentUpload,
+    budget: AttachmentUploadBudget,
+    options?: { client?: string },
+  ): Promise<void>
   /**
    * Takes the person's waiting upload of this kind to a record of the group, so a second confirm of
    * it finds nothing: the row is settled as it is read, and kept for the hourly budget. `null` when

@@ -44,11 +44,15 @@ async function groupWithNote(page: Page, name: string, title: string) {
 
 /**
  * Opens a group's notes, then makes sure the device holds what an offline start needs: the app in
- * the service worker's cache, the choice of this group, and the group's notes. `title` is a note
- * of the group. The page shows it only once it knows the group and has stored the server's list,
- * so cutting the network before that would start the app on the group it had before.
+ * the service worker's cache, the choice of this group, and every note in `titles`. The page shows
+ * the device's older local copy first while fetching the server's list, so waiting for one title
+ * can pass on an incomplete background copy before all notes are stored.
  */
-async function openNotesAndCacheShell(page: Page, groupId: string, title: string): Promise<void> {
+async function openNotesAndCacheShell(
+  page: Page,
+  groupId: string,
+  titles: readonly string[],
+): Promise<void> {
   const selected = await callCommand(page.request, headers, `group.select`, { groupId })
   expect(selected.ok(), await selected.text()).toBe(true)
   await gotoApp(page, "/notes", page.locator("[data-e2e=shell-ws-status]"))
@@ -58,7 +62,11 @@ async function openNotesAndCacheShell(page: Page, groupId: string, title: string
   })
   // One more load under the worker's control, so everything the page needs is cached.
   await gotoApp(page, page.url(), page.locator("[data-e2e=note-list]"))
-  await expect(page.locator("[data-e2e=note-item-title]").filter({ hasText: title })).toHaveCount(1)
+  const items = page.locator("[data-e2e=note-item-title]")
+  await expect(items).toHaveCount(titles.length)
+  for (const title of titles) {
+    await expect(items.filter({ hasText: title })).toHaveCount(1)
+  }
 }
 
 /** Goes offline and loads the page again: the app must start from the cache alone. */
@@ -98,7 +106,7 @@ test.describe("offline notes", () => {
       const page = await context.newPage()
       await signInOnline(page, user)
       const { groupId } = await groupWithNote(page, "Offline team", "Written online")
-      await openNotesAndCacheShell(page, groupId, "Written online")
+      await openNotesAndCacheShell(page, groupId, ["Written online"])
 
       // The worker caches the app's files, never the API's answers or the socket route.
       const cachedPaths = async () =>
@@ -158,7 +166,12 @@ test.describe("offline notes", () => {
       for (const title of ["Edit me", "Delete me", "Undo me"]) {
         await seedNote(page.request, headers, { groupId, id: uuidV7(), title, body: "" })
       }
-      await openNotesAndCacheShell(page, groupId, "Keep as it is")
+      await openNotesAndCacheShell(page, groupId, [
+        "Keep as it is",
+        "Edit me",
+        "Delete me",
+        "Undo me",
+      ])
       await reloadOffline(context, page)
       const titles = page.locator("[data-e2e=note-item-title]")
       await expect(titles).toHaveCount(4)
@@ -216,8 +229,8 @@ test.describe("offline notes", () => {
       const first = await groupWithNote(page, "Offline first", "In the first")
       const second = await groupWithNote(page, "Offline second", "In the second")
       // Open both online so their notes are in the local store.
-      await openNotesAndCacheShell(page, second.groupId, "In the second")
-      await openNotesAndCacheShell(page, first.groupId, "In the first")
+      await openNotesAndCacheShell(page, second.groupId, ["In the second"])
+      await openNotesAndCacheShell(page, first.groupId, ["In the first"])
       const titles = page.locator("[data-e2e=note-item-title]")
       await expect(titles).toHaveText(["In the first"])
 
@@ -255,7 +268,7 @@ test.describe("offline notes", () => {
       await signInOnline(a, user)
       await signInOnline(b, user)
       const { groupId } = await groupWithNote(a, "Pair team", "Shared note")
-      for (const page of [a, b]) await openNotesAndCacheShell(page, groupId, "Shared note")
+      for (const page of [a, b]) await openNotesAndCacheShell(page, groupId, ["Shared note"])
       await reloadOffline(contextA, a)
       await reloadOffline(contextB, b)
 
@@ -306,7 +319,7 @@ test.describe("offline notes", () => {
       await signInOnline(b, user)
       const first = await groupWithNote(a, "Alpha team", "Shared note")
       await groupWithNote(a, "Beta team", "In Beta")
-      for (const page of [a, b]) await openNotesAndCacheShell(page, first.groupId, "Shared note")
+      for (const page of [a, b]) await openNotesAndCacheShell(page, first.groupId, ["Shared note"])
       await reloadOffline(contextA, a)
       await reloadOffline(contextB, b)
 
@@ -366,7 +379,7 @@ test.describe("offline notes", () => {
       await signInOnline(a, user)
       await signInOnline(first, user)
       const { groupId, noteId } = await groupWithNote(a, "Tabs team", "Shared note")
-      await openNotesAndCacheShell(first, groupId, "Shared note")
+      await openNotesAndCacheShell(first, groupId, ["Shared note"])
       await reloadOffline(contextB, first)
 
       await first.getByRole("link", { name: "Shared note" }).click()
@@ -416,7 +429,7 @@ test.describe("offline notes", () => {
       await signInOnline(a, user)
       await signInOnline(b, user)
       const { groupId, noteId } = await groupWithNote(a, "Theirs team", "Shared note")
-      for (const page of [a, b]) await openNotesAndCacheShell(page, groupId, "Shared note")
+      for (const page of [a, b]) await openNotesAndCacheShell(page, groupId, ["Shared note"])
       await reloadOffline(contextB, b)
 
       await b.getByRole("link", { name: "Shared note" }).click()

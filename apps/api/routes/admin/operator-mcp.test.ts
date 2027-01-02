@@ -82,6 +82,7 @@ function build(options: {
   retryFails?: boolean
   reset?: AdminActOutcome
 } = {}) {
+  const links: unknown[] = []
   const actions: unknown[] = []
   const retries: unknown[] = []
   const audits: string[] = []
@@ -103,6 +104,11 @@ function build(options: {
     groups: failedRead,
     recentAudit: failedRead,
     stats: failedRead,
+    reports: failedRead,
+    linkIssue: (...args) => {
+      links.push(args)
+      return Promise.resolve(true)
+    },
     lookup: (_c, presented) => {
       const found = TOKENS.get(presented ?? ``) ?? null
       return Promise.resolve(
@@ -160,7 +166,7 @@ function build(options: {
       await next()
     })
     .route(`/api/admin/mcp`, route)
-  return { app, audits, jobFilters, userFilters, reported, retries, actions }
+  return { app, audits, jobFilters, userFilters, reported, retries, actions, links }
 }
 
 function post(
@@ -283,6 +289,39 @@ describe(`operator MCP server`, () => {
     expect(reported).toHaveLength(1)
   })
 
+  it(`allows only an audited operator write token outside the demo to link an issue`, async () => {
+    const args = { cadence: "daily", start: "2026-11-30", issue: 42 }
+    const link = call("link_strategy_issue", args)
+    for (
+      const [token, options] of [[LIVE, {}], [WRITE, { publicMaker: 7 }], [WRITE, {
+        role: UserRole.VIEWER,
+      }]] as const
+    ) {
+      const { app, links, audits } = build(options)
+      await post(app, token, link)
+      expect(links).toEqual([])
+      expect(audits.at(-1)).toContain("tool=link_strategy_issue reason=")
+    }
+    const { app, links, audits } = build()
+    for (
+      const invalid of [{ issue: -1 }, { issue: 1.5 }, { url: "https://example.com" }, {
+        start: "2026-99-99",
+      }, { cadence: "other" }]
+    ) {
+      expect(
+        (await toolResult(
+          await post(app, WRITE, call("link_strategy_issue", { ...args, ...invalid })),
+        )).isError,
+      ).toBe(true)
+    }
+    expect(links).toEqual([])
+    expect(JSON.parse((await toolResult(await post(app, WRITE, link))).text)).toEqual({
+      linked: true,
+    })
+    expect(links).toEqual([["daily", "2026-11-30", 42]])
+    expect(audits.at(-1)).toBe(`writer ${MCP_CALL} tool=link_strategy_issue request=req-test-1`)
+  })
+
   const reset = call(`send_password_reset`, { userId: ADA.id })
   const resetAudit = `writer ${MCP_CALL} tool=send_password_reset request=req-test-1`
 
@@ -386,7 +425,7 @@ describe(`operator MCP server`, () => {
     expect(reported).toHaveLength(1)
   })
 
-  it(`lists both writes and audits no list`, async () => {
+  it(`lists all three writes and audits no list`, async () => {
     const { app, audits } = build()
     const response = await post(app, LIVE, LIST_TOOLS)
     const { result } = await response.json() as {
@@ -400,6 +439,8 @@ describe(`operator MCP server`, () => {
       [`find_groups`, true],
       [`recent_audit`, true],
       [`get_stats`, true],
+      [`get_strategy_reports`, true],
+      [`link_strategy_issue`, false],
       [`retry_job`, false],
       [`send_password_reset`, false],
     ])
@@ -483,6 +524,7 @@ describe(`operator MCP server`, () => {
       [`find_groups`, {}],
       [`recent_audit`, { userId: 42 }],
       [`get_stats`, {}],
+      [`get_strategy_reports`, {}],
     ] as const
   ) {
     it(`audits ${name} and hides a store failure`, async () => {

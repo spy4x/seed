@@ -4,16 +4,20 @@ import { BillingPeriod } from "@spy4x/billing"
 import { canManageBilling, canManageInvitations, type GroupRole } from "@domain/groups"
 import type { PlanRefusal } from "./errors.ts"
 import {
+  attachmentRulesOf,
   entitlementsOf,
+  type FeatureKey,
   findPlan,
   FREE_PLAN_ID,
   freePlanAllowsNothing,
   isGroupPlan,
+  isUserPlan,
   type LimitKey,
   type Plan,
   PLANS,
   priceOf,
 } from "./plans.ts"
+import type { StoredPersonalSubscription } from "./personal.ts"
 import type { ProductOffer } from "./products.ts"
 import { ownedCovers, planRank } from "./plan-purchases.ts"
 import { type GroupPurchase, readProducts, readPurchases } from "./purchases.ts"
@@ -27,6 +31,7 @@ import {
   handoverTrialDays,
   hasLiveSubscription,
   isSeatBilled,
+  livePersonalPlanId,
   type SeatPrice,
   type StoredGift,
   type StoredSubscription,
@@ -47,6 +52,11 @@ export interface GroupBilling {
   /** `false` when this deployment takes no payments: every group is on the free plan. */
   enabled: boolean
   planId: string
+  /**
+   * The current owner's live personal plan when it raises at least one allowance above
+   * {@link planId}, or `null`. Visible to every member; carries no personal payment details.
+   */
+  ownerPlanId: string | null
   /** The subscription's status, or `null` when the group never had one. */
   status: BillingStatus | null
   currentPeriodEnd: Date | null
@@ -111,6 +121,32 @@ export interface GroupGift {
   endsAt: Date | null
 }
 
+/** Returns `ownerPlanId` only when it is a user plan that raises an allowance above `planId`. */
+function liftingOwnerPlanId(
+  planId: string,
+  ownerPlanId: string | null,
+  plans: readonly Plan[],
+): string | null {
+  if (ownerPlanId === null || !isUserPlan(findPlan(ownerPlanId, plans))) return null
+  const base = entitlementsOf(planId, true, plans)
+  const combined = entitlementsOf(planId, true, plans, ownerPlanId)
+  const liftsFeature = (Object.keys(base.features) as FeatureKey[]).some((key) =>
+    !base.features[key] && combined.features[key]
+  )
+  const liftsLimit = (Object.keys(base.limits) as LimitKey[]).some((key) => {
+    const groupCap = base.limits[key]
+    const combinedCap = combined.limits[key]
+    return groupCap !== null && (combinedCap === null || combinedCap > groupCap)
+  })
+  if (liftsFeature || liftsLimit) return ownerPlanId
+  const baseRules = attachmentRulesOf(planId, true, plans)
+  const combinedRules = attachmentRulesOf(planId, true, plans, ownerPlanId)
+  return combinedRules.maxFileBytes > baseRules.maxFileBytes ||
+      combinedRules.maxPerRecord > baseRules.maxPerRecord
+    ? ownerPlanId
+    : null
+}
+
 /**
  * Builds the {@link GroupBilling} view of one group for one member, with the plan it is on at `now`
  * (see {@link effectivePlanId}). `members` is the group's member count, the owner included.
@@ -120,7 +156,8 @@ export interface GroupGift {
  * unless a test passes its own. `gift` is the group's gift ({@link StoredGift}): while it is active,
  * `planId` is its plan. `ownedPlan` is the plan the group bought for one payment
  * ({@link ownedPlanId}): a higher gift or subscription outranks it ({@link effectivePlanId}), and
- * nothing is said about the bill of a subscription to a plan it covers.
+ * nothing is said about the bill of a subscription to a plan it covers. `ownerSubscription` is the
+ * current owner's personal subscription: only its id is exposed, and only when live and lifting.
  */
 export function toGroupBilling(
   subscription: StoredSubscription | null,
@@ -134,6 +171,7 @@ export function toGroupBilling(
   plans: readonly Plan[] = PLANS,
   gift: StoredGift | null = null,
   ownedPlan: string | null = null,
+  ownerSubscription: StoredPersonalSubscription | null = null,
 ): GroupBilling {
   const canManage = enabled && canManageBilling(role)
   const managed = canManage ? subscription : null
@@ -141,6 +179,13 @@ export function toGroupBilling(
   const planId = enabled
     ? effectivePlanId(subscription, now, graceDays, plans, gift, ownedPlan)
     : FREE_PLAN_ID
+  const ownerPlanId = enabled
+    ? liftingOwnerPlanId(
+      planId,
+      livePersonalPlanId(ownerSubscription, now, graceDays, plans),
+      plans,
+    )
+    : null
   const ownedRank = enabled ? planRank(ownedPlan, plans) : -1
   // The purchase is why the group is on its plan: nothing higher outranks it.
   const owned = ownedRank >= 0 && planId === ownedPlan
@@ -159,6 +204,7 @@ export function toGroupBilling(
   return {
     enabled,
     planId,
+    ownerPlanId,
     status: managed?.status ?? null,
     currentPeriodEnd: managed?.currentPeriodEnd ?? null,
     cancelAtPeriodEnd: managed?.cancelAtPeriodEnd ?? false,
@@ -188,7 +234,9 @@ export function toGroupBilling(
     products: [],
     purchases: [],
     notesUsed: null,
-    membersUsed: entitlementsOf(planId, enabled, plans).limits.maxMembers === null ? null : members,
+    membersUsed: entitlementsOf(planId, enabled, plans, ownerPlanId).limits.maxMembers === null
+      ? null
+      : members,
   }
 }
 
@@ -207,7 +255,8 @@ function readFoundingOffer(value: unknown): FoundingOffer | null {
  */
 export function needsFirstPlan(billing: GroupBilling, plans: readonly Plan[] = PLANS): boolean {
   return billing.enabled && billing.canManage && billing.planId === FREE_PLAN_ID &&
-    billing.status === null && !billing.subscribed && freePlanAllowsNothing(plans)
+    billing.ownerPlanId === null && billing.status === null && !billing.subscribed &&
+    freePlanAllowsNothing(plans)
 }
 
 /** The actions a group's plan refuses whatever the group holds, because their cap is 0. */
@@ -230,10 +279,10 @@ export const NO_REFUSALS: PlanRefusals = { notes: false, members: false, attachm
  * unless a test passes its own.
  */
 export function planRefusalsOf(
-  billing: Pick<GroupBilling, "enabled" | "planId">,
+  billing: Pick<GroupBilling, "enabled" | "planId"> & Partial<Pick<GroupBilling, "ownerPlanId">>,
   plans: readonly Plan[] = PLANS,
 ): PlanRefusals {
-  const { limits } = entitlementsOf(billing.planId, billing.enabled, plans)
+  const { limits } = entitlementsOf(billing.planId, billing.enabled, plans, billing.ownerPlanId)
   return {
     notes: limits.maxNotes === 0,
     members: limits.maxMembers !== null && limits.maxMembers <= 1,
@@ -259,10 +308,13 @@ export function plansMayRefuse(plans: readonly Plan[] = PLANS): boolean {
  * unless a test passes its own.
  */
 export function noteCapRefusalOf(
-  billing: Pick<GroupBilling, "enabled" | "planId" | "canManage" | "notesUsed">,
+  billing:
+    & Pick<GroupBilling, "enabled" | "planId" | "canManage" | "notesUsed">
+    & Partial<Pick<GroupBilling, "ownerPlanId">>,
   plans: readonly Plan[] = PLANS,
 ): PlanRefusal | null {
-  const limit = entitlementsOf(billing.planId, billing.enabled, plans).limits.maxNotes
+  const limit = entitlementsOf(billing.planId, billing.enabled, plans, billing.ownerPlanId).limits
+    .maxNotes
   if (limit === null || billing.notesUsed === null || billing.notesUsed < limit) return null
   return {
     code: "PLAN_LIMIT_REACHED",
@@ -279,11 +331,13 @@ export function noteCapRefusalOf(
  * the catalog, {@link PLANS} unless a test passes its own.
  */
 export function roomRefusalOf(
-  billing: Pick<GroupBilling, "enabled" | "planId" | "canManage" | "notesUsed" | "membersUsed">,
+  billing:
+    & Pick<GroupBilling, "enabled" | "planId" | "canManage" | "notesUsed" | "membersUsed">
+    & Partial<Pick<GroupBilling, "ownerPlanId">>,
   limits: readonly LimitKey[],
   plans: readonly Plan[] = PLANS,
 ): PlanRefusal | null {
-  const caps = entitlementsOf(billing.planId, billing.enabled, plans).limits
+  const caps = entitlementsOf(billing.planId, billing.enabled, plans, billing.ownerPlanId).limits
   const used: Partial<Record<LimitKey, number | null>> = {
     maxNotes: billing.notesUsed,
     maxMembers: billing.membersUsed,
@@ -366,6 +420,12 @@ export function readGroupBilling(value: unknown): GroupBilling | null {
   const days = billing.handoverTrialDays
   if ("handoverTrialDays" in billing && (!whole(days) || !Number.isSafeInteger(days))) return null
   if (
+    "ownerPlanId" in billing && billing.ownerPlanId !== null &&
+    typeof billing.ownerPlanId !== "string"
+  ) {
+    return null
+  }
+  if (
     typeof enabled !== "boolean" || typeof planId !== "string" ||
     typeof cancelAtPeriodEnd !== "boolean" || typeof canManage !== "boolean" ||
     typeof subscribed !== "boolean" || typeof hasCustomer !== "boolean" ||
@@ -379,6 +439,7 @@ export function readGroupBilling(value: unknown): GroupBilling | null {
   return {
     enabled,
     planId,
+    ownerPlanId: typeof billing.ownerPlanId === "string" ? billing.ownerPlanId : null,
     status: status as BillingStatus | null,
     currentPeriodEnd,
     cancelAtPeriodEnd,

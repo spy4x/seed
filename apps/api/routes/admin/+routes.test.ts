@@ -135,6 +135,7 @@ function buildApp(
         return createAdminStatsRoutes({
           limit: passThrough,
           stats: () => (calls.push(["stats"]), Promise.resolve(stats)),
+          reports: () => (calls.push(["strategy"]), Promise.resolve([])),
         })
       case `stats`:
         return createAdminWebsiteStatsRoutes({
@@ -170,6 +171,7 @@ function buildApp(
 }
 
 /** Every path of the area, and one it does not have. */
+const archive = { method: `GET`, path: `/admin/strategy-reports` }
 const ROUTES = [
   { method: "GET", path: "/admin/users" },
   { method: "GET", path: "/admin/users?q=ada&role=2&blocked=blocked&page=2" },
@@ -183,6 +185,7 @@ const ROUTES = [
   { method: "GET", path: "/admin/groups" },
   { method: "GET", path: "/admin/no-such-page" },
   { method: "DELETE", path: "/admin/users/42" },
+  archive,
   { method: "GET", path: "/admin/billing/figures" },
   { method: "GET", path: "/admin/billing/customers?status=all" },
   { method: "GET", path: "/admin/billing/never-paid" },
@@ -311,6 +314,15 @@ describe("operator area routes", () => {
       sort: [{ key: "name", direction: "asc" }, { key: "lastSeenAt", direction: "desc" }],
       page: 1,
     }]])
+  })
+
+  it("reads strategy reports independently and exposes no write route", async () => {
+    const { app, calls } = buildApp()
+    const response = await send(app, archive)
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual([])
+    expect(calls).toEqual([["strategy"]])
+    expect((await send(app, { ...archive, method: "POST" })).status).toBe(404)
   })
 
   it("answers the dashboard's numbers to an operator", async () => {

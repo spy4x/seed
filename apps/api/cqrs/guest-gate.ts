@@ -11,7 +11,12 @@ import {
   GroupImportUploadStartCommand,
   GroupInvitationCreateCommand,
 } from "@domain/groups"
-import { type GuestLimitedAction, GuestRefusalError } from "@domain/identity"
+import {
+  type GuestLimitedAction,
+  GuestRefusalError,
+  PictureConfirmCommand,
+  PictureSignCommand,
+} from "@domain/identity"
 import {
   ImportCreateCommand,
   ImportUploadCompleteCommand,
@@ -39,6 +44,8 @@ const GUEST_LIMITED_COMMANDS: ReadonlyMap<
   [BillingCheckoutCommand, "billing"],
   [BillingPurchaseCommand, "billing"],
   [PersonalBillingCheckoutCommand, "billing"],
+  [PictureSignCommand, "picture"],
+  [PictureConfirmCommand, "picture"],
 ])
 
 export interface GuestGateDependencies {
@@ -49,9 +56,10 @@ export interface GuestGateDependencies {
 }
 
 /**
- * The one place a guest is refused inviting, push, uploads and checkout, on every transport: each
- * limited command from a guest throws a {@link GuestRefusalError} before its handler runs. Every
- * other command, and one no user sent, passes untouched without asking the database.
+ * The one place a guest is refused inviting, push, profile pictures, uploads and checkout, on every
+ * transport: each limited command from a guest throws a {@link GuestRefusalError} before its
+ * handler runs. Every other command, and one no user sent, passes untouched without asking the
+ * database.
  */
 export function createGuestGate(dependencies: GuestGateDependencies): CqrsMiddleware {
   return async (message, next) => {

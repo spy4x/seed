@@ -485,6 +485,7 @@ async function runBackupScript(dir: string, engineBody: string) {
     `infra/backup/test-local.sh`,
     `infra/compose/compose.shared.yml`,
     `infra/scripts/close-fds.sh`,
+    `infra/scripts/container-provider.sh`,
     `infra/scripts/e2e-local-reclaim.sh`,
   ]
   for (const path of [...real, ...HANDED]) {
@@ -563,6 +564,7 @@ Deno.test(`infra/scripts/e2e-local.sh keeps both databases in bounded memory and
       [`${dir}/deno`]: `case "$*" in *e2e-local-plan.ts*) echo "pass dev " ;; esac`,
       [`${dir}/openssl`]: `echo fake`,
       [`${dir}/curl`]: `exit 0`,
+      [`${dir}/getent`]: `exit 0`,
     }
     for (const [path, body] of Object.entries(fakes)) {
       await Deno.writeTextFile(path, `#!/usr/bin/env bash\n${body}\n`)
