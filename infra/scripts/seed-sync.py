@@ -11,6 +11,8 @@ MIGRATIONS = "libs/server/db/migrations/"
 SEED = "https://github.com/spy4x/seed"
 SEED_API = "repos/spy4x/seed"
 # The Woodpecker half of Seed's full tests. hourly.yml on GitHub Actions is the other half.
+# `e2e-full` stands for every part of e2e-shards. Products run older copies of this file, so a
+# name here must keep reporting on Seed.
 FULL_RUN = ("ci", "ci-browser", "e2e-full", "e2e-switched")
 BRANCH = "automation/seed-sync"
 MARKER = "<!-- agent -->\n<!-- seed-sync -->\n"

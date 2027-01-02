@@ -8,10 +8,12 @@
 # The step runs `deno task deploy`, as a developer would: it decrypts the env files with the
 # repository's age key, copies the files to the server over SSH and starts them there, where the
 # images are built. It holds the age key and an SSH key that can run Docker on the server, which
-# is as good as root there, so the secrets are enabled for the push event only: a pull request,
-# from a fork or not, never sees them. Only people who may push to the repository can reach them,
-# and only reviewed code on `main` runs the deploy. The repository stays untrusted: no volume, no
-# Docker socket, no privileged step.
+# is as good as root there. The secrets are enabled for the push event only, so pull requests from
+# outsiders never see them. Woodpecker limits secrets by event and image, never by branch, and
+# reads this file from the pushed commit, so anyone with push rights to the repository can reach
+# them. See docs/woodpecker-ci-setup.md, "Deploy on every push to main", for the GitHub
+# environment and separate deploy repository options. The repository stays untrusted: no volume,
+# no Docker socket, no privileged step.
 #
 # Every runtime variable is written `$$`, so Woodpecker leaves it for the shell. The image is
 # pinned by digest.

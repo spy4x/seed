@@ -84,7 +84,7 @@ const HIGH_RISK_PATHS = [
   // What CI runs and how.
   `.github/workflows/**`,
   `.woodpecker/**`,
-  `infra/scripts/{browser-plan,close-fds,e2e-local,e2e-switched,test-integration}*`,
+  `infra/scripts/{browser-plan,close-fds,container-provider,e2e-local,e2e-switched,test-integration}*`,
   `**/playwright.config.ts`,
   `{e2e,tests}/**/*.sh`,
 ].map((glob) => globToRegExp(glob, { globstar: true }))

@@ -60,9 +60,9 @@ const UMAMI_CONCURRENCY = 4
 
 /** The demo's made-up counts per period, in the order of `ACTIVATION_STEPS`. */
 const DEMO_ACTIVATION: Record<WebsiteStatsPeriod, readonly number[]> = {
-  7: [32, 15, 6, 2],
-  30: [120, 54, 23, 7],
-  90: [340, 158, 66, 21],
+  7: [32, 15, 6, 3, 1],
+  30: [120, 54, 23, 11, 4],
+  90: [340, 158, 66, 31, 11],
 }
 
 /** Where the self-hosted Umami is, its token (a secret) and the website's id. */

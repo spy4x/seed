@@ -1,6 +1,6 @@
 /// <reference lib="deno.ns" />
 import { build, defineConfig } from "vite"
-import { fromFileUrl } from "@std/path"
+import { fromFileUrl, join } from "@std/path"
 import deno from "@deno/vite-plugin"
 import preact from "@preact/preset-vite"
 import tailwindcss from "@tailwindcss/vite"
@@ -18,8 +18,6 @@ import { PROVIDER_AVATAR_ORIGINS } from "@domain/identity"
 import { PRODUCT_NAME } from "@ui/shell/brand.ts"
 
 const SW_ENTRY = fromFileUrl(new URL("./src/sw.ts", import.meta.url))
-const BUILT_PAGE = fromFileUrl(new URL("./dist/index.html", import.meta.url))
-const SECURITY_HEADERS = fromFileUrl(new URL("./security-headers.conf", import.meta.url))
 
 /**
  * The nginx variable that holds the origin of the error tracker, or nothing. The container sets it
@@ -143,20 +141,22 @@ export default defineConfig({
       // nginx serves the built page, so it sends the security headers: the ones `securityHeaders`
       // of @spy4x/server sends, as one `add_header … always;` line each. The policy holds the hash
       // of each inline block of the built `index.html`, so the file nginx includes is written from
-      // that page after every build, next to `dist` (`nginx.conf` says where it goes). The hook
+      // that page after every build, next to `dist` (`nginx.conf` says where it goes), or next to
+      // the folder `--outDir` names, so builds into different folders never meet. The hook
       // is the one that runs once the page is written and never after a failed build, whose own
       // error it would otherwise hide.
       name: "nginx-security-headers",
       apply: "build" as const,
-      writeBundle: async () => {
-        const page = await Deno.readTextFile(BUILT_PAGE)
+      writeBundle: async ({ dir }) => {
+        if (!dir) throw new Error("The SPA's build has no output folder")
+        const page = await Deno.readTextFile(join(dir, "index.html"))
         const headers = await securityHeaderList({ shellHtml: page, extraSources: EXTRA_SOURCES })
         // The app host stays out of search results: the website is what people should find.
         // robots.txt lets crawlers fetch the pages so they see this header (Google reads no
         // noindex on a page robots.txt blocks).
         headers.push([`X-Robots-Tag`, `noindex, nofollow`])
         await Deno.writeTextFile(
-          SECURITY_HEADERS,
+          join(dir, "../security-headers.conf"),
           "# Written by the SPA's build (apps/spa/vite.config.ts) from the built index.html.\n" +
             "# Do not edit: change EXTRA_SOURCES in apps/spa/vite.config.ts and build again.\n" +
             nginxAddHeaders(headers, {

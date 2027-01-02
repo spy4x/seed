@@ -243,7 +243,7 @@ export function GroupBillingView(
       ...checkoutDoneToast(t, preferencesState.format.value, billing, groupName),
       dataE2E: "billing-upgraded",
     })
-    track("upgraded")
+    track(billing.status === BillingStatus.Trialing ? "trial-started" : "upgraded")
   }, [landed])
   const buying = billingStore.buying.value
   return (

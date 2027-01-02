@@ -9,9 +9,15 @@ import { render } from "preact"
 import { act } from "preact/test-utils"
 import { Router } from "wouter-preact"
 import { memoryLocation } from "wouter-preact/memory-location"
-import { type GroupBilling, PRO_PLAN_ID, toGroupBilling } from "@domain/billing"
+import { type GroupBilling, type Plan, PRO_PLAN_ID, toGroupBilling } from "@domain/billing"
 import { GroupRole } from "@domain/groups"
 import { GroupTab } from "@ui/groups/group-editor-screen.tsx"
+import {
+  TEST_FREE_PLAN,
+  TEST_PRO_PLAN,
+  TEST_USER_PLAN,
+  testLimits,
+} from "../../../../libs/domain/billing/test-plans.ts"
 import { billingStore } from "../state/billing.ts"
 import { groupsStore } from "../state/groups.ts"
 import { invitationsStore } from "../state/invitations.ts"
@@ -118,7 +124,7 @@ const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 20))
 const location = memoryLocation({ path: `/groups/${groupId}/members`, record: true })
 
 /** Draws the group's page on `tab`, over what is drawn already. */
-async function show(tab: GroupTab): Promise<void> {
+async function show(tab: GroupTab, plans?: readonly Plan[]): Promise<void> {
   if (!root) {
     root = document.createElement("div")
     document.body.append(root)
@@ -126,7 +132,7 @@ async function show(tab: GroupTab): Promise<void> {
   await act(() =>
     render(
       <Router hook={location.hook}>
-        <GroupEditorView groupId={groupId} tab={tab} />
+        <GroupEditorView groupId={groupId} tab={tab} plans={plans} />
       </Router>,
       root!,
     )
@@ -246,6 +252,24 @@ describe("GroupEditorView member limit", () => {
     await show(GroupTab.MEMBERS)
 
     expect(countText()).toBe("50 members")
+  })
+
+  it("uses the owner's lifting personal plan for the member limit header", async () => {
+    const ownerPlan: Plan = {
+      ...TEST_USER_PLAN,
+      entitlements: {
+        features: { memberRoles: true },
+        limits: testLimits(null, { maxMembers: 100 }),
+      },
+    }
+    const catalog = [TEST_FREE_PLAN, TEST_PRO_PLAN, ownerPlan]
+    plan = {
+      ...toGroupBilling(null, GroupRole.OWNER, true, false, new Date(0), 0, 50),
+      ownerPlanId: ownerPlan.id,
+    }
+    await show(GroupTab.MEMBERS, catalog)
+
+    expect(countText()).toBe("50 of 100 members")
   })
 
   it("does not navigate away when leaving finishes after switching to another group", async () => {

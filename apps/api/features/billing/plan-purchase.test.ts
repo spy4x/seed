@@ -109,6 +109,7 @@ function stack(
     giftOf: () => Promise.resolve(gift),
     purchasesOf: () => Promise.resolve([]),
     purchasedProductsOf: () => Promise.resolve(bought),
+    ownerSubscriptionOf: () => Promise.resolve(null),
   }
   const provider = {
     createCheckout: (request: CheckoutRequest) => {

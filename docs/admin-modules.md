@@ -27,7 +27,7 @@ as in `:asset{captions|thumbnail}`, and the test checks each of them.
 
 | Id              | Pages                                                                                                                 | API under `/api/admin`                                                           |
 | --------------- | --------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `dashboard`     | `/`                                                                                                                   | `GET /stats`                                                                     |
+| `dashboard`     | `/`                                                                                                                   | `GET /stats`, `GET /strategy-reports`                                            |
 | `stats`         | `/stats`                                                                                                              | `GET /website-stats`                                                             |
 | `users`         | `/users`, `/users/:id`                                                                                                | `/users/*`                                                                       |
 | `groups`        | `/groups`, `/groups/:id`                                                                                              | `/groups/*`                                                                      |

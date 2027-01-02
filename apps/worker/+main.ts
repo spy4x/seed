@@ -31,6 +31,9 @@ import { readLinkedinPoster } from "@server/blog/blog-post-linkedin-job.ts"
 import { loadBlogPostFiles, loadsBlogPostFiles } from "@server/blog/seed-posts.ts"
 import { PostgresIdempotencyStore } from "@spy4x/server/idempotency"
 import { startIdempotencySweep } from "./idempotency-sweep.ts"
+import { waitForDatabase } from "./wait-for-db.ts"
+import { startIntervalRunner } from "@spy4x/platform/server/interval-runner"
+import { saveStrategyReports } from "@server/signals/strategy.ts"
 import { shutdownSignal, ShutdownSignalError } from "@spy4x/platform/server/shutdown-signal"
 import { createPostgresAuthStore } from "@spy4x/server/auth/postgres"
 import { createMailSender, mailOffWarning, readMailSetup } from "@server/mail/mail.ts"
@@ -324,24 +327,6 @@ const outboxLane = (kinds: OutboxKindFilter) =>
 // change: a batch of photos, a long send or a slow push service never holds a sign-in code back.
 const lanes = OUTBOX_LANES.map(outboxLane)
 
-// Starts the nightly chain the first time; a restart finds the waiting row and adds nothing. A run
-// that is given up is closed by the processor, which writes the next night's run itself.
-await startRepeatingJobs(sql)
-// The public demo, and a product with `BLOG_POST_FILES=true`, show the blog posts kept as files
-// (libs/server/blog/seed-posts/), so a deploy brings their latest version. A broken file is logged
-// and leaves the blog as it was: `deno task check` refuses one before it ships.
-try {
-  await loadBlogPostFiles(sql, {
-    enabled: loadsBlogPostFiles(readEnvRecord([`DEMO_MODE`, `BLOG_POST_FILES`])),
-    fs: runtimeFileSystem,
-    log,
-  })
-} catch (error) {
-  log.error("The blog's post files were not loaded", { error })
-}
-// A scheduled post whose job was lost (a restored backup, the demo's wipe) gets it back.
-await queueDueBlogJobs(sql)
-
 /** How often the outbox is looked at when it is empty; the delay before a push. */
 const OUTBOX_IDLE_MS = 250
 const SWEEP_INTERVAL_MS = 60 * 60_000
@@ -358,10 +343,48 @@ function reportSweepFailure(error: unknown): void {
   log.error("Idempotency sweep failed, retrying next interval", { error })
 }
 
-// The public demo (docs/demo.md): wiped and seeded again at midnight on the US west coast.
-demo.startReset()
-
+let failed = false
 try {
+  // PgBouncer stays up while Postgres restarts during cold backups; wait for a real connection
+  // before seeding repeating jobs, loading blog post files or starting the outbox lanes.
+  await waitForDatabase({
+    probe: () => sql`SELECT 1`,
+    signal,
+    log,
+  })
+  // Starts the nightly chain the first time; a restart finds the waiting row and adds nothing. A run
+  // that is given up is closed by the processor, which writes the next night's run itself.
+  await startRepeatingJobs(sql)
+  // The public demo, and a product with `BLOG_POST_FILES=true`, show the blog posts kept as files
+  // (libs/server/blog/seed-posts/), so a deploy brings their latest version. A broken file is logged
+  // and leaves the blog as it was: `deno task check` refuses one before it ships.
+  try {
+    await loadBlogPostFiles(sql, {
+      enabled: loadsBlogPostFiles(readEnvRecord([`DEMO_MODE`, `BLOG_POST_FILES`])),
+      fs: runtimeFileSystem,
+      log,
+    })
+  } catch (error) {
+    log.error("The blog's post files were not loaded", { error })
+  }
+  // A scheduled post whose job was lost (a restored backup, the demo's wipe) gets it back.
+  await queueDueBlogJobs(sql)
+
+  // The public demo (docs/demo.md): wiped and seeded again at midnight on the US west coast.
+  demo.startReset()
+
+  const stopReports = startIntervalRunner({
+    task: () =>
+      saveStrategyReports(
+        sql,
+        new Date(),
+        billingSetup.provider !== null || demo.sampleData !== null,
+      ),
+    runFirstTickNow: demo.sampleData === null,
+    intervalMs: SWEEP_INTERVAL_MS,
+    onError: (error) => log.error("Strategy report failed, retrying next hour", { error }),
+  })
+  signal.addEventListener("abort", stopReports, { once: true })
   startIdempotencySweep({
     signal,
     sweep: sweepIdempotencyKeys,
@@ -383,8 +406,14 @@ try {
   )
   const failure = ends.find((end) => end.status === `rejected`)
   if (failure) throw failure.reason
+} catch (error) {
+  if (!(signal.aborted && signal.reason instanceof ShutdownSignalError)) {
+    failed = true
+    log.error("Worker failed", { error })
+  }
 } finally {
   await sql.end({ timeout: 5 })
   const reason = signal.reason instanceof ShutdownSignalError ? ` on ${signal.reason.signal}` : ""
   log.info(`Worker stopped${reason}`)
 }
+if (failed) exitProcess(1)

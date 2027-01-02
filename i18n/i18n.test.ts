@@ -6,9 +6,16 @@
  */
 import { expect } from "@std/expect"
 import { walk } from "@std/fs/walk"
-import { type Catalog, findUnusedKeys } from "@spy4x/platform/universal/i18n"
+import { type Catalog, checkCatalogs, findUnusedKeys } from "@spy4x/platform/universal/i18n"
 import { LANGUAGES } from "@domain/identity"
-import { importCatalog, NAMESPACES, readCatalogs, readFolder } from "./stamp.ts"
+import {
+  importCatalog,
+  joinNamespaceCatalogs,
+  type NamespaceFolder,
+  NAMESPACES,
+  readCatalogs,
+  readFolder,
+} from "./stamp.ts"
 import { blockingProblems, collectCatalogProblems } from "./pending.ts"
 import { SKIPPED_PATHS } from "../infra/scripts/skipped-paths.ts"
 
@@ -52,27 +59,193 @@ for (const namespace of NAMESPACES) {
     for (const language of LANGUAGES) {
       const file = `${language}.ts`
       const module = await Deno.readTextFile(new URL(file, dir))
-      const imports = new Set(
-        Array.from(module.matchAll(/^[ \t]*import .+ from ["'](.+)["']/gm), (match) => match[1]),
-      )
-      const expected: Record<string, Catalog[string]> = {}
-      for (const folder of folders) {
-        const path = `./${folder.feature}/${file}`
-        if (!imports.has(path)) {
-          throw new Error(`i18n/${namespace}/${file}: import and spread ${path}, even when empty.`)
-        }
-        const catalog = language === `en` ? folder.source : folder.languages[language]!
-        for (const [key, value] of Object.entries(catalog)) {
-          if (Object.hasOwn(expected, key)) {
-            throw new Error(`i18n/${folder.namespace}/${file}: keep ${key} in just one feature.`)
-          }
-          expected[key] = value
-        }
-      }
+      const expected = joinNamespaceCatalogs(namespace, language, folders, module)
       expect(joined[language]).toEqual(expected)
     }
   })
 }
+
+Deno.test(`joinNamespaceCatalogs allows overrides last and lets overrides win`, () => {
+  const folders: NamespaceFolder[] = [
+    {
+      feature: `base`,
+      namespace: `app/base`,
+      source: { "Group.name": `Group`, "App.save": `Save` },
+      languages: { de: { "Group.name": `Gruppe`, "App.save": `Speichern` } },
+    },
+    {
+      feature: `overrides`,
+      namespace: `app/overrides`,
+      source: { "Group.name": `Household` },
+      languages: { de: { "Group.name": `Haushalt` } },
+    },
+  ]
+  const enBarrel = [
+    `import baseTexts from "./base/en.ts"`,
+    `import overridesTexts from "./overrides/en.ts"`,
+    `export default {`,
+    `  ...baseTexts,`,
+    `  ...overridesTexts,`,
+    `} satisfies Catalog`,
+  ].join(`\n`)
+  const deBarrel = [
+    `import baseTexts from "./base/de.ts"`,
+    `import overridesTexts from "./overrides/de.ts"`,
+    `export default {`,
+    `  ...baseTexts,`,
+    `  ...overridesTexts,`,
+    `} satisfies Catalog`,
+  ].join(`\n`)
+  expect(joinNamespaceCatalogs(`app`, `en`, folders, enBarrel)).toEqual({
+    "Group.name": `Household`,
+    "App.save": `Save`,
+  })
+  expect(joinNamespaceCatalogs(`app`, `de`, folders, deBarrel)).toEqual({
+    "Group.name": `Haushalt`,
+    "App.save": `Speichern`,
+  })
+})
+
+Deno.test(`joinNamespaceCatalogs rejects duplicate keys across non-override folders`, () => {
+  const folders = [
+    {
+      feature: `alpha`,
+      namespace: `app/alpha`,
+      source: { "Shared.key": `One` },
+      languages: {},
+    },
+    {
+      feature: `beta`,
+      namespace: `app/beta`,
+      source: { "Shared.key": `Two` },
+      languages: {},
+    },
+    {
+      feature: `overrides`,
+      namespace: `app/overrides`,
+      source: { "Shared.key": `Override` },
+      languages: {},
+    },
+  ]
+  const barrel = [
+    `import alphaTexts from "./alpha/en.ts"`,
+    `import betaTexts from "./beta/en.ts"`,
+    `import overridesTexts from "./overrides/en.ts"`,
+    `export default {`,
+    `  ...alphaTexts,`,
+    `  ...betaTexts,`,
+    `  ...overridesTexts,`,
+    `} satisfies Catalog`,
+  ].join(`\n`)
+  expect(() => joinNamespaceCatalogs(`app`, `en`, folders, barrel)).toThrow(
+    /i18n\/app\/beta\/en\.ts: keep Shared\.key in just one feature\./,
+  )
+})
+
+Deno.test(`joinNamespaceCatalogs rejects unknown keys in overrides/en.ts`, () => {
+  const folders: NamespaceFolder[] = [
+    {
+      feature: `base`,
+      namespace: `errors/base`,
+      source: { "Error.known": `Known` },
+      languages: {},
+    },
+    {
+      feature: `overrides`,
+      namespace: `errors/overrides`,
+      source: { "Error.typo": `Typo` },
+      languages: {},
+    },
+  ]
+  const barrel = [
+    `import baseTexts from "./base/en.ts"`,
+    `import overridesTexts from "./overrides/en.ts"`,
+    `export default {`,
+    `  ...baseTexts,`,
+    `  ...overridesTexts,`,
+    `} satisfies Catalog`,
+  ].join(`\n`)
+  expect(() => joinNamespaceCatalogs(`errors`, `en`, folders, barrel)).toThrow(
+    /i18n\/errors\/overrides\/en\.ts: unknown override key "Error\.typo"/,
+  )
+})
+
+Deno.test(`joinNamespaceCatalogs rejects overrides spread before a feature folder or omitted`, () => {
+  const folders = [
+    {
+      feature: `base`,
+      namespace: `mail/base`,
+      source: { "Mail.hello": `Hello` },
+      languages: {},
+    },
+    {
+      feature: `overrides`,
+      namespace: `mail/overrides`,
+      source: { "Mail.hello": `Hi` },
+      languages: {},
+    },
+  ]
+  const wrongOrder = [
+    `import overridesTexts from "./overrides/en.ts"`,
+    `import baseTexts from "./base/en.ts"`,
+    `export default {`,
+    `  ...overridesTexts,`,
+    `  ...baseTexts,`,
+    `} satisfies Catalog`,
+  ].join(`\n`)
+  expect(() => joinNamespaceCatalogs(`mail`, `en`, folders, wrongOrder)).toThrow(
+    /i18n\/mail\/en\.ts: spread \.\/overrides\/en\.ts last so overrides win\./,
+  )
+  const missingSpread = [
+    `import baseTexts from "./base/en.ts"`,
+    `import overridesTexts from "./overrides/en.ts"`,
+    `export default {`,
+    `  ...baseTexts,`,
+    `} satisfies Catalog`,
+  ].join(`\n`)
+  expect(() => joinNamespaceCatalogs(`mail`, `en`, folders, missingSpread)).toThrow(
+    /i18n\/mail\/en\.ts: import and spread \.\/overrides\/en\.ts, even when empty\./,
+  )
+})
+
+Deno.test(`joinNamespaceCatalogs accepts empty overrides`, () => {
+  const folders: NamespaceFolder[] = [
+    {
+      feature: `base`,
+      namespace: `site/base`,
+      source: { "Site.title": `Title` },
+      languages: { fr: { "Site.title": `Titre` } },
+    },
+    {
+      feature: `overrides`,
+      namespace: `site/overrides`,
+      source: {},
+      languages: { fr: {} },
+    },
+  ]
+  const barrel = [
+    `import baseTexts from "./base/en.ts"`,
+    `import overridesTexts from "./overrides/en.ts"`,
+    `export default {`,
+    `  ...baseTexts,`,
+    `  ...overridesTexts,`,
+    `} satisfies Catalog`,
+  ].join(`\n`)
+  expect(joinNamespaceCatalogs(`site`, `en`, folders, barrel)).toEqual({ "Site.title": `Title` })
+})
+
+Deno.test(`checkCatalogs and blockingProblems catch placeholder mismatch in overrides`, async () => {
+  const source: Catalog = { "Group.count": `{count} groups` }
+  const languages: Record<string, Catalog> = {
+    de: { "Group.count": `{anzahl} Haushalte` },
+  }
+  const problems = await checkCatalogs({ source, languages, locks: { de: `` } })
+  const blocking = blockingProblems(problems)
+  expect(blocking.length).toBe(1)
+  expect(blocking[0].kind).toBe(`placeholder`)
+  expect(blocking[0].key).toBe(`Group.count`)
+  expect(blocking[0].language).toBe(`de`)
+})
 
 // A Russian date ends with «г.» ("13 ноября 2026 г."), so a full stop after it shows "г..". The
 // mails drop the second stop in code (`oneStop`, libs/server/mail); the screens cannot, so their

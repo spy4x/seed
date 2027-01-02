@@ -5,7 +5,7 @@
 # nightly and hourly crons (docs/woodpecker-ci-setup.md, "The nightly run"). A push to `main`
 # runs no browser step, so it does not create this workflow, and a deploy on a push (deploy.yml.example) waits for
 # ci.yml alone. The nightly run takes the slow full Lighthouse run here. The whole browser suite,
-# `e2e-full`, is in e2e-full.yml, which scheduled runs start after this workflow has ended.
+# `e2e-shards`, is in e2e-shards.yml, which scheduled runs start after this workflow has ended.
 #
 # A pull request whose title starts with `[WIP]` runs wip.yml instead, and neither this workflow
 # nor ci.yml.
@@ -60,11 +60,14 @@ matrix:
     - { SELECT: "<<", ROUTE: "*route_" }
 
 variables:
-  # The agent lane of each event. A push to main, a release tag and `now/<slug>` pull requests take
-  # the reserved `now/` lane. Each event needs an anchor, those `when` leaves out too.
+  # The agent lane of each event. A push to main, a release tag and every pull request run take
+  # the reserved `now/` lane; general agents advertise `lane=*` and accept it too. The pull request
+  # rows are right only while the pull request's tests run on GitHub, which keeps this workflow
+  # short: a product that runs them here sets "${CI_COMMIT_SOURCE_BRANCH:0:4}" on those two rows.
+  # Each event needs an anchor, those `when` leaves out too.
   - &route_push { lane: "now/" }
-  - &route_pull_request { lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}" }
-  - &route_pull_request_metadata { lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}" }
+  - &route_pull_request { lane: "now/" }
+  - &route_pull_request_metadata { lane: "now/" }
   - &route_pull_request_closed { lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}" }
   - &route_tag { lane: "now/" }
   - &route_cron { lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}" }
@@ -84,6 +87,7 @@ variables:
     - infra/scripts/e2e-local*
     - infra/scripts/e2e-switched.ts
     - infra/scripts/close-fds.sh
+    - infra/scripts/container-provider.sh
     - infra/scripts/heavy.sh
     - infra/scripts/db-migrate.ts
     - infra/scripts/vapid-keys-create.ts
@@ -108,6 +112,7 @@ variables:
     - media/demo/**
     - infra/scripts/e2e-local-reclaim.sh
     - infra/scripts/close-fds.sh
+    - infra/scripts/container-provider.sh
     - infra/scripts/heavy.sh
     - infra/scripts/db-migrate.ts
     - infra/scripts/vapid-keys-create.ts
@@ -222,7 +227,7 @@ steps:
     # apps/mpa/lighthouse/run.sh serves the built MPA behind nginx with gzip, as the CDN serves it
     # in production.
     # A stage of its own in this workflow, after `ready`, `browser` and `e2e-smoke`, because lab
-    # performance falls when other work shares the CPU (e2e-full.yml waits for the same reason):
+    # performance falls when other work shares the CPU (e2e-shards.yml waits for the same reason):
     # beside `integration`, the home page scored 0.74 to 0.97 on code that scores 0.99 on an idle
     # machine. ci.yml's steps run in another workflow and may still share the host with it. Reuse
     # the browser build in this checkout when that step ran. Wait for the host's 1-minute load to
@@ -260,6 +265,7 @@ steps:
           - libs/server/db/as-pool.ts
           - libs/server/db/demo-reset-error.ts
           - libs/server/files/files.ts
+          - libs/server/files/guest-upload-budget.ts
           - libs/server/files/images.ts
           - libs/server/files/upload-ledger.ts
           - libs/server/jobs/**
@@ -303,16 +309,16 @@ steps:
     # The product's browser tests a pull request must pass: the smoke set, `SMOKE_SPECS` in
     # infra/scripts/e2e-local-plan.ts (sign-in, the profile, notes, groups), and every `e2e/*.e2e.ts`
     # the pull request changes (`--changed` reads `CI_PIPELINE_FILES`; past 500 changed files
-    # Woodpecker sets none, and the smoke set runs alone). A changed spec that needs the built SPA
-    # gets it from this container's nginx (`E2E_BUILT`). The script is the one
+    # Woodpecker sets none, and the smoke set runs alone). Every spec gets the built SPA
+    # from this container's nginx (`E2E_BUILT`). The script is the one
     # `deno task e2e:local` runs on a developer's machine. `E2E_SERVICES=environment` makes it use
     # the Postgres service and its own `valkey-smoke` service below instead of starting
     # containers, in a database of its own (`template_e2e_app_<id>`, dropped at its end); it waits
-    # for both itself. It starts the API, the worker, the Vite dev server and a proxy that serves
+    # for both itself. It starts the API, the worker, the built SPA and a proxy that serves
     # them at http://app.localhost:<port>. A tag runs the set
     # too, because release.yml waits for this workflow. A pull request runs it only when it changes a
     # file in `smoke_paths` at the top. The smoke set opens no guide and reads no backup script.
-    # The nightly run skips it, because `e2e-full` (e2e-full.yml) runs every spec of the set then.
+    # The nightly run skips it, because `e2e-shards` (e2e-shards.yml) runs every spec of the set then.
     # Then `e2e:switched --changed` runs each changed spec that needs a switch (`SWITCHED_SPECS`),
     # on a stack started with it. On a tag no list is set, so it runs none.
     image: antonshubin/template-ci:3@sha256:c4d20a24d925f57ef3c28a407722321310e63ce98c64a116014375ab66016250
@@ -352,9 +358,9 @@ steps:
     # In the first stage, beside `browser`, so a pull request waits for the longer of the two, not
     # for both. They share the checkout: the script keeps the web push keys in a scratch folder of
     # its own (`VAPID_KEYS_PATH`) and its Playwright output under e2e/results/.local-<run>, and its
-    # worker uses `valkey-smoke`. Both build into apps/spa/dist when the change holds a spec that
-    # needs the built SPA, so there the two builds can meet, and into apps/mpa/dist when it changes
-    # blog-comment-write.e2e.ts. `lighthouse` waits for it.
+    # worker uses `valkey-smoke`. It builds the SPA in that scratch folder, so it never meets
+    # `browser`'s build in apps/spa/dist. Both build into apps/mpa/dist when the change holds
+    # blog-comment-write.e2e.ts or i18n.e2e.ts. `lighthouse` waits for it.
     depends_on: []
 
   # Fails unless every linked commit is on its library's main (docs/development.md, "Trying a
