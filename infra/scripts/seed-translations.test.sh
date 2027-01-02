@@ -17,6 +17,14 @@ case $0 in
           malformed)
             echo "something unexpected"
             ;;
+          partial_malformed)
+            cat <<'OUT'
+ar (1):
+  - app: Missing key A
+de (oops):
+  - app: Missing key B
+OUT
+            ;;
           none)
             echo "No pending translations."
             ;;
@@ -46,7 +54,12 @@ OUT
       */gh)
         printf '%s\n' "$*" >> "$HOME/gh_calls"
         case "$1 ${2:-}" in
-          "api repos/"*)
+          "api --paginate")
+            [[ ${3:-} == --slurp && ${4:-} == repos/* ]] || exit 2
+            if [[ -n ${gh_api_fail:-} ]]; then
+              echo "gh api error" >&2
+              exit 1
+            fi
             cat "$HOME/issues.json"
             ;;
           "issue create")
@@ -68,7 +81,7 @@ OUT
     ;;
 esac
 
-root=$(git rev-parse --show-toplevel)
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 fixture=$(realpath "$0")
 sandbox=$(mktemp -d)
 trap 'find "${sandbox:?}" -delete' EXIT
@@ -103,7 +116,7 @@ reset_logs() {
   : > "$HOME/edited_args"
   : > "$HOME/created_body"
   : > "$HOME/edited_body"
-  echo '[]' > "$HOME/issues.json"
+  echo '[[]]' > "$HOME/issues.json"
 }
 
 check_clean_checkout() {
@@ -160,6 +173,12 @@ for bad_branch in "a..b" "/main" "main branch" "main/"; do
   [[ $(count_lines "$HOME/gh_calls") == 0 ]]
 done
 
+for bad_remote in "" "git remote" $'git\nremote' "-oProxyCommand=bad"; do
+  reset_logs
+  TRANSLATIONS_REMOTE="$bad_remote" attempt "reject invalid remote" 2
+  [[ $(count_lines "$HOME/gh_calls") == 0 ]]
+done
+
 reset_logs
 exec 7< "$state"
 flock -n 7
@@ -185,6 +204,11 @@ reset_logs
 pending_mode=malformed attempt "malformed pending output" 1
 [[ $(count_lines "$HOME/gh_calls") == 0 ]]
 check_clean_checkout "malformed pending output"
+
+reset_logs
+pending_mode=partial_malformed attempt "partial malformed pending output" 1
+[[ $(count_lines "$HOME/gh_calls") == 0 ]]
+check_clean_checkout "partial malformed pending output"
 
 reset_logs
 pending_mode=none attempt "nothing pending opens no issue" 0
@@ -214,7 +238,7 @@ check_clean_checkout "pending opens one issue"
 saved_body=$(cat "$HOME/created_body")
 reset_logs
 jq -n --arg body "$saved_body" \
-  '[{number:42,title:"Translate pending messages on main",user:{login:"spy4x"},body:$body}]' \
+  '[[{number:42,title:"Translate pending messages on main",user:{login:"spy4x"},body:$body}]]' \
   > "$HOME/issues.json"
 pending_mode=two attempt "second run unchanged skips edit" 0
 [[ $(count_lines "$HOME/creates") == 0 ]]
@@ -223,8 +247,8 @@ check_clean_checkout "second run unchanged skips edit"
 
 reset_logs
 jq -n --arg body "$saved_body" \
-  '[{number:42,title:"Translate pending messages on main",user:{login:"spy4x"},body:$body},
-    {number:50,title:"Duplicate",user:{login:"spy4x"},body:$body}]' \
+  '[[{number:42,title:"Translate pending messages on main",user:{login:"spy4x"},body:$body},
+     {number:50,title:"Duplicate",user:{login:"spy4x"},body:$body}]]' \
   > "$HOME/issues.json"
 pending_mode=three attempt "second run changed updates existing issue" 0
 [[ $(count_lines "$HOME/creates") == 0 ]]
@@ -236,15 +260,47 @@ grep -Fx 'Total pending: 4' "$HOME/edited_body"
 check_clean_checkout "second run changed updates existing issue"
 
 reset_logs
-jq -n '[range(1;101) | {number:.,title:"Other",user:{login:"spy4x"},body:""}]' > "$HOME/issues.json"
-pending_mode=two attempt "truncated issue list fails closed" 1
+jq -n --arg body "$saved_body" \
+  '[[range(1;101) | {number:.,title:"Other",user:{login:"spy4x"},body:""}],
+    [{number:142,title:"Translate pending messages on main",user:{login:"spy4x"},body:$body}]]' \
+  > "$HOME/issues.json"
+pending_mode=three attempt "multi-page issue list finds and updates issue" 0
 [[ $(count_lines "$HOME/creates") == 0 ]]
-[[ $(count_lines "$HOME/edits") == 0 ]]
-check_clean_checkout "truncated issue list fails closed"
+[[ $(count_lines "$HOME/edits") == 1 ]]
+grep -q '^issue edit 142 ' "$HOME/edited_args"
+check_clean_checkout "multi-page issue list finds and updates issue"
 
 reset_logs
-jq -n --arg body "$saved_body" \
-  '[{number:10,title:"PR with marker",user:{login:"spy4x"},body:$body,pull_request:{url:"https://example.org/pr/10"}}]' \
+gh_api_fail=1 pending_mode=two attempt "gh api failure fails closed" 1
+[[ $(count_lines "$HOME/creates") == 0 ]]
+[[ $(count_lines "$HOME/edits") == 0 ]]
+check_clean_checkout "gh api failure fails closed"
+
+reset_logs
+echo '[{"number":1}]' > "$HOME/issues.json"
+pending_mode=two attempt "non-array page JSON fails closed" 1
+[[ $(count_lines "$HOME/creates") == 0 ]]
+[[ $(count_lines "$HOME/edits") == 0 ]]
+check_clean_checkout "non-array page JSON fails closed"
+
+reset_logs
+echo '[[{"number":1,"user":{"login":"spy4x"},"body":""}]]' > "$HOME/issues.json"
+pending_mode=two attempt "missing title JSON fails closed" 1
+[[ $(count_lines "$HOME/creates") == 0 ]]
+[[ $(count_lines "$HOME/edits") == 0 ]]
+check_clean_checkout "missing title JSON fails closed"
+
+reset_logs
+echo '[[{"title":"No number","user":{"login":"spy4x"},"body":""}]]' > "$HOME/issues.json"
+pending_mode=two attempt "missing number JSON fails closed" 1
+[[ $(count_lines "$HOME/creates") == 0 ]]
+[[ $(count_lines "$HOME/edits") == 0 ]]
+check_clean_checkout "missing number JSON fails closed"
+
+reset_logs
+jq -n \
+  '[[{number:10,title:"PR with marker",user:{login:"spy4x"},body:$body,pull_request:{url:"https://example.org/pr/10"}}]]' \
+  --arg body "$saved_body" \
   > "$HOME/issues.json"
 pending_mode=two attempt "ignores pull requests with marker" 0
 [[ $(count_lines "$HOME/creates") == 1 ]]
@@ -253,12 +309,21 @@ check_clean_checkout "ignores pull requests with marker"
 
 reset_logs
 jq -n --arg body "$saved_body" \
-  '[{number:11,title:"Other author",user:{login:"someone-else"},body:$body}]' \
+  '[[{number:11,title:"Other author",user:{login:"someone-else"},body:$body}]]' \
   > "$HOME/issues.json"
 pending_mode=two attempt "ignores other author issue" 0
 [[ $(count_lines "$HOME/creates") == 1 ]]
 [[ $(count_lines "$HOME/edits") == 0 ]]
 check_clean_checkout "ignores other author issue"
+
+reset_logs
+jq -n \
+  '[[{number:12,title:"Mentions marker",user:{login:"spy4x"},body:"Prose mentioning `<!-- seed-translations -->` mid-body."}]]' \
+  > "$HOME/issues.json"
+pending_mode=two attempt "ignores unrelated issue mentioning marker mid-body" 0
+[[ $(count_lines "$HOME/creates") == 1 ]]
+[[ $(count_lines "$HOME/edits") == 0 ]]
+check_clean_checkout "ignores unrelated issue mentioning marker mid-body"
 
 reset_logs
 prod_repo=$HOME/product
@@ -279,7 +344,7 @@ TRANSLATIONS_GITHUB_REPO=acme/widget \
   pending_mode=two \
   attempt "custom product env settings" 0
 [[ $(count_lines "$HOME/creates") == 1 ]]
-grep -q 'repos/acme/widget/issues?creator=acme&state=open&per_page=100' "$HOME/gh_calls"
+grep -q 'api --paginate --slurp repos/acme/widget/issues?creator=acme&state=open&per_page=100' "$HOME/gh_calls"
 grep -q -- '--repo acme/widget' "$HOME/created_args"
 grep -q -- '--title Translate pending messages on release' "$HOME/created_args"
 grep -q "$prod_sha" "$HOME/created_body"

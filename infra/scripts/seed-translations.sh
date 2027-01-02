@@ -22,8 +22,8 @@ if [[ $repo_dir != /* || $state_dir != /* ]]; then
   echo "Invalid TRANSLATIONS_REPO_DIR or TRANSLATIONS_STATE_DIR: must be absolute paths" >&2
   exit 2
 fi
-if [[ -z $remote || $remote =~ [[:space:][:cntrl:]] ]]; then
-  echo "Invalid TRANSLATIONS_REMOTE: must be non-empty without whitespace or control chars" >&2
+if [[ -z $remote || $remote == -* || $remote =~ [[:space:][:cntrl:]] ]]; then
+  echo "Invalid TRANSLATIONS_REMOTE: must be non-empty, not start with '-', without whitespace or control chars" >&2
   exit 2
 fi
 if [[ ! $branch =~ ^[A-Za-z0-9._/-]+$ || $branch == *..* || $branch == /* || $branch == */ ]]; then
@@ -36,7 +36,7 @@ exec 9< "$state_dir"
 flock -n 9 || { echo "Another translation check is running." >&2; exit 1; }
 
 export GIT_NO_REPLACE_OBJECTS=1
-git -C "$repo_dir" fetch --prune --no-tags "$remote" \
+git -C "$repo_dir" fetch --prune --no-tags -- "$remote" \
   "+refs/heads/$branch:refs/seed-translations/$branch"
 sha=$(git -C "$repo_dir" rev-parse "refs/seed-translations/$branch^{commit}")
 
@@ -53,7 +53,7 @@ cleanup() {
 trap cleanup EXIT
 git -C "$repo_dir" worktree add --detach "$work" "$sha"
 
-output=$(cd "$work" && deno task i18n:pending)
+output=$(cd "$work" && deno task i18n:pending 9>&-)
 if [[ $output == "No pending translations." ]]; then
   echo "No pending translations on $branch ($sha)."
   exit 0
@@ -62,43 +62,57 @@ fi
 counts=
 total=0
 matched=0
+lang=
+expected=0
+seen=0
 while IFS= read -r line; do
   if [[ $line =~ ^([A-Za-z0-9-]+)\ \(([1-9][0-9]*)\):$ ]]; then
+    if [[ -n $lang ]] && (( seen != expected )); then
+      echo "Unexpected output from 'deno task i18n:pending'; failing closed." >&2
+      exit 1
+    fi
     lang=${BASH_REMATCH[1]}
-    count=${BASH_REMATCH[2]}
-    counts+="- $lang: $count"$'\n'
-    total=$((total + count))
+    expected=${BASH_REMATCH[2]}
+    seen=0
+    counts+="- $lang: $expected"$'\n'
+    total=$((total + expected))
     matched=$((matched + 1))
+  elif [[ -n $lang && $line =~ ^\ \ -\ .+$ ]]; then
+    seen=$((seen + 1))
+  else
+    echo "Unexpected output from 'deno task i18n:pending'; failing closed." >&2
+    exit 1
   fi
 done <<< "$output"
-if (( matched == 0 )); then
+if (( matched == 0 || seen != expected )); then
   echo "Unexpected output from 'deno task i18n:pending'; failing closed." >&2
   exit 1
 fi
 counts=${counts%$'\n'}
 
 owner=${repo%%/*}
-issues_json=$(gh api "repos/$repo/issues?creator=$owner&state=open&per_page=100")
-# A truncated or malformed list cannot establish that the issue is absent.
+issues_json=$(gh api --paginate --slurp "repos/$repo/issues?creator=$owner&state=open&per_page=100")
+# A malformed list cannot establish that the issue is absent.
 match=$(printf '%s' "$issues_json" | jq -ser --arg owner "$owner" '
   select(length==1) | .[0] |
-  select(type=="array" and length<100 and
-    all((.title|type=="string") and (.number|type=="number" and .>0 and floor==.))) |
+  select(type=="array" and all(type=="array")) |
+  add // [] |
+  select(all((.title|type=="string") and (.number|type=="number" and .>0 and floor==.))) |
   map(select((has("pull_request")|not) and
     .user.login==$owner and
-    ((.body // "") | contains("<!-- seed-translations -->")))) |
+    ((.body // "") | gsub("\r\n"; "\n") | test("^<!-- agent -->\\n<!-- issue-origin [^\\n]+ -->\\n<!-- seed-translations -->(\\n|$)")))) |
   sort_by(.number) |
   .[0] // {number: 0, body: ""}') || {
-  echo "Invalid or truncated open issues list for $repo; failing closed." >&2
+  echo "Invalid open issues list for $repo; failing closed." >&2
   exit 1
 }
 
 issue=$(jq -r '.number' <<< "$match")
-current_body=$(jq -r '.body // ""' <<< "$match")
+current_body=$(jq -r '(.body // "") | gsub("\r\n"; "\n")' <<< "$match")
 
 body=$(cat <<EOF
 <!-- agent -->
-<!-- issue-origin {"v":1,"provider":"unknown","model":"unknown","effort":"unknown","actor":"issuemill","trigger":"other","why":"The daily translation timer found pending translations on main."} -->
+<!-- issue-origin {"v":1,"provider":"unknown","model":"unknown","effort":"unknown","actor":"issuemill","trigger":"other","why":"The daily translation timer found pending translations on $branch."} -->
 <!-- seed-translations -->
 
 ## In short

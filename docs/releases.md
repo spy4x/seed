@@ -117,6 +117,19 @@ To disable the timer:
 systemctl --user disable --now seed-translations.timer
 ```
 
+For a product built on Seed, install the template units, create
+`~/.config/seed-translations/<product>.env` with `TRANSLATIONS_GITHUB_REPO`,
+`TRANSLATIONS_REPO_DIR`, `TRANSLATIONS_STATE_DIR`, and optionally `TRANSLATIONS_BRANCH` and
+`TRANSLATIONS_REMOTE`, and use absolute paths because systemd `EnvironmentFile=` does not expand
+`%h` or `$HOME`:
+
+```sh
+install -Dm644 -t ~/.config/systemd/user infra/ci/seed-translations@.service infra/ci/seed-translations@.timer
+systemctl --user daemon-reload
+systemctl --user enable --now seed-translations@<product>.timer
+systemctl --user disable --now seed-translations@<product>.timer
+```
+
 ## Releases
 
 1. Switch to `main` and pull. The tag must point at a commit on `main`:
