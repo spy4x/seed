@@ -306,8 +306,11 @@ does not match `deno.jsonc` fails the pipeline instead of being rewritten.
 
 ## The hourly check on Seed main
 
-One user timer on the merge workstation checks the latest main commit each hour. It also
-checks once after a missed tick. Keep the user manager running between logins. Use the same
+One user timer on the merge workstation looks at the latest main commit each hour. It also
+checks once after a missed tick. It starts one pair of runs at a time: while an earlier pair is
+unfinished, a tick logs which commit it waits for and dispatches nothing. A pair dispatched more
+than 3 hours ago no longer holds the next one back, and neither does an `unknown` or `error`
+result. Keep the user manager running between logins. Use the same
 account as `merge-seed.sh`, which refuses to merge while the timer starts both runs; a direct
 merge can still land between them. When a provider then runs another commit, the timer drops
 that record and reports nothing. It checks the same commit again if it is still main's tip,
@@ -339,7 +342,8 @@ After the first tick, inspect `journalctl --user -u seed-hourly.service` and
 Follow both links and compare both commits with the recorded SHA. Only `pass` means all
 five Woodpecker workflows, their required steps and both GitHub jobs succeeded for that SHA.
 The timer rechecks a recorded commit without dispatching again. It also follows earlier
-`pending` runs and read errors after main moves, for up to a day. A null main means the
+`pending` runs and read errors after main moves, for up to a day, and asks about them before it
+decides whether to dispatch. A null main means the
 tick could not confirm the tip. A service exit of zero can still mean work is pending.
 
 On the scheduler workstation, use the installed script to select a tested commit.
@@ -366,7 +370,8 @@ after GitHub accepts a write can repeat the report. If 100 or more critical issu
 
 If a dispatch response is lost or the service stops between requests, `unknown` keeps the
 claim. Inspect both providers before manually starting any missing work. Keep the state file
-across restarts and reinstalls. A new main commit gets a separate pair of runs.
+across restarts and reinstalls. A new main commit gets a separate pair of runs, once no earlier
+pair holds it back.
 
 To roll back reporting alone, reinstall the previous scheduler after the active service
 finishes. Keep `runs.json` to preserve dispatch claims and pending reports.
