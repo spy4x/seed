@@ -26,7 +26,6 @@ import {
   FREE_PLAN_ID,
   freePlanAllowsNothing,
   type GroupBilling,
-  isEnding,
   isGroupPlan,
   needsFirstPlan,
   periodsOf,
@@ -43,6 +42,9 @@ import { FoundingMemberPrice, PriceLine, SoldOutNotice, usePricePhrase } from ".
 import { PortalRows } from "./portal-rows.tsx"
 import { day, price } from "./money.ts"
 import { useSelling } from "./selling.ts"
+import { BillingState, billingState, handoverState, subscriptionState } from "./billing-state.ts"
+
+export { BillingState, billingState }
 
 const BAR = `animate-pulse rounded bg-track motion-reduce:animate-none`
 
@@ -93,44 +95,6 @@ export function paymentFailedText(
       paidOnly ? `GroupBillingPanel.paymentFailedNoPlan` : `GroupBillingPanel.paymentFailedFree`,
       { plan },
     )
-}
-
-/** Which of the tab's states a group's billing is in; `data-state` names it for the tests. */
-export enum BillingState {
-  /** This deployment takes no payments. */
-  OFF = "off",
-  FREE = "free",
-  TRIAL = "trial",
-  PRO = "pro",
-  /** Cancelled at the end of its period, or on a date. */
-  ENDING = "ending",
-  PAST_DUE = "past-due",
-  /** An operator gave the group its plan: nothing to buy while the gift lasts. */
-  GIFT = "gift",
-  /** The group bought its plan with one payment: nothing to subscribe to. */
-  OWNED = "owned",
-}
-
-/**
- * The state {@link GroupBillingPanel} draws for `billing`. An owned plan wins over a gift, and a
- * gift over any subscription, so no
- * checkout or renewal is offered for a plan the group already has.
- */
-export function billingState(billing: GroupBilling): BillingState {
-  if (!billing.enabled) return BillingState.OFF
-  if (billing.owned) return BillingState.OWNED
-  if (billing.gift) return BillingState.GIFT
-  return subscriptionState(billing)
-}
-
-/** The state the subscription alone puts the tab in, gift or not: it decides the portal rows. */
-function subscriptionState(billing: GroupBilling): BillingState {
-  if (!billing.enabled) return BillingState.OFF
-  if (billing.status === BillingStatus.PastDue) return BillingState.PAST_DUE
-  if (!billing.subscribed || billing.planId === FREE_PLAN_ID) return BillingState.FREE
-  if (isEnding(billing)) return BillingState.ENDING
-  if (billing.status === BillingStatus.Trialing) return BillingState.TRIAL
-  return BillingState.PRO
 }
 
 export interface GroupBillingPanelProps extends PlanOfferActions {
@@ -292,6 +256,7 @@ function PlanSummary(props: GroupBillingPanelProps & { billing: GroupBilling }):
     : BillingPeriod.Monthly
   const yearly = chosen === BillingPeriod.Yearly
   const state = billingState(billing)
+  const handover = handoverState(billing, paid.id)
   const owner = billing.canManage
   /** A new owner under a free plan that allows nothing: the card asks them to start the plan. */
   const start = state === BillingState.FREE && needsFirstPlan(billing, props.plans)
@@ -305,7 +270,7 @@ function PlanSummary(props: GroupBillingPanelProps & { billing: GroupBilling }):
   const selling = useSelling()
   const phrase = usePricePhrase(paid)
   /** The plan has a founding rate this buyer could be offered. */
-  const sellsFounding = selling && owner && state === BillingState.FREE &&
+  const sellsFounding = selling && owner && state === BillingState.FREE && !handover.blocked &&
     paid.founding !== undefined
   /** Only a saved copy says what is on sale, so no price is shown or bought until the server does. */
   const holding = sellsFounding && props.stale === true
@@ -352,6 +317,8 @@ function PlanSummary(props: GroupBillingPanelProps & { billing: GroupBilling }):
     ? t.t(`GroupBillingPanel.statusRenews`, { date: periodEnd })
     : state === BillingState.ENDING && periodEnd
     ? t.t(`GroupBillingPanel.statusEnds`, { date: periodEnd })
+    : state === BillingState.FREE && handover.endsAt
+    ? t.t(`GroupBillingPanel.statusEnds`, { date: day(format, handover.endsAt) })
     : state === BillingState.PAST_DUE
     ? t.t(`GroupBillingPanel.statusPaymentFailed`)
     : null
@@ -383,11 +350,16 @@ function PlanSummary(props: GroupBillingPanelProps & { billing: GroupBilling }):
         )}
       </p>
     )
+  } else if (state === BillingState.FREE && handover.blocked) {
+    body = <p data-e2e="billing-handover-renewing">{t.t(`GroupBillingPanel.handoverRenewing`)}</p>
   } else if (state === BillingState.FREE) {
     // A group that ever paid, or an owner whose one trial went to another group, gets no trial. The
     // group that holds the trial gets it again: its checkout claims the same trial.
-    const trialUsed = (trial?.used ?? false) && trial?.groupId !== groupId
-    const withTrial = paid.trialDays > 0 && !trialUsed && !billing.hasCustomer
+    const trialUsed = !handover.active && (trial?.used ?? false) && trial?.groupId !== groupId
+    const trialDays = handover.trialDays ?? paid.trialDays
+    const withTrial = handover.active
+      ? trialDays > 0
+      : paid.trialDays > 0 && !trialUsed && !billing.hasCustomer
     const price = priceOf(paid, chosen, !!founding) ?? paid.amount
     const quantity = paid.perSeat ? memberCount : 1
     const saving = yearlySavingOf(paid, !!founding) * (quantity ?? 1)
@@ -491,7 +463,7 @@ function PlanSummary(props: GroupBillingPanelProps & { billing: GroupBilling }):
       )
     // The card's heading names the plan the group is on, so the offer names the plan it sells. It
     // shows while the offer is read too, so nothing moves when it lands.
-    const offered = (holding || founding) && !start && (
+    const offered = (holding || founding) && !start && billing.planId !== paid.id && (
       <h4 class="text-sm font-medium text-foreground" data-e2e="billing-offer-plan">
         <Rich
           parts={t.parts(`GroupBillingPanel.planHeading`, { plan: pro })}
@@ -531,7 +503,7 @@ function PlanSummary(props: GroupBillingPanelProps & { billing: GroupBilling }):
         }}
       >
         {withTrial
-          ? t.t(`GroupBillingPanel.startTrial`, { count: paid.trialDays })
+          ? t.t(`GroupBillingPanel.startTrial`, { count: trialDays })
           : props.soldOut !== undefined && sellsFounding && !holding && !founding
           ? t.t(`FoundingPrice.continueAt`, { amount: phrase(chosen) })
           : paidOnly
@@ -556,7 +528,7 @@ function PlanSummary(props: GroupBillingPanelProps & { billing: GroupBilling }):
             {withTrial
               ? t.t(
                 yearly ? `GroupBillingPanel.renewsYearTrial` : `GroupBillingPanel.renewsMonthTrial`,
-                { count: paid.trialDays, amount: money(renewal) },
+                { count: trialDays, amount: money(renewal) },
               )
               : t.t(yearly ? `GroupBillingPanel.renewsYear` : `GroupBillingPanel.renewsMonth`, {
                 amount: money(renewal),

@@ -671,6 +671,7 @@ describe("billing over REST", () => {
         subscribed: false,
         hasCustomer: false,
         notice: null,
+        handoverTrialDays: 31,
       })
       expect([portal.status, await code(portal)]).toEqual([409, "NO_SUBSCRIPTION"])
       expect(recorder.portals).toEqual([])
