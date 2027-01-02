@@ -378,15 +378,21 @@ function ReviewRows(
                       <span aria-hidden="true" class="sm:hidden">{`${t.t(`Import.line`)} `}</span>
                       {line}
                     </th>
-                    {columns.map((field) => (
-                      <td
-                        key={field.key}
-                        class={`max-sm:flex max-sm:justify-between max-sm:gap-4 ${nowrap(field)}`}
-                      >
-                        <TableCellLabel>{label(field)}</TableCellLabel>
-                        <bdi class="max-sm:text-end">{cell(review, field) || empty()}</bdi>
-                      </td>
-                    ))}
+                    {columns.map((field) => {
+                      const text = cell(review, field)
+                      return (
+                        <td
+                          key={field.key}
+                          class={`max-sm:flex max-sm:justify-between max-sm:gap-4 ${nowrap(field)}`}
+                        >
+                          <TableCellLabel>{label(field)}</TableCellLabel>
+                          <bdi class="max-sm:text-end">
+                            {kind.review?.cell?.(field.key, { row: review, text }) ??
+                              (text || empty())}
+                          </bdi>
+                        </td>
+                      )
+                    })}
                     <td>
                       <div class="flex flex-col gap-2">
                         <div class="max-sm:flex max-sm:justify-between max-sm:gap-4">
