@@ -8,13 +8,10 @@ AdminApp.leaveTitle	2190d03af90aa909
 AdminApp.loading	ba3bbbe10d8bef66
 AdminApp.signInExpired	1b144c8c7d1433f9
 AdminDashboard.about	7e47083cf470f4c9
-AdminDashboard.activeSeries	d80d26130134ea6e
-AdminDashboard.activeThisWeek	0f5a75c02f3ebdd9
-AdminDashboard.activeTitle	608ae70248e7ceb2
-AdminDashboard.activeToday	8126557f32f34507
+AdminDashboard.activeThisWeek	a902d1b1c2956247
+AdminDashboard.activeToday	bf775724ef6ad5ec
 AdminDashboard.blocked	18f2a0947f9d6523
 AdminDashboard.blockedCount	a0172a065f21d4f2
-AdminDashboard.busiestDay	886ad955601edb3b
 AdminDashboard.cannotSignIn	b441a9c19b251c71
 AdminDashboard.chartLabel	b6862eeff6de885f
 AdminDashboard.cleanedUp	7e8ae4865e72432c
@@ -51,6 +48,7 @@ AdminDashboard.signUpsTitle	d9c9ed56e4038593
 AdminDashboard.started	ecbc89cd37a03734
 AdminDashboard.subtitle	2980288123620ae9
 AdminDashboard.title	67b696468610b879
+AdminDashboard.visitHistory	40a76d85ce9daa6d
 AdminDashboard.yesterday	9523d9fbe79bcf3e
 AdminFrame.codeHint	c8880d111c448d83
 AdminFrame.codeText	ea90c87d6651fe98
