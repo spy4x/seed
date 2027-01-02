@@ -3,8 +3,7 @@
  * off and not read yet: the dashboard's Notes card, the group list's Notes column and the audit
  * filter's note and file events, while its tag events stay. Until the list is read each page draws as with the notes on.
  */
-import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import { Window } from "happy-dom"
 import { render } from "preact"
 import { act } from "preact/test-utils"

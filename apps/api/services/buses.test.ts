@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import type { Command, Query } from "@spy4x/platform/cqrs"
 import { SecondFactorStatus } from "@spy4x/server/sign-in"
 import { AccessError, type Actor, UserMFAStatus } from "@domain/identity"

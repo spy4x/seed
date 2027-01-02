@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { afterEach, beforeEach, describe, it } from "@std/testing/bdd"
+import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import type { User } from "@domain/identity"
 import { memoryStorage } from "@spy4x/platform/browser/storage"
 import { REALTIME_USER_HEADER } from "@spy4x/realtime/operations"

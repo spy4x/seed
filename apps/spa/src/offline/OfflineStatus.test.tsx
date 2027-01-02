@@ -3,8 +3,7 @@
  * choose, and the notice that a tag was taken off their notes. Drawn in a browser DOM (happy-dom)
  * over a layer that holds the queue in memory.
  */
-import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import { Window } from "happy-dom"
 import { type ComponentChildren, render } from "preact"
 import { useEffect } from "preact/hooks"

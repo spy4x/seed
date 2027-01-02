@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { it } from "@std/testing/bdd"
+import { expect, it } from "vitest"
 import { createToastStore } from "@spy4x/preact-signals/toast"
 import { type AdminApiToken, ApiTokenAccess } from "@domain/api-tokens"
 import type { AdminApiResult, AdminFetch } from "../../state.ts"

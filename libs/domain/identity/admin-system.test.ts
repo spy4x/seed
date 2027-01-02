@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { AdminHealth, backupHealth, queueHealth, worstHealth } from "./+lib.ts"
 
 const NOW = new Date("2026-10-16T12:00:00.000Z")

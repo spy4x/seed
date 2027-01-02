@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { afterEach, describe, it } from "@std/testing/bdd"
+import { afterEach, describe, expect, it } from "vitest"
 import { options } from "preact"
 import { renderToString } from "preact-render-to-string"
 import SearchTheSite from "./search-the-site.tsx"

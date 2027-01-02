@@ -2,8 +2,7 @@
  * The page a provider sends an app sign-in back to, driven in a browser DOM (happy-dom): what it
  * says in a browser that is not the app, what it says while the app finishes, and where focus goes.
  */
-import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import { Window } from "happy-dom"
 import { render, type VNode } from "preact"
 import { act } from "preact/test-utils"

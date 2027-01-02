@@ -1,6 +1,5 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
-import { App, asset, setStaticFiles } from "@spy4x/preact-server"
+import { describe, expect, it } from "vitest"
+import { App, asset, type ServeInfo, setStaticFiles } from "@spy4x/preact-server"
 import {
   indexNowKeyMiddleware,
   securityTxtMiddleware,
@@ -13,7 +12,7 @@ const origin = "https://app.example.com"
 const info = {
   remoteAddr: { transport: "tcp", hostname: "192.0.2.7", port: 4000 },
   completed: Promise.resolve(),
-} as Deno.ServeHandlerInfo<Deno.NetAddr>
+} as ServeInfo
 
 describe("staticFilesMiddleware", () => {
   /** An app in production mode whose build holds one static file, `/shots/home.webp`. */

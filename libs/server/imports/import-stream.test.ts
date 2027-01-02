@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { IMPORT_CHECK_ROWS_MAX, IMPORT_REVIEW_ROWS_MAX } from "@domain/imports"
 import { noteImportKind } from "@server/notes/note-import.ts"
 import type { ImportRow } from "./import-kind.ts"

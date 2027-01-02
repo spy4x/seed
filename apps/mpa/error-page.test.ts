@@ -1,6 +1,5 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
-import { App } from "@spy4x/preact-server"
+import { describe, expect, it } from "vitest"
+import { App, type ServeInfo } from "@spy4x/preact-server"
 import { isSiteLanguage } from "@domain/identity"
 import AppWrapper from "./routes/_app.tsx"
 import Layout from "./routes/_layout.tsx"
@@ -16,7 +15,7 @@ const config = {
 const info = {
   remoteAddr: { transport: `tcp`, hostname: `192.0.2.7`, port: 4000 },
   completed: Promise.resolve(),
-} as Deno.ServeHandlerInfo<Deno.NetAddr>
+} as ServeInfo
 
 const view = (component: unknown) => component as Parameters<App<State>[`appWrapper`]>[0]
 
@@ -99,16 +98,17 @@ describe(`the 404 page`, () => {
     expect(searchLink(body)).toBe(`/search?q=pricng`)
   })
 
-  it(`suggests in the language of a prefixed address, by the page's English address`, {
-    ignore: !isSiteLanguage(`es`),
-  }, async () => {
-    const { status, body } = await get(`/es/pricng`)
+  it.skipIf(!isSiteLanguage(`es`))(
+    `suggests in the language of a prefixed address, by the page's English address`,
+    async () => {
+      const { status, body } = await get(`/es/pricng`)
 
-    expect(status).toBe(404)
-    expect(body).toContain(`Quizás buscabas`)
-    expect(suggestions(body)[0]).toBe(`/es/pricing`)
-    expect(searchLink(body)).toBe(`/es/search?q=pricng`)
-  })
+      expect(status).toBe(404)
+      expect(body).toContain(`Quizás buscabas`)
+      expect(suggestions(body)[0]).toBe(`/es/pricing`)
+      expect(searchLink(body)).toBe(`/es/search?q=pricng`)
+    },
+  )
 
   it(`suggests Pricing for /en/pricng and searches its words without the en prefix`, async () => {
     const { status, body } = await get(`/en/pricng`)

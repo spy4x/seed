@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { pushMessage } from "./push-notification.ts"
 
 describe(`the web push of a notification`, () => {

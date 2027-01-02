@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { GroupRole } from "@domain/groups"
 import { NOTE_IMPORT_KIND, NOTE_TITLE_MAX_LENGTH } from "@domain/notes"
 import { checkRows, type ImportReadContext, readRows } from "@server/imports/import-kind.ts"

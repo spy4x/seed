@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { it } from "@std/testing/bdd"
+import { expect, it } from "vitest"
 import { NOTES_OFF, NOTES_ON, readNotesSetup } from "./setup.ts"
 
 /** An environment holding `values` only. */

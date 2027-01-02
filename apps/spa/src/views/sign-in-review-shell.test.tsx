@@ -3,9 +3,8 @@
  * (happy-dom): when its notice shows, and where an answer leaves the person. The test answers the
  * review's calls itself; every other call the shell starts is refused, so it never reaches a server.
  */
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest"
 import "@preact/signals"
-import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, beforeEach, describe, it } from "@std/testing/bdd"
 import { Window } from "happy-dom"
 import { render } from "preact"
 import { act } from "preact/test-utils"

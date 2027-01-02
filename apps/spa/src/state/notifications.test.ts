@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { NOTIFICATION_MESSAGES, type NotificationRow } from "@ui/shell/notifications-screen.tsx"
 import { ReadRefused } from "@spy4x/realtime/read-cache"
 import { ENGLISH } from "@ui/shell/i18n-testing.ts"

@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { ADMIN_STATS_DAYS } from "@domain/identity"
 import { fillDays, statsDays } from "./admin-stats.ts"
 

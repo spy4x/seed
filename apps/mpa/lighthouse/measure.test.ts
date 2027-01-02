@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { FakeTime } from "@std/testing/time"
 import type { LighthouseConfig } from "./quick.ts"
 import { measure } from "./measure.ts"

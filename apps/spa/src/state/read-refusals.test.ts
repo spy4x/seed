@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { afterEach, beforeEach, describe, it } from "@std/testing/bdd"
+import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { createMemoryReadCache } from "@spy4x/realtime/testing"
 import { createLocalReads, type LocalReads } from "../modules.ts"
 import { activityHttp, createActivityStore } from "./activity.ts"

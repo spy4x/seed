@@ -2,8 +2,7 @@
  * The profile's "Your data" row and the admin's "Data exports" tab, driven in a browser DOM
  * (happy-dom): what each state says, what the one action does, and where focus goes.
  */
-import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import { Window } from "happy-dom"
 import { render, type VNode } from "preact"
 import { act } from "preact/test-utils"

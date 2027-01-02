@@ -1,5 +1,4 @@
-/// <reference lib="deno.ns" />
-import { expect } from "@std/expect"
+import { expect, test } from "vitest"
 import { spy, stub } from "@std/testing/mock"
 import { createStagedApi } from "./staged.ts"
 import type { PublicBlogReads } from "./routes/blog.ts"
@@ -20,19 +19,19 @@ function setup(database = () => Promise.resolve(true)) {
   return { app: createStagedApi(reads, database), get, comments }
 }
 
-Deno.test(`staged health checks only the database`, async () => {
+test(`staged health checks only the database`, async () => {
   const { app } = setup()
   const response = await app.request(`/api/health`)
   expect(response.status).toBe(200)
   expect((await response.json()).checks).toEqual({ database: true })
 })
 
-Deno.test(`staged health returns 503 when the database rejects the query`, async () => {
+test(`staged health returns 503 when the database rejects the query`, async () => {
   const { app } = setup(() => Promise.reject(new Error(`offline`)))
   expect((await app.request(`/api/health`)).status).toBe(503)
 })
 
-Deno.test(`staged startup schedules no background work or eager probes`, () => {
+test(`staged startup schedules no background work or eager probes`, () => {
   using intervals = stub(globalThis, `setInterval`)
   using timers = stub(globalThis, `setTimeout`)
   const database = spy(() => Promise.resolve(true))
@@ -42,7 +41,7 @@ Deno.test(`staged startup schedules no background work or eager probes`, () => {
   expect(database.calls).toHaveLength(0)
 })
 
-Deno.test(`staged API refuses write methods before dispatch, including comment submissions`, async () => {
+test(`staged API refuses write methods before dispatch, including comment submissions`, async () => {
   const { app, get, comments } = setup()
   for (const method of [`POST`, `PUT`, `PATCH`, `DELETE`]) {
     for (const path of [`/api/blog/posts/hello`, `/api/blog/posts/hello/comments`, `/api/health`]) {
@@ -53,14 +52,14 @@ Deno.test(`staged API refuses write methods before dispatch, including comment s
   expect(comments.calls).toHaveLength(0)
 })
 
-Deno.test(`staged API refuses upgrades even on a public read`, async () => {
+test(`staged API refuses upgrades even on a public read`, async () => {
   const { app, comments } = setup()
   const headers = { Connection: `Upgrade`, Upgrade: `websocket` }
   expect((await app.request(`/api/blog/posts/hello/comments`, { headers })).status).toBe(400)
   expect(comments.calls).toHaveLength(0)
 })
 
-Deno.test(`staged API has no session or socket routes`, async () => {
+test(`staged API has no session or socket routes`, async () => {
   const { app } = setup()
   for (const path of [`/api/auth/me`, `/api/ws`]) {
     expect((await app.request(path)).status).toBe(404)

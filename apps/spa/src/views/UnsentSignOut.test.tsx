@@ -2,9 +2,8 @@
  * The sign-out question driven in a browser DOM (happy-dom): what it says, what each button does,
  * and the sign-out that follows by itself once the queue is empty.
  */
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import { computed, signal } from "@preact/signals"
-import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
 import { Window } from "happy-dom"
 import { render } from "preact"
 import { act } from "preact/test-utils"

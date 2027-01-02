@@ -1,6 +1,5 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
-import { App } from "@spy4x/preact-server"
+import { describe, expect, it } from "vitest"
+import { App, type ServeInfo } from "@spy4x/preact-server"
 import { loadIndex } from "@spy4x/search"
 import { isSiteLanguage } from "@domain/identity"
 import { FORM_ACTIONS } from "@ui/shell/progressive.tsx"
@@ -39,7 +38,7 @@ const site = config.webAppOrigin
 const info = {
   remoteAddr: { transport: "tcp", hostname: "192.0.2.7", port: 4000 },
   completed: Promise.resolve(),
-} as Deno.ServeHandlerInfo<Deno.NetAddr>
+} as ServeInfo
 
 const view = (component: unknown) => component as Parameters<App<State>["appWrapper"]>[0]
 
@@ -114,9 +113,8 @@ describe("the site search index", () => {
     }
   })
 
-  it(
+  it.skipIf(!isSiteLanguage(`de`))(
     "finds a German section heading in the German index",
-    { ignore: !isSiteLanguage(`de`) },
     async () => {
       const { body } = await get(`/de/search.json`)
       const hit = loadIndex(body).search(`Produktivbetrieb`, { limit: 1 }).hits[0]?.entry

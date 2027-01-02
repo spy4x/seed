@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import type { ByteRange } from "@spy4x/server/http/range"
 import { BlogVideoError, PostVideoKind } from "@domain/blog"
 import { createBlogVideoApproval } from "./blog-video-approval.ts"

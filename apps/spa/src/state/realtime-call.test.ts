@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { afterEach, beforeEach, describe, it } from "@std/testing/bdd"
+import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { ConnectionLostError, RealtimeRequestError } from "@spy4x/realtime"
 import type { AvailableCallPort } from "@spy4x/realtime/calls"
 import { memoryStorage } from "@spy4x/platform/browser/storage"

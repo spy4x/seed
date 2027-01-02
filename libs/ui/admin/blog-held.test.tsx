@@ -1,5 +1,4 @@
-/// <reference lib="deno.ns" />
-import { expect } from "@std/expect"
+import { expect, test } from "vitest"
 import { renderToString } from "preact-render-to-string"
 import { Window } from "happy-dom"
 import type { BlogPost } from "@domain/blog"
@@ -98,7 +97,7 @@ async function editor(post: BlogPost) {
   return found
 }
 
-Deno.test("the blog editor says a late newsletter was not sent, and how to send it", async () => {
+test("the blog editor says a late newsletter was not sent, and how to send it", async () => {
   expect(await editor(live)).toEqual({
     held: "Newsletter not sent: the post has been live for over a week. To send it, unpublish " +
       "the post and publish it again.",
@@ -106,7 +105,7 @@ Deno.test("the blog editor says a late newsletter was not sent, and how to send 
   })
 })
 
-Deno.test("the blog editor keeps the held text for held posts only", async () => {
+test("the blog editor keeps the held text for held posts only", async () => {
   const others: [Partial<BlogPost>, boolean][] = [
     [{ publishAt: "2026-10-09T10:00:00.000Z" }, true],
     [{ status: "scheduled", publishAt: "2026-10-11T10:00:00.000Z", publishedAt: null }, true],

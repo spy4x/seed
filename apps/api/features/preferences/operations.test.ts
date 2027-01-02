@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { RealtimeRequestError } from "@spy4x/realtime"
 import { SecondFactorStatus } from "@spy4x/server/sign-in"
 import type { SettingsStore, StoredSettings } from "@spy4x/platform/universal/settings"

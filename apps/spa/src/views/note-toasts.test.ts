@@ -1,6 +1,5 @@
 /** `movedToast`: what the toast after a move says. */
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { movedToast } from "./note-toasts.ts"
 import { createTranslator } from "@spy4x/platform/universal/i18n"
 import app from "@i18n/app/en.ts"

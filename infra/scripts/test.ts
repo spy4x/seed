@@ -108,7 +108,12 @@ export const GROUPS: TestGroup[] = [
     paths: [`apps/mpa`, `tests/admin-modules.test.ts`],
   },
   {
-    flags: [`--allow-read`, `--allow-write`, `--allow-run=git`, `--allow-env=GIT_DIR`],
+    flags: [
+      `--allow-read`,
+      `--allow-write`,
+      `--allow-run=git`,
+      `--allow-env=GIT_DIR,TMPDIR,TMP,TEMP,NODE_V8_COVERAGE`,
+    ],
     paths: [`apps/mpa/changelog-start.test.ts`],
   },
   // The default for a test in tests/: a source scan. They always run together on a pull request.
@@ -296,6 +301,7 @@ export const GROUPS: TestGroup[] = [
   {
     flags: [`--allow-read=.`, `--allow-run=git`],
     paths: [
+      `tests/deno-test-api.test.ts`,
       `tests/file-size.test.ts`,
       `tests/no-lib-back-imports.test.ts`,
       `tests/deno-version.test.ts`,

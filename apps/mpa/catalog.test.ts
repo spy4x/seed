@@ -1,6 +1,6 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
-import { App, fsRoutes } from "@spy4x/preact-server"
+import { readdir } from "node:fs/promises"
+import { describe, expect, it } from "vitest"
+import { App, fsRoutes, type ServeInfo } from "@spy4x/preact-server"
 import {
   catalogItemPath,
   type PublicCatalogItem,
@@ -29,7 +29,7 @@ const site = config.webAppOrigin
 const info = {
   remoteAddr: { transport: "tcp", hostname: "192.0.2.7", port: 4000 },
   completed: Promise.resolve(),
-} as Deno.ServeHandlerInfo<Deno.NetAddr>
+} as ServeInfo
 
 const view = (component: unknown) => component as Parameters<App<State>["appWrapper"]>[0]
 
@@ -219,39 +219,41 @@ describe("the catalog page", () => {
     expect(brown).toContain(`<span class="sr-only">Brown</span>`)
   })
 
-  it("joins a sold-out colour's hidden label with the page language's comma", {
-    ignore: !isSiteLanguage(`ar`),
-  }, async () => {
-    const [jacket, shirt] = CATALOG.items
-    const arabic = {
-      ...CATALOG,
-      settings: { ...CATALOG.settings, languages: [`en`, `ar`] },
-      items: [{
-        ...jacket,
-        colours: [jacket.colours[0], { ...jacket.colours[1], soldOut: true }],
-      }, shirt],
-    }
-    const answers = { ...catalogOn(), "/api/catalog": () => Response.json(arabic) }
-    const content = main((await catalogSite(answers).get(`/ar/catalog`)).body)
+  it.skipIf(!isSiteLanguage(`ar`))(
+    "joins a sold-out colour's hidden label with the page language's comma",
+    async () => {
+      const [jacket, shirt] = CATALOG.items
+      const arabic = {
+        ...CATALOG,
+        settings: { ...CATALOG.settings, languages: [`en`, `ar`] },
+        items: [{
+          ...jacket,
+          colours: [jacket.colours[0], { ...jacket.colours[1], soldOut: true }],
+        }, shirt],
+      }
+      const answers = { ...catalogOn(), "/api/catalog": () => Response.json(arabic) }
+      const content = main((await catalogSite(answers).get(`/ar/catalog`)).body)
 
-    expect(content).toMatch(/<span class="sr-only">Black، \S+<\/span>/)
-    expect(content).not.toContain(`Black, `)
-  })
+      expect(content).toMatch(/<span class="sr-only">Black، \S+<\/span>/)
+      expect(content).not.toContain(`Black, `)
+    },
+  )
 
-  it("joins the item page's hidden labels and status line with the page language's comma", {
-    ignore: !isSiteLanguage(`ar`),
-  }, async () => {
-    const arabic = { ...CATALOG, settings: { ...CATALOG.settings, languages: [`en`, `ar`] } }
-    const answers = { ...catalogOn(), "/api/catalog": () => Response.json(arabic) }
-    const { body } = await catalogSite(answers).get(
-      `/ar/jackets/zip-jacket?colour=${BLACK}&size=${MEDIUM}`,
-    )
-    const content = main(body)
+  it.skipIf(!isSiteLanguage(`ar`))(
+    "joins the item page's hidden labels and status line with the page language's comma",
+    async () => {
+      const arabic = { ...CATALOG, settings: { ...CATALOG.settings, languages: [`en`, `ar`] } }
+      const answers = { ...catalogOn(), "/api/catalog": () => Response.json(arabic) }
+      const { body } = await catalogSite(answers).get(
+        `/ar/jackets/zip-jacket?colour=${BLACK}&size=${MEDIUM}`,
+      )
+      const content = main(body)
 
-    expect(content).toMatch(/<span class="sr-only">، \S+<\/span>/)
-    expect(content).not.toContain(`<span class="sr-only">, `)
-    expect(textOf(content)).toContain(`Black، M`)
-  })
+      expect(content).toMatch(/<span class="sr-only">، \S+<\/span>/)
+      expect(content).not.toContain(`<span class="sr-only">, `)
+      expect(textOf(content)).toContain(`Black، M`)
+    },
+  )
 
   it("publishes an ItemList of every item's page and a BreadcrumbList", async () => {
     const { body } = await catalogSite(catalogOn()).get(`/catalog`)
@@ -666,8 +668,8 @@ describe("the website's routes", () => {
   async function routeFiles(): Promise<Record<string, () => Promise<Record<string, unknown>>>> {
     const files: Record<string, () => Promise<Record<string, unknown>>> = {}
     const walk = async (dir: URL, prefix: string) => {
-      for await (const entry of Deno.readDir(dir)) {
-        if (entry.isDirectory) {
+      for (const entry of await readdir(dir, { withFileTypes: true })) {
+        if (entry.isDirectory()) {
           await walk(new URL(`${entry.name}/`, dir), `${prefix}${entry.name}/`)
         } else if (/\.tsx?$/.test(entry.name) && !entry.name.includes(`.test.`)) {
           const key = `./routes/${prefix}${entry.name}`

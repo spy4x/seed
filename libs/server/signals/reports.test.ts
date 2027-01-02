@@ -1,5 +1,4 @@
-/// <reference lib="deno.ns" />
-import { expect } from "@std/expect"
+import { expect, test } from "vitest"
 import { runReports } from "./reports.ts"
 
 const setup = {
@@ -20,7 +19,7 @@ for (
     [`duplicate apply`, setup, [`--apply`, `--apply`], `Usage`],
   ] as const
 ) {
-  Deno.test(`reports refuse ${reason} before contacting Umami`, async () => {
+  test(`reports refuse ${reason} before contacting Umami`, async () => {
     let requests = 0
     const result = await runReports(
       args,
@@ -60,7 +59,7 @@ function fixture() {
   return { saved, requests, fetch }
 }
 
-Deno.test(`preview plans both changes without writing or judging a quiet website`, async () => {
+test(`preview plans both changes without writing or judging a quiet website`, async () => {
   const { requests, fetch } = fixture()
   const result = await runReports([], { ...setup, fetch })
   expect(result.success).toBe(true)
@@ -74,7 +73,7 @@ Deno.test(`preview plans both changes without writing or judging a quiet website
   expect(requests).toEqual([`GET /api/reports`])
 })
 
-Deno.test(`a product's three sign-up links count only where the event matches`, async () => {
+test(`a product's three sign-up links count only where the event matches`, async () => {
   const { fetch } = fixture()
   const result = await runReports([], { ...setup, fetch, goal: `sign-up` }, [
     { label: `Header`, destination: `/sign-up`, event: `try-demo` },
@@ -86,7 +85,7 @@ Deno.test(`a product's three sign-up links count only where the event matches`, 
   expect(result.output).toContain(`Closing banner → /sign-up → sign-up (counts)`)
 })
 
-Deno.test(`apply replaces both targets once and leaves unrelated reports alone`, async () => {
+test(`apply replaces both targets once and leaves unrelated reports alone`, async () => {
   const { fetch, saved, requests } = fixture()
   const config = { ...setup, fetch, goal: `join` }
   const links = [{ label: `Header`, destination: `/sign-up`, event: `join` }]
@@ -109,7 +108,7 @@ Deno.test(`apply replaces both targets once and leaves unrelated reports alone`,
   expect(saved.get(`other`)).toEqual({ id: `other`, type: `goal`, name: `Private report` })
 })
 
-Deno.test(`a failed request gives safe guidance without the remote error`, async () => {
+test(`a failed request gives safe guidance without the remote error`, async () => {
   const result = await runReports([], {
     ...setup,
     fetch: () => {

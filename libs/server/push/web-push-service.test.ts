@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { decodeBase64Url, encodeBase64Url } from "@std/encoding"
 import { generateVapidKeyPair, vapidPublicKey } from "@spy4x/integrations/push"
 import { createLogger, type Logger } from "@spy4x/platform/universal/logger"

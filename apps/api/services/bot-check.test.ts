@@ -1,5 +1,4 @@
-/// <reference lib="deno.ns" />
-import { expect } from "@std/expect"
+import { expect, test } from "vitest"
 import { readBotCheckSetup } from "./bot-check.ts"
 
 const keys = { TURNSTILE_SITE_KEY: `site`, TURNSTILE_SECRET_KEY: `secret` }
@@ -21,7 +20,7 @@ for (
     [`blank`, { TURNSTILE_SITE_KEY: ` `, TURNSTILE_SECRET_KEY: ` ` }],
   ] as const
 ) {
-  Deno.test(`production warns once and leaves the bot check off with ${name} keys`, () => {
+  test(`production warns once and leaves the bot check off with ${name} keys`, () => {
     const { setup, warnings } = start(values, true)
     expect(setup).toBeNull()
     expect(warnings).toHaveLength(1)
@@ -29,29 +28,29 @@ for (
   })
 }
 
-Deno.test(`development leaves the bot check off silently without keys`, () => {
+test(`development leaves the bot check off silently without keys`, () => {
   expect(start({}, false)).toEqual({ setup: null, warnings: [] })
 })
 
 for (const key of [`TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`] as const) {
-  Deno.test(`production rejects a testing ${key} by name without its value`, () => {
+  test(`production rejects a testing ${key} by name without its value`, () => {
     const boot = () => start({ ...keys, [key]: testing[key] }, true)
     expect(boot).toThrow(key)
     expect(boot).not.toThrow(testing[key])
   })
 
-  Deno.test(`startup fails with only ${key}`, () => {
+  test(`startup fails with only ${key}`, () => {
     expect(() => start({ [key]: keys[key] }, true)).toThrow()
   })
 }
 
-Deno.test(`development enables the bot check silently with testing keys`, () => {
+test(`development enables the bot check silently with testing keys`, () => {
   const { setup, warnings } = start(testing, false)
   expect(setup).toBeTruthy()
   expect(warnings).toEqual([])
 })
 
-Deno.test(`production enables the bot check silently with configured keys`, () => {
+test(`production enables the bot check silently with configured keys`, () => {
   const { setup, warnings } = start(keys, true)
   expect(setup).toBeTruthy()
   expect(warnings).toEqual([])

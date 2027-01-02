@@ -1,5 +1,4 @@
-/// <reference lib="deno.ns" />
-import { expect } from "@std/expect"
+import { expect, test } from "vitest"
 import { SINGLE_KEYS_KEY } from "@platform/shortcuts.ts"
 import { clearBrowserStorage, KEPT_KEYS } from "./browser-storage.ts"
 
@@ -15,7 +14,7 @@ function fakeStorage(entries: Record<string, string>) {
   }
 }
 
-Deno.test(`a sign-out keeps the single-key shortcuts choice and every other kept key`, async () => {
+test(`a sign-out keeps the single-key shortcuts choice and every other kept key`, async () => {
   const names = [`caches`, `location`, `navigator`, `localStorage`, `sessionStorage`] as const
   const real = names.map((name) => Object.getOwnPropertyDescriptor(globalThis, name))
   const local = fakeStorage({

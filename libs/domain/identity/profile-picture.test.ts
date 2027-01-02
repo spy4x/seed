@@ -1,6 +1,5 @@
 /** The picture rules both the SPA and the API share. */
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { pictureContentType, PictureState, shownPictureId } from "./profile-picture.ts"
 
 describe("pictureContentType", () => {

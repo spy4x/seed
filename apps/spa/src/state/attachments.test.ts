@@ -1,3 +1,4 @@
+import { describe, expect, it } from "vitest"
 import {
   attachment,
   deferred,
@@ -9,8 +10,6 @@ import {
   settle,
   usage,
 } from "./attachment-fixtures.ts"
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
 import { RealtimeRequestError } from "@spy4x/realtime"
 import type { Attachment, AttachmentListResult } from "@domain/attachments"
 import { createTranslator } from "@spy4x/platform/universal/i18n"

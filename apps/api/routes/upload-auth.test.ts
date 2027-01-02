@@ -1,6 +1,4 @@
-/// <reference lib="deno.ns" />
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { createProxyPeers } from "@spy4x/server/http/trusted-proxy"
 import { STAGING_PREFIX } from "@server/files/files.ts"
 import { MAX_UPLOAD_PUT_ATTEMPTS } from "@server/files/upload-ledger.ts"

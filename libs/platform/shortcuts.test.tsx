@@ -3,8 +3,7 @@
  * `useHotkeys`, what the single-key switch unbinds, and the switch kept on this device. Where a
  * press is left alone (fields, input methods, dialogs, menus) is `useHotkeys`'s own, tested there.
  */
-import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import { Window } from "happy-dom"
 import { render } from "preact"
 import { act } from "preact/test-utils"

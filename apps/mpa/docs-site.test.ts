@@ -1,6 +1,5 @@
-/// <reference lib="deno.ns" />
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { readdir, readFile, stat } from "node:fs/promises"
+import { describe, expect, it } from "vitest"
 import { walk } from "@std/fs/walk"
 import { fromFileUrl } from "@std/path"
 import { guideProblems } from "../../infra/scripts/early-guards.ts"
@@ -183,7 +182,7 @@ describe(`the published guides`, () => {
 
   it(`imports every published guide from the file it names, which starts with its heading`, async () => {
     for (const { file, text } of PUBLISHED_GUIDES) {
-      const source = await Deno.readTextFile(`${ROOT}${file}`)
+      const source = await readFile(`${ROOT}${file}`, `utf8`)
       expect(text === source, file).toBe(true)
       expect(source.split(`\n`)[0], file).toMatch(/^# /)
     }
@@ -192,7 +191,7 @@ describe(`the published guides`, () => {
   it(`keeps seedsaas.com pointer lines out of every doc, as the sync copies docs into products`, async () => {
     const pointing: string[] = []
     for await (const entry of walk(`${ROOT}docs`, { exts: [`.md`] })) {
-      const text = await Deno.readTextFile(entry.path)
+      const text = await readFile(entry.path, `utf8`)
       if (/^> Also on the website: .*seedsaas\.com/m.test(text)) pointing.push(entry.path)
     }
     expect(pointing).toEqual([])
@@ -217,7 +216,7 @@ describe(`the published guides`, () => {
           ok = target !== undefined &&
             (hash === undefined || target.headings.some(({ id }) => id === hash))
         } else if (file !== undefined) {
-          ok = await Deno.stat(`${ROOT}${decodeURIComponent(file)}`).then(() => true, () => false)
+          ok = await stat(`${ROOT}${decodeURIComponent(file)}`).then(() => true, () => false)
         } else ok = false
         if (!ok) broken.push(`${slug}: ${href}`)
       }
@@ -242,9 +241,11 @@ describe(`the published guides`, () => {
 describe(`the guides' source`, () => {
   it(`wraps every prose line of docs/*.md at 100 columns, outside fences, tables and pointers`, async () => {
     const tooLong: string[] = []
-    for await (const { name, isFile } of Deno.readDir(`${ROOT}docs`)) {
-      if (!isFile || !name.endsWith(`.md`)) continue
-      tooLong.push(...guideProblems(`docs/${name}`, await Deno.readTextFile(`${ROOT}docs/${name}`)))
+    for (const entry of await readdir(`${ROOT}docs`, { withFileTypes: true })) {
+      if (!entry.isFile() || !entry.name.endsWith(`.md`)) continue
+      tooLong.push(
+        ...guideProblems(`docs/${entry.name}`, await readFile(`${ROOT}docs/${entry.name}`, `utf8`)),
+      )
     }
     expect(tooLong.sort()).toEqual([])
   })

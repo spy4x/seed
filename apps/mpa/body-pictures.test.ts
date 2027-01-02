@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { runtimeFileSystem } from "@spy4x/platform/server/runtime-fs"
 import { shotSizes, sizePictures } from "./body-pictures.ts"
 

@@ -1,6 +1,5 @@
+import { describe, expect, it } from "vitest"
 import { type } from "arktype"
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
 import { NotificationError } from "@domain/notifications"
 import { createKeysetCursorCodec } from "@spy4x/platform/keyset-cursor"
 import { createNotificationCursor } from "./notification-cursor.ts"

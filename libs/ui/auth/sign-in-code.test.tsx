@@ -3,10 +3,9 @@
  * the button on sign-in and sign-up, the last-sign-in hint, and the proof an account with no
  * password confirms a step with. Typing, pressing through the app's callbacks, and where focus goes.
  */
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import { createTranslator } from "@spy4x/platform/universal/i18n"
 import appEn from "@i18n/app/en.ts"
-import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
 import { Window } from "happy-dom"
 import { render, type VNode } from "preact"
 import { act } from "preact/test-utils"

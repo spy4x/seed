@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { afterEach, describe, it } from "@std/testing/bdd"
+import { afterEach, describe, expect, it } from "vitest"
 import { ENGLISH } from "@ui/shell/i18n-testing.ts"
 import { BOT_CHECK_ACTIONS, BOT_CHECK_FIELD, BOT_CHECK_FIELD_CODE } from "@domain/identity"
 import { botCheckProps, refuseBotCheck, spendBotCheck, startBotCheck } from "./bot-check.ts"

@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { CONTACT_LABEL_MAX_LENGTH, ContactLinkError, parseContactLinkFields } from "./+lib.ts"
 
 /** The field a refusal of `input` names, or `null` when the input is accepted. */

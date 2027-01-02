@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { installDevice } from "./install-device.ts"
 
 /** Real user agents, each with the device whose steps the install page puts first. */

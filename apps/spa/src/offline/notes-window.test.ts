@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { ReadRefused } from "@spy4x/realtime/read-cache"
 import { createNotesStore, type NotePage } from "../state/notes.ts"
 import { offlineNotes } from "./notes-collection.ts"

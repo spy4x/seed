@@ -3,8 +3,7 @@
  * palette's "Recent" once the person has loaded, that a bad address or a failed load keeps nothing,
  * and what the session says about "View as this person".
  */
-import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import { Window } from "happy-dom"
 import { render } from "preact"
 import { act } from "preact/test-utils"

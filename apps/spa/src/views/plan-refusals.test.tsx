@@ -4,9 +4,8 @@
  * changes while a read is in flight. The billing store is the real one over a server that answers
  * when the test says so.
  */
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import "@preact/signals"
-import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
 import { Window } from "happy-dom"
 import { render } from "preact"
 import { act } from "preact/test-utils"

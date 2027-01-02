@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import type { AppCredentials } from "@domain/api-tokens"
 import { ENGLISH } from "@ui/shell/i18n-testing.ts"
 import { APP_CREDENTIALS_MESSAGES } from "@ui/tokens/app-credentials.tsx"

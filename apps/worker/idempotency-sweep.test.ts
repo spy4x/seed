@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import type { TimerPort } from "@spy4x/platform/server/throttled-saver"
 import { startIdempotencySweep } from "./idempotency-sweep.ts"
 

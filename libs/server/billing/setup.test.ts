@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { createEnvReader, type EnvReader } from "@spy4x/server/config"
 import { BillingPeriod, SubscriptionStatus } from "@spy4x/billing"
 import {

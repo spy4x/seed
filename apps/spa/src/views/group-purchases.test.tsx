@@ -1,9 +1,8 @@
 /** The Billing tab on first read, on purchase and on return from Stripe. */
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import "@preact/signals"
 import { FormatContext } from "@spy4x/preact-ui/format"
 import { createFormatters } from "@spy4x/time/format"
-import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
 import { Window } from "happy-dom"
 import { render } from "preact"
 import { act } from "preact/test-utils"

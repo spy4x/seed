@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { INDEXNOW_MAX_URLS } from "@spy4x/integrations/indexnow"
 import { blogPostUrls } from "./blog-indexnow-job.ts"
 

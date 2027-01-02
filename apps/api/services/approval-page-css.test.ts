@@ -1,5 +1,4 @@
-import { it } from "@std/testing/bdd"
-import { expect } from "@std/expect"
+import { expect, it } from "vitest"
 import { approvalCssModule } from "../../../infra/scripts/approval-css.tsx"
 import committed from "./approval-page-css.ts" with { type: "text" }
 

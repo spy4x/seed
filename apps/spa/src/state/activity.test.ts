@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import type { ActivityRow } from "@ui/groups/group-activity-panel.tsx"
 import { type ActivityPageResult, createActivityStore } from "./activity.ts"
 import { memoryReads } from "./memory-reads.ts"

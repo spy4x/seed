@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import type { RetryPolicy } from "@spy4x/platform/universal/async"
 import {
   DEFAULT_DB_WAIT_POLICY,

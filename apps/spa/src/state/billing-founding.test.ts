@@ -1,6 +1,5 @@
 /** The billing store under a limited founding rate: a lost place and a saved copy of an offer. */
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import type { ApiResult } from "@spy4x/platform/api"
 import { BillingPeriod, type GroupBilling, PRO_PLAN_ID } from "@domain/billing"
 import { FREE_OWNER } from "@ui/billing/billing-fixtures.ts"

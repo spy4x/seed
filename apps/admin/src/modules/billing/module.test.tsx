@@ -2,8 +2,7 @@
  * One customer's billing page in the admin app, driven in a browser DOM (happy-dom): leaving the
  * customer, for another one or for the list, leaves the dialog, even while its action is on its way.
  */
-import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, it } from "@std/testing/bdd"
+import { afterAll, afterEach, beforeAll, expect, it } from "vitest"
 import { Window } from "happy-dom"
 import { render } from "preact"
 import { act } from "preact/test-utils"

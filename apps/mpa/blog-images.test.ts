@@ -1,6 +1,5 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
-import { App } from "@spy4x/preact-server"
+import { describe, expect, it } from "vitest"
+import { App, type ServeInfo } from "@spy4x/preact-server"
 import { blogImageAddress, type PublicBlogFeedItem } from "@domain/blog"
 import { renderBlogBody } from "@server/blog/render.ts"
 import Layout from "./routes/_layout.tsx"
@@ -19,7 +18,7 @@ const site = config.webAppOrigin
 const info = {
   remoteAddr: { transport: `tcp`, hostname: `192.0.2.7`, port: 4000 },
   completed: Promise.resolve(),
-} as Deno.ServeHandlerInfo<Deno.NetAddr>
+} as ServeInfo
 const view = (component: unknown) => component as Parameters<App<State>["appWrapper"]>[0]
 
 const IMAGE = `019a2f6c-0c00-7000-8000-00000000b001`

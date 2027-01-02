@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { it } from "@std/testing/bdd"
+import { expect, it } from "vitest"
 import { canRead } from "./+lib.ts"
 import { operatorWidgets, type WidgetDefinition } from "./overview.ts"
 

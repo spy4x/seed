@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { createNewsletterStatus } from "./newsletter.ts"
 
 /** A fake API whose next answer is `api.answer()`, and which counts the questions it gets. */

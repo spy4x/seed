@@ -1,6 +1,5 @@
+import { describe, expect, it } from "vitest"
 import { signal } from "@preact/signals"
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
 import type { Collections, WaitingEntry } from "@spy4x/realtime/collections"
 import type { SyncRunnerState } from "@spy4x/realtime/sync-runner"
 import { browserStorage, type OfflineLayer } from "./index.ts"

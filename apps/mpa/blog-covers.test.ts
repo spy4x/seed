@@ -1,6 +1,5 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
-import { App } from "@spy4x/preact-server"
+import { describe, expect, it } from "vitest"
+import { App, type ServeInfo } from "@spy4x/preact-server"
 import { COVERS, handler } from "./routes/blog/covers/[file].ts"
 import { coverImage } from "./blog-covers.ts"
 import type { State } from "./utils.ts"
@@ -8,7 +7,7 @@ import type { State } from "./utils.ts"
 const info = {
   remoteAddr: { transport: "tcp", hostname: "192.0.2.7", port: 4000 },
   completed: Promise.resolve(),
-} as Deno.ServeHandlerInfo<Deno.NetAddr>
+} as ServeInfo
 
 const serve = new App<State>().get("/blog/covers/:file", handler.GET!).handler()
 const get = (name: string) =>

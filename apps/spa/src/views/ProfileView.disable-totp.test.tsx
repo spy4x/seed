@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeEach, describe, it } from "@std/testing/bdd"
+import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest"
 import { Window } from "happy-dom"
 import { options, render } from "preact"
 import { act } from "preact/test-utils"

@@ -1,7 +1,6 @@
 /** Guest entry through `/try`. */
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest"
 import "@preact/signals"
-import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, beforeEach, describe, it } from "@std/testing/bdd"
 import { installLocalStorage } from "@spy4x/platform/browser/testing"
 import { Window } from "happy-dom"
 import { render } from "preact"

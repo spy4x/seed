@@ -1,5 +1,4 @@
-/// <reference lib="deno.ns" />
-import { expect } from "@std/expect"
+import { expect, test } from "vitest"
 import { MemoryAuthStore } from "@spy4x/server/auth/memory-store"
 import { PASSWORD_METHOD } from "@spy4x/server/auth/password"
 import type { PasswordHasher } from "@spy4x/server/sign-in"
@@ -37,7 +36,7 @@ async function storeWithAddresses() {
   }
 }
 
-Deno.test(`prove marks an unproven address proven and reports that it changed`, async () => {
+test(`prove marks an unproven address proven and reports that it changed`, async () => {
   const { db, store, proved, unprovenKey } = await storeWithAddresses()
 
   expect(await prove(db, `ann@example.com`)).toBe(true)
@@ -46,7 +45,7 @@ Deno.test(`prove marks an unproven address proven and reports that it changed`, 
   expect((await store.findKey(PASSWORD_METHOD, `ann@example.com`))?.provenAt).not.toBeNull()
 })
 
-Deno.test(`prove does not prove again an address that is proven already, nor one with no password key`, async () => {
+test(`prove does not prove again an address that is proven already, nor one with no password key`, async () => {
   const { db, store, proved } = await storeWithAddresses()
   await store.createUserWithKey({
     method: `google`,
@@ -63,7 +62,7 @@ Deno.test(`prove does not prove again an address that is proven already, nor one
   expect(proved).toEqual([])
 })
 
-Deno.test(`prove skips an unproven key that belongs to another user when userId is given`, async () => {
+test(`prove skips an unproven key that belongs to another user when userId is given`, async () => {
   const { db, store, proved, provenUserId, unprovenUserId, unprovenKey } =
     await storeWithAddresses()
 
@@ -76,7 +75,7 @@ Deno.test(`prove skips an unproven key that belongs to another user when userId 
   expect((await store.findKey(PASSWORD_METHOD, `ann@example.com`))?.provenAt).not.toBeNull()
 })
 
-Deno.test(`signUp creates an account with no session and throws SignUpRefusedError on duplicate`, async () => {
+test(`signUp creates an account with no session and throws SignUpRefusedError on duplicate`, async () => {
   const authStore = new MemoryAuthStore()
   const sessionCalls: string[] = []
   const tx = {

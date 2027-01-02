@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { MAX_LIST_LIMIT, parseListLimit } from "./list-limit.ts"
 
 class TestError extends Error {}

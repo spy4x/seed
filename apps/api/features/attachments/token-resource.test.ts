@@ -1,6 +1,5 @@
+import { describe, expect, it } from "vitest"
 import { GroupBusyError } from "@domain/groups"
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
 import { Hono } from "hono"
 import { HTTPException } from "hono/http-exception"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"

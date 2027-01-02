@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { afterEach, describe, it } from "@std/testing/bdd"
+import { afterEach, describe, expect, it } from "vitest"
 import type { SignInMethod } from "@domain/identity"
 import type { PasskeyBrowser } from "@spy4x/platform/browser/passkey"
 import { ENGLISH } from "@ui/shell/i18n-testing.ts"

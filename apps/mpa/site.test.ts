@@ -1,7 +1,6 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { HONEYPOT_FIELD_NAME } from "@spy4x/platform/universal/honeypot"
-import { App, asset, registerIslands } from "@spy4x/preact-server"
+import { App, asset, registerIslands, type ServeInfo } from "@spy4x/preact-server"
 import { h } from "preact"
 import { renderToString } from "preact-render-to-string"
 import { formatMoney } from "@spy4x/platform/universal/money"
@@ -113,7 +112,7 @@ const spa = config.apiOrigin
 const info = {
   remoteAddr: { transport: "tcp", hostname: "192.0.2.7", port: 4000 },
   completed: Promise.resolve(),
-} as Deno.ServeHandlerInfo<Deno.NetAddr>
+} as ServeInfo
 
 /** The demo plans' entries and saving sentences, in English, from the catalog /features renders. */
 const DEMO_PLANS = demoPlans(siteTranslator(`en`))
@@ -349,17 +348,18 @@ describe("the public website", () => {
     expect(english.headers.get("location")).toBe("/")
   })
 
-  it("names the demo button in the French FAQ as the French header shows it", {
-    ignore: !isSiteLanguage("fr"),
-  }, async () => {
-    const { html } = await page("/fr")
+  it.skipIf(!isSiteLanguage("fr"))(
+    "names the demo button in the French FAQ as the French header shows it",
+    async () => {
+      const { html } = await page("/fr")
 
-    const button = html.match(/<a[^>]*data-e2e="site-try-demo"[^>]*>([\s\S]*?)<\/a>/)?.[1] ?? ""
-    const labels = [...button.matchAll(/<span\b[^>]*>([^<]*)<\/span>/g)].map((match) => match[1])
-    const quoted = html.match(/«\s([^»<]+?)\s» ouvre/)?.[1]
+      const button = html.match(/<a[^>]*data-e2e="site-try-demo"[^>]*>([\s\S]*?)<\/a>/)?.[1] ?? ""
+      const labels = [...button.matchAll(/<span\b[^>]*>([^<]*)<\/span>/g)].map((match) => match[1])
+      const quoted = html.match(/«\s([^»<]+?)\s» ouvre/)?.[1]
 
-    expect(labels).toEqual([quoted, quoted])
-  })
+      expect(labels).toEqual([quoted, quoted])
+    },
+  )
 
   it("answers the home page with its heading, the demo and GitHub links and its head tags", async () => {
     const { status, html } = await page("/")
@@ -1156,16 +1156,17 @@ describe("the public website", () => {
     expect(loop).toMatch(/<figcaption[^>]*>The same clicks in both windows\./)
   })
 
-  it("names the speed loop's two halves in the page's language on /de/features#fast", {
-    ignore: !isSiteLanguage("de"),
-  }, async () => {
-    const { html } = await page("/de/features")
-    const start = html.indexOf(`<section id="fast"`)
-    const section = html.slice(start, html.indexOf(`</section>`, start))
+  it.skipIf(!isSiteLanguage("de"))(
+    "names the speed loop's two halves in the page's language on /de/features#fast",
+    async () => {
+      const { html } = await page("/de/features")
+      const start = html.indexOf(`<section id="fast"`)
+      const section = html.slice(start, html.indexOf(`</section>`, start))
 
-    expect(section).toContain(`data-e2e="loop-speed"`)
-    expect(section).toContain(`>Eine typische App</span>`)
-  })
+      expect(section).toContain(`data-e2e="loop-speed"`)
+      expect(section).toContain(`>Eine typische App</span>`)
+    },
+  )
 
   it("shows the one-server text, the serverless line and the architecture diagram under /features#deploy's terminal (#1341)", async () => {
     const { html } = await page("/features")
@@ -1875,23 +1876,24 @@ describe("the public website", () => {
     expect(html).not.toContain("Also on the website")
   })
 
-  it("draws a guide in English at a translated address, with its canonical in English", {
-    ignore: SITE_LANGUAGES.length === 1,
-  }, async () => {
-    const from = LINKING?.from ?? PUBLISHED_GUIDES[0]
-    for (const prefix of prefixes.slice(1)) {
-      const { status, html } = await page(`${prefix}/docs/${from.slug}`)
+  it.skipIf(SITE_LANGUAGES.length === 1)(
+    "draws a guide in English at a translated address, with its canonical in English",
+    async () => {
+      const from = LINKING?.from ?? PUBLISHED_GUIDES[0]
+      for (const prefix of prefixes.slice(1)) {
+        const { status, html } = await page(`${prefix}/docs/${from.slug}`)
 
-      expect(status).toBe(200)
-      expect(html).toContain(`data-e2e="english-only"`)
-      expect(html).toMatch(/<div lang="en" dir="ltr"/)
-      expect(html).toContain(`<link rel="canonical" href="${site}/docs/${from.slug}"`)
-      if (LINKING) {
-        const link = new RegExp(`href="${prefix}/docs/${LINKING.to.slug}[#"]`)
-        expect(element(html, "article")).toMatch(link)
+        expect(status).toBe(200)
+        expect(html).toContain(`data-e2e="english-only"`)
+        expect(html).toMatch(/<div lang="en" dir="ltr"/)
+        expect(html).toContain(`<link rel="canonical" href="${site}/docs/${from.slug}"`)
+        if (LINKING) {
+          const link = new RegExp(`href="${prefix}/docs/${LINKING.to.slug}[#"]`)
+          expect(element(html, "article")).toMatch(link)
+        }
       }
-    }
-  })
+    },
+  )
 
   it("serves every picture a published guide draws, as an SVG, at an address with no language", async () => {
     const sources = new Set<string>()
@@ -1912,13 +1914,14 @@ describe("the public website", () => {
     }
   })
 
-  it("links the Architecture diagram to its full-size file", {
-    ignore: !PUBLISHED_IMAGES.has("architecture.svg"),
-  }, () => {
-    expect(readDoc("architecture", (path) => `/de${path}`)!.html).toMatch(
-      /<img src="\/docs\/architecture\.svg" alt="[^"]+"[^>]*>[\s\S]*<a href="\/docs\/architecture\.svg">Open the diagram at full size<\/a>/,
-    )
-  })
+  it.skipIf(!PUBLISHED_IMAGES.has("architecture.svg"))(
+    "links the Architecture diagram to its full-size file",
+    () => {
+      expect(readDoc("architecture", (path) => `/de${path}`)!.html).toMatch(
+        /<img src="\/docs\/architecture\.svg" alt="[^"]+"[^>]*>[\s\S]*<a href="\/docs\/architecture\.svg">Open the diagram at full size<\/a>/,
+      )
+    },
+  )
 
   it("answers 404 for a picture no published guide draws", async () => {
     const response = await handler(new Request(`${site}/docs/no-such-picture.svg`), info)

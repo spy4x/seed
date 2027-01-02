@@ -2,8 +2,7 @@
  * The audit log screen, driven in a browser DOM (happy-dom): where each person links, what each
  * view shows and how older entries are asked for. The filters are in `audit-filters.test.tsx`.
  */
-import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import { Window } from "happy-dom"
 import { render, type VNode } from "preact"
 import { act } from "preact/test-utils"

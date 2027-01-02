@@ -3,8 +3,7 @@
  * steps, where focus goes as the steps change, and the menu items that lead to an export and to
  * the import page. The SPA draws these screens only, so every test runs them with their callbacks.
  */
-import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import { Window } from "happy-dom"
 import { render, type VNode } from "preact"
 import { act } from "preact/test-utils"

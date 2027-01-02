@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import type postgres from "postgres"
 import { listenForPictureStates } from "@server/auth/picture-state.ts"
 import { connect, type Harness, harness } from "../_testing/realtime-harness.ts"

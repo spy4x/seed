@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { type Git, readChangelog } from "./changelog-write.ts"
 import { PUBLISHED_GUIDES } from "./docs-site.ts"
 

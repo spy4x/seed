@@ -4,8 +4,7 @@
  * and the item editor's language tabs, address, stock grid, sizes, publishing, photos and share
  * links, with where focus goes.
  */
-import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import { Window } from "happy-dom"
 import { render, type VNode } from "preact"
 import { useState } from "preact/hooks"

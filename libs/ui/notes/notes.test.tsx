@@ -3,8 +3,7 @@
  * HTML) and what a person does on them in a browser DOM (happy-dom): open a row's menu, confirm a
  * delete, tick notes and move them, save, and where focus goes.
  */
-import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import { FakeTime } from "@std/testing/time"
 import { Window } from "happy-dom"
 import { render, type VNode } from "preact"

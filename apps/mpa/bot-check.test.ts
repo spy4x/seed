@@ -3,9 +3,8 @@
  * the page, the footer's post sent on to that page, the widget's token passed to the API, and a
  * refused token shown on the widget.
  */
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
-import { App } from "@spy4x/preact-server"
+import { describe, expect, it } from "vitest"
+import { App, type ServeInfo } from "@spy4x/preact-server"
 import { BOT_CHECK_FIELD, BOT_CHECK_FIELD_CODE, isSiteLanguage } from "@domain/identity"
 import { handler as subscribe } from "./routes/[[lang]]/subscribe/index.ts"
 import { pageMiddleware } from "./middleware.ts"
@@ -21,7 +20,7 @@ const config: MpaConfig = {
 const info = {
   remoteAddr: { transport: "tcp", hostname: "192.0.2.7", port: 4000 },
   completed: Promise.resolve(),
-} as Deno.ServeHandlerInfo<Deno.NetAddr>
+} as ServeInfo
 const subscription = { email: "ada@example.com", list: "news" }
 const REFUSED = "Confirm you are a person and try again."
 

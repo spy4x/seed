@@ -3,8 +3,7 @@
  * over a fake API: it says why, and "Try again" reads it once more without mailing another code
  * (https://github.com/spy4x/seed/issues/3175).
  */
-import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, beforeEach, describe, it } from "@std/testing/bdd"
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest"
 import { Window } from "happy-dom"
 import { render } from "preact"
 import { act } from "preact/test-utils"

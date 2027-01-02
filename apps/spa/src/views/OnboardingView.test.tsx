@@ -2,9 +2,8 @@
  * The first-steps card wired to its store, in a browser DOM (happy-dom): when the card is on the
  * page, and where keyboard focus is after Dismiss removes it.
  */
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import "@preact/signals"
-import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
 import { Window } from "happy-dom"
 import { render } from "preact"
 import { act } from "preact/test-utils"

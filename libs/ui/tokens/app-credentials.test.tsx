@@ -2,8 +2,7 @@
  * "App credentials" under the profile's tokens, driven in a browser DOM (happy-dom): what a row
  * says, the delete that asks first, and where focus goes when a row leaves.
  */
-import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import { Window } from "happy-dom"
 import { render } from "preact"
 import { act } from "preact/test-utils"

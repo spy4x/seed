@@ -1,5 +1,4 @@
-import { describe, it } from "@std/testing/bdd"
-import { expect } from "@std/expect"
+import { describe, expect, it } from "vitest"
 import { pkceChallenge } from "@spy4x/server/auth/oauth"
 import { randomBase64Url } from "@spy4x/platform/tokens"
 import { createAppHandOffStore } from "./oauth-app-hand-off.ts"

@@ -1,5 +1,4 @@
-import { describe, it } from "@std/testing/bdd"
-import { expect } from "@std/expect"
+import { describe, expect, it } from "vitest"
 import { appApprovedMail } from "./app-approved-mail.ts"
 import { ENGLISH_READER } from "./mail.ts"
 

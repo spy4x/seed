@@ -1,5 +1,4 @@
-/// <reference lib="deno.ns" />
-import { expect } from "@std/expect"
+import { expect, test } from "vitest"
 import { CollectorError, type SignalsBundle } from "./bundle.ts"
 import { type Collector, configuredCollectors, parseSignalsArgs, runSignals } from "./run.ts"
 
@@ -42,7 +41,7 @@ const web: Collector = {
   read: () => Promise.resolve({ goal: null, windows: [] }),
 }
 
-Deno.test(`a failed operations read preserves another collector's success`, async () => {
+test(`a failed operations read preserves another collector's success`, async () => {
   const env = { get: (key: string) => key === `SIGNALS_GATUS_URL` ? `bad url` : undefined }
   const run = harness({}, [web, ...configuredCollectors(env, NOW)])
   expect(await runSignals([], run.deps)).toBe(0)
@@ -59,7 +58,7 @@ const product: Collector = {
   },
 }
 
-Deno.test(`the review reads the archived dates, comparison, issue and supported action`, async () => {
+test(`the review reads the archived dates, comparison, issue and supported action`, async () => {
   const run = harness({}, [{
     name: "product",
     read: () =>
@@ -102,7 +101,7 @@ const broken: Collector = {
   read: () => Promise.reject(new Error(`connect refused by 203.0.113.9\nwith ${SECRET}`)),
 }
 
-Deno.test(`--days defaults to 1 and takes a whole number from 1 to 366, inline or apart`, () => {
+test(`--days defaults to 1 and takes a whole number from 1 to 366, inline or apart`, () => {
   expect(parseSignalsArgs([])).toEqual({ success: true, output: { days: 1, out: null } })
   expect(parseSignalsArgs([`--days`, `7`, `--out=tmp/x`])).toEqual({
     success: true,
@@ -113,7 +112,7 @@ Deno.test(`--days defaults to 1 and takes a whole number from 1 to 366, inline o
   }
 })
 
-Deno.test(`refuses an unknown argument and a flag without its value`, () => {
+test(`refuses an unknown argument and a flag without its value`, () => {
   expect(parseSignalsArgs([`--day`, `1`])).toEqual({
     success: false,
     error: `unknown argument --day`,
@@ -121,21 +120,21 @@ Deno.test(`refuses an unknown argument and a flag without its value`, () => {
   expect(parseSignalsArgs([`--out`])).toEqual({ success: false, error: `--out needs a value` })
 })
 
-Deno.test(`bad arguments exit 2 and write nothing`, async () => {
+test(`bad arguments exit 2 and write nothing`, async () => {
   const run = harness({}, [web])
   expect(await runSignals([`--days`, `0`], run.deps)).toBe(2)
   expect(run.files.size).toBe(0)
   expect(run.err[0]).toContain(`Usage: deno task signals`)
 })
 
-Deno.test(`exits 1 and writes nothing when no collector is configured`, async () => {
+test(`exits 1 and writes nothing when no collector is configured`, async () => {
   const run = harness()
   expect(await runSignals([], run.deps)).toBe(1)
   expect(run.files.size).toBe(0)
   expect(run.err[0]).toContain(`no collector is configured`)
 })
 
-Deno.test(`writes signals.json and signals.md to .signals/<date> and prints their paths only`, async () => {
+test(`writes signals.json and signals.md to .signals/<date> and prints their paths only`, async () => {
   const run = harness({ PROJECT: `acme`, UMAMI_API_TOKEN: SECRET }, [web, product])
   expect(await runSignals([`--days`, `2`], run.deps)).toBe(0)
   expect(run.dirs).toEqual([`.signals/2026-12-02`])
@@ -164,13 +163,13 @@ Deno.test(`writes signals.json and signals.md to .signals/<date> and prints thei
   expect([...run.out, ...run.err].join(`\n`)).not.toContain(SECRET)
 })
 
-Deno.test(`--out picks the folder`, async () => {
+test(`--out picks the folder`, async () => {
   const run = harness({}, [web])
   expect(await runSignals([`--out`, `/tmp/review/`], run.deps)).toBe(0)
   expect(run.out).toEqual([`/tmp/review/signals.json`, `/tmp/review/signals.md`])
 })
 
-Deno.test(`a collector that throws is named in failed by its error's name only, and the others still run`, async () => {
+test(`a collector that throws is named in failed by its error's name only, and the others still run`, async () => {
   const run = harness({}, [broken, product])
   expect(await runSignals([], run.deps)).toBe(0)
   const bundle = run.bundle()
@@ -191,7 +190,7 @@ Deno.test(`a collector that throws is named in failed by its error's name only, 
   expect([...run.files.values(), ...run.err].join(`\n`)).not.toContain(SECRET)
 })
 
-Deno.test(`keeps the message of a CollectorError, which this code wrote`, async () => {
+test(`keeps the message of a CollectorError, which this code wrote`, async () => {
   const refused: Collector = {
     name: `web`,
     read: () => Promise.reject(new CollectorError(`Umami answered none of the totals`)),
@@ -203,7 +202,7 @@ Deno.test(`keeps the message of a CollectorError, which this code wrote`, async 
   ])
 })
 
-Deno.test(`exits 1 when every configured collector failed, and still writes the bundle`, async () => {
+test(`exits 1 when every configured collector failed, and still writes the bundle`, async () => {
   const run = harness({}, [broken])
   expect(await runSignals([], run.deps)).toBe(1)
   expect(run.bundle().failed).toEqual([
@@ -212,7 +211,7 @@ Deno.test(`exits 1 when every configured collector failed, and still writes the 
   expect(run.out).toEqual([`.signals/2026-12-02/signals.json`, `.signals/2026-12-02/signals.md`])
 })
 
-Deno.test(`a database URL the driver cannot parse leaves its password out of every file and line`, async () => {
+test(`a database URL the driver cannot parse leaves its password out of every file and line`, async () => {
   const url = `postgres://reader:p4ssAb/Cd+Ef=@db:5432/app`
   const run = harness({ SIGNALS_DATABASE_URL: url })
   run.deps.collectors = configuredCollectors(run.deps.env, NOW)
@@ -225,7 +224,7 @@ Deno.test(`a database URL the driver cannot parse leaves its password out of eve
   expect(written).not.toContain(`reader`)
 })
 
-Deno.test(`every text in the written bundle is scrubbed`, async () => {
+test(`every text in the written bundle is scrubbed`, async () => {
   const leaky: Collector = {
     name: `web`,
     read: () =>
@@ -257,7 +256,7 @@ Deno.test(`every text in the written bundle is scrubbed`, async () => {
   expect(summary).not.toContain(`bob@example.com`)
 })
 
-Deno.test(`configures the web collector only with all three Umami settings, and the product one with a database`, () => {
+test(`configures the web collector only with all three Umami settings, and the product one with a database`, () => {
   const umami = {
     UMAMI_API_URL: `https://umami.example.com`,
     UMAMI_API_TOKEN: SECRET,
@@ -287,7 +286,7 @@ function directed(text: string | null = DIRECTION, collectors: Collector[] = [we
   return run
 }
 
-Deno.test(`with SIGNALS_DIRECTION_FILE unset a run writes and prints the two bundle files only`, async () => {
+test(`with SIGNALS_DIRECTION_FILE unset a run writes and prints the two bundle files only`, async () => {
   const run = harness({}, [web])
   expect(await runSignals([], run.deps)).toBe(0)
   expect(run.bundle().failed).toEqual([])
@@ -296,7 +295,7 @@ Deno.test(`with SIGNALS_DIRECTION_FILE unset a run writes and prints the two bun
   expect(run.err).toEqual([])
 })
 
-Deno.test(`a blank SIGNALS_DIRECTION_FILE counts as unset`, async () => {
+test(`a blank SIGNALS_DIRECTION_FILE counts as unset`, async () => {
   const run = harness({ SIGNALS_DIRECTION_FILE: `   ` }, [web])
   expect(await runSignals([], run.deps)).toBe(0)
   expect(run.bundle().failed).toEqual([])
@@ -304,7 +303,7 @@ Deno.test(`a blank SIGNALS_DIRECTION_FILE counts as unset`, async () => {
   expect(run.out).toEqual(BUNDLE_FILES)
 })
 
-Deno.test(`copies a readable direction file unchanged to direction.md and prints its path third`, async () => {
+test(`copies a readable direction file unchanged to direction.md and prints its path third`, async () => {
   const run = directed()
   expect(await runSignals([], run.deps)).toBe(0)
   expect(run.files.get(COPY)).toBe(DIRECTION)
@@ -312,13 +311,13 @@ Deno.test(`copies a readable direction file unchanged to direction.md and prints
   expect(run.bundle().failed).toEqual([])
 })
 
-Deno.test(`creates direction.md readable by its owner only`, async () => {
+test(`creates direction.md readable by its owner only`, async () => {
   const run = directed()
   await runSignals([], run.deps)
   expect(run.modes.get(COPY)).toBe(0o600)
 })
 
-Deno.test(`names a missing direction file under failed and still exits 0`, async () => {
+test(`names a missing direction file under failed and still exits 0`, async () => {
   const run = directed(null)
   expect(await runSignals([], run.deps)).toBe(0)
   expect(run.bundle().failed).toEqual(UNREAD)
@@ -330,15 +329,16 @@ Deno.test(`names a missing direction file under failed and still exits 0`, async
   expect(run.out).toEqual(BUNDLE_FILES)
 })
 
-Deno.test(`names a direction file it may not read under failed`, async () => {
+test(`names a direction file it may not read under failed`, async () => {
   const run = directed()
-  run.deps.files.readText = () => Promise.reject(new Deno.errors.PermissionDenied(`no ${SOURCE}`))
+  run.deps.files.readText = () =>
+    Promise.reject(Object.assign(new Error(`no ${SOURCE}`), { code: `EACCES` }))
   expect(await runSignals([], run.deps)).toBe(0)
   expect(run.bundle().failed).toEqual(UNREAD)
   expect(run.files.has(COPY)).toBe(false)
 })
 
-Deno.test(`names a direction file of only white space as empty and writes no direction.md`, async () => {
+test(`names a direction file of only white space as empty and writes no direction.md`, async () => {
   const run = directed(` \n\t\n`)
   expect(await runSignals([], run.deps)).toBe(0)
   expect(run.bundle().failed).toEqual([
@@ -348,14 +348,14 @@ Deno.test(`names a direction file of only white space as empty and writes no dir
   expect(run.out).toEqual(BUNDLE_FILES)
 })
 
-Deno.test(`removes an earlier run's direction.md once the setting is unset`, async () => {
+test(`removes an earlier run's direction.md once the setting is unset`, async () => {
   const run = harness({}, [web])
   run.files.set(COPY, `yesterday's direction`)
   await runSignals([], run.deps)
   expect(run.files.has(COPY)).toBe(false)
 })
 
-Deno.test(`keeps a direction file that sits in the output folder itself`, async () => {
+test(`keeps a direction file that sits in the output folder itself`, async () => {
   const run = harness({ SIGNALS_DIRECTION_FILE: COPY }, [web])
   run.files.set(COPY, DIRECTION)
   run.deps.files.readText = (path) => Promise.resolve(run.files.get(path) ?? null)
@@ -363,20 +363,20 @@ Deno.test(`keeps a direction file that sits in the output folder itself`, async 
   expect(run.files.get(COPY)).toBe(DIRECTION)
 })
 
-Deno.test(`removes an earlier run's direction.md when the direction file is now missing`, async () => {
+test(`removes an earlier run's direction.md when the direction file is now missing`, async () => {
   const run = directed(null)
   run.files.set(COPY, `yesterday's direction`)
   await runSignals([], run.deps)
   expect(run.files.has(COPY)).toBe(false)
 })
 
-Deno.test(`writes direction.md and exits 1 when every collector failed`, async () => {
+test(`writes direction.md and exits 1 when every collector failed`, async () => {
   const run = directed(DIRECTION, [broken])
   expect(await runSignals([], run.deps)).toBe(1)
   expect(run.files.get(COPY)).toBe(DIRECTION)
 })
 
-Deno.test(`a direction file alone is no collector: exit 1 and nothing written`, async () => {
+test(`a direction file alone is no collector: exit 1 and nothing written`, async () => {
   const run = directed(DIRECTION, [])
   expect(await runSignals([], run.deps)).toBe(1)
   expect(run.files.size).toBe(0)
@@ -384,7 +384,7 @@ Deno.test(`a direction file alone is no collector: exit 1 and nothing written`, 
   expect(run.out).toEqual([])
 })
 
-Deno.test(`the direction file's path, text and error never reach a printed line or the bundle`, async () => {
+test(`the direction file's path, text and error never reach a printed line or the bundle`, async () => {
   const readable = directed()
   const refused = directed()
   refused.deps.files.readText = () => Promise.reject(new Error(`EACCES ${SOURCE}: ${DIRECTION}`))

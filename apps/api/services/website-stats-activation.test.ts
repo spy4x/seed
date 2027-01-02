@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import type { UmamiMetric, UmamiWebsiteRead } from "@spy4x/integrations/umami"
 import { APP_STATS_SETTINGS, WEBSITE_STATS_SETTINGS } from "@domain/identity"
 import {

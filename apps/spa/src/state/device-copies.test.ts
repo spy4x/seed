@@ -1,6 +1,5 @@
-import { expect } from "@std/expect"
+import { afterEach, describe, expect, it } from "vitest"
 import { RealtimeRequestError } from "@spy4x/realtime"
-import { afterEach, describe, it } from "@std/testing/bdd"
 import { type LocalReads, noLocalReads } from "../modules.ts"
 import { createActivityStore } from "./activity.ts"
 import { createApiTokensStore } from "./api-tokens.ts"

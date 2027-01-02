@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { RealtimeRequestError } from "@spy4x/realtime"
 import { TAG_NAME_MAX_LENGTH } from "@domain/tags"
 import { createTagsStore, TAG_MESSAGES, type TagItem, type TagsDependencies } from "./tags.ts"

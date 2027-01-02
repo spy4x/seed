@@ -1,5 +1,4 @@
-/// <reference lib="deno.ns" />
-import { expect } from "@std/expect"
+import { expect, test } from "vitest"
 import {
   assertCanMoveGroupData,
   type GroupError,
@@ -19,7 +18,7 @@ function codeOf(run: () => unknown): string | undefined {
   }
 }
 
-Deno.test("move all: the body names exactly the target group", () => {
+test("move all: the body names exactly the target group", () => {
   expect(parseMoveAllBody({ toGroupId: TO }, FROM)).toEqual({ toGroupId: TO })
   expect(codeOf(() => parseMoveAllBody({}, FROM))).toBe("INVALID_REQUEST")
   expect(codeOf(() => parseMoveAllBody({ toGroupId: TO, extra: 1 }, FROM))).toBe(
@@ -29,14 +28,14 @@ Deno.test("move all: the body names exactly the target group", () => {
   expect(codeOf(() => parseMoveAllBody(null, FROM))).toBe("INVALID_REQUEST")
 })
 
-Deno.test("move all: a move into the same group is refused", () => {
+test("move all: a move into the same group is refused", () => {
   expect(codeOf(() => parseMoveAllBody({ toGroupId: FROM }, FROM))).toBe("SAME_GROUP")
   expect(codeOf(() => parseMoveAllRequest({ groupId: FROM, toGroupId: FROM }))).toBe(
     "SAME_GROUP",
   )
 })
 
-Deno.test("move all: the socket payload names both groups and nothing else", () => {
+test("move all: the socket payload names both groups and nothing else", () => {
   expect(parseMoveAllRequest({ groupId: FROM, toGroupId: TO })).toEqual({
     groupId: FROM,
     toGroupId: TO,
@@ -47,7 +46,7 @@ Deno.test("move all: the socket payload names both groups and nothing else", () 
   )
 })
 
-Deno.test("move all: an editor or above may move data, a viewer may not, a stranger sees no group", () => {
+test("move all: an editor or above may move data, a viewer may not, a stranger sees no group", () => {
   expect(codeOf(() => assertCanMoveGroupData(GroupRole.EDITOR))).toBeUndefined()
   expect(codeOf(() => assertCanMoveGroupData(GroupRole.OWNER))).toBeUndefined()
   expect(codeOf(() => assertCanMoveGroupData(GroupRole.VIEWER))).toBe("ROLE_INSUFFICIENT")

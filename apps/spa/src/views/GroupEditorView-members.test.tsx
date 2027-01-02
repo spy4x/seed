@@ -2,8 +2,7 @@
  * The group page's member count against the plan's cap: the real view over the real stores in a
  * browser DOM (happy-dom), with a stubbed `fetch` that counts the billing reads.
  */
-import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, beforeEach, describe, it } from "@std/testing/bdd"
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest"
 import { Window } from "happy-dom"
 import { render } from "preact"
 import { act } from "preact/test-utils"

@@ -2,8 +2,7 @@
  * The subscribe page drawn by the real view over a fake API: what a person sees while the form
  * waits for its ticket, and when none can be had.
  */
-import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import { stub } from "@std/testing/mock"
 import { FakeTime } from "@std/testing/time"
 import { Window } from "happy-dom"

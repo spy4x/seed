@@ -1,5 +1,5 @@
 // Seed's own site: see docs/start-a-product.md
-import { expect } from "@std/expect"
+import { expect, test } from "vitest"
 import { denoFileSystem } from "@spy4x/platform/server/deno-fs"
 import { readSeedPosts } from "@server/blog/seed-posts.ts"
 import { LANGUAGES } from "@domain/identity"
@@ -13,7 +13,7 @@ const original = (post: { fields: { slug: string }; translationOf: string | null
 const posts = await readSeedPosts(denoFileSystem)
 const alternativesPosts = posts.filter((post) => original(post).endsWith(`-alternatives`))
 
-Deno.test("/compare links each alternatives post by a slug that exists in the page's language", () => {
+test("/compare links each alternatives post by a slug that exists in the page's language", () => {
   const wrong = ALTERNATIVES_POSTS.flatMap(({ id, slugs }) =>
     LANGUAGES.filter((language) =>
       !posts.some((post) =>
@@ -25,7 +25,7 @@ Deno.test("/compare links each alternatives post by a slug that exists in the pa
   expect(wrong).toEqual([])
 })
 
-Deno.test("/compare links each guide post by a slug that exists in the page's language", () => {
+test("/compare links each guide post by a slug that exists in the page's language", () => {
   const wrong = GUIDE_POSTS.flatMap(({ id, slugs }) =>
     LANGUAGES.filter((language) =>
       !posts.some((post) =>
@@ -37,7 +37,7 @@ Deno.test("/compare links each guide post by a slug that exists in the page's la
   expect(wrong).toEqual([])
 })
 
-Deno.test("/compare links every alternatives post, so a new one cannot be left out", () => {
+test("/compare links every alternatives post, so a new one cannot be left out", () => {
   // A filter that finds no post proves nothing.
   expect(alternativesPosts.length).toBeGreaterThan(0)
   const missing = alternativesPosts
@@ -48,7 +48,7 @@ Deno.test("/compare links every alternatives post, so a new one cannot be left o
   expect(missing).toEqual([])
 })
 
-Deno.test("every alternatives post links back to /compare in its own language", () => {
+test("every alternatives post links back to /compare in its own language", () => {
   expect(alternativesPosts.length).toBeGreaterThan(0)
   const missing = alternativesPosts
     .filter((post) =>

@@ -2,8 +2,7 @@
  * The Send feedback dialog in a browser DOM (happy-dom): what it asks, what typing, choosing and
  * sending report, where each error shows and where focus goes.
  */
-import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import { Window } from "happy-dom"
 import { render } from "preact"
 import { act } from "preact/test-utils"

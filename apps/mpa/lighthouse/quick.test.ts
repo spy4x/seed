@@ -1,11 +1,11 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { readFile } from "node:fs/promises"
+import { describe, expect, it } from "vitest"
 import { fromFileUrl } from "@std/path"
 import { type LighthouseConfig, QUICK_PATHS, quickConfig } from "./quick.ts"
 
 const full = async () =>
   JSON.parse(
-    await Deno.readTextFile(fromFileUrl(new URL(`./lighthouserc.json`, import.meta.url))),
+    await readFile(fromFileUrl(new URL(`./lighthouserc.json`, import.meta.url)), `utf8`),
   ) as LighthouseConfig
 
 describe(`the pull request's Lighthouse run`, () => {

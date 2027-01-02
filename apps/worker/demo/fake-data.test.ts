@@ -1,5 +1,4 @@
-/// <reference lib="deno.ns" />
-import { expect } from "@std/expect"
+import { expect, test } from "vitest"
 import { deviceName } from "@spy4x/net/user-agent"
 import { BillingStatus } from "@domain/billing"
 import { GroupRole } from "@domain/groups"
@@ -25,12 +24,12 @@ const NOW = new Date("2026-10-20T12:00:00Z")
 /** The UTC weekday `ago` minutes before {@link NOW}: 0 is Sunday. */
 const weekdayOf = (ago: number) => new Date(NOW.getTime() - ago * 60_000).getUTCDay()
 
-Deno.test("fake demo data is the same for the same seed and moment, and differs for another seed", () => {
+test("fake demo data is the same for the same seed and moment, and differs for another seed", () => {
   expect(fakeDemoData(42, NOW)).toEqual(fakeDemoData(42, NOW))
   expect(fakeDemoData(42, NOW)).not.toEqual(fakeDemoData(43, NOW))
 })
 
-Deno.test("between clamps only negative minutes ago to zero", () => {
+test("between clamps only negative minutes ago to zero", () => {
   const { between } = randomTools(7)
   for (const early of [false, true]) {
     expect(between(-1, 20, early)).toBe(0)
@@ -39,7 +38,7 @@ Deno.test("between clamps only negative minutes ago to zero", () => {
   }
 })
 
-Deno.test("no fake time lies after now, on any day of the week", () => {
+test("no fake time lies after now, on any day of the week", () => {
   function check(value: unknown, path: string) {
     if (Array.isArray(value)) {
       value.forEach((item, i) => check(item, `${path}[${i}]`))
@@ -61,7 +60,7 @@ Deno.test("no fake time lies after now, on any day of the week", () => {
   }
 })
 
-Deno.test("the fake data has one writer's imported notes on every day", () => {
+test("the fake data has one writer's imported notes on every day", () => {
   // 2026-11-16 drew the first group's owner no notes, which left the demo without an import.
   for (let day = 0; day < 60; day++) {
     const now = new Date(NOW.getTime() + day * DAY * 60_000)
@@ -75,7 +74,7 @@ Deno.test("the fake data has one writer's imported notes on every day", () => {
   }
 })
 
-Deno.test("the fake people's names and addresses depend on the seed alone", () => {
+test("the fake people's names and addresses depend on the seed alone", () => {
   const later = new Date(NOW.getTime() + 9 * 60 * 60_000)
   for (const now of [NOW, later]) {
     const people = fakeDemoData(7, now).users.map(({ firstName, lastName, email }) => ({
@@ -87,7 +86,7 @@ Deno.test("the fake people's names and addresses depend on the seed alone", () =
   }
 })
 
-Deno.test("fake demo data has unique names and addresses, all on example.com", () => {
+test("fake demo data has unique names and addresses, all on example.com", () => {
   const data = fakeDemoData(1, NOW)
   expect(data.users).toHaveLength(FAKE_COUNTS.users)
   expect(data.subscribers).toHaveLength(FAKE_COUNTS.subscribers)
@@ -104,14 +103,14 @@ Deno.test("fake demo data has unique names and addresses, all on example.com", (
   }
 })
 
-Deno.test("every fake IP address is in a range reserved for documentation", () => {
+test("every fake IP address is in a range reserved for documentation", () => {
   const ips = fakeDemoData(1, NOW).users.flatMap((user) => user.devices.map((d) => d.ip))
   for (const ip of ips) {
     expect(ip).toMatch(/^(192\.0\.2|198\.51\.100|203\.0\.113)\.\d+$|^2001:db8:/)
   }
 })
 
-Deno.test("sign-ups spread over the last 30 days and grow towards now", () => {
+test("sign-ups spread over the last 30 days and grow towards now", () => {
   const { users } = fakeDemoData(1, NOW)
   const perDay = Array.from({ length: 30 }, () => 0)
   for (const user of users) {
@@ -125,7 +124,7 @@ Deno.test("sign-ups spread over the last 30 days and grow towards now", () => {
   expect(users.filter((user) => user.joinedAgo >= 60 * DAY).length).toBeGreaterThan(20)
 })
 
-Deno.test("someone signs in every day of the last 30, fewer at weekends", () => {
+test("someone signs in every day of the last 30, fewer at weekends", () => {
   const { users } = fakeDemoData(1, NOW)
   const active = Array.from({ length: 30 }, () => new Set<number>())
   const weekend = new Set<number>()
@@ -146,7 +145,7 @@ Deno.test("someone signs in every day of the last 30, fewer at weekends", () => 
   )
 })
 
-Deno.test("the video's search for the person's surname finds exactly three people", () => {
+test("the video's search for the person's surname finds exactly three people", () => {
   for (const seed of [1, 7, 42, 20261020]) {
     const search = fakeDemoData(seed, NOW).users[VIDEO_PERSON_INDEX].lastName.toLowerCase()
     const found = fakePeople(seed).filter((person) =>
@@ -158,7 +157,7 @@ Deno.test("the video's search for the person's surname finds exactly three peopl
   }
 })
 
-Deno.test("the video's person signs in on Firefox on Windows and Safari on iPhone", () => {
+test("the video's person signs in on Firefox on Windows and Safari on iPhone", () => {
   for (const seed of [1, 20261020]) {
     const claire = fakeDemoData(seed, NOW).users[VIDEO_PERSON_INDEX]
     expect(`${claire.firstName} ${claire.lastName} ${claire.email}`)
@@ -171,7 +170,7 @@ Deno.test("the video's person signs in on Firefox on Windows and Safari on iPhon
   }
 })
 
-Deno.test("a few people are unverified, blocked, on Google or GitHub, or use a second factor", () => {
+test("a few people are unverified, blocked, on Google or GitHub, or use a second factor", () => {
   const { users } = fakeDemoData(1, NOW)
   expect(users.filter((user) => !user.verified)).toHaveLength(4)
   const blocked = users.filter((user) => user.blockedAgo !== null)
@@ -186,7 +185,7 @@ Deno.test("a few people are unverified, blocked, on Google or GitHub, or use a s
   expect(users.filter((user) => user.secondFactor)).toHaveLength(8)
 })
 
-Deno.test("a dozen confirmed, unblocked people added a passkey after they joined", () => {
+test("a dozen confirmed, unblocked people added a passkey after they joined", () => {
   const { users } = fakeDemoData(1, NOW)
   const holders = users.filter((user) => user.passkey !== null)
   expect(holders).toHaveLength(FAKE_PASSKEYS)
@@ -200,7 +199,7 @@ Deno.test("a dozen confirmed, unblocked people added a passkey after they joined
   }
 })
 
-Deno.test("some people renamed their first group, and nobody who never confirmed", () => {
+test("some people renamed their first group, and nobody who never confirmed", () => {
   const { users } = fakeDemoData(1, NOW)
   const renamed = users.filter((user) => user.firstGroupName !== null)
   expect(renamed.length).toBeGreaterThan(users.length / 5)
@@ -209,7 +208,7 @@ Deno.test("some people renamed their first group, and nobody who never confirmed
   expect(renamed.every((user) => user.verified)).toBe(true)
 })
 
-Deno.test("about half the people keep notes of their own, written after they joined", () => {
+test("about half the people keep notes of their own, written after they joined", () => {
   const { users } = fakeDemoData(1, NOW)
   const writers = users.filter((user) => user.ownNotes.length > 0)
   expect(writers.length).toBeGreaterThan(users.length * 0.4)
@@ -220,7 +219,7 @@ Deno.test("about half the people keep notes of their own, written after they joi
   }
 })
 
-Deno.test("recent sign-ups share small groups, and the video's person edits in one", () => {
+test("recent sign-ups share small groups, and the video's person edits in one", () => {
   const { users, groups } = fakeDemoData(1, NOW)
   const names = new Set(SMALL_THEMES.map((theme) => theme.name))
   const small = groups.filter((group) => names.has(group.name))
@@ -235,7 +234,7 @@ Deno.test("recent sign-ups share small groups, and the video's person edits in o
   expect(claire).toHaveLength(1)
 })
 
-Deno.test("Product team, which the admin video opens from the top of Groups, is the largest group", () => {
+test("Product team, which the admin video opens from the top of Groups, is the largest group", () => {
   for (const seed of [1, 7, 42, 20261020, 20261023]) {
     const sizes = fakeDemoData(seed, NOW).groups.map((group) => [group.name, group.members.length])
     const largest = Math.max(...sizes.map(([, size]) => size as number))
@@ -245,7 +244,7 @@ Deno.test("Product team, which the admin video opens from the top of Groups, is 
   }
 })
 
-Deno.test("every fake group has a time zone of its own, the same for the same name, on any seed", () => {
+test("every fake group has a time zone of its own, the same for the same name, on any seed", () => {
   const zones = (seed: number) =>
     Object.fromEntries(fakeDemoData(seed, NOW).groups.map((group) => [group.name, group.timeZone]))
   const first = zones(1)
@@ -258,7 +257,7 @@ Deno.test("every fake group has a time zone of its own, the same for the same na
   }
 })
 
-Deno.test("subscriptions include paying, past-due, cancelled, ending and trial groups", () => {
+test("subscriptions include paying, past-due, cancelled, ending and trial groups", () => {
   const { subscriptions } = fakeDemoData(1, NOW)
   const statuses = subscriptions.map((s) => s.status)
   expect(statuses.filter((s) => s === BillingStatus.Active)).toHaveLength(6)
@@ -276,7 +275,7 @@ Deno.test("subscriptions include paying, past-due, cancelled, ending and trial g
   expect(active.paymentsAgo.length).toBeGreaterThan(1)
 })
 
-Deno.test("one group started paying this week and the cancelled one ended this week", () => {
+test("one group started paying this week and the cancelled one ended this week", () => {
   for (const seed of [1, 42, 7_001]) {
     const { subscriptions } = fakeDemoData(seed, NOW)
     const thisWeek = (ago: number) => ago > 0 && ago < 7 * DAY
@@ -287,7 +286,7 @@ Deno.test("one group started paying this week and the cancelled one ended this w
   }
 })
 
-Deno.test("the operator refunds a paid subscription and gives a trial more time", () => {
+test("the operator refunds a paid subscription and gives a trial more time", () => {
   const { operator, subscriptions } = fakeDemoData(1, NOW)
   const refund = operator.actions.find((action) => action.kind === `refund`)
   const time = operator.actions.find((action) => action.kind === `time-given`)
@@ -298,7 +297,7 @@ Deno.test("the operator refunds a paid subscription and gives a trial more time"
   expect(subscriptions[time.subscription].status).toBe(BillingStatus.Trialing)
 })
 
-Deno.test("the operator gives Pro free to a group after its subscription ended, until a later date", () => {
+test("the operator gives Pro free to a group after its subscription ended, until a later date", () => {
   const { operator, subscriptions } = fakeDemoData(1, NOW)
   const gift = operator.actions.find((action) => action.kind === `plan-given`)
   if (gift?.kind !== `plan-given`) throw new Error(`the demo data has no gift`)
@@ -309,7 +308,7 @@ Deno.test("the operator gives Pro free to a group after its subscription ended, 
   expect(gift.endsIn).toBeGreaterThan(0)
 })
 
-Deno.test("the newsletter grows over months and has three sent issues", () => {
+test("the newsletter grows over months and has three sent issues", () => {
   const { subscribers, issues } = fakeDemoData(1, NOW)
   expect(issues.map((issue) => issue.subject)).toHaveLength(3)
   const joined = (from: number, to: number) =>
@@ -338,7 +337,7 @@ function expectWellFormed(groups: FakeGroup[]): void {
   }
 }
 
-Deno.test("the demo's population groups hold fake people only", () => {
+test("the demo's population groups hold fake people only", () => {
   for (const seed of [1, 20261019, 99]) {
     const { groups } = fakeDemoData(seed, NOW)
     const people = groups.flatMap((group) => [group.owner, ...group.members.map((m) => m.member)])
@@ -347,7 +346,7 @@ Deno.test("the demo's population groups hold fake people only", () => {
   }
 })
 
-Deno.test("a new account owns one sample group and is an editor and a viewer in two more", () => {
+test("a new account owns one sample group and is an editor and a viewer in two more", () => {
   for (const seed of [1, 20261019, 99]) {
     const groups = fakeWorkspace(seed)
     const roles = groups.flatMap((group) =>
@@ -365,7 +364,7 @@ Deno.test("a new account owns one sample group and is an editor and a viewer in 
   }
 })
 
-Deno.test("a new account's sample notes are written by several people over days", () => {
+test("a new account's sample notes are written by several people over days", () => {
   for (const seed of [1, 20261019, 99]) {
     const groups = fakeWorkspace(seed)
     for (const group of groups) {
@@ -383,7 +382,7 @@ Deno.test("a new account's sample notes are written by several people over days"
   }
 })
 
-Deno.test("a visitor's sample groups on another day's population are written only by members with an account who may write", () => {
+test("a visitor's sample groups on another day's population are written only by members with an account who may write", () => {
   for (let today = 1; today <= 300; today++) {
     // The population holds today's fake people; the visitor's job draws tomorrow's sample groups.
     const accounts = new Set(fakePeople(today).map((person) => person.email))
@@ -417,7 +416,7 @@ Deno.test("a visitor's sample groups on another day's population are written onl
   }
 })
 
-Deno.test("sample groups whose members all have accounts keep every author as drawn", () => {
+test("sample groups whose members all have accounts keep every author as drawn", () => {
   for (let seed = 1; seed <= 300; seed++) {
     for (const group of fakeWorkspace(seed)) expect(withStandIns(group, () => true)).toEqual(group)
   }

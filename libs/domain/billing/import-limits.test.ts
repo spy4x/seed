@@ -1,5 +1,4 @@
-import { describe, it } from "@std/testing/bdd"
-import { expect } from "@std/expect"
+import { describe, expect, it } from "vitest"
 import { importLimitsOf, type Plan, UNLIMITED } from "./+lib.ts"
 import { TEST_PLANS, testLimits } from "./test-plans.ts"
 

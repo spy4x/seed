@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { CHANGES_WINDOW_MAX, DEFAULT_OFFLINE_WINDOW } from "@domain/groups"
 import { billingOn, DEFAULT_RUNTIME_CONFIG, loadRuntimeConfig } from "./runtime-config.ts"
 import { startErrorReporting } from "@platform/error-reporting.ts"

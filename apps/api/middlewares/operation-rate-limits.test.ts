@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { drainMicrotasks, FakeClock, FakeSocket } from "@spy4x/realtime/testing"
 import { createKvStore, type RateLimitStore } from "@spy4x/platform/rate-limit"
 import type { Actor } from "@domain/identity"

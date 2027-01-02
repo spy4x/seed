@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { blogCoverUrl } from "./auto-post.ts"
 
 const SITE = `https://www.example.com`

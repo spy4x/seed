@@ -1,5 +1,4 @@
-/// <reference lib="deno.ns" />
-import { expect } from "@std/expect"
+import { expect, test } from "vitest"
 import { healthcheck } from "./healthcheck.ts"
 
 /** The exit code the check chose, thrown so the test runner never exits. */
@@ -44,14 +43,14 @@ async function check(args: string[], status: number, delayMs = 0) {
   return { reached, code }
 }
 
-Deno.test("the healthcheck asks for the path it is given, on the port from the environment", async () => {
+test("the healthcheck asks for the path it is given, on the port from the environment", async () => {
   expect(await check(["/api/health"], 200)).toEqual({
     reached: ["GET http://127.0.0.1:8000/api/health"],
     code: 0,
   })
 })
 
-Deno.test("the healthcheck reports a service unhealthy when its path does not answer 200", async () => {
+test("the healthcheck reports a service unhealthy when its path does not answer 200", async () => {
   // An API that lost its database still accepts connections; only the path tells.
   expect(await check(["/api/health"], 503)).toEqual({
     reached: ["GET http://127.0.0.1:8000/api/health"],
@@ -59,7 +58,7 @@ Deno.test("the healthcheck reports a service unhealthy when its path does not an
   })
 })
 
-Deno.test("the healthcheck stays healthy when the API answers after its 2 s per-check deadline", async () => {
+test("the healthcheck stays healthy when the API answers after its 2 s per-check deadline", async () => {
   // The health route gives the file store two seconds, then answers 200 "degraded"; that answer
   // arrives just after two seconds and must still count.
   expect(await check(["/api/health"], 200, 2100)).toEqual({
@@ -68,6 +67,6 @@ Deno.test("the healthcheck stays healthy when the API answers after its 2 s per-
   })
 })
 
-Deno.test("the healthcheck only connects when it is given no path", async () => {
+test("the healthcheck only connects when it is given no path", async () => {
   expect(await check([], 503)).toEqual({ reached: ["connect 127.0.0.1:8000"], code: 0 })
 })

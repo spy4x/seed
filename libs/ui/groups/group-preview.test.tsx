@@ -4,8 +4,7 @@
  * `showPopover` defined so `HoverCard` emits its panel markup. Real popover positioning, pointer
  * timing, and keyboard focus traps are verified in Playwright (`e2e/groups-pages.e2e.ts`).
  */
-import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import { Window } from "happy-dom"
 import { render } from "preact"
 import { act } from "preact/test-utils"

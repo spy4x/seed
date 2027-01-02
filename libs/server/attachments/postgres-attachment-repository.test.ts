@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { AttachmentError } from "@domain/attachments"
 import { uploadRefusalError } from "./postgres-attachment-repository.ts"
 

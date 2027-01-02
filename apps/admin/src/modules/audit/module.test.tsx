@@ -2,8 +2,7 @@
  * The audit page wired as `app.tsx` wires it: which filter changes add a history entry and which
  * replace it, and that the chosen view stays in the address.
  */
-import { expect } from "@std/expect"
-import { afterAll, beforeAll, describe, it } from "@std/testing/bdd"
+import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { FakeTime } from "@std/testing/time"
 import { Window } from "happy-dom"
 import { render } from "preact"

@@ -1,5 +1,4 @@
-/// <reference lib="deno.ns" />
-import { expect } from "@std/expect"
+import { expect, test } from "vitest"
 import { stub } from "@std/testing/mock"
 import type { SignalsBundle } from "./bundle.ts"
 import { runSignals } from "./run.ts"
@@ -78,7 +77,7 @@ async function logs(...rows: string[]) {
 
 const ESC = String.fromCodePoint(27)
 
-Deno.test(`plain-text lines that start with a time and a level below error do not count`, async () => {
+test(`plain-text lines that start with a time and a level below error do not count`, async () => {
   const proxy = (level: string) =>
     `time=2026-12-25T12:02:23.137Z level=${level} msg="http: proxy error: context canceled"`
   const pgbouncer = (level: string) =>
@@ -100,7 +99,7 @@ Deno.test(`plain-text lines that start with a time and a level below error do no
   })
 })
 
-Deno.test(`lines that differ only by time and process number count as one message`, async () => {
+test(`lines that differ only by time and process number count as one message`, async () => {
   const bundle = await logs(
     row(`2026-12-25 12:02:14.368 UTC [14055] FATAL:  the database system is shutting down`, 2),
     row(`2026-12-25 12:02:15.001 UTC [14101] FATAL:  the database system is shutting down`, 3),
@@ -120,7 +119,7 @@ Deno.test(`lines that differ only by time and process number count as one messag
   })
 })
 
-Deno.test(`colour codes are removed, and JSON lines and lines without a time still count`, async () => {
+test(`colour codes are removed, and JSON lines and lines without a time still count`, async () => {
   const bundle = await logs(
     row(
       `${ESC}[0m${ESC}[1m${ESC}[31merror${ESC}[0m: Uncaught (in promise) PostgresError: boom`,
@@ -142,19 +141,19 @@ Deno.test(`colour codes are removed, and JSON lines and lines without a time sti
   })
 })
 
-Deno.test(`a source token split by a colour code is still omitted`, async () => {
+test(`a source token split by a colour code is still omitted`, async () => {
   const bundle = await logs(row(`error private-${ESC}[0mtest-value`))
   expect(bundle?.ops?.errors?.current.top).toEqual([{ message: `[omitted]`, count: 1 }])
 })
 
-Deno.test(`a row without a whole number of hits fails the log source`, async () => {
+test(`a row without a whole number of hits fails the log source`, async () => {
   for (const hits of [`-1`, `1.5`, `many`, ``, null]) {
     const bundle = await logs(row(`error`, hits))
     expect(bundle?.failed.map((f) => f.reason)).toEqual([`VictoriaLogs read failed`])
   }
 })
 
-Deno.test(`blank operations settings make no reads or files, partial settings fail without a request`, async () => {
+test(`blank operations settings make no reads or files, partial settings fail without a request`, async () => {
   const absent = await run({ SIGNALS_VM_URL: ` ` }, () => null)
   expect(absent.urls).toEqual([])
   expect(absent.bundle).toBeUndefined()
@@ -173,7 +172,7 @@ Deno.test(`blank operations settings make no reads or files, partial settings fa
   expect(partial.bundle?.failed).toHaveLength(6)
 })
 
-Deno.test(`six empty answers count as successful zeroes`, async () => {
+test(`six empty answers count as successful zeroes`, async () => {
   const result = await run(settings, (url) => empty[url.hostname.split(`.`)[0]])
   expect(result.exit).toBe(0)
   expect(result.bundle?.failed).toEqual([])
@@ -187,7 +186,7 @@ Deno.test(`six empty answers count as successful zeroes`, async () => {
   })
 })
 
-Deno.test(`a refused comparison and invalid replies leave the independent uptime snapshot`, async () => {
+test(`a refused comparison and invalid replies leave the independent uptime snapshot`, async () => {
   const result = await run(settings, (url) => {
     if (url.hostname.startsWith(`uptime.`)) return []
     if (url.searchParams.get(`start`) === start) return empty.logs
@@ -209,7 +208,7 @@ Deno.test(`a refused comparison and invalid replies leave the independent uptime
   expect(result.markdown).toContain(`VictoriaLogs read failed`)
 })
 
-Deno.test(`operations compare adjacent windows, rank scrubbed messages and count current failures only`, async () => {
+test(`operations compare adjacent windows, rank scrubbed messages and count current failures only`, async () => {
   const alert = {
     name: secret,
     state: `firing`,

@@ -1,4 +1,5 @@
-import { expect } from "@std/expect"
+import { stat } from "node:fs/promises"
+import { expect, test } from "vitest"
 import { denoFileSystem } from "@spy4x/platform/server/deno-fs"
 import { readSeedPosts } from "@server/blog/seed-posts.ts"
 import { LANGUAGES } from "@domain/identity"
@@ -44,33 +45,33 @@ const noFiles = () => Promise.resolve(false)
 const post = (bodyMd: string): LinkedPost => ({ file: `a.md`, fields: { bodyMd } })
 const dead = async (bodyMd: string) => (await deadLinks([post(bodyMd)], known, noFiles)).dead
 
-Deno.test("a link to a missing post slug fails, naming the file and the link", async () => {
+test("a link to a missing post slug fails, naming the file and the link", async () => {
   expect(await dead(`See [this](/blog/missing).`)).toEqual([`a.md: /blog/missing`])
 })
 
-Deno.test("a link to an existing slug under another language's prefix passes", async () => {
+test("a link to an existing slug under another language's prefix passes", async () => {
   expect(await dead(`[Hallo](/de/blog/hello)`)).toEqual([])
 })
 
-Deno.test("a link with a fragment or a query resolves without it", async () => {
+test("a link with a fragment or a query resolves without it", async () => {
   expect(await dead(`[a](/pricing#plans) [b](/pricing?q=1) [c](/#top)`)).toEqual([])
 })
 
-Deno.test("a link with a trailing slash resolves without it", async () => {
+test("a link with a trailing slash resolves without it", async () => {
   expect(await dead(`[a](/pricing/)`)).toEqual([])
 })
 
-Deno.test("a reference definition to a missing page fails", async () => {
+test("a reference definition to a missing page fails", async () => {
   expect(await dead(`[a][p]\n\n[p]: /missing`)).toEqual([`a.md: /missing`])
 })
 
-Deno.test("a link to a missing page on https://seedsaas.com fails", async () => {
+test("a link to a missing page on https://seedsaas.com fails", async () => {
   expect(await dead(`[a](https://seedsaas.com/missing) [b](https://seedsaas.com)`)).toEqual([
     `a.md: /missing`,
   ])
 })
 
-Deno.test("a link to another host is not checked", async () => {
+test("a link to another host is not checked", async () => {
   expect(
     await deadLinks(
       [post(`[Deno](https://deno.com/missing)\n\n[d]: https://deno.com/x`)],
@@ -83,7 +84,7 @@ Deno.test("a link to another host is not checked", async () => {
   })
 })
 
-Deno.test("a link to an existing static file passes", async () => {
+test("a link to an existing static file passes", async () => {
   const fileExists = (path: string) => Promise.resolve(path === `/shots/notes.webp`)
   expect(await deadLinks([post(`![Notes](/shots/notes.webp)`)], known, fileExists)).toEqual({
     dead: [],
@@ -91,7 +92,7 @@ Deno.test("a link to an existing static file passes", async () => {
   })
 })
 
-Deno.test("every internal link in a Seed post resolves to a page, a post or a static file", async () => {
+test("every internal link in a Seed post resolves to a page, a post or a static file", async () => {
   const posts = await readSeedPosts(denoFileSystem)
   const addresses = new Set<string>()
   const paths = [
@@ -105,7 +106,7 @@ Deno.test("every internal link in a Seed post resolves to a page, a post or a st
   }
   const staticFileExists = async (path: string) => {
     try {
-      return (await Deno.stat(new URL(`./static${path}`, import.meta.url))).isFile
+      return (await stat(new URL(`./static${path}`, import.meta.url))).isFile()
     } catch {
       return false
     }

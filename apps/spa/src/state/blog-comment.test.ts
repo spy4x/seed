@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { afterEach, describe, it } from "@std/testing/bdd"
+import { afterEach, describe, expect, it } from "vitest"
 import { BLOG_COMMENT_MAX_LENGTH } from "@domain/blog"
 import { guestRefusal, type User } from "@domain/identity"
 import { REALTIME_USER_HEADER } from "@spy4x/realtime/operations"

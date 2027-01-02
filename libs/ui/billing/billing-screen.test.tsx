@@ -3,8 +3,7 @@
  * button hands the app, in a happy-dom page. Kept beside the screen rather than in
  * `screens.test.tsx`, so billing stays in its own files.
  */
-import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import { Window } from "happy-dom"
 import { render, type VNode } from "preact"
 import { act } from "preact/test-utils"

@@ -2,8 +2,7 @@
  * Changing a cut on its transcript, driven in a browser DOM (happy-dom): what each row and state
  * shows, what the buttons and the keys ask for, when a cut can be approved and where focus goes.
  */
-import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import { Window } from "happy-dom"
 import { render } from "preact"
 import { act } from "preact/test-utils"

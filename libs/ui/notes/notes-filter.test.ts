@@ -1,6 +1,5 @@
 /** `filterNotes`: what the notes list keeps and in which order, from the notes it holds. */
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import {
   defaultDirection,
   filterNotes,

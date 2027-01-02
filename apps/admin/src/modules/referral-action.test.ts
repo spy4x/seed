@@ -2,8 +2,7 @@
  * Refusing or revoking a referral from the group page's state and the customer page's state: what
  * is sent, how a retry and a double click behave, and what a late answer leaves alone.
  */
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { isUuid } from "@spy4x/platform/universal/uuid"
 import { createToastStore } from "@spy4x/preact-signals/toast"
 import { type AdminReferral, type AdminReferrals, ReferralStatus } from "@domain/billing"

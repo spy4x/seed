@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { Hono } from "hono"
 import { readBoundedBody } from "@spy4x/net/bounded-body"
 import type { APIContext } from "../_types.ts"

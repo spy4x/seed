@@ -1,5 +1,5 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { readdir, readFile } from "node:fs/promises"
+import { describe, expect, it } from "vitest"
 import { fromFileUrl } from "@std/path"
 import { followImports, websiteImports } from "./library-imports.ts"
 
@@ -11,7 +11,7 @@ function follow(files: Record<string, string>, entries = [`apps/mpa/entry.tsx`])
   return followImports(entries, (path) => {
     const source = files[path]
     return source === undefined
-      ? Promise.reject(new Deno.errors.NotFound(path))
+      ? Promise.reject(Object.assign(new Error(path), { code: `ENOENT` }))
       : Promise.resolve(source)
   })
 }
@@ -111,23 +111,23 @@ describe(`followImports`, () => {
 
 /** The reached `libs/ui` files of the real website, as paths from `libs/ui`. */
 async function reachedScreens(): Promise<string[]> {
-  const { files } = await websiteImports(ROOT, Deno.readTextFile)
+  const { files } = await websiteImports(ROOT, (path) => readFile(path, `utf8`))
   return files.filter((file) => file.startsWith(`libs/ui/`))
     .map((file) => file.slice(`libs/ui/`.length))
 }
 
 describe(`the website's imports`, () => {
   it(`start at the islands a glob loads, and at no test`, async () => {
-    const { files } = await websiteImports(ROOT, Deno.readTextFile)
-    for await (const island of Deno.readDir(`${ROOT}libs/ui/blog/islands`)) {
-      expect(files).toContain(`libs/ui/blog/islands/${island.name}`)
+    const { files } = await websiteImports(ROOT, (path) => readFile(path, `utf8`))
+    for (const island of await readdir(`${ROOT}libs/ui/blog/islands`)) {
+      expect(files).toContain(`libs/ui/blog/islands/${island}`)
     }
     expect(files.filter((file) => /\.test\.tsx?$|\/(lighthouse|screenshots)\//.test(file)))
       .toEqual([])
   })
 
   it(`are the files ${SHEET} scans, no more and no less`, async () => {
-    const sheet = await Deno.readTextFile(`${ROOT}${SHEET}`)
+    const sheet = await readFile(`${ROOT}${SHEET}`, `utf8`)
     const listed = [...sheet.matchAll(/^@source "(.+)";$/gm)].map((match) => match[1])
     const reached = await reachedScreens()
     const problems = [

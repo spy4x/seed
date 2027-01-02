@@ -1,5 +1,4 @@
-/// <reference lib="deno.ns" />
-import { expect } from "@std/expect"
+import { expect, test } from "vitest"
 import { ADMIN_COHORT_COUNT, ADMIN_COHORT_WEEKS } from "@domain/identity"
 import { DAY, type FakeDemoData, fakeDemoData, type FakeGroup } from "./fake-data.ts"
 import { SMALL_THEMES, THEMES } from "./fake-content.ts"
@@ -58,7 +57,7 @@ function cohorts(data: FakeDemoData, seededAt: Date, readAt: Date) {
   })
 }
 
-Deno.test("every night's cohorts fall week by week, at the seed and a day later", () => {
+test("every night's cohorts fall week by week, at the seed and a day later", () => {
   for (const { seed, now } of NIGHTS) {
     const data = fakeDemoData(seed, now)
     for (const readAt of [now, new Date(now.getTime() + DAY_MS)]) {
@@ -72,7 +71,7 @@ Deno.test("every night's cohorts fall week by week, at the seed and a day later"
   }
 })
 
-Deno.test("the extra cohort groups have names of their own and members who joined before them", () => {
+test("the extra cohort groups have names of their own and members who joined before them", () => {
   for (const { seed, now } of NIGHTS) {
     const data = fakeDemoData(seed, now)
     const extra = extraGroups(data)
@@ -100,12 +99,12 @@ Deno.test("the extra cohort groups have names of their own and members who joine
   }
 })
 
-Deno.test("the extra cohort groups are the same for the same seed and moment", () => {
+test("the extra cohort groups are the same for the same seed and moment", () => {
   const { seed, now } = NIGHTS[5]
   expect(extraGroups(fakeDemoData(seed, now))).toEqual(extraGroups(fakeDemoData(seed, now)))
 })
 
-Deno.test("some extra groups still write this week, a few of them with two people writing", () => {
+test("some extra groups still write this week, a few of them with two people writing", () => {
   // Tuesdays: no week the table shows is under way, so only a group that stayed on writes now.
   const writers = NIGHTS.filter(({ now }) => now.getUTCDay() === 2).flatMap(({ seed, now }) =>
     extraGroups(fakeDemoData(seed, now)).map((group) =>

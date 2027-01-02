@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { NoteError } from "@domain/notes"
 import { createGroupListCursor } from "@server/groups/group-list-cursor.ts"
 import { createKeysetCursorCodec } from "@spy4x/platform/keyset-cursor"

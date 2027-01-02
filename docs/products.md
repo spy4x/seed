@@ -61,9 +61,12 @@ product's first pull request:
 2. Create an empty `.seed/skip`. It lists Seed's paths, one per line, that the product never takes
    changes for. Those are the files it deleted and the files that are entirely its own, such as its
    README. List `tests/large-files.txt` there too and keep your own list in it (your files over 800
-   lines, one path per line, sorted), because your large files differ from Seed's. A product started
-   before Seed had this list does both on its main branch before the sync that brings it, or that
-   sync adds Seed's list and its check fails.
+   lines, one path per line, sorted), because your large files differ from Seed's. List
+   `tests/deno-test-api.txt` there as well: a new product keeps it empty, and an existing product
+   gets a passing first sync that prints its remaining `Deno.test`, `@std/testing/bdd` and `Deno.*`
+   test files ready to paste into `tests/deno-test-api.txt` before adding it to `.seed/skip`. A
+   product started before Seed had these lists does both on its main branch before the sync that
+   brings them, or that sync adds Seed's lists and its check fails.
 3. Delete `AGENTS.seed.md`, which holds the rules of Seed's own repository, and the lines in
    `AGENTS.md` and `CLAUDE.md` that name it. List `AGENTS.seed.md` and `CLAUDE.md` in
    `.seed/skip`, so Seed's later edits to `CLAUDE.md` never conflict with the deleted line. Write

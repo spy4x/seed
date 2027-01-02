@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import {
   ATTACHMENT_NAME_MAX_LENGTH,

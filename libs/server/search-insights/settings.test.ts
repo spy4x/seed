@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { it } from "@std/testing/bdd"
+import { expect, it } from "vitest"
 import { isSearchInsightsOn } from "./settings.ts"
 
 const reader = (values: Record<string, string>) => ({ get: (name: string) => values[name] })

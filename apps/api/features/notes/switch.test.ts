@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { Hono } from "hono"
 import type { Actor } from "@domain/identity"
 import type { Operations } from "@spy4x/realtime/operations"

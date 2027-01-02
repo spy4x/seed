@@ -3,8 +3,7 @@
  * when the app's way is on, what a provider button opens in a Custom Tab, and which app links the
  * SPA follows when the app comes back.
  */
-import { expect } from "@std/expect"
-import { afterEach, beforeEach, describe, it } from "@std/testing/bdd"
+import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { encodeBase64Url } from "@std/encoding"
 import { memoryStorage } from "@spy4x/platform/browser/storage"
 import { appSignInAvailable, listenForAppLinks, startAppSignIn } from "./app-sign-in.ts"

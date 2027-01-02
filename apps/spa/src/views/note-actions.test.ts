@@ -1,6 +1,5 @@
 /** The note page's palette commands: which are offered, and what Copy link and Duplicate do. */
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { createTranslator } from "@spy4x/platform/universal/i18n"
 import { NOTE_TITLE_MAX_LENGTH } from "@domain/notes"
 import { NOTE_PATHS } from "@ui/shell/progressive.tsx"

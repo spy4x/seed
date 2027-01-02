@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { BOT_CHECK_ACTIONS, BOT_CHECK_FIELD, BOT_CHECK_FIELD_CODE } from "@domain/identity"
 import { sameOriginWithoutCookieHeaders } from "../_testing/mutation-requests.ts"
 import { apiError } from "../_testing/api-error.ts"

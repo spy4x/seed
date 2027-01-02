@@ -1,5 +1,4 @@
-/// <reference lib="deno.ns" />
-import { expect } from "@std/expect"
+import { expect, test } from "vitest"
 import { FakeTime } from "@std/testing/time"
 import { StorageError } from "@spy4x/server/storage"
 import { TELEGRAM_VIDEO_MAX } from "../blog/blog-video-telegram.ts"
@@ -102,14 +101,14 @@ function fakeStore(objects = new Map<string, Stored>(), fail = false) {
 
 const images = fileRule([`image/png`, `image/jpeg`], 1000)
 
-Deno.test("a rule refuses a type whose bytes the store cannot check, and a limit below one byte", () => {
+test("a rule refuses a type whose bytes the store cannot check, and a limit below one byte", () => {
   expect(() => fileRule([`image/svg+xml`], 1000)).toThrow(`image/svg+xml`)
   expect(() => fileRule([], 1000)).toThrow()
   expect(() => fileRule([`image/png`], 0)).toThrow(`limit`)
   expect(() => fileRule([`image/png`], 1.5)).toThrow(`limit`)
 })
 
-Deno.test("an upload is signed to a new staging key with the exact type and size, on the browser's client, for five minutes", async () => {
+test("an upload is signed to a new staging key with the exact type and size, on the browser's client, for five minutes", async () => {
   const internal = fakeStore()
   const browser = fakeStore()
   const files = createFileStore(internal.store, browser.store, `app-files`)
@@ -145,7 +144,7 @@ for (
     [`image/png`, `image/png`, PNG],
   ] as const
 ) {
-  Deno.test(`the ${type} rule signs ${contentType} unchanged and confirms its bytes`, async () => {
+  test(`the ${type} rule signs ${contentType} unchanged and confirms its bytes`, async () => {
     const internal = fakeStore()
     const browser = fakeStore()
     const files = createFileStore(internal.store, browser.store, `app-files`)
@@ -162,7 +161,7 @@ for (
 }
 
 for (const contentType of [`text/html`, `application/pdf`, `text/plain;charset=utf-8`]) {
-  Deno.test(`the image rule refuses ${contentType} before signing`, async () => {
+  test(`the image rule refuses ${contentType} before signing`, async () => {
     const browser = fakeStore()
     const files = createFileStore(fakeStore().store, browser.store, `app-files`)
     expect(await files.signUpload(images, { contentType, size: 10 }))
@@ -171,7 +170,7 @@ for (const contentType of [`text/html`, `application/pdf`, `text/plain;charset=u
   })
 }
 
-Deno.test("a hand-built rule that names a type the bytes cannot confirm signs nothing", async () => {
+test("a hand-built rule that names a type the bytes cannot confirm signs nothing", async () => {
   const browser = fakeStore()
   const files = createFileStore(fakeStore().store, browser.store, `app-files`)
   const loose = { types: [`text/html`], maxBytes: 1000 }
@@ -181,7 +180,7 @@ Deno.test("a hand-built rule that names a type the bytes cannot confirm signs no
   expect(browser.calls).toEqual([])
 })
 
-Deno.test("an upload larger than the limit, empty, or of no whole size is refused", async () => {
+test("an upload larger than the limit, empty, or of no whole size is refused", async () => {
   const browser = fakeStore()
   const files = createFileStore(fakeStore().store, browser.store, `app-files`)
 
@@ -196,7 +195,7 @@ Deno.test("an upload larger than the limit, empty, or of no whole size is refuse
 
 const STAGED = `${STAGING_PREFIX}0190a000-0000-7000-8000-000000000000`
 
-Deno.test("a confirmed upload is moved from its staging key to the feature's key, and the copy is checked", async () => {
+test("a confirmed upload is moved from its staging key to the feature's key, and the copy is checked", async () => {
   const internal = fakeStore(new Map([[STAGED, { bytes: PNG, contentType: `image/png` }]]))
   const files = createFileStore(internal.store, fakeStore().store, `app-files`)
   const signed = { contentType: `image/png`, size: PNG.length }
@@ -209,7 +208,7 @@ Deno.test("a confirmed upload is moved from its staging key to the feature's key
     .toEqual([`app-files`, `k`, 0, 511])
 })
 
-Deno.test("an HTML page uploaded as a PNG is refused, and neither copy is kept", async () => {
+test("an HTML page uploaded as a PNG is refused, and neither copy is kept", async () => {
   const internal = fakeStore(new Map([[STAGED, { bytes: HTML, contentType: `image/png` }]]))
   const files = createFileStore(internal.store, fakeStore().store, `app-files`)
 
@@ -218,7 +217,7 @@ Deno.test("an HTML page uploaded as a PNG is refused, and neither copy is kept",
   expect(internal.objects.size).toBe(0)
 })
 
-Deno.test("confirm refuses a staging key outside the staging prefix and a feature key inside it", async () => {
+test("confirm refuses a staging key outside the staging prefix and a feature key inside it", async () => {
   const internal = fakeStore(new Map([[`notes/a`, { bytes: PNG, contentType: `image/png` }]]))
   const files = createFileStore(internal.store, fakeStore().store, `app-files`)
   const signed = { contentType: `image/png`, size: PNG.length }
@@ -229,7 +228,7 @@ Deno.test("confirm refuses a staging key outside the staging prefix and a featur
   expect(internal.calls).toEqual([])
 })
 
-Deno.test("an upload of another size, another stored type or no stored type is refused, and neither copy is kept", async () => {
+test("an upload of another size, another stored type or no stored type is refused, and neither copy is kept", async () => {
   for (
     const [stored, signed, error] of [
       [{ bytes: PNG, contentType: `image/png` }, { contentType: `image/png`, size: 99 }, 2],
@@ -245,7 +244,7 @@ Deno.test("an upload of another size, another stored type or no stored type is r
   }
 })
 
-Deno.test("confirming a key nothing was uploaded to reports it missing and deletes nothing", async () => {
+test("confirming a key nothing was uploaded to reports it missing and deletes nothing", async () => {
   const internal = fakeStore()
   const files = createFileStore(internal.store, fakeStore().store, `app-files`)
 
@@ -254,7 +253,7 @@ Deno.test("confirming a key nothing was uploaded to reports it missing and delet
   expect(internal.calls.map((call) => call.method)).toEqual([`head`])
 })
 
-Deno.test("a store failure after the copy deletes the copied object instead of leaving it behind (#1602)", async () => {
+test("a store failure after the copy deletes the copied object instead of leaving it behind (#1602)", async () => {
   const signed = { contentType: `image/png`, size: PNG.length }
 
   for (const failingStep of [`head-copy`, `getRange-copy`] as const) {
@@ -302,7 +301,7 @@ Deno.test("a store failure after the copy deletes the copied object instead of l
   expect(down.objects.has(`k`)).toBe(true)
 })
 
-Deno.test("a failed delete of the staged upload after copy still confirms a valid copy", async () => {
+test("a failed delete of the staged upload after copy still confirms a valid copy", async () => {
   const signed = { contentType: `image/png`, size: PNG.length }
   const internal = fakeStore(new Map([[STAGED, { bytes: PNG, contentType: `image/png` }]]))
   const store: ObjectStore = {
@@ -324,7 +323,7 @@ Deno.test("a failed delete of the staged upload after copy still confirms a vali
   expect(internal.objects.has(STAGED)).toBe(true)
 })
 
-Deno.test("a failed delete of the staged upload still refuses a bad copy and deletes the copy", async () => {
+test("a failed delete of the staged upload still refuses a bad copy and deletes the copy", async () => {
   const signed = { contentType: `image/png`, size: PNG.length + 1 }
   const internal = fakeStore(new Map([[STAGED, { bytes: PNG, contentType: `image/png` }]]))
   const store: ObjectStore = {
@@ -346,7 +345,7 @@ Deno.test("a failed delete of the staged upload still refuses a bad copy and del
   expect(internal.objects.has(STAGED)).toBe(true)
 })
 
-Deno.test("a download is signed on the browser's client with the checked type and its disposition", async () => {
+test("a download is signed on the browser's client with the checked type and its disposition", async () => {
   const browser = fakeStore()
   const files = createFileStore(fakeStore().store, browser.store, `app-files`)
 
@@ -362,17 +361,17 @@ Deno.test("a download is signed on the browser's client with the checked type an
   }])
 })
 
-Deno.test("an image is shown in place and every other file is saved", () => {
+test("an image is shown in place and every other file is saved", () => {
   expect(downloadDisposition(`image/png`, `a.png`)).toMatch(/^inline;/)
   expect(downloadDisposition(`text/plain`, `a.txt`)).toMatch(/^attachment;/)
   expect(downloadDisposition(`application/pdf`, `a.pdf`)).toMatch(/^attachment;/)
 })
 
-Deno.test("an image a caller must have saved is served as an attachment", () => {
+test("an image a caller must have saved is served as an attachment", () => {
   expect(downloadDisposition(`image/png`, `a.png`, `attachment`)).toMatch(/^attachment;/)
 })
 
-Deno.test("a file name cannot break out of its header, and keeps its letters in the UTF-8 part", () => {
+test("a file name cannot break out of its header, and keeps its letters in the UTF-8 part", () => {
   expect(downloadDisposition(`text/plain`, `Отчёт "1"\r\n.txt`)).toBe(
     `attachment; filename="_____ _1___.txt"; ` +
       `filename*=UTF-8''%D0%9E%D1%82%D1%87%D1%91%D1%82%20%221%22%0D%0A.txt`,
@@ -382,13 +381,13 @@ Deno.test("a file name cannot break out of its header, and keeps its letters in 
   )
 })
 
-Deno.test("a file name with an apostrophe, parentheses or a star percent-encodes them in filename* (#1632)", () => {
+test("a file name with an apostrophe, parentheses or a star percent-encodes them in filename* (#1632)", () => {
   expect(downloadDisposition(`text/plain`, `Bob's (1)*.txt`)).toBe(
     `attachment; filename="Bob's (1)*.txt"; filename*=UTF-8''Bob%27s%20%281%29%2A.txt`,
   )
 })
 
-Deno.test("a multipart part is signed on the browser's client for five minutes; the other calls use the internal one", async () => {
+test("a multipart part is signed on the browser's client for five minutes; the other calls use the internal one", async () => {
   const internal = fakeStore()
   const browser = fakeStore()
   const files = createFileStore(internal.store, browser.store, `app-files`)
@@ -418,7 +417,7 @@ Deno.test("a multipart part is signed on the browser's client for five minutes; 
   ])
 })
 
-Deno.test("a stored object of the expected size, type and bytes passes the check, and any other is deleted", async () => {
+test("a stored object of the expected size, type and bytes passes the check, and any other is deleted", async () => {
   const MP4 = new Uint8Array([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d])
   const internal = fakeStore(
     new Map([
@@ -437,7 +436,7 @@ Deno.test("a stored object of the expected size, type and bytes passes the check
   expect([...internal.objects.keys()]).toEqual([`good`])
 })
 
-Deno.test("the store counts as reachable only when a listing succeeds", async () => {
+test("the store counts as reachable only when a listing succeeds", async () => {
   const up = createFileStore(fakeStore().store, fakeStore().store, `app-files`)
   const down = createFileStore(fakeStore(new Map(), true).store, fakeStore().store, `app-files`)
 
@@ -445,7 +444,7 @@ Deno.test("the store counts as reachable only when a listing succeeds", async ()
   expect(await down.isReachable()).toBe(false)
 })
 
-Deno.test("the store of a server with files off refuses every call with FilesOffError", async () => {
+test("the store of a server with files off refuses every call with FilesOffError", async () => {
   const rule = fileRule([`image/png`], 10)
   const calls: [string, () => Promise<unknown>][] = [
     [`signUpload`, () => FILES_OFF_STORE.signUpload(rule, { contentType: `image/png`, size: 1 })],
@@ -544,7 +543,7 @@ function fakeServerStore(options: { failPart?: number; networkErrorPart?: number
   return { store, fetcher, objects, parts, calls }
 }
 
-Deno.test("readRange reads only the range the caller picks from the size, clamped to the object", async () => {
+test("readRange reads only the range the caller picks from the size, clamped to the object", async () => {
   const objects = new Map([[`v.mp4`, { bytes: Uint8Array.from({ length: 10 }, (_, i) => i) }]])
   const fake = fakeStore(objects)
   const files = createServerFiles(fake.store as never, `app-files`)
@@ -562,7 +561,7 @@ Deno.test("readRange reads only the range the caller picks from the size, clampe
   expect(fake.calls[1].args).toEqual([`app-files`, `v.mp4`, 7, 9])
 })
 
-Deno.test("readRange answers null for a missing object and reads nothing when no range is picked", async () => {
+test("readRange answers null for a missing object and reads nothing when no range is picked", async () => {
   const objects = new Map([
     [`empty`, { bytes: new Uint8Array() }],
     [`v.mp4`, { bytes: new Uint8Array([1, 2]) }],
@@ -584,7 +583,7 @@ Deno.test("readRange answers null for a missing object and reads nothing when no
   expect(fake.calls.map((call) => call.method)).toEqual([`head`, `head`, `head`])
 })
 
-Deno.test("putStream uses a single upload when the stream fits inside one part (#1604)", async () => {
+test("putStream uses a single upload when the stream fits inside one part (#1604)", async () => {
   const fake = fakeServerStore()
   const files = createServerFiles(fake.store, `app-files`, {
     fetch: fake.fetcher,
@@ -600,7 +599,7 @@ Deno.test("putStream uses a single upload when the stream fits inside one part (
   expect(fake.calls).toEqual([`upload:data-exports/a.zip`])
 })
 
-Deno.test("putStream uploads fixed-size parts and completes multipart when past one part (#1604)", async () => {
+test("putStream uploads fixed-size parts and completes multipart when past one part (#1604)", async () => {
   const fake = fakeServerStore()
   const files = createServerFiles(fake.store, `app-files`, {
     fetch: fake.fetcher,
@@ -627,7 +626,7 @@ Deno.test("putStream uploads fixed-size parts and completes multipart when past 
   ])
 })
 
-Deno.test("putStream aborts the multipart upload on failure without leaking the signed URL (#1604)", async () => {
+test("putStream aborts the multipart upload on failure without leaking the signed URL (#1604)", async () => {
   for (const options of [{ failPart: 2 }, { networkErrorPart: 2 }]) {
     const fake = fakeServerStore(options)
     const files = createServerFiles(fake.store, `app-files`, {
@@ -661,14 +660,14 @@ function taggedStore(name: string, log: string[]) {
   } as never
 }
 
-Deno.test("the server transfer deadline fits the largest whole file", () => {
+test("the server transfer deadline fits the largest whole file", () => {
   expect(SERVER_TRANSFER_TIMEOUT_MS).toBe(600_000)
   // The slowest link a multipart part's one minute allows.
   const bytesPerMs = SERVER_MULTIPART_BYTES / 60_000
   expect(SERVER_TRANSFER_TIMEOUT_MS * bytesPerMs).toBeGreaterThanOrEqual(TELEGRAM_VIDEO_MAX)
 })
 
-Deno.test("whole-file transfers go to the transfer client and every other call to the main one", async () => {
+test("whole-file transfers go to the transfer client and every other call to the main one", async () => {
   const log: string[] = []
   const files = createServerFiles(taggedStore(`main`, log), `app-files`, {
     transfer: taggedStore(`transfer`, log),
@@ -693,7 +692,7 @@ Deno.test("whole-file transfers go to the transfer client and every other call t
   ])
 })
 
-Deno.test("a multipart stream calls the main client for every step", async () => {
+test("a multipart stream calls the main client for every step", async () => {
   const log: string[] = []
   const store = taggedStore(`main`, log)
   const files = createServerFiles(store, `app-files`, {
@@ -712,7 +711,7 @@ Deno.test("a multipart stream calls the main client for every step", async () =>
   ])
 })
 
-Deno.test("without a transfer client every call goes to the one store", async () => {
+test("without a transfer client every call goes to the one store", async () => {
   const log: string[] = []
   const files = createServerFiles(taggedStore(`main`, log), `app-files`)
 
@@ -722,7 +721,7 @@ Deno.test("without a transfer client every call goes to the one store", async ()
   expect(log).toEqual([`main:upload`, `main:head`, `main:getRange`])
 })
 
-Deno.test("read passes the caller's signal to both store calls, and none without one", async () => {
+test("read passes the caller's signal to both store calls, and none without one", async () => {
   const seen: (AbortSignal | undefined)[] = []
   const store = {
     head: (_bucket: string, _key: string, options?: { signal?: AbortSignal }) => {
@@ -750,7 +749,7 @@ Deno.test("read passes the caller's signal to both store calls, and none without
   expect(seen.slice(2)).toEqual([undefined, undefined])
 })
 
-Deno.test("s3ServerFiles gives a small call 30 seconds and a whole-file transfer ten minutes", async () => {
+test("s3ServerFiles gives a small call 30 seconds and a whole-file transfer ten minutes", async () => {
   const realFetch = globalThis.fetch
   const time = new FakeTime()
   let sent = 0

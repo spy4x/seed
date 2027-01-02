@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { npmFileIds } from "./npm-file-ids.ts"
 
 const PREACT = `/repo/node_modules/.deno/preact@10.29.8/node_modules/preact/dist/preact.mjs`

@@ -2,8 +2,7 @@
  * The SPA's languages on a real page (happy-dom): `<html lang dir>` follows the language shown, so
  * an Arabic page reads right to left and mirrors its layout.
  */
-import { expect } from "@std/expect"
-import { afterAll, beforeAll, describe, it } from "@std/testing/bdd"
+import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { Window } from "happy-dom"
 import { languages } from "./i18n.ts"
 

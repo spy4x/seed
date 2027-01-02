@@ -1,7 +1,6 @@
 /** Product events after returning from checkout or keeping a guest account. */
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import "@preact/signals"
-import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
 import { Window } from "happy-dom"
 import { render, type VNode } from "preact"
 import { act } from "preact/test-utils"

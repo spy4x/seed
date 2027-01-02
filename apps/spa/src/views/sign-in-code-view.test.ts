@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { afterEach, beforeEach, describe, it } from "@std/testing/bdd"
+import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { FakeTime } from "@std/testing/time"
 import { EMAIL_INPUT_MAX_LENGTH, SIGN_IN_CODE_MINUTES } from "@domain/identity"
 import { SIGN_UP_OFFLINE } from "@ui/auth/sign-up-code-screen.tsx"

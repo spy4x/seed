@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import type { FileSystemPort } from "@spy4x/platform/server"
 import { denoFileSystem } from "@spy4x/platform/server/deno-fs"
 import { SEED_COVERS_DIR } from "../../seed-posts.ts"

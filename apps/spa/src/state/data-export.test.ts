@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { DataExportStatus, type DataExportView } from "@domain/identity"
 import { createDataExportStore, type DataExportCall } from "./data-export.ts"
 

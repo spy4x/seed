@@ -3,8 +3,7 @@
  * message in `⟦ ⟧`, so a screen rendered in it shows no English outside those marks except data (a
  * name, an address, a device). English left in the code, past the catalog, fails here.
  */
-import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import { Window } from "happy-dom"
 import { render, type VNode } from "preact"
 import { act } from "preact/test-utils"

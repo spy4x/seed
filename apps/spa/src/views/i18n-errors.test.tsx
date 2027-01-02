@@ -3,8 +3,7 @@
  * - A store error and an AuthView error shown in English read in German after a switch to German.
  * - Server text equal to a catalog key renders as the server text, never as the key's sentence.
  */
-import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import { Window } from "happy-dom"
 import { render, type VNode } from "preact"
 import { act } from "preact/test-utils"

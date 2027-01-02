@@ -3,10 +3,9 @@
  * stores in a browser DOM (happy-dom). The billing store answers from the test, the onboarding store holds a new account's
  * answer, and every other read the page starts gets a refusal, so the page never reaches a server.
  */
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import "@preact/signals"
 import { signal } from "@preact/signals"
-import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
 import { Window } from "happy-dom"
 import { render } from "preact"
 import { Router } from "wouter-preact"

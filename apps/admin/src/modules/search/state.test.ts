@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import type { AdminSearchInsightsResponse } from "@domain/search-insights"
 import type { AdminFetch } from "../../state.ts"
 import { createSearchInsightsState, searchInsightsPath } from "./state.ts"

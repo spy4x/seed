@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { afterEach, beforeEach, it } from "@std/testing/bdd"
+import { afterEach, beforeEach, expect, it } from "vitest"
 import { channelPair, FakeChannel } from "@spy4x/realtime/testing"
 import { signal } from "@preact/signals"
 import { createNotesStore, type NotesDependencies } from "../state/notes.ts"

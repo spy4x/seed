@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { readShareResultsSetup, shareReadDue, shareTarget } from "./blog-share-results-job.ts"
 
 const DAY = 86_400_000

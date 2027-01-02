@@ -4,8 +4,7 @@
  * and never an in-app route, and a person the app already takes for signed in is sent on once. Also
  * where a sign-up by code lands when it was started from an invitation link.
  */
-import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, beforeEach, describe, it } from "@std/testing/bdd"
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest"
 import { Window } from "happy-dom"
 import { render, type VNode } from "preact"
 import { act } from "preact/test-utils"

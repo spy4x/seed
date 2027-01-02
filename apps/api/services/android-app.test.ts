@@ -1,5 +1,4 @@
-/// <reference lib="deno.ns" />
-import { expect } from "@std/expect"
+import { expect, test } from "vitest"
 import { apkKeyHashOrigin, assetLinks, passkeyOrigins, readAndroidApp } from "./android-app.ts"
 
 /** The fingerprint in the webauthn-in-webview demo, as `keytool` prints it. */
@@ -11,11 +10,11 @@ const ORIGIN = `android:apk-key-hash:${FINGERPRINT_BASE64URL}`
 const DEBUG =
   `AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99:AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99`
 
-Deno.test("a fingerprint becomes the app's passkey origin, in unpadded base64url", () => {
+test("a fingerprint becomes the app's passkey origin, in unpadded base64url", () => {
   expect(apkKeyHashOrigin(FINGERPRINT)).toBe(ORIGIN)
 })
 
-Deno.test("passkeys accept the web app's origin, and the app's for each fingerprint when it is set", () => {
+test("passkeys accept the web app's origin, and the app's for each fingerprint when it is set", () => {
   expect(passkeyOrigins(`https://app.example.com`, null)).toEqual([`https://app.example.com`])
   expect(
     passkeyOrigins(`https://app.example.com`, {
@@ -25,24 +24,24 @@ Deno.test("passkeys accept the web app's origin, and the app's for each fingerpr
   ).toEqual([`https://app.example.com`, ORIGIN])
 })
 
-Deno.test("the Android app is off when neither variable is set, or both are empty", () => {
+test("the Android app is off when neither variable is set, or both are empty", () => {
   expect(readAndroidApp({})).toBeNull()
   expect(readAndroidApp({ ANDROID_APP_ID: ``, ANDROID_CERT_FINGERPRINTS: `` })).toBeNull()
 })
 
-Deno.test("an app id without fingerprints stops the API, naming the missing variable", () => {
+test("an app id without fingerprints stops the API, naming the missing variable", () => {
   expect(() => readAndroidApp({ ANDROID_APP_ID: `com.example.app` })).toThrow(
     `ANDROID_CERT_FINGERPRINTS`,
   )
 })
 
-Deno.test("fingerprints without an app id stop the API, naming the missing variable", () => {
+test("fingerprints without an app id stop the API, naming the missing variable", () => {
   expect(() => readAndroidApp({ ANDROID_CERT_FINGERPRINTS: FINGERPRINT })).toThrow(
     `ANDROID_APP_ID`,
   )
 })
 
-Deno.test("fingerprints in any case, with or without colons, read as uppercase colon-separated hex", () => {
+test("fingerprints in any case, with or without colons, read as uppercase colon-separated hex", () => {
   const app = readAndroidApp({
     ANDROID_APP_ID: `com.example.app`,
     ANDROID_CERT_FINGERPRINTS: `${FINGERPRINT.toLowerCase()}, ${DEBUG.replaceAll(`:`, ``)}`,
@@ -50,7 +49,7 @@ Deno.test("fingerprints in any case, with or without colons, read as uppercase c
   expect(app).toEqual({ id: `com.example.app`, fingerprints: [FINGERPRINT, DEBUG] })
 })
 
-Deno.test("the statement list delegates passkey sign-in and the site's links to the app for every fingerprint", () => {
+test("the statement list delegates passkey sign-in and the site's links to the app for every fingerprint", () => {
   expect(assetLinks({ id: `com.example.app`, fingerprints: [FINGERPRINT, DEBUG] })).toEqual([
     {
       relation: [

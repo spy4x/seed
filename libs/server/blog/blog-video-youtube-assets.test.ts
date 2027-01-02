@@ -1,5 +1,4 @@
-/// <reference lib="deno.ns" />
-import { expect } from "@std/expect"
+import { expect, test } from "vitest"
 import { PostVideoKind, PostVideoStatus } from "@domain/blog"
 import type { ServerFiles } from "../files/files.ts"
 import type { VideoSendInput, VideoSendSession } from "./blog-video-send-job.ts"
@@ -245,7 +244,7 @@ function makeSender(
   })
 }
 
-Deno.test(`uploads long video with captions and JPEG thumbnail and marks both sent`, async () => {
+test(`uploads long video with captions and JPEG thumbnail and marks both sent`, async () => {
   const { fetch, requests } = makeFetch(standardYoutubeHandler())
   const { session, events } = makeSession()
   const result = await makeSender(defaultFiles(), fetch)(videoInput(), session)
@@ -274,7 +273,7 @@ Deno.test(`uploads long video with captions and JPEG thumbnail and marks both se
   ])
 })
 
-Deno.test(`uploads Short with captions, PNG thumbnail detected by magic bytes, and longVideoUrl`, async () => {
+test(`uploads Short with captions, PNG thumbnail detected by magic bytes, and longVideoUrl`, async () => {
   const { fetch, requests } = makeFetch(standardYoutubeHandler())
   const { session, events } = makeSession()
   const result = await makeSender(defaultFiles(), fetch)(
@@ -307,7 +306,7 @@ Deno.test(`uploads Short with captions, PNG thumbnail detected by magic bytes, a
   ])
 })
 
-Deno.test(`detects PNG magic bytes even when key has no image extension`, async () => {
+test(`detects PNG magic bytes even when key has no image extension`, async () => {
   const { fetch, requests } = makeFetch(standardYoutubeHandler())
   const { session } = makeSession()
   const result = await makeSender(
@@ -322,7 +321,7 @@ Deno.test(`detects PNG magic bytes even when key has no image extension`, async 
   expect(requests.find((r) => r.url.startsWith(THUMBNAIL_URL))?.contentType).toBe(`image/png`)
 })
 
-Deno.test(`sends only captions when thumbnailKey is null`, async () => {
+test(`sends only captions when thumbnailKey is null`, async () => {
   const { fetch, requests } = makeFetch(standardYoutubeHandler())
   const { session, events } = makeSession()
   const result = await makeSender(defaultFiles(), fetch)(
@@ -335,7 +334,7 @@ Deno.test(`sends only captions when thumbnailKey is null`, async () => {
   expect(events).toEqual([`saveUploadUrl`, `saveExternalVideoId`, `markCaptionsSent`])
 })
 
-Deno.test(`sends only thumbnail when captionsKey is null`, async () => {
+test(`sends only thumbnail when captionsKey is null`, async () => {
   const { fetch, requests } = makeFetch(standardYoutubeHandler())
   const { session, events } = makeSession()
   const result = await makeSender(defaultFiles(), fetch)(
@@ -348,7 +347,7 @@ Deno.test(`sends only thumbnail when captionsKey is null`, async () => {
   expect(events).toEqual([`saveUploadUrl`, `saveExternalVideoId`, `markThumbnailSent`])
 })
 
-Deno.test(`skips both endpoints when captionsKey and thumbnailKey are null`, async () => {
+test(`skips both endpoints when captionsKey and thumbnailKey are null`, async () => {
   const { fetch, requests } = makeFetch(standardYoutubeHandler())
   const { session, events } = makeSession()
   const result = await makeSender(defaultFiles(), fetch)(
@@ -361,7 +360,7 @@ Deno.test(`skips both endpoints when captionsKey and thumbnailKey are null`, asy
   expect(events).toEqual([`saveUploadUrl`, `saveExternalVideoId`])
 })
 
-Deno.test(`retry after externalVideoId and captionsSent skips video and captions upload`, async () => {
+test(`retry after externalVideoId and captionsSent skips video and captions upload`, async () => {
   const { fetch, requests } = makeFetch(standardYoutubeHandler())
   const { session, events } = makeSession({
     externalVideoId: VIDEO_ID,
@@ -376,7 +375,7 @@ Deno.test(`retry after externalVideoId and captionsSent skips video and captions
   expect(events).toEqual([`markThumbnailSent`])
 })
 
-Deno.test(`retry after externalVideoId only skips video upload and sends captions and thumbnail`, async () => {
+test(`retry after externalVideoId only skips video upload and sends captions and thumbnail`, async () => {
   const { fetch, requests } = makeFetch(standardYoutubeHandler())
   const { session, events } = makeSession({
     externalVideoId: VIDEO_ID,
@@ -391,7 +390,7 @@ Deno.test(`retry after externalVideoId only skips video upload and sends caption
   expect(events).toEqual([`markCaptionsSent`, `markThumbnailSent`])
 })
 
-Deno.test(`retry after externalVideoId, captionsSent and thumbnailSent makes no YouTube calls`, async () => {
+test(`retry after externalVideoId, captionsSent and thumbnailSent makes no YouTube calls`, async () => {
   const { fetch, requests } = makeFetch(standardYoutubeHandler())
   const { session, events } = makeSession({
     externalVideoId: VIDEO_ID,
@@ -404,7 +403,7 @@ Deno.test(`retry after externalVideoId, captionsSent and thumbnailSent makes no 
   expect(events).toHaveLength(0)
 })
 
-Deno.test(`passes non-English post.language such as pt-BR to uploadYoutubeCaptions`, async () => {
+test(`passes non-English post.language such as pt-BR to uploadYoutubeCaptions`, async () => {
   const { fetch, requests } = makeFetch(standardYoutubeHandler())
   const { session } = makeSession({ externalVideoId: VIDEO_ID })
   const result = await makeSender(defaultFiles(), fetch)(
@@ -417,7 +416,7 @@ Deno.test(`passes non-English post.language such as pt-BR to uploadYoutubeCaptio
   )
 })
 
-Deno.test(`refreshes access token on 401 from captions and succeeds`, async () => {
+test(`refreshes access token on 401 from captions and succeeds`, async () => {
   let tokenCount = 0
   let capCount = 0
   const { fetch, requests } = makeFetch(standardYoutubeHandler({
@@ -437,7 +436,7 @@ Deno.test(`refreshes access token on 401 from captions and succeeds`, async () =
   expect(events).toEqual([`markCaptionsSent`])
 })
 
-Deno.test(`refreshes access token on 401 from thumbnail and stops after MAX_TOKEN_REFRESHES`, async () => {
+test(`refreshes access token on 401 from thumbnail and stops after MAX_TOKEN_REFRESHES`, async () => {
   let tokenCount = 0
   const { fetch, requests } = makeFetch(standardYoutubeHandler({
     token: () => tokenResponse(`${ACCESS_TOKEN}-${++tokenCount}`),
@@ -450,7 +449,7 @@ Deno.test(`refreshes access token on 401 from thumbnail and stops after MAX_TOKE
   expect(events).toHaveLength(0)
 })
 
-Deno.test(`returns retry with scrubbed secrets on captions 429`, async () => {
+test(`returns retry with scrubbed secrets on captions 429`, async () => {
   const { fetch } = makeFetch(standardYoutubeHandler({
     captions: () =>
       new Response(
@@ -471,7 +470,7 @@ Deno.test(`returns retry with scrubbed secrets on captions 429`, async () => {
   expect(events).toHaveLength(0)
 })
 
-Deno.test(`returns problem without retrying on uncertain captions failures`, async () => {
+test(`returns problem without retrying on uncertain captions failures`, async () => {
   const cases: { name: string; respond: () => Response | Promise<Response> }[] = [
     {
       name: `503`,
@@ -519,7 +518,7 @@ Deno.test(`returns problem without retrying on uncertain captions failures`, asy
   }
 })
 
-Deno.test(`stops after MAX_TOKEN_REFRESHES on repeated captions 401`, async () => {
+test(`stops after MAX_TOKEN_REFRESHES on repeated captions 401`, async () => {
   let tokenCount = 0
   const { fetch, requests } = makeFetch(standardYoutubeHandler({
     token: () => tokenResponse(`${ACCESS_TOKEN}-${++tokenCount}`),
@@ -535,7 +534,7 @@ Deno.test(`stops after MAX_TOKEN_REFRESHES on repeated captions 401`, async () =
   expect(events).toHaveLength(0)
 })
 
-Deno.test(`refreshes access token on 401 from thumbnail and succeeds`, async () => {
+test(`refreshes access token on 401 from thumbnail and succeeds`, async () => {
   let tokenCount = 0
   let thumbCount = 0
   const { fetch, requests } = makeFetch(standardYoutubeHandler({
@@ -553,7 +552,7 @@ Deno.test(`refreshes access token on 401 from thumbnail and succeeds`, async () 
   expect(events).toEqual([`markThumbnailSent`])
 })
 
-Deno.test(`returns problem when invalid_grant occurs on 401 refresh for captions or thumbnail`, async () => {
+test(`returns problem when invalid_grant occurs on 401 refresh for captions or thumbnail`, async () => {
   for (const kind of [`captions`, `thumbnail`] as const) {
     let tokenCount = 0
     const { fetch } = makeFetch(standardYoutubeHandler({
@@ -580,7 +579,7 @@ Deno.test(`returns problem when invalid_grant occurs on 401 refresh for captions
   }
 })
 
-Deno.test(`returns problem on thumbnail 404 and redirect, and retry on 429 and network error`, async () => {
+test(`returns problem on thumbnail 404 and redirect, and retry on 429 and network error`, async () => {
   const permanent = [
     { name: `404`, respond: () => new Response(`missing ${ACCESS_TOKEN}`, { status: 404 }) },
     {
@@ -617,7 +616,7 @@ Deno.test(`returns problem on thumbnail 404 and redirect, and retry on 429 and n
   }
 })
 
-Deno.test(`thumbnailMimeType falls back by extension, JPEG magic bytes, and octet-stream`, async () => {
+test(`thumbnailMimeType falls back by extension, JPEG magic bytes, and octet-stream`, async () => {
   const raw = new Uint8Array([0x01, 0x02, 0x03, 0x04, 0x05])
   const cases = [
     { key: `blog/videos/p/only.png`, bytes: raw, expected: `image/png` },
@@ -638,7 +637,7 @@ Deno.test(`thumbnailMimeType falls back by extension, JPEG magic bytes, and octe
   }
 })
 
-Deno.test(`returns retry with scrubbed secrets on transient thumbnail 503`, async () => {
+test(`returns retry with scrubbed secrets on transient thumbnail 503`, async () => {
   const { fetch } = makeFetch(standardYoutubeHandler({
     thumbnail: () => new Response(`backend error ${ACCESS_TOKEN}`, { status: 503 }),
   }))
@@ -649,7 +648,7 @@ Deno.test(`returns retry with scrubbed secrets on transient thumbnail 503`, asyn
   expect(events).toHaveLength(0)
 })
 
-Deno.test(`returns problem with scrubbed secrets on permanent captions 400 and malformed JSON`, async () => {
+test(`returns problem with scrubbed secrets on permanent captions 400 and malformed JSON`, async () => {
   const { fetch: fetch400 } = makeFetch(standardYoutubeHandler({
     captions: () => new Response(`bad captions ${ACCESS_TOKEN}`, { status: 400 }),
   }))
@@ -674,7 +673,7 @@ Deno.test(`returns problem with scrubbed secrets on permanent captions 400 and m
   expect(`problem` in resBadJson).toBe(true)
 })
 
-Deno.test(`returns problem on permanent thumbnail 403 and malformed JSON`, async () => {
+test(`returns problem on permanent thumbnail 403 and malformed JSON`, async () => {
   const { fetch: fetch403 } = makeFetch(standardYoutubeHandler({
     thumbnail: () => new Response(`forbidden ${ACCESS_TOKEN}`, { status: 403 }),
   }))
@@ -699,7 +698,7 @@ Deno.test(`returns problem on permanent thumbnail 403 and malformed JSON`, async
   expect(`problem` in resBadJson).toBe(true)
 })
 
-Deno.test(`returns problem without calling YouTube when captions or thumbnail is missing, empty, or oversized`, async () => {
+test(`returns problem without calling YouTube when captions or thumbnail is missing, empty, or oversized`, async () => {
   const { fetch, requests } = makeFetch(standardYoutubeHandler())
   const baseSession = () => makeSession({ externalVideoId: VIDEO_ID }).session
 

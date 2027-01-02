@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import type { PublicContactLink } from "@domain/contact-links"
 import { createKvStore } from "@spy4x/platform/rate-limit"
 import { createPublicContactLinksRoute } from "./contact-links.ts"

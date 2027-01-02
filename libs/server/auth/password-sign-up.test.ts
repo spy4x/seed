@@ -1,5 +1,4 @@
-/// <reference lib="deno.ns" />
-import { expect } from "@std/expect"
+import { expect, test } from "vitest"
 import { MemoryAuthStore } from "@spy4x/server/auth/memory-store"
 import { PASSWORD_METHOD } from "@spy4x/server/auth/password"
 import type { PasswordHasher } from "@spy4x/server/sign-in"
@@ -120,7 +119,7 @@ function fakeAccountDb(initialAuth = new MemoryAuthStore()) {
   }
 }
 
-Deno.test(`createPasswordAccount normalizes email, hashes before db.begin, and writes all rows in one transaction`, async () => {
+test(`createPasswordAccount normalizes email, hashes before db.begin, and writes all rows in one transaction`, async () => {
   const { db, authStore, events, state, makeHasher } = fakeAccountDb()
   const hasher = makeHasher(async (password) => {
     await Promise.resolve()
@@ -163,7 +162,7 @@ Deno.test(`createPasswordAccount normalizes email, hashes before db.begin, and w
   }])
 })
 
-Deno.test(`createPasswordAccount refuses an invalid email without hashing or opening a transaction`, async () => {
+test(`createPasswordAccount refuses an invalid email without hashing or opening a transaction`, async () => {
   const { db, events, state, makeHasher } = fakeAccountDb()
   const hasher = makeHasher((password) => Promise.resolve(`hashed:${password}`))
 
@@ -179,7 +178,7 @@ Deno.test(`createPasswordAccount refuses an invalid email without hashing or ope
   expect(state().users).toEqual([])
 })
 
-Deno.test(`createPasswordAccount refuses an empty or non-string password without hashing or opening a transaction`, async () => {
+test(`createPasswordAccount refuses an empty or non-string password without hashing or opening a transaction`, async () => {
   const { db, events, state, makeHasher } = fakeAccountDb()
   const hasher = makeHasher((password) => Promise.resolve(`hashed:${password}`))
 
@@ -198,7 +197,7 @@ Deno.test(`createPasswordAccount refuses an empty or non-string password without
   expect(state().users).toEqual([])
 })
 
-Deno.test(`createPasswordAccount returns null without opening a transaction when the hasher throws RangeError or TypeError`, async () => {
+test(`createPasswordAccount returns null without opening a transaction when the hasher throws RangeError or TypeError`, async () => {
   for (const error of [new RangeError(`too long`), new TypeError(`bad input`)]) {
     const { db, events, makeHasher } = fakeAccountDb()
     const hasher = makeHasher(() => Promise.reject(error))
@@ -215,7 +214,7 @@ Deno.test(`createPasswordAccount returns null without opening a transaction when
   }
 })
 
-Deno.test(`createPasswordAccount rethrows unexpected hasher errors without opening a transaction`, async () => {
+test(`createPasswordAccount rethrows unexpected hasher errors without opening a transaction`, async () => {
   const { db, events, makeHasher } = fakeAccountDb()
   const hasher = makeHasher(() => Promise.reject(new Error(`crypto unavailable`)))
 
@@ -230,7 +229,7 @@ Deno.test(`createPasswordAccount rethrows unexpected hasher errors without openi
   expect(events).toEqual([`hash:start`, `hash:end`])
 })
 
-Deno.test(`createPasswordAccount returns null and writes no profile rows on a duplicate password key`, async () => {
+test(`createPasswordAccount returns null and writes no profile rows on a duplicate password key`, async () => {
   const authStore = new MemoryAuthStore()
   await authStore.createUserWithKey({
     method: PASSWORD_METHOD,
@@ -257,7 +256,7 @@ Deno.test(`createPasswordAccount returns null and writes no profile rows on a du
   expect(state().audits).toEqual([])
 })
 
-Deno.test(`createPasswordAccount returns null and writes no key or profile rows when another method already proved the email`, async () => {
+test(`createPasswordAccount returns null and writes no key or profile rows when another method already proved the email`, async () => {
   const authStore = new MemoryAuthStore()
   await authStore.createUserWithKey({
     method: `google`,
@@ -284,7 +283,7 @@ Deno.test(`createPasswordAccount returns null and writes no key or profile rows 
   expect(state().audits).toEqual([])
 })
 
-Deno.test(`createPasswordAccount runs onCreated inside the transaction and rolls back when it throws`, async () => {
+test(`createPasswordAccount runs onCreated inside the transaction and rolls back when it throws`, async () => {
   const { db, events, makeHasher } = fakeAccountDb()
   const hasher = makeHasher((password) => Promise.resolve(`hashed:${password}`))
   let seenTx: AppDbBase | null = null
@@ -324,7 +323,7 @@ Deno.test(`createPasswordAccount runs onCreated inside the transaction and rolls
   expect(rollback.state().audits).toEqual([])
 })
 
-Deno.test(`createPasswordAccount applies custom firstGroupId, language, and audit builder`, async () => {
+test(`createPasswordAccount applies custom firstGroupId, language, and audit builder`, async () => {
   const { db, state, makeHasher } = fakeAccountDb()
   const hasher = makeHasher((password) => Promise.resolve(`hashed:${password}`))
   const customGroupId = `019a0000-0000-7000-8000-000000000099`

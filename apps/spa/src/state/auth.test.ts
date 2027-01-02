@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { afterEach, beforeEach, describe, it } from "@std/testing/bdd"
+import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { BOT_CHECK_FIELD, type User, UserMFAStatus } from "@domain/identity"
 import type { PasskeyBrowser } from "@spy4x/platform/browser/passkey"
 import { HONEYPOT_FIELD_NAME } from "@spy4x/platform/universal/honeypot"

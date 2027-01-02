@@ -1,5 +1,5 @@
 // Seed's own site: see docs/start-a-product.md
-import { expect } from "@std/expect"
+import { expect, test } from "vitest"
 import { ensureGeist, waitForShot, withPeople } from "./capture-run.ts"
 
 const pins = {
@@ -37,7 +37,7 @@ function cache(
   return { run, calls }
 }
 
-Deno.test("two verified fonts work offline", async () => {
+test("two verified fonts work offline", async () => {
   const { run, calls } = cache({ sans: "sans", mono: "mono" })
   await run()
   expect(calls).toEqual([])
@@ -45,7 +45,7 @@ Deno.test("two verified fonts work offline", async () => {
 
 for (const name of ["sans", "mono"]) {
   for (const state of ["missing", "corrupt"]) {
-    Deno.test(`repairs a ${state} ${name} from the verified archive`, async () => {
+    test(`repairs a ${state} ${name} from the verified archive`, async () => {
       const files: Record<string, string> = { sans: "sans", mono: "mono" }
       if (state === "missing") delete files[name]
       else files[name] = "wrong"
@@ -55,7 +55,7 @@ for (const name of ["sans", "mono"]) {
       expect(files[name]).toBe(name)
     })
   }
-  Deno.test(`rejects a bad fresh ${name}`, async () => {
+  test(`rejects a bad fresh ${name}`, async () => {
     const { run } = cache({}, undefined, { sans: "sans", mono: "mono", [name]: "wrong" })
     await expect(run()).rejects.toThrow(name)
   })
@@ -66,7 +66,7 @@ for (
     "integrity",
   ]] as const
 ) {
-  Deno.test(`does not unpack after ${message} failure`, async () => {
+  test(`does not unpack after ${message} failure`, async () => {
     const { run, calls } = cache({}, response)
     await expect(run()).rejects.toThrow(message)
     expect(calls).toEqual(["download"])
@@ -74,7 +74,7 @@ for (
 }
 
 for (const state of ["data-ready", "data-error", "pending"]) {
-  Deno.test(`preview ${state} reports its own outcome`, async () => {
+  test(`preview ${state} reports its own outcome`, async () => {
     const result = waitForShot((selector) => ({
       getAttribute(attribute, options) {
         if (!selector.includes(`[${state}]`)) {
@@ -91,7 +91,7 @@ for (const state of ["data-ready", "data-error", "pending"]) {
 
 for (const work of ["success", "seed", "capture", "recorded"]) {
   for (const fails of [true, false]) {
-    Deno.test(`${work} with ${fails ? "failed" : "successful"} final cleanup keeps the first failure`, async () => {
+    test(`${work} with ${fails ? "failed" : "successful"} final cleanup keeps the first failure`, async () => {
       const calls: string[] = []
       const failures: string[] = []
       const result = withPeople(() => {
@@ -123,7 +123,7 @@ for (const work of ["success", "seed", "capture", "recorded"]) {
     })
   }
 }
-Deno.test("initial cleanup failure aborts before seeding", async () => {
+test("initial cleanup failure aborts before seeding", async () => {
   const calls: string[] = []
   await expect(withPeople(() => {
     calls.push("cleanup")

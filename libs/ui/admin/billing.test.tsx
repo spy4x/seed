@@ -3,8 +3,7 @@
  * figures, filters and rows show, what a customer's page offers to whom, what each confirmed action
  * sends, and what a dialog says when the result is unknown.
  */
-import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import { FakeTime } from "@std/testing/time"
 import { Window } from "happy-dom"
 import { render, type VNode } from "preact"

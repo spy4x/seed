@@ -3,9 +3,8 @@
  * notes off, because `/overview/:groupId` is then where every visit lands; and its Undo message. A
  * fake `fetch` refuses every read, so the page never reaches a server.
  */
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest"
 import { signal } from "@preact/signals"
-import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, beforeEach, describe, it } from "@std/testing/bdd"
 import { Window } from "happy-dom"
 import { render } from "preact"
 import { act } from "preact/test-utils"

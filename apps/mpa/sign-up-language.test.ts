@@ -2,9 +2,8 @@
  * The website's links that make an account carry a translated page's language, so the app opens in
  * it (https://github.com/spy4x/seed/issues/3194).
  */
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
-import { App, registerIslands } from "@spy4x/preact-server"
+import { describe, expect, it } from "vitest"
+import { App, registerIslands, type ServeInfo } from "@spy4x/preact-server"
 import { PLANS } from "@domain/billing"
 import { SITE_LANGUAGES } from "@domain/identity"
 import SiteSearchIsland from "./islands/site-search.tsx"
@@ -27,7 +26,7 @@ const config = { apiUrl: `http://api:8000`, webAppOrigin: site, apiOrigin: spa }
 const info = {
   remoteAddr: { transport: `tcp`, hostname: `192.0.2.7`, port: 4000 },
   completed: Promise.resolve(),
-} as Deno.ServeHandlerInfo<Deno.NetAddr>
+} as ServeInfo
 
 const view = (component: unknown) => component as Parameters<App<State>[`appWrapper`]>[0]
 

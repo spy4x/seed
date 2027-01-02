@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { ConnectionLostError, RealtimeRequestError } from "@spy4x/realtime"
 import type { RetryOptions } from "@spy4x/realtime/calls"
 import type { FeedbackSendRequest } from "@domain/feedback"

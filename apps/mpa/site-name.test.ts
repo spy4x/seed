@@ -1,6 +1,5 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
-import { App } from "@spy4x/preact-server"
+import { describe, expect, it } from "vitest"
+import { App, type ServeInfo } from "@spy4x/preact-server"
 import { options } from "preact"
 import type { Catalog } from "@spy4x/platform/universal/i18n"
 import AppWrapper from "./routes/_app.tsx"
@@ -52,7 +51,7 @@ const config = {
 const info = {
   remoteAddr: { transport: "tcp", hostname: "192.0.2.7", port: 4000 },
   completed: Promise.resolve(),
-} as Deno.ServeHandlerInfo<Deno.NetAddr>
+} as ServeInfo
 const ticketApi = () => Promise.resolve(Response.json({ ticket: "page-ticket" }))
 const view = (component: unknown) => component as Parameters<App<State>["appWrapper"]>[0]
 

@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import type { Sql } from "@spy4x/server/db"
 import { BillingNoticeKind, PRO_PLAN_ID } from "@domain/billing"
 import { TEST_FREE_PLAN, TEST_PLANS, TEST_PRO_PLAN } from "../../domain/billing/test-plans.ts"

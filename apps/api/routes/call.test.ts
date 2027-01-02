@@ -1,5 +1,4 @@
-import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { describe, expect, it } from "vitest"
 import { getContext } from "hono/context-storage"
 import type { OperationCall, Operations } from "@spy4x/realtime/operations"
 import { GroupError } from "@domain/groups"
