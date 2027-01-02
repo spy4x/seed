@@ -211,6 +211,7 @@ export const GUEST_REFUSALS: Record<GuestLimitedAction | "other", { title: strin
     billing: { title: `GuestProfile.billingTitle`, text: `GuestProfile.billingText` },
     telegram: { title: `GuestProfile.telegramTitle`, text: `GuestProfile.telegramText` },
     comment: { title: `GuestProfile.commentTitle`, text: `GuestProfile.commentText` },
+    picture: { title: `GuestProfile.pictureTitle`, text: `GuestProfile.pictureText` },
     other: { title: `GuestProfile.otherTitle`, text: `GuestProfile.otherText` },
   }
 

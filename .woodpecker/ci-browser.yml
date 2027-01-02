@@ -260,6 +260,7 @@ steps:
           - libs/server/db/as-pool.ts
           - libs/server/db/demo-reset-error.ts
           - libs/server/files/files.ts
+          - libs/server/files/guest-upload-budget.ts
           - libs/server/files/images.ts
           - libs/server/files/upload-ledger.ts
           - libs/server/jobs/**

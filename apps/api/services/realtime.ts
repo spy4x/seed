@@ -28,7 +28,12 @@ import { FeedbackError } from "@domain/feedback"
 import { IdempotencyError } from "@spy4x/server/idempotency"
 import { FilesOffError } from "@server/files/files.ts"
 import { PushRegistrationLimitError } from "@server/push/push-token-store.ts"
-import { actorFromAuth, type Connection, rememberConnection } from "../cqrs/actor.ts"
+import {
+  actorFromAuth,
+  type Connection,
+  rememberClient,
+  rememberConnection,
+} from "../cqrs/actor.ts"
 import { ATTACHMENT_ERROR_DEFINITIONS } from "../features/attachments/errors.ts"
 import { FEEDBACK_ERROR_DEFINITIONS } from "../features/feedback/errors.ts"
 import { GROUP_ERROR_DEFINITIONS } from "../features/groups/errors.ts"
@@ -504,6 +509,8 @@ export class Realtime {
     if (live.client === undefined) return actor
     const guest = Boolean(auth.user.guestSince)
     const caller = { guest, client: live.client, socket: live.socket }
-    return this.#options.identify?.(actor, caller) ?? actor
+    const identified = this.#options.identify?.(actor, caller) ?? actor
+    rememberClient(identified, live.client)
+    return identified
   }
 }

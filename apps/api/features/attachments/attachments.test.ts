@@ -16,6 +16,7 @@ import {
 } from "@domain/attachments"
 import { assertCanReadNotes, assertCanWriteNotes, NoteError } from "@domain/notes"
 import { FileRefusal, FILES_OFF_STORE, FilesOffError, type FileStore } from "@server/files/files.ts"
+import { rememberClient } from "../../cqrs/actor.ts"
 import {
   type AttachmentHandlerDependencies,
   createAttachmentConfirmHandler,
@@ -72,6 +73,7 @@ function memoryAttachments(
   const forgotten: string[] = []
   const added: string[] = []
   const budgets: Parameters<AttachmentRepository[`createUpload`]>[1][] = []
+  const clients: (string | undefined)[] = []
   let failAdd: Error | null = null
   let loseAnswer: Error | null = null
   let failUnclaim: Error | null = null
@@ -103,8 +105,9 @@ function memoryAttachments(
       }
       return Promise.resolve()
     },
-    createUpload: (upload, budget) => {
+    createUpload: (upload, budget, options) => {
       budgets.push(budget)
+      clients.push(options?.client)
       pending.set(upload.id, { ...upload, kind })
       return Promise.resolve()
     },
@@ -172,6 +175,7 @@ function memoryAttachments(
     forgotten,
     added,
     budgets,
+    clients,
     failNextAdd: (error: Error) => (failAdd = error),
     failNextUnclaim: (error: Error) => (failUnclaim = error),
     /** The next add stores the row, then throws: the commit landed and its answer was lost. */
@@ -326,6 +330,27 @@ Deno.test("an editor's upload is signed to a staging key and waits for its confi
   expect(pending.get(signed.id)).toMatchObject({ userId: EDITOR, stagingKey: `uploads/tmp/1` })
   expect(calls[0].args[0]).toMatchObject({ maxBytes: 2 * MB })
   expect(budgets).toEqual([ATTACHMENT_UPLOAD_BUDGET])
+})
+
+Deno.test("the sign handler forwards the remembered client address to createUpload", async () => {
+  const { dependencies, actor, clients } = setUp()
+  const sign = createAttachmentSignHandler(dependencies)
+  const caller = actor(EDITOR)
+  rememberClient(caller, `203.0.113.7`)
+
+  await sign(
+    new AttachmentSignCommand({
+      kind: NOTE_KIND.name,
+      actor: caller,
+      groupId: GROUP,
+      recordId: NOTE,
+      name: `scan.pdf`,
+      contentType: `application/pdf`,
+      size: 1000,
+    }),
+  )
+
+  expect(clients).toEqual([`203.0.113.7`])
 })
 
 Deno.test("a viewer and a stranger are refused before anything is signed", async () => {

@@ -49,8 +49,9 @@ another record. It then stops counting as waiting at once.
   (`ATTACHMENT_PENDING_MINUTES`), until it is confirmed or cancelled. An abandoned upload never
   locks anyone out.
 - **Upload budget.** At most 50 uploads and 50 MiB an hour per person, whatever the plan
-  ([files.md](files.md#upload-budget)). Signs sent at once wait for each other, so each counts the
-  ones before it.
+  ([files.md](files.md#upload-budget)). All guests from one client address share one hourly budget
+  with the same limits, and each guest account has a 20 MiB total cap across confirmed attachments
+  and unsettled uploads. Signs sent at once wait for each other, so each counts the ones before it.
 - **Plan limits.** The group's plan (`PLANS` in `libs/domain/billing`) sets two limits per group,
   counting the files of every kind. They are `maxAttachments` and `storageBytes`. Both are checked
   when a file is signed or confirmed, and when notes carrying files move into the group (`note.move`
