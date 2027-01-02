@@ -22,6 +22,7 @@ const NOW = Date.parse(`2026-10-28T12:00:00Z`)
 const EVENTS: UmamiMetric[] = [
   { x: `upgraded`, y: 6 },
   { x: `first-note`, y: 54 },
+  { x: `trial-started`, y: 12 },
   { x: `something-else`, y: 99 },
   { x: `signed-up`, y: 120 },
   { x: `invited-member`, y: 18 },
@@ -113,6 +114,11 @@ describe(`the activation steps`, () => {
       expect(answer).toMatchObject({ sample: true, stale: false })
       counts.push(answer.steps.map((step) => step.count))
     }
+    expect(counts).toEqual([
+      [32, 15, 6, 3, 1],
+      [120, 54, 23, 11, 4],
+      [340, 158, 66, 31, 11],
+    ])
     for (const period of counts) {
       expect(period).toEqual([...period].sort((a, b) => b - a))
       expect(period.at(-1)).toBeGreaterThan(0)
@@ -129,13 +135,14 @@ describe(`the activation steps`, () => {
     expect(answer.steps[0].count).toBe(120)
   })
 
-  it(`answers the four steps in their order with each share of sign-ups`, async () => {
+  it(`answers the five steps in their order with each share of sign-ups`, async () => {
     const { stats, calls } = service()
     const answer = await ready(stats.activation(QUERY))
     expect(rows(answer.steps)).toEqual([
       [`signed-up`, 120, 100],
       [`first-note`, 54, 45],
       [`invited-member`, 18, 15],
+      [`trial-started`, 12, 10],
       [`upgraded`, 6, 5],
     ])
     expect(answer).toMatchObject({ updatedAt: new Date(NOW).toISOString(), stale: false })
@@ -158,6 +165,7 @@ describe(`the activation steps`, () => {
       [`signed-up`, 3, 100],
       [`first-note`, 1, 33.3],
       [`invited-member`, 0, 0],
+      [`trial-started`, 0, 0],
       [`upgraded`, 0, 0],
     ])
   })
@@ -169,6 +177,7 @@ describe(`the activation steps`, () => {
       [`signed-up`, 0, null],
       [`first-note`, 4, null],
       [`invited-member`, 0, null],
+      [`trial-started`, 0, null],
       [`upgraded`, 0, null],
     ])
   })

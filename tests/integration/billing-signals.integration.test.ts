@@ -72,6 +72,7 @@ async function withBilling(
 }
 
 interface Invoice {
+  id?: string
   subscription?: string | null
   customer?: string | null
   amount: number
@@ -79,12 +80,13 @@ interface Invoice {
   invoice?: string
   currency?: string
   decimals?: number
+  type?: BillingEventType.PaymentSucceeded | BillingEventType.PaymentFailed
 }
 
 async function pay(sql: postgres.Sql, invoice: Invoice): Promise<void> {
   await new PostgresBillingRepository(sql).applyEvent({
-    id: `evt_${uuidV7()}`,
-    type: BillingEventType.PaymentSucceeded,
+    id: invoice.id ?? `evt_${uuidV7()}`,
+    type: invoice.type ?? BillingEventType.PaymentSucceeded,
     occurredAt: new Date(invoice.at),
     payment: {
       invoiceId: invoice.invoice ?? `in_${uuidV7()}`,
@@ -179,9 +181,23 @@ Deno.test(`a group and a person each count once, at their earliest payment`, asy
       ]
     ) {
       const of = { subscription: `sub_${id}`, customer: `cus_${id}` }
-      // The renewal is delivered first, and the first invoice twice under two event ids.
+      // The renewal is delivered first, and the first invoice twice under two event ids plus one repeat event id.
+      const firstEventId = `evt_${uuidV7()}`
       await pay(sql, { ...of, amount: 900, at: IN_PERIOD })
-      await pay(sql, { ...of, amount: 900, at: BEFORE, invoice: `in_first_${id}` })
+      await pay(sql, {
+        ...of,
+        id: firstEventId,
+        amount: 900,
+        at: BEFORE,
+        invoice: `in_first_${id}`,
+      })
+      await pay(sql, {
+        ...of,
+        id: firstEventId,
+        amount: 900,
+        at: IN_PERIOD,
+        invoice: `in_duplicate_${id}`,
+      })
       await pay(sql, { ...of, amount: 900, at: IN_PERIOD, invoice: `in_first_${id}` })
     }
     const signals = await read()
@@ -227,6 +243,14 @@ Deno.test(`trials, free invoices and refused duplicates add no payer`, async () 
       amount: 0,
       at: IN_PERIOD,
     })
+    await purchase(sql, free, 0, IN_PERIOD, `pi_free_lifetime`)
+    await pay(sql, {
+      subscription: `sub_${trial}`,
+      customer: `cus_${trial}`,
+      amount: 900,
+      at: IN_PERIOD,
+      type: BillingEventType.PaymentFailed,
+    })
     await sql`INSERT INTO billing_duplicate_subscriptions (id, group_id, provider_subscription_id,
       provider_customer_id) VALUES (${uuidV7()}, ${trial}, 'sub_twice', ${`cus_${trial}`})`
     await pay(sql, {
@@ -239,6 +263,7 @@ Deno.test(`trials, free invoices and refused duplicates add no payer`, async () 
     expect(signals.firstPayers).toEqual(both(0, 0))
     expect(signals.payersWithUnknownHistory).toEqual(both(0, 0))
     expect(signals.unlinkedPayments).toEqual(both(0, 0))
+    expect(signals.oneTimeSales).toEqual(both([], []))
     // The duplicate's money did arrive; its refund is a row of its own.
     expect(signals.subscriptionCash).toEqual(both(eur(900), []))
     expect(signals.recurringNow).toEqual({ monthly: [], annualized: [], unpriced: 0 })

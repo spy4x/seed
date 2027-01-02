@@ -114,6 +114,7 @@ const funnel = (overrides: Partial<Ready> = {}): Ready => ({
     { step: "signed-up", count: 120, share: 100 },
     { step: "first-note", count: 54, share: 45 },
     { step: "invited-member", count: 18, share: 15 },
+    { step: "trial-started", count: 12, share: 10 },
     { step: "upgraded", count: 6, share: 5 },
   ],
   updatedAt: new Date(Date.now() - 60_000).toISOString(),
@@ -210,7 +211,7 @@ describe("where the card stands", () => {
 })
 
 describe("the card's numbers", () => {
-  it("lists the four steps in order with counts and shares, under a labelled heading", async () => {
+  it("lists the five steps in order with counts and shares, under a labelled heading", async () => {
     await screen(websiteOff, funnel())
     const section = find(CARD)
     expect(section.tagName).toBe("SECTION")
@@ -221,22 +222,26 @@ describe("the card's numbers", () => {
       ["Signed up", "120", "100.0%"],
       ["Wrote a first note", "54", "45.0%"],
       ["Invited a member", "18", "15.0%"],
+      ["Started a trial", "12", "10.0%"],
       ["Upgraded a group", "6", "5.0%"],
     ])
     expect(section.textContent).toContain("compared with sign-ups.")
-    expect(section.textContent).toContain("These are counts for the period")
+    expect(section.textContent).toContain("Counts for the period")
+    expect(section.textContent).toContain(
+      "Trial starts and upgrades are separate browser events; each checkout counts once, and neither proves payment was collected.",
+    )
     expect(section.textContent).not.toContain("Sample numbers")
     expect(section.textContent).not.toContain("Nothing counted")
   })
 
-  it("keeps the four rows at zero, with no share, and says nothing was counted", async () => {
+  it("keeps the five rows at zero, with no share, and says nothing was counted", async () => {
     const zero = funnel({
       steps: funnel().steps.map((step) => ({ ...step, count: 0, share: null })),
     })
     await screen(websiteOff, zero)
-    expect(rows().map((row) => row.slice(1))).toEqual(Array(4).fill(["0", "–"]))
+    expect(rows().map((row) => row.slice(1))).toEqual(Array(5).fill(["0", "–"]))
     expect(find(CARD).textContent).toContain("Nothing counted in this period yet.")
-    expect(find(CARD).textContent).toContain("These are counts for the period")
+    expect(find(CARD).textContent).toContain("Counts for the period")
   })
 
   it("says the demo's numbers are sample ones and keeps the plain subtitle", async () => {

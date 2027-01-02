@@ -126,9 +126,10 @@ export default {
   "AdminStats.activationSignedUp": "Signed up",
   "AdminStats.activationFirstNote": "Wrote a first note",
   "AdminStats.activationInvited": "Invited a member",
+  "AdminStats.activationTrialStarted": "Started a trial",
   "AdminStats.activationUpgraded": "Upgraded a group",
-  "AdminStats.activationHint":
-    "These are counts for the period, not the same people followed from step to step. Someone who signed up earlier can add to a later step, so a share can pass 100%. Each group upgrade counts once. People who block tracking aren't counted.",
+  "AdminStats.activationEventsHint":
+    "Counts for the period, not the same people followed from step to step. Someone who signed up earlier can add to a later step, so a share can pass 100%. Trial starts and upgrades are separate browser events; each checkout counts once, and neither proves payment was collected. Verify payments in billing. People who block tracking aren't counted.",
   "AdminStats.activationNone": "Nothing counted in this period yet.",
   "AdminStats.activationOff":
     "To count these steps, add the app to Umami as its own website. Settings still missing in the server's env file: {missing}.",
