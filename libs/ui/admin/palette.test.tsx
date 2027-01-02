@@ -4,7 +4,8 @@
  * row asks the admin app to do.
  */
 import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { afterAll, afterEach, beforeAll, beforeEach, describe, it } from "@std/testing/bdd"
+import { FakeTime } from "@std/testing/time"
 import { Window } from "happy-dom"
 import { render, type VNode } from "preact"
 import { act } from "preact/test-utils"
@@ -16,6 +17,7 @@ import appRu from "@i18n/app/ru.ts"
 import admin from "@i18n/admin/en.ts"
 import adminRu from "@i18n/admin/ru.ts"
 import { ADMIN_ENGLISH } from "../shell/i18n-testing.ts"
+import { passTime } from "../shell/+lib.ts"
 import {
   type AdminGoTo,
   type AdminSearchChoice,
@@ -62,11 +64,18 @@ afterAll(async () => {
 })
 
 let root: HTMLElement | null = null
+/** The clock the palette's pauses run on, so a test moves it instead of sleeping. */
+let time: FakeTime
+
+beforeEach(() => {
+  time = new FakeTime()
+})
 
 afterEach(async () => {
   if (root) await act(() => render(null, root!))
   document.body.innerHTML = ""
   root = null
+  time.restore()
 })
 
 /** Dashboard, Users and Groups shown; the blog, the catalog and the rest are off. */
@@ -105,8 +114,9 @@ async function mountPalette(
   return picked
 }
 
+/** Moves the clock past the palette's pause in typing, letting its search and renders finish. */
 async function settle(): Promise<void> {
-  await act(() => new Promise((resolve) => setTimeout(resolve, 260)))
+  await act(() => passTime(time, 260))
 }
 
 function find<T extends Element = HTMLElement>(selector: string): T {

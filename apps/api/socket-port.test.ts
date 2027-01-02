@@ -42,6 +42,8 @@ interface TestApi {
   logs: string[]
   /** Lets `GET /api/slow` answer. */
   release(): void
+  /** Settles once the sockets' server has finished. */
+  socketFinished(): Promise<unknown>
   /** Sends the shutdown signal. */
   stop(): void
   stopped: Promise<void>
@@ -58,6 +60,7 @@ async function withApi(
   const events: string[] = []
   const logs: string[] = []
   let release = () => {}
+  let socketFinished: Promise<unknown> | undefined
   const released = new Promise<void>((resolve) => release = resolve)
 
   const realtime = new Realtime({
@@ -102,14 +105,17 @@ async function withApi(
   const listening = new Promise<void>((resolve) => ready = resolve)
   const stopped = runApi({
     fetch: app.fetch,
-    serve: (handler, options) =>
-      serve(handler, {
+    serve: async (handler, options) => {
+      const server = await serve(handler, {
         ...options,
         onListen: ({ port }) => {
           ports[options.maxWebSocketMessageBytes ? `socket` : `main`] = port
           if (Object.keys(ports).length === 2) ready()
         },
-      }),
+      })
+      if (options.maxWebSocketMessageBytes) socketFinished = server.finished
+      return server
+    },
     signal: controller.signal,
     closePools: () => {
       events.push(`pools closed`)
@@ -129,6 +135,7 @@ async function withApi(
       events,
       logs,
       release,
+      socketFinished: () => socketFinished!,
       stop: () => controller.abort(),
       stopped,
     })
@@ -324,7 +331,8 @@ describe("the API's socket port", () => {
 
 describe("starting and stopping the API's two ports", () => {
   it("stops both on one signal, finishes the request in flight, then closes the pools", async () => {
-    await withApi({}, async ({ port, socketPort, events, release, stop, stopped }) => {
+    await withApi({}, async (api) => {
+      const { port, socketPort, events, release, stop, stopped } = api
       const socket = await open(socketPort)
       const slow = fetch(`http://127.0.0.1:${port}/api/slow`)
       while (!events.includes(`slow asked`)) await new Promise((done) => setTimeout(done, 5))
@@ -332,8 +340,10 @@ describe("starting and stopping the API's two ports", () => {
       const closed = next(socket, `close`)
       stop()
       await closed
-      // The socket's server is finished by now; the pools must wait for the main one as well.
-      await new Promise((done) => setTimeout(done, 100))
+      // The pools must wait for the main server as well. One turn of the event loop lets whatever
+      // the sockets' server finishing sets off run first.
+      await within(`the sockets' server finishing`, api.socketFinished())
+      await new Promise((done) => setTimeout(done, 0))
       expect(events).toEqual([`slow asked`])
 
       release()

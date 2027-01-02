@@ -110,7 +110,7 @@ if [ -n "$LOSE" ]; then
   flock -w 5 app.deploy.lock true || exit 98
 fi
 i=0
-while [ -n "$HOLD" ] && [ ! -e "${releaseFile}" ] && [ $i -lt 600 ]; do sleep 0.1; i=$((i+1)); done
+while [ -n "$HOLD" ] && [ ! -e "${releaseFile}" ] && [ $i -lt 3000 ]; do sleep 0.02; i=$((i+1)); done
 echo "end $RUN $TOOL" >>"${logFile}"
 exit \${FAIL:-0}
 `,

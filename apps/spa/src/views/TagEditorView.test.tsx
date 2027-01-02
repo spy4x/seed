@@ -6,6 +6,7 @@
 import "@preact/signals"
 import { expect } from "@std/expect"
 import { afterAll, afterEach, beforeAll, beforeEach, describe, it } from "@std/testing/bdd"
+import { FakeTime } from "@std/testing/time"
 import { Window } from "happy-dom"
 import { render } from "preact"
 import { act } from "preact/test-utils"
@@ -17,6 +18,7 @@ import { selectionStore } from "../state/selection.ts"
 import { type TagItem, tagsStore } from "../state/tags.ts"
 import { TagEditorView } from "./TagEditorView.tsx"
 import { type ChoicePorts, runChoice } from "./palette-choice.ts"
+import { passTime } from "@ui/shell/clock-testing.ts"
 
 const window = new Window({ url: "http://app.localhost/tags/new" })
 const NAMES = ["document", "location", "history", "getComputedStyle"] as const
@@ -235,6 +237,8 @@ describe("TagEditorView", () => {
     tagsStore.startEdit(home.id)
     root = window.document.createElement("div") as unknown as HTMLElement
     window.document.body.appendChild(root as never)
+    // The effects wait on a timer, so the clock is faked before the render that sets it.
+    using time = new FakeTime()
     // No `act`: it would run the effects before the person's first keystroke.
     render(<TagEditorView tagId={null} />, root)
     // The redraw the store asks for is a microtask, which a browser runs before the next input.
@@ -242,7 +246,7 @@ describe("TagEditorView", () => {
     const field = nameField()
     field.value = "Work"
     field.dispatchEvent(new window.Event("input", { bubbles: true }) as unknown as Event)
-    await new Promise((resolve) => setTimeout(resolve, 100))
+    await passTime(time, 100)
 
     expect(tagsStore.form.value?.id).toBe(null)
     expect(tagsStore.form.value?.name).toBe("Work")

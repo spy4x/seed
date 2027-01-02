@@ -265,7 +265,7 @@ Deno.test("delete: every member leaves the hint list and is named, after the com
       const deleted = await repository.softDelete(groupId, owner)
 
       expect(await repository.listMemberUserIds(groupId)).toEqual([])
-      const losses = await listener.heard(1)
+      const losses = await listener.heard()
       expect(losses.length).toBe(1)
       expect(losses[0].deletedWhenHeard).toBe(true)
       expect(losses[0].loss.sequence).toBe(Number(deleted!.changeSequence))
@@ -274,7 +274,7 @@ Deno.test("delete: every member leaves the hint list and is named, after the com
       // The restore gives the group back and takes nobody's access away.
       await repository.restore(groupId, owner)
       expect(await repository.listMemberUserIds(groupId)).toEqual(everyone)
-      expect((await listener.heard(2)).length).toBe(1)
+      expect((await listener.heard()).length).toBe(1)
     } finally {
       await listener.stop()
     }
@@ -304,7 +304,7 @@ Deno.test("delete: a group with more members than one notification holds names a
     try {
       await repository.softDelete(groupId, owner)
 
-      const losses = await listener.heard(3)
+      const losses = await listener.heard()
       expect(losses.length).toBe(3)
       const named = losses.flatMap(({ loss }) => loss.userIds).sort((a, b) => a - b)
       expect(named).toEqual(members)
@@ -325,7 +325,7 @@ Deno.test("an access change that rolls back raises no revision and names nobody"
       })).rejects.toThrow("removal fails")
 
       expect(await revision(sql, groupId)).toBe("1")
-      expect(await listener.heard(1)).toEqual([])
+      expect(await listener.heard()).toEqual([])
     } finally {
       await listener.stop()
     }
@@ -470,13 +470,13 @@ Deno.test("purge: keeps a group whose subscription a webhook commits while the p
     await holding
     const purge = purgeDeletedGroups(sql)
     let purgeWaited = false
-    for (let attempt = 0; attempt < 50 && !purgeWaited; attempt++) {
+    for (let attempt = 0; attempt < 500 && !purgeWaited; attempt++) {
       const [{ waiting }] = await sql<{ waiting: number }[]>`
         SELECT count(*)::int AS waiting FROM pg_stat_activity
         WHERE datname = current_database() AND wait_event_type = 'Lock'
       `
       purgeWaited = waiting >= 1
-      if (!purgeWaited) await new Promise((resolve) => setTimeout(resolve, 100))
+      if (!purgeWaited) await new Promise((resolve) => setTimeout(resolve, 10))
     }
     commit()
     // Without the wait this test would not exercise the race at all.

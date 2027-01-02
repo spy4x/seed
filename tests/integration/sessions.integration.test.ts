@@ -571,8 +571,8 @@ Deno.test("a request marks its session as used, at most once every few minutes",
 
     // The request does not wait for the write, so the test waits for it, up to two seconds.
     const settled = async (done: (at: number) => boolean) => {
-      for (let attempt = 0; attempt < 20 && !done(await lastUsed()); attempt++) {
-        await new Promise((resolve) => setTimeout(resolve, 100))
+      for (let attempt = 0; attempt < 200 && !done(await lastUsed()); attempt++) {
+        await new Promise((resolve) => setTimeout(resolve, 10))
       }
       return await lastUsed()
     }
@@ -580,8 +580,22 @@ Deno.test("a request marks its session as used, at most once every few minutes",
     await sql`UPDATE auth_sessions SET last_used_at = now() - interval '1 minute'`
     const recent = await lastUsed()
     await app.request("/sessions", laptop, { cookie: onLaptop.cookie })
-    // Nothing should change, so this waits the full two seconds for a write that would.
-    expect(await settled((at) => at !== recent)).toBe(recent)
+    // A stale session's request goes after it: once that write lands, this one's would have.
+    const onPhone = await signIn(app, "ada@example.com", phone)
+    await sql`
+      UPDATE auth_sessions SET last_used_at = now() - interval '1 hour' WHERE id = ${onPhone.id}
+    `
+    await app.request("/sessions", phone, { cookie: onPhone.cookie })
+    const phoneUsedLately = async () =>
+      (await sql`
+        SELECT 1 FROM auth_sessions
+        WHERE id = ${onPhone.id} AND last_used_at > now() - interval '10 minutes'
+      `).length === 1
+    for (let attempt = 0; attempt < 200 && !await phoneUsedLately(); attempt++) {
+      await new Promise((resolve) => setTimeout(resolve, 10))
+    }
+    expect(await phoneUsedLately()).toBe(true)
+    expect(await lastUsed()).toBe(recent)
 
     await sql`UPDATE auth_sessions SET last_used_at = now() - interval '1 hour'`
     const stale = await lastUsed()
@@ -624,8 +638,8 @@ Deno.test("a user's last-seen time moves at most once every five minutes, whatev
     // A real request on either session records the first sighting through the middleware.
     await sql`UPDATE users SET last_seen_at = NULL`
     await app.request("/sessions", phone, { cookie: onPhone.cookie })
-    for (let attempt = 0; attempt < 20 && (await seen()) === null; attempt++) {
-      await new Promise((resolve) => setTimeout(resolve, 100))
+    for (let attempt = 0; attempt < 200 && (await seen()) === null; attempt++) {
+      await new Promise((resolve) => setTimeout(resolve, 10))
     }
     expect(await seen()).not.toBeNull()
   })
@@ -650,7 +664,7 @@ Deno.test("a failed last-used or last-seen write is only logged, and the request
     expect(response.status).toBe(200)
     await response.body?.cancel()
     // An uncaught rejection would surface here and fail the test, as it would stop the API.
-    await new Promise((resolve) => setTimeout(resolve, 200))
+    await new Promise((resolve) => setTimeout(resolve, 0))
   })
 })
 

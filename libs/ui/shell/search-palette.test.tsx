@@ -4,7 +4,8 @@
  * app to do.
  */
 import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { afterAll, afterEach, beforeAll, beforeEach, describe, it } from "@std/testing/bdd"
+import { FakeTime } from "@std/testing/time"
 import { Window } from "happy-dom"
 import { render } from "preact"
 import { act } from "preact/test-utils"
@@ -22,6 +23,7 @@ import {
 } from "./search-palette.tsx"
 import { createTranslator } from "@spy4x/platform/universal/i18n"
 import { I18nContext } from "@spy4x/preact-ui/i18n"
+import { passTime } from "./clock-testing.ts"
 import app from "@i18n/app/en.ts"
 import appRu from "@i18n/app/ru.ts"
 import errors from "@i18n/errors/en.ts"
@@ -59,11 +61,18 @@ afterAll(async () => {
 })
 
 let root: HTMLElement | null = null
+/** The clock the palette's pauses run on, so a test moves it instead of sleeping. */
+let time: FakeTime
+
+beforeEach(() => {
+  time = new FakeTime()
+})
 
 afterEach(async () => {
   if (root) await act(() => render(null, root!))
   document.body.innerHTML = ""
   root = null
+  time.restore()
 })
 
 const HOME = { id: "group-home", name: "Home", role: GroupRole.OWNER }
@@ -110,9 +119,9 @@ async function mount(
   return { asked, picked, update }
 }
 
-/** Waits past the palette's pause in typing, letting its search and renders finish. */
+/** Moves the clock past the palette's pause in typing, letting its search and renders finish. */
 async function settle(): Promise<void> {
-  await act(() => new Promise((resolve) => setTimeout(resolve, 260)))
+  await act(() => passTime(time, 260))
 }
 
 function find<T extends Element = HTMLElement>(selector: string): T {
@@ -164,8 +173,7 @@ function text(row: Element): string {
 }
 
 /**
- * Types `value` without waiting a fixed time; pair it with {@link until} for what the answer
- * shows.
+ * Types `value` without moving the clock; pair it with {@link until} for what the answer shows.
  */
 async function fill(value: string): Promise<void> {
   const field = find<HTMLInputElement>("[data-e2e=search] input")
@@ -175,12 +183,12 @@ async function fill(value: string): Promise<void> {
   })
 }
 
-/** Waits until `check` holds, failing after two seconds with what the list showed. */
+/** Moves the clock until `check` holds, failing after two seconds of it with what the list showed. */
 async function until(check: () => boolean): Promise<void> {
   const deadline = Date.now() + 2000
   while (!check()) {
-    if (Date.now() > deadline) throw new Error(`timed out; the list shows ${listed().join(" / ")}`)
-    await act(() => new Promise((resolve) => setTimeout(resolve, 10)))
+    if (Date.now() >= deadline) throw new Error(`timed out; the list shows ${listed().join(" / ")}`)
+    await act(() => passTime(time, 10))
   }
 }
 

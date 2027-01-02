@@ -4,13 +4,17 @@
  * process behind.
  */
 import { expect } from "@std/expect"
+import { assertSpyCall, stub } from "@std/testing/mock"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { capture, stopMarked } from "./test-capture.ts"
 import { stoppedOf } from "./test-stopped.ts"
 
-/** `capture()` of a child that runs `code`. */
+/** `capture()` of a child that runs `code`, with half a second between the two stop signals. */
 const fake = (code: string, deadline?: number, stop?: AbortSignal) =>
-  capture([`eval`, code], deadline, stop)
+  capture([`eval`, code], deadline, stop, 500)
+
+/** The deadline of the runs that reach theirs. It passes on a fake clock, so none waits it out. */
+const DEADLINE = 10_000
 
 /** The "Stopped:" text for a fake group that runs `code`. */
 const stopped = async (code: string) => stoppedOf(await fake(code), [`eval`], [`apps/a`])
@@ -38,8 +42,57 @@ const spawns = (code: string, options = ``) =>
     JSON.stringify(code)
   }], ${options} }).spawn().unref()\n`
 
-/** Code that prints its process id and ends by itself after 40 s, should nothing stop it. */
-const LIVES_ON = `console.log("pid " + Deno.pid); await new Promise((r) => setTimeout(r, 40_000))`
+/**
+ * Code that leaves a file named `prefix` and its process id in the folder `ready`, which says how
+ * far the fake processes of a run got.
+ */
+const says = (ready: string, prefix = ``) =>
+  `Deno.mkdirSync("${ready}", { recursive: true })
+  Deno.writeTextFileSync("${ready}/${prefix}" + Deno.pid, "")\n`
+
+/** Code that prints its id, says so in `ready`, and ends by itself after 40 s if nothing stops it. */
+const livesOn = (ready: string) =>
+  `console.log("pid " + Deno.pid)
+  ${says(ready)}await new Promise((r) => setTimeout(r, 40_000))`
+
+const readyFolder = () => `/tmp/seed-capture-${uuidV7()}`
+
+/**
+ * Resolves once `ready` holds `count` files and each process of an `ending-` file has ended, or
+ * after 30 s, and removes the folder. It runs as a process of its own, as this file may not.
+ */
+async function reached(ready: string, count: number): Promise<void> {
+  const code = `const end = Date.now() + 30_000
+    const ended = (name) => {
+      if (!name.startsWith("ending-")) return true
+      try {
+        return /\\) Z /.test(Deno.readTextFileSync("/proc/" + name.slice(7) + "/stat"))
+      } catch { return true }
+    }
+    Deno.mkdirSync("${ready}", { recursive: true })
+    while (Date.now() < end) {
+      const names = Array.from(Deno.readDirSync("${ready}"), (entry) => entry.name)
+      if (names.length >= ${count} && names.every(ended)) break
+      await new Promise((r) => setTimeout(r, 10))
+    }
+    Deno.removeSync("${ready}", { recursive: true })`
+  await new Deno.Command(`deno`, { args: [`eval`, code] }).output()
+}
+
+/**
+ * `fake()` whose deadline passes only once the fake processes {@link reached} `count`: the clock of
+ * `AbortSignal.timeout` is faked, so a busy machine cannot end the run before they printed.
+ */
+async function toDeadline(code: string, ready: string, count: number, stop?: AbortSignal) {
+  const deadline = new AbortController()
+  using timeout = stub(AbortSignal, `timeout`, () => deadline.signal)
+  const running = fake(code, DEADLINE, stop)
+  await reached(ready, count)
+  deadline.abort(new DOMException(`the deadline passed`, `TimeoutError`))
+  const run = await running
+  assertSpyCall(timeout, 0, { args: [DEADLINE] })
+  return run
+}
 
 const PASSED_LINE = `./a.test.ts => first ok ... ok (3ms)`
 
@@ -117,9 +170,11 @@ Deno.test(`a type error, which prints on stderr alone, is kept and named`, async
 
 Deno.test(`a group still running at its deadline is killed and keeps what it printed`, async () => {
   // Ends on its own after 40 s, so a runner that no longer kills it fails here and does not hang.
-  const run = await fake(
-    `console.log("before"); await new Promise((r) => setTimeout(r, 40_000))`,
-    10_000,
+  const ready = readyFolder()
+  const run = await toDeadline(
+    `console.log("before"); ${says(ready)}await new Promise((r) => setTimeout(r, 40_000))`,
+    ready,
+    1,
   )
   expect(run).toMatchObject({ success: false, timedOut: true, signal: `SIGTERM` })
   expect(run.output).toContain(`before`)
@@ -131,8 +186,13 @@ Deno.test(`a group that hits its deadline leaves none of its processes running`,
   const stranger = new Deno.Command(`deno`, {
     args: [`eval`, `await new Promise((r) => setTimeout(r, 60_000))`],
   }).spawn()
-  const grandchild = spawns(`Deno.addSignalListener("SIGTERM", () => {}); ${LIVES_ON}`)
-  const run = await fake(spawns(grandchild + LIVES_ON) + LIVES_ON, 10_000)
+  const ready = readyFolder()
+  const grandchild = spawns(`Deno.addSignalListener("SIGTERM", () => {}); ${livesOn(ready)}`)
+  const run = await toDeadline(
+    spawns(grandchild + livesOn(ready)) + livesOn(ready),
+    ready,
+    3,
+  )
   const pids = pidsIn(run.output)
   const left = await leftOf(pids)
   const strangers = await leftOf([stranger.pid])
@@ -145,9 +205,12 @@ Deno.test(`a group that hits its deadline leaves none of its processes running`,
 
 Deno.test(`a process holding an ended group's pipe is stopped at the deadline`, async () => {
   // In a session of its own, which a signal to the group's process group would miss.
-  const run = await fake(
-    `${spawns(LIVES_ON, `detached: true`)}console.log("parent")`,
-    10_000,
+  const ready = readyFolder()
+  // The deadline passes once the detached child printed and its parent has ended.
+  const run = await toDeadline(
+    `${spawns(livesOn(ready), `detached: true`)}console.log("parent")\n${says(ready, `ending-`)}`,
+    ready,
+    2,
   )
   const pids = pidsIn(run.output)
   const left = await leftOf(pids)
@@ -193,18 +256,22 @@ Deno.test(`a group that prints megabytes and exits loses none of it`, async () =
 
 Deno.test(`capture aborted by external stop signal stops child and grandchild ignoring SIGTERM`, async () => {
   const stop = new AbortController()
-  const grandchild = spawns(`Deno.addSignalListener("SIGTERM", () => {}); ${LIVES_ON}`)
-  const timer = setTimeout(() => stop.abort(), 1_500)
-  try {
-    const run = await fake(spawns(grandchild + LIVES_ON) + LIVES_ON, 30_000, stop.signal)
-    const pids = pidsIn(run.output)
-    const left = await leftOf(pids)
-    expect(run).toMatchObject({ success: false, timedOut: false })
-    expect(pids).toHaveLength(3)
-    expect(left).toEqual([])
-  } finally {
-    clearTimeout(timer)
-  }
+  const ready = readyFolder()
+  const grandchild = spawns(`Deno.addSignalListener("SIGTERM", () => {}); ${livesOn(ready)}`)
+  const running = fake(
+    spawns(grandchild + livesOn(ready)) + livesOn(ready),
+    60_000,
+    stop.signal,
+  )
+  // The signal waits for all three to have printed their ids.
+  await reached(ready, 3)
+  stop.abort()
+  const run = await running
+  const pids = pidsIn(run.output)
+  const left = await leftOf(pids)
+  expect(run).toMatchObject({ success: false, timedOut: false })
+  expect(pids).toHaveLength(3)
+  expect(left).toEqual([])
 })
 
 Deno.test(`capture with an already-aborted stop signal never spawns a child`, async () => {
@@ -217,7 +284,13 @@ Deno.test(`capture with an already-aborted stop signal never spawns a child`, as
 
 Deno.test(`capture deadline still reports timedOut when an external stop signal is not aborted`, async () => {
   const stop = new AbortController()
-  const run = await fake(spawns(LIVES_ON) + LIVES_ON, 10_000, stop.signal)
+  const ready = readyFolder()
+  const run = await toDeadline(
+    spawns(livesOn(ready)) + livesOn(ready),
+    ready,
+    2,
+    stop.signal,
+  )
   const pids = pidsIn(run.output)
   const left = await leftOf(pids)
   expect(run).toMatchObject({ success: false, timedOut: true, signal: `SIGTERM` })

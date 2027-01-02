@@ -15,6 +15,7 @@ import { OUTBOX_CLEANUP_JOB } from "@server/jobs/jobs.ts"
 import { createOutboxProcessor, startRepeatingJobs } from "@server/jobs/wiring.ts"
 import { purgeNotifications } from "@server/notifications/purge-notifications.ts"
 import { listenForInboxNews } from "../../apps/api/services/inbox-news.ts"
+import { notificationsDelivered } from "./waits.ts"
 import { insertUser, team, withSchema } from "./group-team.ts"
 
 /**
@@ -30,10 +31,6 @@ const NO_LIMITS = { maxMembers: null, memberRoles: true }
 async function inboxOf(sql: postgres.Sql, userId: number) {
   return (await new PostgresNotificationRepository(sql).list(userId, { limit: 50 }))
     .notifications
-}
-
-async function sleep(ms: number) {
-  await new Promise((resolve) => setTimeout(resolve, ms))
 }
 
 Deno.test("notifications: a role change, a removal and a transfer tell the person in their inbox", async () => {
@@ -170,8 +167,7 @@ Deno.test(`notifications: concurrent invitations share three alerts per recipien
     })
     try {
       await send(second)
-      const deadline = Date.now() + 5_000
-      while (!heard.length && Date.now() < deadline) await sleep(20)
+      await notificationsDelivered(sql)
       expect(heard).toEqual([recipient])
       expect(await inboxOf(sql, recipient)).toHaveLength(5)
       expect(await jobs(recipient)).toEqual({ telegram: 3, push: 3 })
@@ -236,7 +232,7 @@ Deno.test("notifications: each writer's notification is written in its change's 
       for (const [name, change] of Object.entries(changes)) {
         await expect(change(), name).rejects.toThrow()
       }
-      await sleep(300)
+      await notificationsDelivered(sql)
       const [{ count }] = await sql<
         { count: number }[]
       >`SELECT count(*)::int AS count FROM notifications`
@@ -266,7 +262,7 @@ Deno.test("notifications: a change that rolls back leaves no notification and no
         })
         throw new Error("the change failed after the notification")
       }).catch(() => {})
-      await sleep(300)
+      await notificationsDelivered(sql)
       expect(await inboxOf(sql, owner)).toEqual([])
       expect(heard).toEqual([])
 
@@ -278,8 +274,7 @@ Deno.test("notifications: a change that rolls back leaves no notification and no
           payload: { groupName: "Kept" },
         })
       )
-      const deadline = Date.now() + 5_000
-      while (heard.length === 0 && Date.now() < deadline) await sleep(20)
+      await notificationsDelivered(sql)
       expect(heard).toEqual([owner])
       expect(await inboxOf(sql, owner)).toHaveLength(1)
     } finally {
@@ -308,17 +303,17 @@ Deno.test("notifications: reading and marking read tells the person's sockets, a
     try {
       const [first] = (await inbox.list(owner, { limit: 10 })).notifications
       expect(await inbox.markRead(owner, first.id)).toBe(true)
-      await sleep(300)
+      await notificationsDelivered(sql)
       expect(heard).toEqual([owner])
       expect(await inbox.unreadCount(owner)).toBe(1)
 
       // Marking it again changes nothing, so it announces nothing.
       expect(await inbox.markRead(owner, first.id)).toBe(true)
-      await sleep(300)
+      await notificationsDelivered(sql)
       expect(heard).toEqual([owner])
 
       await inbox.markAllRead(owner)
-      await sleep(300)
+      await notificationsDelivered(sql)
       expect(heard).toEqual([owner, owner])
       expect(await inbox.unreadCount(owner)).toBe(0)
       expect(await inbox.unreadCount(stranger)).toBe(1)
@@ -349,7 +344,7 @@ Deno.test("notifications: markAllRead with upToId leaves newer unread, skips emp
     try {
       // Bound to the older notification leaves the newer one unread and never touches stranger.
       await inbox.markAllRead(owner, first.id)
-      await sleep(300)
+      await notificationsDelivered(sql)
       expect(heard).toEqual([owner])
       expect(await inbox.unreadCount(owner)).toBe(1)
       expect((await inbox.list(owner, { limit: 10 })).notifications.map((n) => [
@@ -360,7 +355,7 @@ Deno.test("notifications: markAllRead with upToId leaves newer unread, skips emp
 
       // Repeating with the same bound updates 0 rows and announces nothing.
       await inbox.markAllRead(owner, first.id)
-      await sleep(300)
+      await notificationsDelivered(sql)
       expect(heard).toEqual([owner])
       expect(await inbox.unreadCount(owner)).toBe(1)
     } finally {

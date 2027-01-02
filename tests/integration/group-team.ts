@@ -9,6 +9,7 @@ import {
 import { PostgresGroupRepository } from "@server/groups/postgres-group-repository.ts"
 import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
+import { notificationsDelivered } from "./waits.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import type { Statement } from "./query-plan.ts"
@@ -136,13 +137,9 @@ export async function listenForLosses(sql: postgres.Sql, groupId: string) {
       losses.push({ loss, deletedWhenHeard: row.deleted })
     })())
   }, () => {})
-  /** Waits a moment for stragglers, then returns every loss heard, in arrival order. */
-  async function heard(count: number) {
-    const deadline = Date.now() + 5_000
-    while (losses.length < count && Date.now() < deadline) {
-      await new Promise((resolve) => setTimeout(resolve, 20))
-    }
-    await new Promise((resolve) => setTimeout(resolve, 200))
+  /** Every loss announced by the writes finished before this call, in arrival order. */
+  async function heard() {
+    await notificationsDelivered(sql)
     await Promise.all(reads)
     return losses
   }

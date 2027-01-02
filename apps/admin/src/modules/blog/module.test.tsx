@@ -4,6 +4,7 @@
  */
 import { expect } from "@std/expect"
 import { afterAll, afterEach, beforeAll, it } from "@std/testing/bdd"
+import { FakeTime } from "@std/testing/time"
 import { Window } from "happy-dom"
 import { render } from "preact"
 import { signal } from "@preact/signals"
@@ -26,6 +27,7 @@ import type { User } from "@domain/identity"
 import type { Formatters } from "@spy4x/time/format"
 import type { AdminApiResult, AdminFetch } from "../../state.ts"
 import { guardNavigate } from "@platform/leave.ts"
+import { passTime } from "@ui/shell/clock-testing.ts"
 import { adminShortcutRows } from "../../shortcuts.ts"
 import { adminText } from "../../i18n.ts"
 import type { AdminContext, AdminModule } from "../types.ts"
@@ -583,19 +585,25 @@ function channelAddressField(): HTMLInputElement | null {
   ) as unknown as HTMLInputElement | null
 }
 
-/** Flushes `useEffect` scheduled by a `render(...)` called outside `act()`. */
-async function flushEffects() {
+/**
+ * Flushes `useEffect` scheduled by a `render(...)` called outside `act()`. `time` must be faked
+ * before that render, so its timer is on the fake clock.
+ */
+async function flushEffects(time: FakeTime) {
   // Without requestAnimationFrame, Preact schedules effects with setTimeout(..., 100).
-  await act(() => new Promise((resolve) => setTimeout(resolve, 120)))
+  await act(() => passTime(time, 120))
 }
 
 it(`holds loading skeleton on cold mount of /blog/channels/new before effects flush (#4139)`, async () => {
   const { memory, context } = makeChannelContext(`/blog/channels/new`)
-  mountShellSync(memory, context)
-  expect(channelNameField() === null).toBe(true)
-  expect(document.querySelector(`[role="status"]`) !== null).toBe(true)
+  {
+    using time = new FakeTime()
+    mountShellSync(memory, context)
+    expect(channelNameField() === null).toBe(true)
+    expect(document.querySelector(`[role="status"]`) !== null).toBe(true)
 
-  await flushEffects()
+    await flushEffects(time)
+  }
   const name = channelNameField()
   expect(name !== null).toBe(true)
   await typeTitle(`Fast Channel`, name!)
@@ -611,16 +619,19 @@ it(`resets form on unmount so remounting /blog/channels/new holds skeleton and o
   expect(channelNameField()?.value).toBe(`Unsaved Draft`)
 
   await act(() => render(null, root!))
-  render(
-    <Router hook={memory.hook}>
-      <Shell context={context} />
-    </Router>,
-    root!,
-  )
-  expect(channelNameField() === null).toBe(true)
-  expect(document.querySelector(`[role="status"]`) !== null).toBe(true)
+  {
+    using time = new FakeTime()
+    render(
+      <Router hook={memory.hook}>
+        <Shell context={context} />
+      </Router>,
+      root!,
+    )
+    expect(channelNameField() === null).toBe(true)
+    expect(document.querySelector(`[role="status"]`) !== null).toBe(true)
 
-  await flushEffects()
+    await flushEffects(time)
+  }
   expect(channelNameField()?.value).toBe(``)
 })
 
@@ -661,17 +672,20 @@ it(`holds loading skeleton on warm navigation from /blog/channels to /blog/chann
   expect(document.querySelector(`[data-e2e=blog-channel-row]`) !== null).toBe(true)
 
   // Navigate without act so render 1 commits before useEffect calls openChannel(id).
-  memory.navigate(`/blog/channels/${CHANNEL_ID}`)
-  render(
-    <Router hook={memory.hook}>
-      <Shell context={context} />
-    </Router>,
-    root!,
-  )
-  expect(channelNameField() === null).toBe(true)
-  expect(document.querySelector(`[role="status"]`) !== null).toBe(true)
+  {
+    using time = new FakeTime()
+    memory.navigate(`/blog/channels/${CHANNEL_ID}`)
+    render(
+      <Router hook={memory.hook}>
+        <Shell context={context} />
+      </Router>,
+      root!,
+    )
+    expect(channelNameField() === null).toBe(true)
+    expect(document.querySelector(`[role="status"]`) !== null).toBe(true)
 
-  await flushEffects()
+    await flushEffects(time)
+  }
   expect(channelNameField()?.value).toBe(`Mastodon`)
 })
 
@@ -681,17 +695,20 @@ it(`holds loading skeleton when navigating from /blog/channels/:id to /blog/chan
   await settleEditor()
   expect(channelNameField()?.value).toBe(`Mastodon`)
 
-  memory.navigate(`/blog/channels/new`)
-  render(
-    <Router hook={memory.hook}>
-      <Shell context={context} />
-    </Router>,
-    root!,
-  )
-  expect(channelNameField() === null).toBe(true)
-  expect(document.querySelector(`[role="status"]`) !== null).toBe(true)
+  {
+    using time = new FakeTime()
+    memory.navigate(`/blog/channels/new`)
+    render(
+      <Router hook={memory.hook}>
+        <Shell context={context} />
+      </Router>,
+      root!,
+    )
+    expect(channelNameField() === null).toBe(true)
+    expect(document.querySelector(`[role="status"]`) !== null).toBe(true)
 
-  await flushEffects()
+    await flushEffects(time)
+  }
   expect(channelNameField()?.value).toBe(``)
 })
 

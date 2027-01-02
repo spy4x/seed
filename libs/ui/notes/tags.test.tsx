@@ -6,6 +6,7 @@
  */
 import { expect } from "@std/expect"
 import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { FakeTime } from "@std/testing/time"
 import { Window } from "happy-dom"
 import { render, type VNode } from "preact"
 import { act } from "preact/test-utils"
@@ -13,6 +14,7 @@ import { DEFAULT_TAG_COLOR } from "@domain/tags"
 import { NoteEditorScreen, type NoteEditorScreenProps } from "./note-editor-screen.tsx"
 import { type NoteDraft, NotesScreen, type NotesScreenProps } from "./notes-screen.tsx"
 import { LIST_GLOBALS } from "../shell/list-testing.ts"
+import { passTime } from "../shell/+lib.ts"
 import { NO_NOTE_FILTERS, type NoteFilters } from "./notes-filter.ts"
 import { NOTE_PATHS, TAG_PATHS } from "../shell/+lib.ts"
 import { colorName, colorStyle, tagDeleteMessage } from "./tag-parts.tsx"
@@ -200,8 +202,9 @@ const editorDefaults: NoteEditorScreenProps = {
 
 describe("TagsScreen", () => {
   it("draws a skeleton with a status line, not an empty-state card, while the tags load", async () => {
+    using time = new FakeTime()
     await mount(<TagsScreen {...tagsDefaults} tags={[]} loading />)
-    await act(() => new Promise((resolve) => setTimeout(resolve, 350)))
+    await act(() => passTime(time, 350))
     expect(find("[data-e2e=list-loading] [role=status]").textContent).toBe("Loading tags…")
     expect([...document.querySelectorAll("h2")].map((h) => h.textContent)).toEqual([])
     expect(count("[data-e2e=tag-new-empty]")).toBe(0)
@@ -725,13 +728,14 @@ describe("TagEditorScreen", () => {
   })
 
   it("draws a placeholder for the form only after 300 ms, so a quick read never flickers, and says it is loading", async () => {
+    using time = new FakeTime()
     await mount(<TagEditorScreen {...tagEditorDefaults} loading />)
     expect(find("h1").textContent).toBe("Tag")
     expect(count("[data-e2e=tag-loading]")).toBe(0)
     expect(count("form")).toBe(0)
-    await act(() => new Promise((resolve) => setTimeout(resolve, 200)))
+    await act(() => passTime(time, 200))
     expect(count("[data-e2e=tag-loading]")).toBe(0)
-    await act(() => new Promise((resolve) => setTimeout(resolve, 150)))
+    await act(() => passTime(time, 150))
     expect(find("[data-e2e=tag-loading] [role=status]").textContent).toBe("Loading the tag…")
     // The placeholder is the library's skeleton, which a screen reader skips.
     expect(count("[data-e2e=tag-loading] [aria-hidden=true] .animate-pulse")).toBeGreaterThan(0)

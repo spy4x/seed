@@ -12,6 +12,7 @@ import { buildAuthData } from "../../apps/api/_testing/fake-auth.ts"
 import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
+import { notificationsDelivered } from "./waits.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 interface IdRow extends postgres.Row {
@@ -142,7 +143,7 @@ Deno.test("a committed group change reaches its members' sockets as a hint", asy
         })).rejects.toThrow("sign-up fails")
 
         const result = await processor.drainOnce()
-        await new Promise((resolve) => setTimeout(resolve, 300))
+        await notificationsDelivered(sql)
 
         expect(result.claimed).toBe(0)
         expect(announced).toEqual([])

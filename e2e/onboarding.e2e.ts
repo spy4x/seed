@@ -269,6 +269,7 @@ test.describe("first steps", () => {
       try {
         await page.setViewportSize({ width: 1440, height: 900 })
         await page.addInitScript((lang) => localStorage.setItem("language", lang), language)
+        await page.clock.install()
         await signUpInPage(page, email, password, card(page))
         await page.locator("[data-e2e=onboarding-tour-start]").click()
         const tour = page.getByRole("dialog")
@@ -278,7 +279,7 @@ test.describe("first steps", () => {
 
         await tour.getByRole("button", { name: goTo }).dblclick({ delay: 75 })
         // Let the 400 ms repeat-click guard expire before deliberately clicking Sign out.
-        await page.waitForTimeout(500)
+        await page.clock.runFor(500)
         expect((await page.request.get("/api/auth/me")).status()).toBe(200)
         await expect(page.locator("[data-e2e=account-menu-header]")).toBeFocused()
         await page.getByRole("menuitem", { name: signOut }).click()

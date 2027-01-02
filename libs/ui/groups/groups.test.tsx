@@ -7,6 +7,7 @@
  */
 import { expect } from "@std/expect"
 import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { FakeTime } from "@std/testing/time"
 import { Window } from "happy-dom"
 import { render, type VNode } from "preact"
 import { renderToString } from "preact-render-to-string"
@@ -70,6 +71,7 @@ import appRu from "@i18n/app/ru.ts"
 import { GROUP_PATHS, SCREEN_PATHS } from "../shell/+lib.ts"
 import type { MessageValues } from "@spy4x/platform/universal/i18n"
 import { englishLeft, PSEUDO, ZONE_LABEL } from "../shell/i18n-testing.ts"
+import { passTime } from "../shell/+lib.ts"
 import { I18nContext } from "@spy4x/preact-ui/i18n"
 import { type ActivityRow, GroupActivityPanel } from "./group-activity-panel.tsx"
 import { GroupImportScreen, type GroupImportState } from "./group-import-screen.tsx"
@@ -243,8 +245,9 @@ describe("GroupsScreen", () => {
   }
 
   it("draws a skeleton with a status line, not an empty-state card, while the groups load", async () => {
+    using time = new FakeTime()
     await mount(<GroupsScreen {...defaults} groups={[]} loading />)
-    await act(() => new Promise((resolve) => setTimeout(resolve, 350)))
+    await act(() => passTime(time, 350))
     expect(find("[data-e2e=list-loading] [role=status]").textContent).toBe("Loading groups…")
     expect(has("h2")).toBe(false)
     expect(has("[data-e2e=group-new-empty]")).toBe(false)
@@ -1105,12 +1108,13 @@ describe("GroupEditorScreen header", () => {
   })
 
   it("draws a placeholder only after 300 ms while the group is read, says it is loading, and never says it is missing", async () => {
+    using time = new FakeTime()
     await mount(<GroupEditorScreen {...defaults} group={null} loading />)
     expect(find("h1").textContent).toBe("Group")
     expect(has("[data-e2e=group-loading]")).toBe(false)
-    await act(() => new Promise((resolve) => setTimeout(resolve, 200)))
+    await act(() => passTime(time, 200))
     expect(has("[data-e2e=group-loading]")).toBe(false)
-    await act(() => new Promise((resolve) => setTimeout(resolve, 150)))
+    await act(() => passTime(time, 150))
     expect(find("[data-e2e=group-loading] [role=status]").textContent).toBe("Loading the group…")
     // The placeholder is the library's skeleton, which a screen reader skips.
     expect(
@@ -1836,10 +1840,11 @@ describe("InvitationNewScreen", () => {
   })
 
   it("draws a placeholder only after 300 ms while the group is read, and says it is loading", async () => {
+    using time = new FakeTime()
     await mount(<InvitationNewScreen {...page} group={null} loading />)
     expect(has("[data-e2e=invitation-loading]")).toBe(false)
     expect(has("form")).toBe(false)
-    await act(() => new Promise((resolve) => setTimeout(resolve, 350)))
+    await act(() => passTime(time, 350))
     expect(find("[data-e2e=invitation-loading] [role=status]").textContent)
       .toBe("Loading the group…")
   })
@@ -2860,8 +2865,9 @@ describe("the group screens in the en-XA pseudo-language", () => {
     /** How long to let the page run first, for a loading line that shows only after a delay. */
     waitMs = 0,
   ): Promise<void> {
+    using time = waitMs ? new FakeTime() : undefined
     await mount(<I18nContext.Provider value={PSEUDO}>{node}</I18nContext.Provider>)
-    if (waitMs) await act(() => new Promise((resolve) => setTimeout(resolve, waitMs)))
+    if (time) await act(() => passTime(time, waitMs))
     expect(english()).toEqual([])
     // The render reached each part: its pseudo-text is on the page.
     const page = document.body.textContent ?? ``

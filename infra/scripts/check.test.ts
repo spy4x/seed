@@ -225,7 +225,7 @@ async function waitForFiles(paths: string[], timeoutMs = 15_000): Promise<number
       }
     }
     if (pids.length === paths.length) return pids
-    await new Promise((resolve) => setTimeout(resolve, 100))
+    await new Promise((resolve) => setTimeout(resolve, 10))
   }
   throw new Error(`timed out waiting for pid files: ${paths.join(`, `)}`)
 }
@@ -245,7 +245,8 @@ async function withSlowTestCopy(
     const groupPid = `${cwd}/group.pid`
     const grandchildPid = `${cwd}/grandchild.pid`
     const laterFile = `${cwd}/later.txt`
-    const grandchildCode = `Deno.addSignalListener("SIGTERM", () => {}); ` +
+    const grandchildCode = `Deno.addSignalListener("SIGTERM", () => ` +
+      `Deno.writeTextFileSync(${JSON.stringify(`${grandchildPid}.term`)}, String(Deno.pid))); ` +
       `Deno.writeTextFileSync(${JSON.stringify(grandchildPid)}, String(Deno.pid)); ` +
       `await new Promise((r) => setTimeout(r, 40_000));`
     await Deno.writeTextFile(
@@ -412,7 +413,8 @@ Deno.test(`duplicate signals during cleanup are ignored and group still stops cl
     try {
       pids = await waitForFiles(pidFiles)
       child.kill(`SIGTERM`)
-      await new Promise((resolve) => setTimeout(resolve, 200))
+      // The grandchild was told to stop, so the cleanup is under way, and it ignores that.
+      await waitForFiles([`${pidFiles[1]}.term`])
       try {
         child.kill(`SIGTERM`)
         child.kill(`SIGINT`)

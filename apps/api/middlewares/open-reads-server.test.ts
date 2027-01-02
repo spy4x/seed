@@ -1,8 +1,9 @@
 /// <reference lib="deno.ns" />
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
+import { FakeTime } from "@std/testing/time"
 import { Hono } from "hono"
-import { OpenReads, type OpenReadsSettings } from "./open-reads.ts"
+import { OPEN_READS, OpenReads, type OpenReadsSettings } from "./open-reads.ts"
 
 /** More than the kernel takes from a client that reads nothing. */
 const ANSWER_BYTES = 32 * 1024 * 1024
@@ -64,12 +65,17 @@ async function until(done: () => boolean, otherwise: string): Promise<void> {
 describe(`an answer whose client stops reading`, () => {
   it(`stays counted while the client is there, and ends when it leaves`, async () => {
     const server = serve({})
-    const client = await server.stuckClient()
+    // Faked before the answer starts, so its deadline is on this clock.
+    const time = new FakeTime()
+    let client: Deno.Conn | undefined
     try {
-      await new Promise((resolve) => setTimeout(resolve, 300))
+      client = await server.stuckClient()
+      // All but the last second of the time a page has to reach its client.
+      await time.tickAsync(OPEN_READS.pageMs - 1_000)
       expect(await statusOf(await server.ask())).toBe(429)
     } finally {
-      client.close()
+      time.restore()
+      client?.close()
     }
 
     await server.answerDropped()

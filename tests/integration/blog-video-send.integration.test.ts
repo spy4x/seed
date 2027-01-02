@@ -28,6 +28,7 @@ import { createOutboxProcessor } from "@server/jobs/wiring.ts"
 import { createPostgresAuthStore } from "@spy4x/server/auth/postgres"
 import { AppDbBase } from "@server/db/db-base.ts"
 import { createBlogVideoApproval } from "../../apps/api/services/blog-video-approval.ts"
+import { waitUntilDbPasses } from "./waits.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
@@ -704,7 +705,12 @@ Deno.test(`job: renews the lease during a slow upload so a second worker does no
     let secondDrain
     try {
       await uploading.promise
-      await new Promise((resolve) => setTimeout(resolve, 650))
+      // Past the first lease's end, only a renewal keeps the row from a second worker.
+      const [{ leasedUntil }] = await sql<{ leasedUntil: Date }[]>`
+        SELECT available_at AS leased_until FROM outbox_events
+        WHERE event_kind = ${BLOG_VIDEO_SEND_JOB}
+      `
+      await waitUntilDbPasses(sql, leasedUntil)
       secondDrain = await videoProcessor(sql, second.send, 0.4).drainOnce()
     } finally {
       upload.resolve({ url: `https://t.me/example/6` })

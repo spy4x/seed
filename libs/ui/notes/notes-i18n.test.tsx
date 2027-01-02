@@ -7,7 +7,8 @@
  * screen around them is tested in `overview.test.tsx`.
  */
 import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { afterAll, afterEach, beforeAll, beforeEach, describe, it } from "@std/testing/bdd"
+import { FakeTime } from "@std/testing/time"
 import { Window } from "happy-dom"
 import { render, type VNode } from "preact"
 import { act } from "preact/test-utils"
@@ -27,6 +28,7 @@ import { NewNoteDialog } from "./new-note-dialog.tsx"
 import { SearchPalette } from "../shell/+app.ts"
 import { generalRows, SHORTCUT_GROUPS, ShortcutsList } from "../shell/+lib.ts"
 import { englishLeft, PSEUDO } from "../shell/i18n-testing.ts"
+import { passTime } from "../shell/+lib.ts"
 
 const window = new Window({ url: "http://app.localhost/" })
 const own = {
@@ -54,11 +56,18 @@ afterAll(async () => {
 })
 
 let root: HTMLElement | null = null
+/** The clock the screens' pauses run on, so a test moves it instead of sleeping. */
+let time: FakeTime
+
+beforeEach(() => {
+  time = new FakeTime()
+})
 
 afterEach(async () => {
   if (root) await act(() => render(null, root!))
   document.body.innerHTML = ""
   root = null
+  time.restore()
 })
 
 const FORMAT = createFormatters({ locale: `en-GB`, timeZone: `Europe/Berlin`, hourCycle: `h23` })
@@ -75,9 +84,9 @@ async function mount(node: VNode): Promise<void> {
   )
 }
 
-/** Lets the search palette's pause in typing pass, and its search and renders finish. */
+/** Moves the clock past the search palette's pause in typing, letting its search and renders finish. */
 async function settle(): Promise<void> {
-  await act(() => new Promise((resolve) => setTimeout(resolve, 260)))
+  await act(() => passTime(time, 260))
 }
 
 /** The data these screens show as it is: titles, names, files, sizes and key names. */

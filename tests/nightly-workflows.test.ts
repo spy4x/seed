@@ -254,8 +254,13 @@ async function notice(api: () => Response, ntfy = 200) {
     const script = list(commands).join(`\n`)
     // Woodpecker would fill in a `${` with one dollar sign before the shell reads the script.
     expect(script.match(/(?<!\$)\$\{.*/g)).toBeNull()
+    // The step pauses between its three attempts. The test counts on no pause's length, so the
+    // script's timers fire at once.
+    const opening = `<<'SCRIPT'\n`
+    expect(script).toContain(opening)
+    const atOnce = `const timer = setTimeout; globalThis.setTimeout = (run) => timer(run)\n`
     const { code, stdout, stderr } = await new Deno.Command(`sh`, {
-      args: [`-e`, `-c`, script.replaceAll(`$$`, `$`)],
+      args: [`-e`, `-c`, script.replaceAll(`$$`, `$`).replace(opening, () => opening + atOnce)],
       env: {
         CI_SYSTEM_URL: base,
         CI_REPO: `spy4x/seed`,

@@ -22,6 +22,7 @@ import { AppDbBase } from "@server/db/db-base.ts"
 import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
+import { waitForLockWaiters, waitUntilDbPasses } from "./waits.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
@@ -306,7 +307,7 @@ Deno.test("jobs: two presses of run now on a stopped repeating job start one cha
       first = (await runNow(tx)).id
       // The second press looks for a waiting run while the first's is not committed yet.
       second = db.begin(runNow)
-      await new Promise((resolve) => setTimeout(resolve, 300))
+      await waitForLockWaiters(sql)
     })
 
     expect(await second).toEqual({ outcome: AdminJobActionOutcome.Done, id: first })
@@ -424,7 +425,7 @@ Deno.test("jobs: a second run again while the first is uncommitted waits, then f
       expect(await tx.adminJobs.retry(id, op, null)).toBe(AdminJobActionOutcome.Done)
       // The second press reads the row while the first has not committed yet.
       second = db.begin((other) => other.adminJobs.retry(id, op, null))
-      await new Promise((resolve) => setTimeout(resolve, 300))
+      await waitForLockWaiters(sql)
     })
 
     expect(await second).toBe(AdminJobActionOutcome.NotFound)
@@ -577,7 +578,7 @@ Deno.test("jobs: a job renewing its 60s lease stays Running past the initial lea
         RETURNING available_at
       `
       // Wait past the aged initial 60s lease so renewal must advance both timestamps.
-      await new Promise((resolve) => setTimeout(resolve, 350))
+      await waitUntilDbPasses(sql, aged.availableAt)
       const [{ pastInitial }] = await sql<{ pastInitial: boolean }[]>`
         SELECT now() > ${aged.availableAt} AS past_initial
       `

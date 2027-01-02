@@ -36,3 +36,5 @@ export {
 } from "./shortcuts.tsx"
 export { SCROLLING_TABS } from "./tab-row.ts"
 export { matching, TimeZonePicker } from "./time-zone-picker.tsx"
+// Test-only: shared by the screen tests of the sibling features.
+export { passTime } from "./clock-testing.ts"

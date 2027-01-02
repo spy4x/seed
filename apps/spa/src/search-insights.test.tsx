@@ -5,6 +5,7 @@
  */
 import { expect } from "@std/expect"
 import { afterAll, afterEach, beforeAll, beforeEach, describe, it } from "@std/testing/bdd"
+import { FakeTime } from "@std/testing/time"
 import { Window } from "happy-dom"
 import { render } from "preact"
 import { act } from "preact/test-utils"
@@ -17,6 +18,7 @@ import { groupsStore } from "./state/groups.ts"
 import { selectionStore } from "./state/selection.ts"
 import { type SessionState, sessionState } from "./state/session.ts"
 import { AppShell } from "./views/AppShell.tsx"
+import { passTime } from "@ui/shell/clock-testing.ts"
 
 const window = new Window({ url: `http://app.localhost/` })
 const NAMES = [
@@ -108,7 +110,11 @@ afterAll(async () => {
   await window.happyDOM.close()
 })
 
+/** The clock the palette's pauses run on, so a test moves it instead of sleeping. */
+let time: FakeTime
+
 beforeEach(() => {
+  time = new FakeTime()
   requests = []
   searchEventAnswer = () => Promise.resolve(new Response(null, { status: 204 }))
   configureModules({})
@@ -130,6 +136,7 @@ afterEach(async () => {
   sessionState.value = signedOut
   configureModules({})
   groupsStore.reset()
+  time.restore()
 })
 
 async function mount(viewAs: SessionState["viewAs"] = undefined) {
@@ -150,8 +157,9 @@ async function mount(viewAs: SessionState["viewAs"] = undefined) {
   return loc
 }
 
+/** Moves the clock past the palette's pause in typing, letting its search and renders finish. */
 async function settle(): Promise<void> {
-  await act(() => new Promise((resolve) => setTimeout(resolve, 260)))
+  await act(() => passTime(time, 260))
 }
 
 function dialog(): HTMLDialogElement {

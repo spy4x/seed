@@ -77,10 +77,11 @@ function exportJson(status: 1 | 2) {
 }
 
 // The control pressed leaves the page when the answer arrives; focus must land on the row's
-// status instead of the page. Whether it did once depended on when the answer came, so the answer
-// is held for a fixed time here, and CI's single run is backed by a `--repeat-each` loop locally.
-for (const answerMs of [0, 600]) {
-  test(`focus stays on Your data when a request by keyboard takes its control away (answer in ${answerMs} ms)`, async ({ page, request }) => {
+// status instead of the page. Whether it did once depended on when the answer came, so one run
+// answers at once and one only after the page drew the press as pending. CI's single run is backed
+// by a `--repeat-each` loop locally.
+for (const held of [false, true]) {
+  test(`focus stays on Your data when a request by keyboard takes its control away (answer ${held ? "after the press shows as pending" : "at once"})`, async ({ page, request }) => {
     const email = `e2e-export-focus-${uuidV7().slice(-8)}@example.com`
     await cleanup(request, email)
     try {
@@ -92,11 +93,12 @@ for (const answerMs of [0, 600]) {
       await signIn(page, email, password)
 
       let latest: ReturnType<typeof exportJson> | null = null
+      let answer = Promise.withResolvers<void>()
       await page.route(`${apiBase}/api/account/data-export`, async (route) => {
         if (route.request().method() !== "POST") {
           return route.fulfill({ json: { export: latest } })
         }
-        await new Promise((resolve) => setTimeout(resolve, answerMs))
+        if (held) await answer.promise
         latest = exportJson(1)
         await route.fulfill({ status: 201, json: { export: latest } })
       })
@@ -106,7 +108,16 @@ for (const answerMs of [0, 600]) {
         const control = page.locator(selector)
         await control.focus()
         await expect(control).toBeFocused()
+        answer = Promise.withResolvers<void>()
         await page.keyboard.press("Enter")
+        if (held) {
+          // The row's button says it is busy, the link-like "Prepare a new file." that it is disabled.
+          await expect(control).toHaveAttribute(
+            selector.endsWith("again]") ? "aria-disabled" : "aria-busy",
+            "true",
+          )
+          answer.resolve()
+        }
         await expect(state).toContainText("Preparing your file.")
         await expect(control).toHaveCount(0)
         await expect(state).toBeFocused()

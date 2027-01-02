@@ -5,6 +5,7 @@ import { type OutboxEvent, OutboxProcessor, PostgresOutboxRepository } from "@sp
 import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
+import { waitUntilDbPasses } from "./waits.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 interface CountRow extends postgres.Row {
@@ -174,7 +175,11 @@ Deno.test({
         let secondResult
         try {
           await started.promise
-          await new Promise((resolve) => setTimeout(resolve, 650))
+          // Past the first lease's end, only a renewal keeps the row from a second worker.
+          const [{ leasedUntil }] = await sql<{ leasedUntil: Date }[]>`
+            SELECT available_at AS "leasedUntil" FROM outbox_events WHERE id = ${id}
+          `
+          await waitUntilDbPasses(sql, leasedUntil)
           secondResult = await second.drainOnce()
         } finally {
           finish.resolve()

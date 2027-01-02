@@ -14,6 +14,7 @@
 @source "shell/auth-card.tsx";
 @source "shell/brand.ts";
 @source "shell/client-id.tsx";
+@source "shell/clock-testing.ts";
 @source "shell/honeypot.tsx";
 @source "shell/i18n.ts";
 @source "shell/message.ts";
