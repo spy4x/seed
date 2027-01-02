@@ -4,7 +4,8 @@
  * `browser`, `e2e-smoke`, `integration` and `runtimes`, to the steps of those names in
  * `.woodpecker/`, those steps to skipping Seed's own pull requests only, its `file-store` job to
  * running the file store suite, and the `browser` job, the check branch protection requires, to
- * failing whenever a job that had to run did not pass.
+ * failing whenever a job that had to run did not pass. It also holds `main.yml`, which runs the
+ * `check` of a push to `main`.
  */
 import { expect } from "@std/expect"
 import { fromFileUrl } from "@std/path"
@@ -315,7 +316,50 @@ Deno.test(`Woodpecker leaves the GitHub jobs' steps of Seed's own pull requests 
         .toEqual({ name, event, seed: true })
     }
   }
-  expect(runsFor(ci.steps.check, `push`, `main`, changed, GITHUB_BROWSER_REPO)).toBe(true)
+})
+
+Deno.test(`a push to main of Seed leaves check to GitHub and keeps the secret scan and audit on Woodpecker`, () => {
+  const ran = (repo?: string) => stages(ci, `push`, `main`, [], repo).flat().sort()
+  const kept = [`audit`, `fetch-linked`, `install`, `secrets`]
+  expect(ran(GITHUB_BROWSER_REPO)).toEqual(kept)
+  expect(ran()).toEqual([...kept, `check`].sort())
+  for (const event of [`tag`, `cron:hourly`, `cron:nightly`]) {
+    const runs = runsFor(ci.steps.check, event, `main`, [], GITHUB_BROWSER_REPO)
+    expect({ event, runs }).toEqual({ event, runs: true })
+  }
+})
+
+Deno.test(`a push to main of Seed runs the full check on GitHub, and no later push cancels it`, async () => {
+  const path = `.github/workflows/main.yml`
+  const text = await read(path)
+  const main = parse(text) as typeof github
+  expect(main.on).toEqual({ push: { branches: [`main`] } })
+  expect(main.permissions).toEqual({ contents: `read` })
+  expect(text).not.toMatch(/secrets\b|github\.token/)
+  // Every main commit keeps its own result.
+  expect(main.concurrency).toBeUndefined()
+  expect(Object.keys(main.jobs)).toEqual([`check`])
+  const job = main.jobs.check
+  expect(job).not.toHaveProperty(`concurrency`)
+  expect(job).not.toHaveProperty(`continue-on-error`)
+  expect(job.needs).toBeUndefined()
+  // A product that did not opt in runs `check` on Woodpecker, so it must not run twice.
+  expect(job.if).toBe(`github.repository == '${GITHUB_BROWSER_REPO}'`)
+  expect(job[`runs-on`]).toBe(`ubuntu-latest`)
+  expect(job[`timeout-minutes`]).toBe(40)
+  expect(job.container).toEqual({ image: ci.steps.check.image })
+  // No target branch and no pull request event, so `deno task test` runs every test.
+  expect(job.env).toEqual({ CI_PIPELINE_EVENT: `push` })
+  expect(job.steps.flatMap(({ run }) => run ? [run.trim()] : [])).toEqual(
+    [SAFE_DIRECTORY, ...ci.steps.install.commands!, ...wip.steps.check.commands!]
+      .map((line) => line.replaceAll(`$$`, `$`).trim()),
+  )
+  expect(job.steps[0].with).toEqual({ "fetch-depth": 0, "persist-credentials": false })
+  for (const step of job.steps) {
+    expect(step.if).toBeUndefined()
+    expect(step).not.toHaveProperty(`continue-on-error`)
+    if (step.uses) expect(step.uses).toMatch(/@[0-9a-f]{40}$/)
+  }
 })
 
 Deno.test(`Woodpecker runs only its quick steps on an ordinary pull request of Seed, and the restore test on a migration`, () => {

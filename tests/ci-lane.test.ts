@@ -1,7 +1,8 @@
 /// <reference lib="deno.ns" />
 /**
- * Holds the agent lane of the CI workflows: a push to `main` and a release tag take the reserved
- * `now/` lane, every other event the first four characters of its source branch. Woodpecker fills
+ * Holds the agent lane of the CI workflows: a push to `main`, a release tag and a pull request's
+ * `ci` and `ci-browser` runs take the reserved `now/` lane (short in Seed, whose tests run on
+ * GitHub), every other event the first four characters of its source branch. Woodpecker fills
  * `${VAR}` in the whole file, the matrix row's variables included, before it parses the YAML; this
  * test does the same.
  */
@@ -28,14 +29,14 @@ function labels(file: string, event: string, branch: string): Record<string, str
 }
 
 for (const name of [`ci`, `ci-browser`]) {
-  Deno.test(`${name}.yml sends a push and a tag to the reserved lane and every other event by its source branch`, async () => {
+  Deno.test(`${name}.yml sends a push, a tag and every pull request run to the reserved lane`, async () => {
     const file = await read(name)
     const cases = [
       [`push`, ``, `now/`],
       [`tag`, ``, `now/`],
-      [`pull_request`, `fix/x`, `fix/`],
+      [`pull_request`, `fix/x`, `now/`],
       [`pull_request`, `now/x`, `now/`],
-      [`pull_request_metadata`, `fix/x`, `fix/`],
+      [`pull_request_metadata`, `fix/x`, `now/`],
       [`pull_request_metadata`, `now/x`, `now/`],
       [`pull_request_closed`, `fix/x`, `fix/`],
       [`cron`, ``, ``],

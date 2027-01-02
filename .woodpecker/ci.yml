@@ -1,12 +1,13 @@
 # Continuous integration: runs on every pull request, every push to main, every release tag
 # `v<digit>*` (release.yml waits for it) and the nightly and hourly crons on main
 # (docs/woodpecker-ci-setup.md, "The nightly run").
-# A push to main runs only `install`, `audit`, `check` and `secrets`: its pull request already ran
-# the rest. The nine images and `android` are built by the nightly run and a tag. The browser steps
-# (`browser`, `lighthouse`, `e2e-smoke`) are in ci-browser.yml, a workflow of its own that runs at
-# the same time as this one, in its own checkout with its own services, on every event here but a
-# push to main (https://github.com/spy4x/ringmaster-prototype/issues/297). The scheduled browser
-# suites are in e2e-shards.yml and e2e-switched.yml.
+# A push to main runs only `install`, `audit`, `check` (in spy4x/seed, on GitHub) and `secrets`:
+# its pull request already ran the rest. The nine images and `android` are built by the nightly run
+# and a tag. The browser steps (`browser`, `lighthouse`, `e2e-smoke`) are in ci-browser.yml, a
+# workflow of its own that runs at the same time as this one, in its own checkout with its own
+# services, on every event here but a push to main
+# (https://github.com/spy4x/ringmaster-prototype/issues/297). The scheduled browser suites are in
+# e2e-shards.yml and e2e-switched.yml.
 #
 # A pull request whose title starts with `[WIP]` runs wip.yml instead (`install`, `check` and
 # `secrets` only, #1058; in spy4x/seed `secrets` only), and neither this workflow nor ci-browser.yml. Woodpecker sets
@@ -43,7 +44,8 @@
 # tag runs all nine, so release.yml publishes nothing while one of them does not build.
 # In spy4x/seed itself, a pull request's `check`, `integration` and `runtimes` run on GitHub instead
 # (.github/workflows/browser.yml), the last two only for a high-risk change. Tags, the nightly
-# run and every product built on Seed run them here, and `check` runs on a push to `main` too.
+# run and every product built on Seed run them here. Seed's push to `main` runs `check` on GitHub
+# too (.github/workflows/main.yml); a product's runs it here.
 # `android` builds in a temporary copy alongside `check` so its installs never touch the checkout.
 # Steps of one stage share the checkout, so no two of them may write the same file, and none may
 # write a file that `check`'s format, lint, type check or tests read.
@@ -78,11 +80,14 @@ matrix:
     - { SELECT: "<<", ROUTE: "*route_" }
 
 variables:
-  # The agent lane of each event. A push to main, a release tag and `now/<slug>` pull requests take
-  # the reserved `now/` lane. Each event needs an anchor, those `when` leaves out too.
+  # The agent lane of each event. A push to main, a release tag and every pull request run take
+  # the reserved `now/` lane; general agents advertise `lane=*` and accept it too. The pull request
+  # rows are right only while the pull request's tests run on GitHub, which keeps this workflow
+  # short: a product that runs them here keeps "${CI_COMMIT_SOURCE_BRANCH:0:4}" on those two rows.
+  # Each event needs an anchor, those `when` leaves out too.
   - &route_push { lane: "now/" }
-  - &route_pull_request { lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}" }
-  - &route_pull_request_metadata { lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}" }
+  - &route_pull_request { lane: "now/" }
+  - &route_pull_request_metadata { lane: "now/" }
   - &route_pull_request_closed { lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}" }
   - &route_tag { lane: "now/" }
   - &route_cron { lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}" }
@@ -208,10 +213,11 @@ steps:
     # only after every first-stage step ends, `secrets` included.
     # This container starts with an empty Deno cache. The modules `deno task check` needs are
     # downloaded first and retried twice, so one dropped download does not fail the run.
-    # Seed's own pull requests run it on GitHub (.github/workflows/browser.yml).
+    # Seed's own pull requests run it on GitHub (.github/workflows/browser.yml), and so do its
+    # pushes to `main` (.github/workflows/main.yml).
     when:
-      - event: [push, tag, cron]
-      - event: [pull_request, pull_request_metadata]
+      - event: [tag, cron]
+      - event: [push, pull_request, pull_request_metadata]
         evaluate: *not_on_github
     depends_on:
       - name: install

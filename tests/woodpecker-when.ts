@@ -8,7 +8,8 @@ export { list }
 
 /**
  * The repository whose pull requests run `check`, `lighthouse`, `browser`, `e2e-smoke`,
- * `integration` and `runtimes` on GitHub (`.github/workflows/browser.yml`) instead of Woodpecker.
+ * `integration` and `runtimes` on GitHub (`.github/workflows/browser.yml`) instead of Woodpecker,
+ * as does the `check` of its pushes to `main` (`.github/workflows/main.yml`).
  */
 export const GITHUB_BROWSER_REPO = `spy4x/seed`
 const PRODUCT_REPO = `owner/product`
