@@ -152,4 +152,23 @@ describe("data export route", () => {
     expect(response.status).toBe(200)
     expect((await response.json()).export.status).toBe(DataExportStatus.Preparing)
   })
+
+  it("refuses a download in a view-as session with 403 VIEW_ONLY before reading or signing, while metadata still answers", async () => {
+    const { app, calls } = buildApp({
+      ready: true,
+      auth: { ...buildAuthData({ user: { id: 7 } }), viewAs: { operatorId: 9 } },
+    })
+    const download = await app.request(`${URL_}/download`, { headers: { ...sameOriginHeaders } })
+    expect(download.status).toBe(403)
+    expect(await apiError(download)).toMatchObject({
+      code: "forbidden",
+      reason: "VIEW_ONLY",
+    })
+    expect(calls).toEqual([])
+
+    const meta = await app.request(URL_)
+    expect(meta.status).toBe(200)
+    expect((await meta.json()).export.status).toBe(DataExportStatus.Preparing)
+    expect(calls).toEqual([["latest", 7]])
+  })
 })

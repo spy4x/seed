@@ -53,6 +53,7 @@ export function createAccountDeletionOperations(own: SignInParts): AccountDeleti
         await tx.user.deleteOne({ id: user.id })
         const request = await tx.accountDeletion.request(user.id)
         await sessionsOver(tx.sessionStore).signOutUser(user.id)
+        await tx.viewAs.endOfOperator(user.id)
         await tx.authAudit.insert(
           auditRow(c, user.id, AuthAuditEventType.ACCOUNT_DELETION_REQUESTED),
         )

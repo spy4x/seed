@@ -70,7 +70,13 @@ export function createViewAsOperations(own: SignInParts): ViewAsOperations {
     async openViewAs(c, cookieValue) {
       const sessions = own.sessionsOver(own.db.sessionStore, VIEW_AS_MINUTES)
       const valid = await sessions.validate(cookieValue)
-      if (!valid || !await own.db.viewAs.operatorOf(valid.session.id)) return false
+      if (!valid) return false
+      const view = await own.db.viewAs.stateOf(valid.session.id)
+      if (!view) return false
+      if (!view.active) {
+        await own.db.viewAs.endSession(valid.session.id)
+        return false
+      }
       await own.cookie.set(c, valid.session, cookieValue)
       return true
     },

@@ -25,7 +25,7 @@ import {
   SIGN_IN_LINK_METHOD,
   USER_ROLE_NAMES,
   UserMFAStatus,
-  type UserRole,
+  UserRole,
 } from "@domain/identity"
 import { BillingStatus } from "@domain/billing"
 import { likeContains } from "@spy4x/server/db"
@@ -394,6 +394,9 @@ export async function setUserRoleByAddress(
     if (!row) return null
     if (row.role !== role) {
       await tx`UPDATE users SET role = ${role}, updated_at = now() WHERE id = ${row.id}`
+      if (role < UserRole.OPERATOR) {
+        await tx`DELETE FROM view_as_sessions WHERE operator_id = ${row.id}`
+      }
       await tx`
         INSERT INTO auth_audits (user_id, event_type, identifier)
         VALUES (${row.id}, ${AuthAuditEventType.USER_ROLE_CHANGED},

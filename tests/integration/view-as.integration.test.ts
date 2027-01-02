@@ -8,6 +8,8 @@ import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { AppDbBase } from "@server/db/db-base.ts"
+import { issuePasswordReset } from "@server/auth/password-reset.ts"
+import { AdminActionKind, AdminActOutcome, createAdmin } from "../../apps/api/services/admin.ts"
 import { createSignIn, type SignIn } from "../../apps/api/services/sign-in.ts"
 import { VIEW_AS_MINUTES, ViewAsError } from "../../apps/api/services/view-as.ts"
 import { refuseViewWrites } from "../../apps/api/middlewares/view-only.ts"
@@ -406,5 +408,259 @@ Deno.test("deleting the operator ends their views", async () => {
 
     expect(await endRows(sql, ada.userId)).toEqual([`operator:${operator.userId}`])
     expect((await app.request("/me", { method: "GET", cookie: view.cookie })).status).toBe(401)
+  })
+})
+
+function buildAdminHarness(sql: postgres.Sql) {
+  const db = new AppDbBase({ sql })
+  const admin = createAdmin({
+    db,
+    pageSize: 20,
+    resetByAddress: () =>
+      Promise.resolve({
+        allowed: true,
+        remaining: 10,
+        retryAfterMs: 0,
+        resetAfterMs: 0,
+        limit: 10,
+      }),
+  })
+  const app = buildApp(sql)
+  const extra = new Hono<APIContext>().basePath("/api")
+  extra.use(app.signIn.auth.parseAuth)
+  extra.post("/admin-act", async (c) => {
+    const { actorId, actorRole, targetId, action, role } = await c.req.json()
+    return c.json(
+      await admin.act(
+        c,
+        { user: { id: actorId, role: actorRole } },
+        targetId,
+        action,
+        role === undefined ? {} : { role },
+      ),
+    )
+  })
+  extra.post("/open-view-as", async (c) => {
+    const { cookieValue } = await c.req.json()
+    const ok = await app.signIn.openViewAs(c, cookieValue)
+    return c.json({ ok })
+  })
+  extra.post("/delete-account", app.signIn.auth.isAuthenticated2FA, async (c) => {
+    return c.json(await app.signIn.deleteAccount(c, c.get("auth")!))
+  })
+  const call = (path: string, body: unknown, cookie?: string) =>
+    extra.request(`http://local/api${path}`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-real-ip": "203.0.113.42",
+        ...(cookie ? { cookie } : {}),
+      },
+      body: JSON.stringify(body),
+    })
+  const startRawView = async (operatorId: number, userId: number) => {
+    const dummy = new Hono<APIContext>()
+    let cookieValue = ""
+    let sessionId = 0
+    dummy.post("/", async (c) => {
+      const started = await app.signIn.startViewAs(c, operatorId, userId)
+      cookieValue = started.cookieValue
+      sessionId = started.session.id
+      return c.text("ok")
+    })
+    const res = await dummy.request("http://local/", { method: "POST" })
+    expect(res.status).toBe(200)
+    return { sessionId, cookieValue }
+  }
+  return { app, db, call, startRawView }
+}
+
+Deno.test("blocking, demoting, ending sessions, or resetting TOTP for an operator ends their views", async () => {
+  await withSchema(async (sql) => {
+    const { app, db, call } = buildAdminHarness(sql)
+    const { operator, ada } = await operatorAndAda(sql, app)
+    const boss = await signUp(app, "boss@example.com")
+    await sql`UPDATE users SET role = ${UserRole.ADMIN} WHERE id = ${boss.userId}`
+
+    // Demoting between operator roles keeps the view active.
+    await sql`UPDATE users SET role = ${UserRole.SUPERVISOR} WHERE id = ${operator.userId}`
+    const kept = await startView(app, operator.userId, ada.userId)
+    const keptRes = await call("/admin-act", {
+      actorId: boss.userId,
+      actorRole: UserRole.ADMIN,
+      targetId: operator.userId,
+      action: AdminActionKind.ChangeRole,
+      role: UserRole.OPERATOR,
+    })
+    expect((await keptRes.json()).outcome).toBe(AdminActOutcome.Done)
+    expect((await app.request("/me", { method: "GET", cookie: kept.cookie })).status).toBe(200)
+    expect(await endRows(sql, ada.userId)).toEqual([])
+
+    // Demoting below operator ends the view in the same transaction.
+    const demoteRes = await call("/admin-act", {
+      actorId: boss.userId,
+      actorRole: UserRole.ADMIN,
+      targetId: operator.userId,
+      action: AdminActionKind.ChangeRole,
+      role: UserRole.VIEWER,
+    })
+    expect((await demoteRes.json()).outcome).toBe(AdminActOutcome.Done)
+    expect(await endRows(sql, ada.userId)).toHaveLength(1)
+    expect((await app.request("/me", { method: "GET", cookie: kept.cookie })).status).toBe(401)
+
+    // Blocking ends the operator's view.
+    await sql`UPDATE users SET role = ${UserRole.OPERATOR} WHERE id = ${operator.userId}`
+    const blockedView = await startView(app, operator.userId, ada.userId)
+    const blockRes = await call("/admin-act", {
+      actorId: boss.userId,
+      actorRole: UserRole.ADMIN,
+      targetId: operator.userId,
+      action: AdminActionKind.Block,
+    })
+    expect((await blockRes.json()).outcome).toBe(AdminActOutcome.Done)
+    expect(await endRows(sql, ada.userId)).toHaveLength(2)
+    expect((await app.request("/me", { method: "GET", cookie: blockedView.cookie })).status).toBe(
+      401,
+    )
+
+    // EndSessions ends the operator's view.
+    await sql`UPDATE users SET blocked_at = NULL WHERE id = ${operator.userId}`
+    const endedView = await startView(app, operator.userId, ada.userId)
+    const endRes = await call("/admin-act", {
+      actorId: boss.userId,
+      actorRole: UserRole.ADMIN,
+      targetId: operator.userId,
+      action: AdminActionKind.EndSessions,
+    })
+    expect((await endRes.json()).outcome).toBe(AdminActOutcome.Done)
+    expect(await endRows(sql, ada.userId)).toHaveLength(3)
+    expect((await app.request("/me", { method: "GET", cookie: endedView.cookie })).status).toBe(401)
+
+    // ResetTotp ends the operator's view.
+    await sql`
+      INSERT INTO user_totp (user_id, secret, confirmed_at)
+      VALUES (${operator.userId}, 'secret', now())
+    `
+    await sql`UPDATE users SET mfa = ${UserMFAStatus.CONFIGURED} WHERE id = ${operator.userId}`
+    const totpView = await startView(app, operator.userId, ada.userId)
+    const totpRes = await call("/admin-act", {
+      actorId: boss.userId,
+      actorRole: UserRole.ADMIN,
+      targetId: operator.userId,
+      action: AdminActionKind.ResetTotp,
+    })
+    expect((await totpRes.json()).outcome).toBe(AdminActOutcome.Done)
+    expect(await endRows(sql, ada.userId)).toHaveLength(4)
+    expect((await app.request("/me", { method: "GET", cookie: totpView.cookie })).status).toBe(401)
+
+    // setUserRoleByAddress keeps views for operator-to-operator changes and ends them below operator.
+    await sql`UPDATE users SET role = ${UserRole.SUPERVISOR} WHERE id = ${operator.userId}`
+    const cliView = await startView(app, operator.userId, ada.userId)
+    await db.admin.setRoleByAddress("op@example.com", UserRole.OPERATOR, "cli:user-role")
+    expect((await app.request("/me", { method: "GET", cookie: cliView.cookie })).status).toBe(200)
+    await db.admin.setRoleByAddress("op@example.com", UserRole.VIEWER, "cli:user-role")
+    expect(await endRows(sql, ada.userId)).toHaveLength(5)
+    expect((await app.request("/me", { method: "GET", cookie: cliView.cookie })).status).toBe(401)
+  })
+})
+
+Deno.test("an operator signing out, ending other sessions, changing or resetting password, or deleting their account ends their views", async () => {
+  await withSchema(async (sql) => {
+    const { app, db, call } = buildAdminHarness(sql)
+    const { operator, ada } = await operatorAndAda(sql, app)
+
+    // Signing out as the operator ends their views.
+    const signOutView = await startView(app, operator.userId, ada.userId)
+    expect((await app.request("/auth/sign-out", { cookie: operator.cookie })).status).toBe(200)
+    expect(await endRows(sql, ada.userId)).toHaveLength(1)
+    expect((await app.request("/me", { method: "GET", cookie: signOutView.cookie })).status).toBe(
+      401,
+    )
+
+    // Sign back in for endOtherSessions.
+    const opSignIn = await app.request("/sign-up", { body: { email: "op2@example.com" } })
+    expect(opSignIn.status).toBe(200)
+    const op2 = await opSignIn.json()
+    const op2Cookie = cookieOf(opSignIn)
+    await sql`UPDATE users SET role = ${UserRole.OPERATOR} WHERE id = ${op2.userId}`
+    const othersView = await startView(app, op2.userId, ada.userId)
+    expect((await app.request("/end-others", { cookie: op2Cookie })).status).toBe(200)
+    expect(await endRows(sql, ada.userId)).toHaveLength(2)
+    expect((await app.request("/me", { method: "GET", cookie: othersView.cookie })).status).toBe(
+      401,
+    )
+
+    // Password change with signOutOthers: true ends the operator's views.
+    const pwView = await startView(app, op2.userId, ada.userId)
+    const changed = await app.request("/password", {
+      cookie: op2Cookie,
+      body: { password: PASSWORD, newPassword: "N3w-passw0rd!", signOutOthers: true },
+    })
+    expect((await changed.json()).ok).toBe(true)
+    expect(await endRows(sql, ada.userId)).toHaveLength(3)
+    expect((await app.request("/me", { method: "GET", cookie: pwView.cookie })).status).toBe(401)
+
+    // Password reset ends the operator's views.
+    const resetView = await startView(app, op2.userId, ada.userId)
+    const issued = await issuePasswordReset(db.authStore, "op2@example.com")
+    expect(issued).not.toBeNull()
+    expect(await app.signIn.resetPassword("op2@example.com", issued!.code, "An0ther-pass!")).toBe(
+      true,
+    )
+    expect(await endRows(sql, ada.userId)).toHaveLength(4)
+    expect((await app.request("/me", { method: "GET", cookie: resetView.cookie })).status).toBe(401)
+
+    // Account deletion ends the operator's views.
+    const op3SignIn = await app.request("/sign-up", { body: { email: "op3@example.com" } })
+    const op3 = await op3SignIn.json()
+    const op3Cookie = cookieOf(op3SignIn)
+    await sql`UPDATE users SET role = ${UserRole.OPERATOR} WHERE id = ${op3.userId}`
+    // Drop the default group so account deletion has no blockers.
+    await sql`DELETE FROM groups WHERE owner_user_id = ${op3.userId}`
+    const delView = await startView(app, op3.userId, ada.userId)
+    const delRes = await call("/delete-account", {}, op3Cookie)
+    expect((await delRes.json()).deleteAfter).toBeTruthy()
+    expect(await endRows(sql, ada.userId)).toHaveLength(5)
+    expect((await app.request("/me", { method: "GET", cookie: delView.cookie })).status).toBe(401)
+  })
+})
+
+Deno.test("a direct DB block, soft-delete, or demotion of the operator ends the view on parseAuth, openViewAs, and entitledSession", async () => {
+  await withSchema(async (sql) => {
+    const { app, call, startRawView } = buildAdminHarness(sql)
+    const { operator, ada } = await operatorAndAda(sql, app)
+
+    // 1. Direct DB block checked by parseAuth.
+    const blockedView = await startView(app, operator.userId, ada.userId)
+    await sql`UPDATE users SET blocked_at = now() WHERE id = ${operator.userId}`
+    expect((await app.request("/me", { method: "GET", cookie: blockedView.cookie })).status).toBe(
+      401,
+    )
+    expect(await endRows(sql, ada.userId)).toHaveLength(1)
+    expect(await sql`SELECT * FROM view_as_sessions WHERE session_id = ${blockedView.id}`).toEqual(
+      [],
+    )
+
+    // 2. Direct DB soft-delete checked by openViewAs.
+    await sql`UPDATE users SET blocked_at = NULL WHERE id = ${operator.userId}`
+    const rawDeleted = await startRawView(operator.userId, ada.userId)
+    await sql`UPDATE users SET deleted_at = now() WHERE id = ${operator.userId}`
+    const openRes = await call("/open-view-as", { cookieValue: rawDeleted.cookieValue })
+    expect(await openRes.json()).toEqual({ ok: false })
+    expect(openRes.headers.getSetCookie()).toEqual([])
+    expect(await endRows(sql, ada.userId)).toHaveLength(2)
+    expect(
+      await sql`SELECT * FROM view_as_sessions WHERE session_id = ${rawDeleted.sessionId}`,
+    ).toEqual([])
+
+    // 3. Direct DB demotion checked by entitledSession.
+    await sql`UPDATE users SET deleted_at = NULL WHERE id = ${operator.userId}`
+    const demotedView = await startView(app, operator.userId, ada.userId)
+    await sql`UPDATE users SET role = ${UserRole.VIEWER} WHERE id = ${operator.userId}`
+    expect(await app.signIn.entitledSession(demotedView.id)).toBeNull()
+    expect(await endRows(sql, ada.userId)).toHaveLength(3)
+    expect(await sql`SELECT * FROM view_as_sessions WHERE session_id = ${demotedView.id}`).toEqual(
+      [],
+    )
   })
 })
