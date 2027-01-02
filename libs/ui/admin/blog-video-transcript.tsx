@@ -3,7 +3,7 @@ import { useMemo, useState } from "preact/hooks"
 import { Button } from "@spy4x/preact-ui/button"
 import { Section } from "@spy4x/preact-ui/layout"
 import { type PostVideoCutReason, type PostVideoDetail, reviewRows } from "@domain/blog"
-import { useAdminText } from "../shell/i18n.ts"
+import { useAdminText } from "../shell/+lib.ts"
 
 /** `0:00`, `1:15`, `1:02:03`: a time in whole seconds the way video players show it. */
 export function clock(seconds: number): string {

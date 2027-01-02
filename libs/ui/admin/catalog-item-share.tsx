@@ -8,8 +8,7 @@ import type { WebsiteItemStatsResponse } from "@domain/identity"
 import { ADMIN_CATALOG_PATHS } from "./catalog.tsx"
 import type { CatalogShareLinksState } from "./catalog-item-draft.ts"
 import { ADMIN_STATS_PATH } from "./stats-screen.tsx"
-import type { Navigate } from "../shell/progressive.tsx"
-import { useAdminText } from "../shell/i18n.ts"
+import { type Navigate, useAdminText } from "../shell/+lib.ts"
 
 /**
  * One short link per source: the first "Copy link" makes it, later presses copy the same

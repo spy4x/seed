@@ -14,8 +14,7 @@ import { Progress } from "@spy4x/preact-ui/progress"
 import { type RunStep, RunSteps, type RunStepState } from "@spy4x/preact-ui/run-steps"
 import type { Formatters } from "@spy4x/time/format"
 import type { Translator } from "@spy4x/platform/universal/i18n"
-import { useAppText } from "../shell/i18n.ts"
-import { ScreenForm } from "../shell/progressive.tsx"
+import { ScreenForm, useAppText } from "../shell/+lib.ts"
 
 /**
  * The benchmark page: measures one large group on the device the page runs on. Pure: the

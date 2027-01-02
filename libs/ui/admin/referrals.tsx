@@ -35,8 +35,7 @@ import {
 } from "@domain/billing"
 import { ADMIN_GROUP_PATHS } from "./groups-list.tsx"
 import { billingDate } from "./billing-list.tsx"
-import { type Navigate, ScreenForm } from "../shell/progressive.tsx"
-import { useAdminText } from "../shell/i18n.ts"
+import { type Navigate, ScreenForm, useAdminText } from "../shell/+lib.ts"
 
 /** The dialog that refuses or revokes one referral. */
 export interface AdminReferralDialog {

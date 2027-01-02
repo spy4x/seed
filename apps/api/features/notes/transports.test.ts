@@ -92,7 +92,7 @@ function stack(plan = FREE_PLAN_ID, plans: Record<string, string> = {}) {
   commands.use(createEntitlementGate({
     billingEnabled: true,
     plans: TEST_PLANS,
-    planOf: (group) => Promise.resolve(plans[group] ?? plan),
+    planOf: (group) => Promise.resolve({ planId: plans[group] ?? plan, ownerPlanId: null }),
     roleOf: (group, user) => dependencies.groups.roleOf(group, user),
     usage: testUsage({
       maxNotes: (group) =>

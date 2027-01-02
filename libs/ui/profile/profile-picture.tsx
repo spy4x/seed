@@ -13,8 +13,7 @@ import { formatBytes } from "@spy4x/platform/universal/format-number"
 import { useFormat } from "@spy4x/preact-ui/format"
 import { PICTURE_MAX_BYTES, PICTURE_TYPES } from "@domain/identity"
 import { Rich } from "@spy4x/preact-ui/i18n"
-import { type KeyedMessage, say } from "../shell/message.ts"
-import { useAppText } from "../shell/i18n.ts"
+import { type KeyedMessage, say, useAppText } from "../shell/+lib.ts"
 
 /** The id of "Upload" or "Change", which the palette's "Change profile picture" presses. */
 export const PICTURE_BUTTON_ID = "profile-picture-choose"

@@ -69,7 +69,7 @@ Optional settings go with the website. `MPA_REDIRECT_RULE` sends other hosts, su
 `MPA_UMAMI_ORIGIN` and `MPA_UMAMI_WEBSITE_ID` turn on visitor statistics
 ([Analytics](analytics.md)). `DEMO_ORIGIN` sends every try link to a demo on its own host
 ([A demo on its own host](demo.md#a-demo-on-its-own-host)). `INDEXNOW_KEY`, which the worker reads
-too, tells search engines when a blog post or a catalog item changes ([IndexNow](blog.md#indexnow)).
+too, tells search engines when a page of the website changes ([IndexNow](#indexnow)).
 `DEVTO_API_KEY`, read by the worker, copies each live post to Dev.to once
 ([the Dev.to cross-post](blog.md#the-devto-cross-post));
 the Mastodon, Bluesky, Hashnode and LinkedIn keys post
@@ -77,6 +77,27 @@ it there ([automatic posts](blog.md#automatic-posts)). [Settings](settings.md) l
 
 The API accepts a form only from `DOMAIN`'s origin. The website first refuses any post that does
 not come from its own pages, then sends the post on to the API with `DOMAIN`'s origin.
+
+### IndexNow
+
+With `INDEXNOW_KEY` and `MPA_DOMAIN` set, Seed tells [IndexNow](https://www.indexnow.org/), and so
+Bing and the engines that share it, about the website's new and changed pages. A
+[blog post](blog.md#indexnow) and a [catalog item](catalog.md#indexnow) each have their own job.
+Every other page, such as the home, pricing, compare and docs pages, is covered by the
+`site.indexnow` job (`libs/server/jobs/site-indexnow-job.ts`):
+
+- **When.** Once an hour the worker reads `sitemap.xml` and compares it with the addresses and
+  `lastmod` dates it already told IndexNow (`site_indexnow_pages`). It sends the pages that are new
+  or whose date changed, in one call, so a deploy is announced within the hour. The first run only
+  remembers the pages.
+- **The date is what counts.** A page defined in code carries the day its content last changed
+  (`updated` in `apps/mpa/pages.ts`). A change that leaves the date alone is not sent, nor is a
+  second change on the same day.
+- **Fail-open.** A refused ping or an unreadable sitemap is logged as a warning, and the next run
+  tries again. A deploy never waits for it. A page that is taken down is not sent.
+- **Turn it off.** Empty `INDEXNOW_KEY`: the job then reads and sends nothing.
+
+Operators see its runs in the admin's [Jobs module](jobs.md#in-the-admin).
 
 ### Reporting a security problem
 

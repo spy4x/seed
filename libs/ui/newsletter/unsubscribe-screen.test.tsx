@@ -12,7 +12,7 @@ import {
   type EmailUnsubscribeScreenProps,
   type UnsubscribeText,
 } from "./unsubscribe-screen.tsx"
-import { profilePath } from "../shell/progressive.tsx"
+import { profilePath } from "../shell/+lib.ts"
 
 const window = new Window({ url: "http://app.localhost/" })
 const own = {

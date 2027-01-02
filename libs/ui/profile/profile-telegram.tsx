@@ -16,8 +16,7 @@ import {
 } from "@domain/identity"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import { isolate } from "@spy4x/preact-ui/bdi"
-import { type Message, say } from "../shell/message.ts"
-import { useAppText } from "../shell/i18n.ts"
+import { type Message, say, useAppText } from "../shell/+lib.ts"
 
 /** The catalog keys of what shows when a Telegram call failed without a message of its own. */
 export const TELEGRAM_FAILURES = {

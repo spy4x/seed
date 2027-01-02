@@ -5,7 +5,7 @@ import { useFormat } from "@spy4x/preact-ui/format"
 import { Notice } from "@spy4x/preact-ui/notice"
 import { StruckPrice } from "@spy4x/preact-ui/billing"
 import { BillingPeriod, type Plan, priceOf } from "@domain/billing"
-import { useAppText } from "../shell/i18n.ts"
+import { useAppText } from "../shell/+lib.ts"
 import { price } from "./money.ts"
 
 /** "$3 a month": the plan's price for one period, as a sentence names it. */

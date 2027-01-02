@@ -67,7 +67,7 @@ import { GroupsScreen, type GroupsScreenProps, NEW_GROUP_PATH } from "./groups-s
 import { InvitationNewScreen } from "./invitation-new-screen.tsx"
 import appEn from "@i18n/app/en.ts"
 import appRu from "@i18n/app/ru.ts"
-import { GROUP_PATHS, SCREEN_PATHS } from "../shell/progressive.tsx"
+import { GROUP_PATHS, SCREEN_PATHS } from "../shell/+lib.ts"
 import type { MessageValues } from "@spy4x/platform/universal/i18n"
 import { englishLeft, PSEUDO, ZONE_LABEL } from "../shell/i18n-testing.ts"
 import { I18nContext } from "@spy4x/preact-ui/i18n"

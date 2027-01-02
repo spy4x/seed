@@ -23,8 +23,7 @@ import {
 } from "@domain/imports"
 import { ADMIN_PATHS } from "./frame.tsx"
 import { ADMIN_GROUP_PATHS } from "./groups-list.tsx"
-import type { Navigate } from "../shell/progressive.tsx"
-import { useAdminText } from "../shell/i18n.ts"
+import { type Navigate, useAdminText } from "../shell/+lib.ts"
 
 /** The Imports module's page in the admin app. */
 export const ADMIN_IMPORTS_PATH = `/imports`

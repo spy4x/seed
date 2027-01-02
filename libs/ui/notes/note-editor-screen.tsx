@@ -22,13 +22,18 @@ import {
   type NotesGroup,
   userValue,
 } from "./notes-screen.tsx"
-import { useAppText } from "../shell/i18n.ts"
-import { type Message, messageText } from "../shell/message.ts"
+import { RecordAttachments, type RecordAttachmentsProps } from "../shell/+app.ts"
+import {
+  type Message,
+  messageText,
+  type Navigate,
+  NOTE_PATHS,
+  ScreenForm,
+  useAppText,
+} from "../shell/+lib.ts"
 import { PageHeader } from "@spy4x/preact-ui/page-header"
 import { PlanRefusalNotice } from "../billing/+lib.ts"
-import { RecordAttachments, type RecordAttachmentsProps } from "../shell/record-attachments.tsx"
 import { NoteTags, TagChips, type TagRow } from "./tag-parts.tsx"
-import { type Navigate, NOTE_PATHS, ScreenForm } from "../shell/progressive.tsx"
 import { isolate } from "@spy4x/preact-ui/bdi"
 
 /**

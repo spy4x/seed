@@ -17,6 +17,7 @@ import { roleChangeIdentifier } from "@server/auth/admin-users.ts"
 import { AppDbBase } from "@server/db/db-base.ts"
 import { operatorIdentifier } from "@server/auth/admin-audit.ts"
 import { exportIdentifier } from "../../apps/api/services/admin.ts"
+import { compareMigrationFiles } from "@spy4x/server/db"
 import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
@@ -586,5 +587,5 @@ Deno.test("the file-read index builds over older repeated rows, twice, and refus
       "note.attachment.removed",
       "note.attachment.removed",
     ])
-  }, migrationNames().filter((name) => name < FILE_ACCESS_ONCE))
+  }, migrationNames().filter((name) => compareMigrationFiles(name, FILE_ACCESS_ONCE) < 0))
 })

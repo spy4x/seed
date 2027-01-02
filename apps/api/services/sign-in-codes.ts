@@ -208,14 +208,15 @@ export function createSignInCodeOperations(own: SignInParts): SignInCodeOperatio
         if (guest) {
           const kept = await db.begin(async (tx) => {
             await tx.lockUser(guest.user.id)
+            const existing = await tx.user.findOne({ id: guest.user.id })
+            if (!existing?.guestSince) throw new GuestKeepRefused()
             const key = await tx.authStore.addKey(guest.user.id, codeKey)
             const started = await guests.keep(c, tx, guest.user.id, key.id, SIGN_IN_LINK_METHOD)
-            if (!started) return null
+            if (!started) throw new GuestKeepRefused()
             const user = await tx.user.findOne({ id: guest.user.id })
             if (!user) throw new Error("User not found")
             return { user, ...started }
           })
-          if (!kept) return { outcome: SignInCodeOutcome.Refused }
           await cookie.set(c, kept.session, kept.cookieValue)
           return {
             outcome: SignInCodeOutcome.GuestKept,
@@ -252,6 +253,7 @@ export function createSignInCodeOperations(own: SignInParts): SignInCodeOperatio
           invitationAccepted: created.invitationAccepted,
         }
       } catch (error) {
+        if (error instanceof GuestKeepRefused) return { outcome: SignInCodeOutcome.Refused }
         if (error instanceof AuthConflictError && !retried) {
           return await signInByCode(c, request, now, invitation, referral, firstGroupId, true)
         }
@@ -411,3 +413,6 @@ export function waitingCookie(
     },
   }
 }
+
+/** Rolls back a guest conversion when the user is no longer a guest under lock. */
+class GuestKeepRefused extends Error {}

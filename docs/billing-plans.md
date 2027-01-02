@@ -54,9 +54,10 @@ end date when known. Deletion can proceed once the provider reports the plan as 
 Do not sell a plan a person pays for yet. The API takes the payment and stores the plan, but these
 parts are missing:
 
-- Groups still use only their own plans. `groupPlans` finds a group's own plan and its current
-  owner's live personal plan from the group id, but nothing calls it yet. The
-  [API checks](https://github.com/spy4x/seed/issues/3085),
+- API checks (commands, invitations, attachments and admin file caps) read the group's own plan
+  and its current owner's live personal plan through `groupPlans`, while group payment identity
+  (Free group caps, stored Free import caps, restoring a Free group and per-member billing) keeps
+  using only the group's own plan. The
   [jobs](https://github.com/spy4x/seed/issues/3086)
   and [billing view](https://github.com/spy4x/seed/issues/3087) still need wiring.
 - No screen offers it or shows it ([#2247](https://github.com/spy4x/seed/issues/2247)).

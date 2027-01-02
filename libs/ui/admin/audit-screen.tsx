@@ -49,11 +49,10 @@ import { OVERVIEW_PRESETS } from "../overview/+lib.ts"
 import { AuditGroup, DetailCell, detailOf, isBilling } from "./audit-detail.tsx"
 import { BILLING_AUDIT_LABELS } from "./billing-list.tsx"
 import { AUDIT_EVENTS, auditEventTitle, auditTone } from "./user-screen.tsx"
-import type { Navigate } from "../shell/progressive.tsx"
+import { type Navigate, useAdminText, useAppText } from "../shell/+lib.ts"
 import { useFormat, When as Ago } from "@spy4x/preact-ui/format"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import type { Translator } from "@spy4x/platform/universal/i18n"
-import { useAdminText, useAppText } from "../shell/i18n.ts"
 import { isolate } from "@spy4x/preact-ui/bdi"
 
 /** How the log is drawn: a dense table, or a timeline that reads like a story. */
