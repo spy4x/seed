@@ -2,7 +2,7 @@
 # (docs/woodpecker-ci-setup.md, "The notice of a red night"). It holds a secret, so it runs no
 # repository code: there is no checkout, and the script is in this file.
 
-depends_on: [ci, ci-browser, e2e-full, e2e-switched]
+depends_on: [ci, ci-browser, e2e-full, e2e-shards, e2e-switched]
 skip_clone: true
 
 when:
@@ -73,8 +73,9 @@ steps:
 
           const repo = env.CI_REPO.split("/")[1]
           const product = repo[0].toUpperCase() + repo.slice(1)
+          // The parts of the browser suite share one step name.
           const title = failed
-            ? `$${product} nightly failed: $${failed.join(", ")}`
+            ? `$${product} nightly failed: $${[...new Set(failed)].join(", ")}`
             : `$${product} nightly: the result could not be read`
           console.log(title)
           const sent = await attempt("ntfy", async (signal) => {

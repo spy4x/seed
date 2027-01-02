@@ -13,6 +13,19 @@ export { list }
 export const GITHUB_BROWSER_REPO = `spy4x/seed`
 const PRODUCT_REPO = `owner/product`
 
+/** The steps of ci.yml that build the nine images a deploy or a release uses. */
+export const IMAGES = [
+  `image-node`,
+  `image-bun`,
+  `image-mpa-node`,
+  `image-mpa-bun`,
+  `image-base`,
+  `image-api`,
+  `image-spa`,
+  `image-mpa`,
+  `image-admin`,
+]
+
 /** One condition of a Woodpecker `when`. */
 interface Condition {
   event?: string | string[]
@@ -42,7 +55,8 @@ export interface Step {
  * every branch, and on a `tag` event whatever its `branch` (Woodpecker 3.20.1 skips the branch
  * check there). Branch patterns are compared as plain names: this pipeline uses no glob. As in
  * Woodpecker, `path` counts on a pull request (with its title edits) and a push only, never on a
- * tag or a cron run. Of `evaluate`, only `CI_REPO != "<owner>/<name>"` is read: tests compare
+ * tag or a cron run. `cron:<name>` is the run of one schedule; plain `cron` holds for a condition on
+ * any schedule. Of `evaluate`, only `CI_REPO != "<owner>/<name>"` is read: tests compare
  * other expressions as text.
  */
 export function runsFor(
@@ -54,11 +68,13 @@ export function runsFor(
 ): boolean {
   const conditions = list(step.when)
   if (conditions.length === 0) return true
+  const [name, schedule] = event.split(`:`)
   return conditions.some((condition) => {
     const events = list(condition.event)
     const branches = list(condition.branch)
     const pathCounts = [`pull_request`, `pull_request_metadata`, `push`].includes(event)
-    return (events.length === 0 || events.includes(event)) &&
+    return (events.length === 0 || events.includes(name)) &&
+      (!schedule || !condition.cron || condition.cron === schedule) &&
       (event === `tag` || branches.length === 0 || branches.includes(branch)) &&
       (!pathCounts || pathHolds(condition.path, changed)) &&
       condition.evaluate?.match(/^CI_REPO != "([^"]+)"$/)?.[1] !== repo

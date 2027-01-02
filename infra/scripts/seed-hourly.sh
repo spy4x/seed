@@ -10,7 +10,8 @@ wood_url=${HOURLY_WOODPECKER_URL-https://ci.antonshubin.com}
 dir=${HOURLY_STATE_DIR-$HOME/.local/state/seed-hourly}
 merge=${HOURLY_MERGE_LOCK_DIR-$HOME/.local/state/seed-merge}
 if [[ -z ${HOURLY_WORKFLOW_SHARDS+x} ]]; then
-  shards='{}'
+  # The matrix of .woodpecker/e2e-shards.yml.
+  shards='{"e2e-shards":["1/4","2/4","3/4","4/4"]}'
 else
   shards=$HOURLY_WORKFLOW_SHARDS
 fi
@@ -31,7 +32,7 @@ if [[ $dir != /* || $merge != /* ]]; then
   exit 2
 fi
 shards=$(printf '%s' "$shards" | jq -cse '
-  ["ci","ci-browser","e2e-full","e2e-switched"] as $known |
+  ["ci","ci-browser","e2e-full","e2e-shards","e2e-switched"] as $known |
   select(length==1) | .[0] |
   select(type=="object" and
     (to_entries | all(
@@ -71,16 +72,21 @@ poll() {
       {"ci":["clone","postgres","valkey","fetch-linked","install","audit","secrets","check",
              "integration","backup-restore","alert-rules","runtimes"],
        "ci-browser":["clone","postgres","valkey","valkey-smoke","ready","browser","lighthouse"],
-       "e2e-full":["clone","postgres","valkey","e2e-full"],
+       "e2e-full":["e2e-full"],
+       "e2e-shards":["clone","postgres","valkey","e2e-shards"],
        "e2e-switched":["clone","postgres","valkey","e2e-switched"]};
+    # Without e2e-shards.yml, as in a product that has not taken it yet, e2e-full.yml runs the suite.
+    def expected:
+      if $shards|has("e2e-shards") then steps
+      else steps | .["e2e-full"]=.["e2e-shards"][:-1]+["e2e-full"] | del(.["e2e-shards"]) end;
     def workflow:
       .name as $name | .state=="success" and .pipeline_id==$record.id and
-      (.children|type=="array" and (map(.name)|sort)==(steps[$name]|sort) and
+      (.children|type=="array" and (map(.name)|sort)==(expected[$name]|sort) and
         all(.pipeline_id==$record.id and .state=="success" and .exit_code==0 and (.finished|fresh)));
     def workflows_ok:
       . as $ws |
-      type=="array" and (map(.name)|unique|sort)==(steps|keys|sort) and all(workflow) and
-      (steps|keys|all(. as $name |
+      type=="array" and (map(.name)|unique|sort)==(expected|keys|sort) and all(workflow) and
+      (expected|keys|all(. as $name |
         ($ws|map(select(.name==$name))) as $group |
         if ($shards|has($name)) then
           ($group|length)==($shards[$name]|length) and
