@@ -317,10 +317,13 @@ If you delete a folder, remove its import and spread from every `i18n/site/<lang
 Every namespace (`app`, `admin`, `site`, `mail`, `errors`) has an `overrides/` folder that stays
 empty in Seed and is spread last in each `i18n/<namespace>/<language>.ts` joining file. Put
 product-specific replacements for Seed sentences there instead of editing Seed's feature catalogs
-(or `i18n/errors/base/` and `i18n/mail/base/`), and add `i18n/*/overrides/` to `.seed/skip` so
-Seed syncs leave your wording untouched. Every key in `overrides/en.ts` must exist in the
-namespace's non-override English catalog; `i18n/i18n.test.ts` fails on unknown keys or if
-`overrides` is not spread last.
+(or `i18n/errors/base/` and `i18n/mail/base/`), and add the explicit folder paths
+`i18n/app/overrides/`, `i18n/admin/overrides/`, `i18n/site/overrides/`, `i18n/mail/overrides/`, and
+`i18n/errors/overrides/` to `.seed/skip` (Git pathspecs do not treat `i18n/*/overrides/` as a
+directory exclusion) so Seed syncs leave your wording untouched. Every key in `overrides/en.ts` must
+exist in the namespace's non-override English catalog; `i18n/i18n.test.ts` fails on unknown keys or
+if `overrides` is not spread last. To override a non-English sentence, add the same key in
+`overrides/en.ts` as well so placeholder, tag, plural, and unknown-key checks still run.
 
 Leave `refs/seed/tip` unchanged until you finish. Only after resolving and staging every
 conflict, or verifying that every change was skipped, record the commit yourself:

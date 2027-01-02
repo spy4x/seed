@@ -22,10 +22,13 @@ add a catalog for every language (an empty object until translated) and add it t
 file before `./overrides/<language>.ts`.
 
 Every namespace also has an `overrides/` folder (`i18n/<namespace>/overrides/<language>.ts`),
-empty in Seed. A product built on Seed puts its replacement sentences there (and lists
-`i18n/*/overrides/` in `.seed/skip`) so nightly Seed syncs never conflict with product wording.
-Keys in `overrides/en.ts` must already exist in one of the namespace's non-override English
-catalogs.
+empty in Seed. A product built on Seed puts its replacement sentences there and lists the explicit
+folder paths `i18n/app/overrides/`, `i18n/admin/overrides/`, `i18n/site/overrides/`,
+`i18n/mail/overrides/`, and `i18n/errors/overrides/` in `.seed/skip` (Git pathspecs do not treat
+`i18n/*/overrides/` as a directory exclusion) so nightly Seed syncs never conflict with product
+wording. Keys in `overrides/en.ts` must already exist in one of the namespace's non-override English
+catalogs. To override a non-English sentence, add the same key in `overrides/en.ts` as well so
+placeholder, tag, plural, and unknown-key checks still run.
 
 The website follows the same pattern by page or area. Edit `i18n/site/home/en.ts` for the home
 page, for example. The [product guide](../docs/start-a-product.md) lists the website folders.
