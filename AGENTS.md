@@ -22,6 +22,11 @@ deno task test libs/ui/notes/notes.test.tsx # one test file, with its group's gr
 [Screens and specs](docs/browser-tests.md#screens-and-specs) maps each screen to its browser
 spec. Run `deno task guards` after the last merge of `main`, before review.
 
+**In `spy4x/seed`, CI runs the full check.** Nobody runs `deno task check` or a `FULL_CHECK=1` push
+on a workstation here, a lead's check before review included: GitHub's `check` job runs every unit
+test a pull request can affect, and a red one blocks the merge. Run the tests of what you changed,
+the guards, format, lint and types. A product built on Seed without that job keeps the full check.
+
 To try a `ts-libs` or `preact-components` commit locally or in CI, follow
 [Trying a library change before its release](docs/development.md#trying-a-library-change-before-its-release).
 

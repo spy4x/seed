@@ -1,6 +1,6 @@
 import type { WidgetDefinition } from "@domain/groups"
 import { NOTE_WIDGET_IDS, NOTE_WIDGETS } from "@domain/notes"
-import { NOTE_WIDGET_VIEWS, type WidgetView } from "../notes/note-widgets.tsx"
+import { NOTE_WIDGET_VIEWS, type WidgetView } from "../notes/+lib.ts"
 
 /**
  * Every widget the group overview can show, in the default order: each aggregate's list, one after

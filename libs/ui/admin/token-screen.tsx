@@ -19,9 +19,8 @@ import { RadioChips } from "@spy4x/preact-ui/radio-chips"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { ADMIN_API_TOKENS_PATH, Ago, Day, useFocusAfterConfirm } from "./api-tokens-screen.tsx"
 import { ADMIN_PATHS } from "./frame.tsx"
-import { useAdminText } from "../shell/i18n.ts"
-import { type Navigate, ScreenForm } from "../shell/progressive.tsx"
-import { FORM_WIDTH } from "../notes/tag-editor-screen.tsx"
+import { type Navigate, ScreenForm, useAdminText } from "../shell/+lib.ts"
+import { FORM_WIDTH } from "../notes/+lib.ts"
 
 /** Common fields shared by admin token list rows (upload and operator tokens). */
 export interface AdminTokenRow {

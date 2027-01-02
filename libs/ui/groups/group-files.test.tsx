@@ -19,7 +19,7 @@ import {
   problemText,
 } from "./group-import-screen.tsx"
 import { GroupsScreen } from "./groups-screen.tsx"
-import { GROUP_PATHS } from "../shell/progressive.tsx"
+import { GROUP_PATHS } from "../shell/+lib.ts"
 import { createTranslator } from "@spy4x/platform/universal/i18n"
 import appEn from "@i18n/app/en.ts"
 import appRu from "@i18n/app/ru.ts"
@@ -42,6 +42,7 @@ const own = {
   document: globalThis.document,
   FormData: globalThis.FormData,
   getComputedStyle: globalThis.getComputedStyle,
+  HTMLElement: globalThis.HTMLElement,
   location: globalThis.location,
   DataTransfer: globalThis.DataTransfer,
 }
@@ -51,6 +52,8 @@ beforeAll(() => {
     document: window.document,
     FormData: window.FormData,
     getComputedStyle: window.getComputedStyle.bind(window),
+    // HoverCard checks `showPopover` on `HTMLElement.prototype`.
+    HTMLElement: window.HTMLElement,
     location: window.location,
     // The file picker writes the chosen file back onto its input through a DataTransfer.
     DataTransfer: window.DataTransfer,

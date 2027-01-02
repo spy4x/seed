@@ -23,9 +23,8 @@ import {
 } from "@spy4x/platform/universal/i18n"
 import app from "@i18n/app/en.ts"
 import { type OverviewPeriods, overviewPeriods } from "@domain/groups"
-import type { WidgetView } from "../notes/note-widgets.tsx"
-import { type Navigate, NOTE_PATHS, SCREEN_PATHS } from "../shell/progressive.tsx"
-import { useAppText } from "../shell/i18n.ts"
+import type { WidgetView } from "../notes/+lib.ts"
+import { type Navigate, NOTE_PATHS, SCREEN_PATHS, useAppText } from "../shell/+lib.ts"
 
 /**
  * The ranges the overview offers, in the picker's order, each with its label's key in the `app`

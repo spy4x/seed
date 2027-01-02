@@ -2,7 +2,6 @@ import { Hono } from "hono"
 import type { Context, MiddlewareHandler } from "hono"
 import {
   GROUP_IMPORT_MAX_BYTES,
-  GROUP_IMPORT_PART_BYTES,
   GroupError,
   GroupExportCommand,
   type GroupExportResult,
@@ -22,7 +21,6 @@ import {
   parseGroupId,
   parseGroupImportBody,
 } from "@domain/groups"
-import { readBoundedBody } from "@spy4x/net/bounded-body"
 import { JSON_BODY_WRONG_TYPE, readJsonBody } from "@spy4x/server/http/bounded-body"
 import { createSameOriginMutationGuard } from "@spy4x/server/http/same-origin"
 import { isRecord } from "@spy4x/platform/universal/is-record"
@@ -33,6 +31,7 @@ import type { APIContext } from "../_types.ts"
 import type { OpenUploads } from "../middlewares/open-uploads.ts"
 import { groupErrorResponse, GroupFeatureError } from "../features/groups/errors.ts"
 import { exportFileResponse } from "../features/groups/export-response.ts"
+import { readImportPart } from "../services/import-part.ts"
 import type { GroupFileRateLimits } from "../features/groups/file-rate-limits.ts"
 
 /** Room for the name beside the file in an import's body. */
@@ -197,16 +196,11 @@ export function createGroupFilesRoute(dependencies: GroupFilesRouteDependencies)
       refuseGuest,
       uploads.limit,
       async (c) => {
-        const part = c.req.param("part")
-        if (!/^\d+$/.test(part) || !Number.isSafeInteger(Number(part) * GROUP_IMPORT_PART_BYTES)) {
-          throw new GroupError("INVALID_REQUEST", "The part must be a number from 0")
-        }
         await dependencies.putPart(
           new GroupImportUploadPartCommand({
             actor: actorFromAuth(c.get("auth")!),
             uploadId: c.req.param("id"),
-            part: Number(part),
-            bytes: await readPart(c, uploads.deadlineMs),
+            ...await readImportPart(c, uploads.deadlineMs),
           }),
         )
         return c.body(null, 204)
@@ -291,22 +285,6 @@ async function readFields(
   }
   if (!isRecord(value) || !Object.keys(value).every((key) => allowed.includes(key))) throw invalid
   return value
-}
-
-/** One part's bytes. The deadline is inside the proxy's 60 s, and a slow link may pause. */
-async function readPart(c: Context<APIContext>, deadlineMs: number): Promise<Uint8Array> {
-  if (c.req.header("content-type") !== "application/octet-stream") {
-    throw new GroupError("INVALID_REQUEST", "Send the part as application/octet-stream")
-  }
-  try {
-    return await readBoundedBody(c.req.raw, {
-      maxBytes: GROUP_IMPORT_PART_BYTES,
-      timeoutMs: 55_000,
-      deadlineMs: Math.min(deadlineMs, 55_000),
-    })
-  } catch (_error) {
-    throw new GroupError("INVALID_REQUEST", "The part is too long or did not arrive whole")
-  }
 }
 
 /**

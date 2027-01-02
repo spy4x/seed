@@ -38,6 +38,7 @@ import {
   FilesOffError,
   type FileStore,
 } from "@server/files/files.ts"
+import { operationClient } from "../../cqrs/actor.ts"
 import type { OperationBuses } from "../operation-buses.ts"
 import type { adminGroupRows } from "@server/groups/admin-groups.ts"
 
@@ -138,15 +139,20 @@ export function createAttachmentSignHandler(
     // Refused past the person's waiting uploads or hourly budget. The plan caps what a group keeps;
     // the budget caps how fast one person writes to the store, with billing on or off, so nobody
     // fills the server's disk with uploads (the public demo included).
-    await repository.createUpload({
-      id,
-      recordId: data.recordId,
-      userId: data.actor.userId,
-      stagingKey: upload.output.stagingKey,
-      name: data.name,
-      contentType: data.contentType,
-      size: data.size,
-    }, budget)
+    const client = operationClient(data.actor)
+    await repository.createUpload(
+      {
+        id,
+        recordId: data.recordId,
+        userId: data.actor.userId,
+        stagingKey: upload.output.stagingKey,
+        name: data.name,
+        contentType: data.contentType,
+        size: data.size,
+      },
+      budget,
+      client !== undefined ? { client } : undefined,
+    )
     return { id, url: upload.output.url, headers: upload.output.headers }
   }
 }

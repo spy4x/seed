@@ -4,7 +4,8 @@
  * `ENV=test` and the read grants they need.
  *
  * - No paths: runs every file in `tests/integration`. On a pull request or with `--changed`, only those
- *   whose imports reach a change (`relatedFlags` in `test.ts`), and says how many it skipped.
+ *   whose imports reach a change or that `READERS` lists for it (`relatedFlags` in `test.ts`), and
+ *   says how many it skipped. A change to the migrations or `schema.sql` runs every file.
  * - File or folder paths (`deno task test:integration tests/integration/notes.integration.test.ts`):
  *   runs only those.
  * - Arguments that start with `-` (`--parallel`, `--filter=…`) go to `deno test`.
@@ -14,10 +15,12 @@
 import { filesLine, filesRun, relatedFlags, testFiles } from "./test.ts"
 import { LOCALE_ENV } from "./test-capture.ts"
 
-/** What the tests read from disk; a change to any of these runs every integration test. */
+/** Paths whose change runs every integration test: nearly all build their database from them. */
+export const RUNS_ALL = [`libs/server/db/migrations`, `libs/server/db/schema.sql`]
+
+/** What the tests read from disk: a path in `RUNS_ALL`, or one with `integration` tests in `READERS`. */
 export const READS = [
-  `libs/server/db/migrations`,
-  `libs/server/db/schema.sql`,
+  ...RUNS_ALL,
   `libs/server/blog/seed-posts`,
 ]
 
@@ -88,13 +91,13 @@ export function integrationArgs(args: string[], related: string[] = []): string[
   ]
 }
 
-/** Limits integration tests to changed imports, running all of them when any `READS` path changes. */
+/** Limits integration tests to changed imports, running all of them when any `RUNS_ALL` path changes. */
 export function integrationRelatedFlags(
   changed: boolean,
   env?: (name: string) => string | undefined,
   run?: (args: string[]) => Promise<string>,
 ): Promise<{ flags: string[]; note?: string }> {
-  return relatedFlags(changed, env, run, READS)
+  return relatedFlags(changed, env, run, RUNS_ALL)
 }
 
 if (import.meta.main) {

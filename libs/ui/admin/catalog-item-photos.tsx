@@ -29,8 +29,8 @@ import {
 import { ADMIN_CATALOG_PATHS, CatalogThumbnail } from "./catalog.tsx"
 import type { AdminCatalogItemScreenProps, CatalogPhotoChange } from "./catalog-item-draft.ts"
 import { MENU_ITEM_CLASS } from "./catalog-item-variants.tsx"
-import { MENU_TRIGGER_CLASSES } from "../notes/notes-screen.tsx"
-import { useAdminText } from "../shell/i18n.ts"
+import { MENU_TRIGGER_CLASSES } from "../notes/+lib.ts"
+import { useAdminText } from "../shell/+lib.ts"
 import { Isolated } from "@spy4x/preact-ui/bdi"
 
 /** The cover's thumbnail ring, in the colour of its "Cover" badge, outside the picture. */

@@ -29,7 +29,7 @@ function bus(
     idempotency: createIdempotencyMiddleware({ store }),
     entitlements: createEntitlementGate({
       billingEnabled: true,
-      planOf: () => Promise.resolve(FREE_PLAN_ID),
+      planOf: () => Promise.resolve({ planId: FREE_PLAN_ID, ownerPlanId: null }),
       roleOf: () => Promise.resolve(GroupRole.OWNER),
       usage: testUsage({ maxNotes: () => Promise.resolve(group.notes) }),
       plans: TEST_PLANS,

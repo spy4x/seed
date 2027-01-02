@@ -1,5 +1,5 @@
 # The image of the browser steps in .woodpecker/ci-browser.yml (`browser`, `lighthouse`,
-# `e2e-smoke`), e2e-full.yml and e2e-switched.yml: the Playwright image with everything those steps
+# `e2e-smoke`), e2e-shards.yml and e2e-switched.yml: the Playwright image with everything those steps
 # would otherwise download on every run. .woodpecker/ci-image.yml builds and publishes it on a
 # `ci-image-<n>` tag (docs/woodpecker-ci-setup.md, "The CI image").
 #
@@ -8,7 +8,7 @@
 # `ready` step of ci-browser.yml use. Change them together.
 FROM mcr.microsoft.com/playwright:v1.57.0-noble@sha256:3bed4b1a12f2338642f3d8cba28e291deef3c66bd4a964bbeb3e57bbff511dbd
 
-# unzip unpacks the Deno release below. nginx serves the built SPA in `browser` and `e2e-full`, and
+# unzip unpacks the Deno release below. nginx serves the built SPA in every step that opens it, and
 # the built website behind gzip in `lighthouse` (apps/mpa/lighthouse/run.sh). The worker processes
 # uploaded images with libvips-tools (docs/file-uploads.md): libheif-plugin-libde265 reads HEIC and
 # libheif-plugin-aomenc writes AVIF.

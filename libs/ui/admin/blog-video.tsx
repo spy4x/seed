@@ -45,9 +45,8 @@ import {
 import { VideoTranscriptEditor } from "./blog-video-editor.tsx"
 import { clock, VideoTranscript } from "./blog-video-transcript.tsx"
 import { ADMIN_BLOG_PATHS } from "./blog-list.tsx"
-import { useAdminText } from "../shell/i18n.ts"
-import { type Navigate, ScreenForm } from "../shell/progressive.tsx"
-import { FORM_WIDTH } from "../notes/tag-editor-screen.tsx"
+import { type Navigate, ScreenForm, useAdminText } from "../shell/+lib.ts"
+import { FORM_WIDTH } from "../notes/+lib.ts"
 
 /** One chapter as typed: its start in whole seconds, kept as text until it is sent. */
 export interface AdminBlogVideoChapter {

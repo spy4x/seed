@@ -19,6 +19,7 @@ import {
   TEST_FREE_PLAN,
   TEST_PLANS,
   TEST_PRO_PLAN,
+  TEST_USER_PLAN,
   testLimits,
 } from "../../../../libs/domain/billing/test-plans.ts"
 import { noteAttachmentsStore } from "../state/attachments.ts"
@@ -349,6 +350,25 @@ describe("the New note page of a group at its note cap", () => {
       expect(notices()).toEqual([])
       await act(() => render(null, root!))
     }
+  })
+
+  it("uses the owner's lifting personal plan for the advance note cap notice", async () => {
+    const ownerPlan: Plan = {
+      ...TEST_USER_PLAN,
+      entitlements: {
+        features: { memberRoles: true },
+        limits: testLimits(null, { maxNotes: 25 }),
+      },
+    }
+    const plans = [TEST_FREE_PLAN, TEST_PRO_PLAN, ownerPlan]
+    const { answer } = await draw(editor(), { plans })
+    await answer(0, { ...holding(CAP), ownerPlanId: ownerPlan.id })
+    expect(notices()).toEqual([])
+    await act(() => render(null, root!))
+
+    const full = await draw(editor(), { plans })
+    await full.answer(0, { ...holding(25), ownerPlanId: ownerPlan.id })
+    expect(notices()[0]).toContain("up to 25 notes")
   })
 
   it("gives way to the refusal of a save, which takes focus", async () => {

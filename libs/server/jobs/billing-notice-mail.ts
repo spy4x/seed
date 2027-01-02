@@ -9,6 +9,7 @@ import {
   FREE_PLAN_ID,
   giftIsActive,
   graceEndsAt,
+  isEnding,
   type Plan,
   type Product,
   type StoredSubscription,
@@ -125,7 +126,7 @@ export function billingNoticeMailJob(
         return pending ? current : null
       }
       if (
-        current?.status === BillingStatus.Trialing && current.cancelAtPeriodEnd &&
+        current?.status === BillingStatus.Trialing && isEnding(current) &&
         current.trialEnd && trialNoticeAt(current.trialEnd).getTime() === runAt
       ) {
         await tx`DELETE FROM outbox_events WHERE id = ${event.id} AND processed_at IS NULL`
@@ -153,7 +154,9 @@ export function billingNoticeMailJob(
       kind,
       groupName: owner.name,
       planId: subscription.planId,
-      at: accessEndsAt(subscription) ?? new Date(runAt),
+      at: !subscription.cancelAtPeriodEnd && subscription.cancelAt !== null
+        ? subscription.cancelAt
+        : accessEndsAt(subscription) ?? new Date(runAt),
       link: kind === BillingNoticeKind.PlanEnding && owner.handedOver
         ? null
         : new URL(`/groups/${encodeURIComponent(groupId)}/billing`, brand.webAppUrl).href,

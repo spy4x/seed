@@ -300,7 +300,7 @@ function buildApp(
     entitlements: createEntitlementGate({
       billingEnabled: true,
       plans,
-      planOf: () => Promise.resolve(FREE_PLAN_ID),
+      planOf: () => Promise.resolve({ planId: FREE_PLAN_ID, ownerPlanId: null }),
       roleOf: (group, user) => groups.roleOf(group, user),
       usage: usage({
         maxNotes: (group) =>

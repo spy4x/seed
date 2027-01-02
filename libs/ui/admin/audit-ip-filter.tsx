@@ -7,8 +7,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks"
 import { Input } from "@spy4x/preact-ui/input"
 import type { AdminAuditFilter } from "@domain/identity"
 import { ADMIN_SEARCH_DELAY } from "./frame.tsx"
-import { ScreenForm } from "../shell/progressive.tsx"
-import { useAdminText } from "../shell/i18n.ts"
+import { ScreenForm, useAdminText } from "../shell/+lib.ts"
 
 /** The characters of part of an IPv4 or IPv6 address. */
 const IP_CHARACTERS = `[0-9a-fA-F:.]*`

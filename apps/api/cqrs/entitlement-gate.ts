@@ -5,6 +5,7 @@ import {
   type EntitlementNeed,
   entitlementsOf,
   type FeatureKey,
+  type GroupPlans,
   type LimitKey,
   type Plan,
   UNLIMITED,
@@ -77,8 +78,8 @@ export function needsRoom<T extends AnyCommand & MeteredCommand>(
 export interface EntitlementGateDependencies {
   /** `false` when the deployment takes no payments: every group may do everything. */
   billingEnabled: boolean
-  /** The plan the group is on now (`effectivePlanId`). */
-  planOf(groupId: string): Promise<string>
+  /** The group's own plan and its current owner's personal one (`groupPlans`). */
+  planOf(groupId: string): Promise<GroupPlans>
   /** The actor's role in the group, or `null` for a stranger. */
   roleOf(groupId: string, userId: number): Promise<GroupRole | null>
   /** How much of each capped count the group uses now. A cap a command names must be here. */
@@ -135,11 +136,8 @@ export function createEntitlementGate(
         (userId) => dependencies.roleOf(groupId, userId),
         dependencies.roleOf,
       )
-    const entitlements = entitlementsOf(
-      await dependencies.planOf(groupId),
-      true,
-      dependencies.plans,
-    )
+    const { planId, ownerPlanId } = await dependencies.planOf(groupId)
+    const entitlements = entitlementsOf(planId, true, dependencies.plans, ownerPlanId)
     if ("limit" in entry.need) {
       const max = entitlements.limits[entry.need.limit]
       command.allowance = max

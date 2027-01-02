@@ -22,15 +22,19 @@ import {
 } from "@server/groups/group-change-log.ts"
 import { enqueueJob } from "@server/jobs/jobs.ts"
 import type { Result } from "@spy4x/platform/universal/result"
+import { isUuid } from "@spy4x/platform/universal/uuid"
 import {
   type ImportKind,
   type ImportRead,
   type ImportReview,
   type ImportReviewContext,
+  type ImportStreamRead,
   kindOf,
   readRows,
   reviewValues,
 } from "./import-kind.ts"
+import { openUpload, withRows } from "./import-stream.ts"
+import { PostgresJobUploads } from "./postgres-import-parts.ts"
 import {
   assertPlanLimitsCounted,
   assertUploadRoom,
@@ -86,6 +90,9 @@ export interface ImportCreateInput {
   options?: Record<string, string>
 }
 
+/** What completes an upload sent in parts: `id` is the upload's, and becomes the import's. */
+export type ImportUploadInput = Omit<ImportCreateInput, "file">
+
 /**
  * The columns {@link ImportRow} names. The JSON columns are read as text: the pool's camel-case
  * transform would rename the keys inside them, and a field key is the kind's, not ours.
@@ -93,7 +100,7 @@ export interface ImportCreateInput {
 function columns(sql: postgres.Sql | postgres.TransactionSql) {
   return sql`
     imports.id, imports.group_id AS "groupId", imports.kind, imports.status,
-    imports.user_id AS "userId", imports.file_name AS "fileName", imports.file_size AS "fileSize",
+    imports.user_id AS "userId", imports.file_name AS "fileName", imports.file_size::float8 AS "fileSize",
     imports.columns::text AS "columnsJson", imports.sample::text AS "sampleJson",
     imports.mapping::text AS "mappingJson", imports.row_count AS "rowCount",
     imports.saved_count AS "savedCount", imports.error_count AS "errorCount",
@@ -237,12 +244,16 @@ export function refusalText(error: unknown): string | null {
  * log. The jobs are in `./import-jobs.ts`.
  */
 export class PostgresImportRepository {
+  /** The files people send in parts, until an import claims one. */
+  readonly uploads: PostgresJobUploads
+
   constructor(
     private readonly sql: postgres.Sql,
     private readonly kinds: readonly ImportKind[],
     private readonly plan: ImportPlanSetup,
   ) {
     assertPlanLimitsCounted(kinds)
+    this.uploads = new PostgresJobUploads(sql)
   }
 
   /**
@@ -264,45 +275,92 @@ export class PostgresImportRepository {
   ): Promise<ImportSummary> {
     return await this.sql.begin(async (tx) => {
       const role = assertMayAct(await lockRole(tx, input.groupId, actorId), kind, actorId, actorId)
-      await assertUploadRoom(tx, kind, input.groupId, role, this.plan)
-      // The group row is locked, so uploads to one group count one after the other.
-      const [waiting] = await tx<{ count: number; bytes: number }[]>`
-        SELECT count(*)::int AS count, coalesce(sum(file_size), 0)::int AS bytes
-        FROM imports WHERE group_id = ${input.groupId} AND file IS NOT NULL
-      `
-      if (waiting.count >= IMPORT_PENDING_MAX) {
-        throw new ImportError(
-          "UPLOADS_PENDING",
-          `This group already has ${IMPORT_PENDING_MAX} imports waiting. Finish or cancel one first.`,
-        )
-      }
-      if (waiting.bytes + input.file.byteLength > IMPORT_PENDING_BYTES_MAX) {
-        throw new ImportError(
-          "UPLOADS_PENDING",
-          `The group's waiting imports would pass ${
-            IMPORT_PENDING_BYTES_MAX / 1024 / 1024
-          } MiB. Finish or cancel one first.`,
-        )
-      }
-      if (input.options !== undefined && !kind.readOptions) throw noOptions(kind)
-      const options = kind.readOptions
-        ? await kind.readOptions(tx, input.options ?? {}, { groupId: input.groupId, actorId, role })
-        : null
-      const [row] = await tx<ImportRow[]>`
-        INSERT INTO imports (
-          id, group_id, user_id, kind, status, file_name, file_size, file, options
-        )
-        VALUES (
-          ${input.id}, ${input.groupId}, ${actorId}, ${input.kind}, ${ImportStatus.READING},
-          ${input.fileName}, ${input.file.byteLength}, ${input.file},
-          ${options == null ? null : tx.json(options as postgres.JSONValue)}
-        )
-        RETURNING ${columns(tx)}
-      `
-      await enqueueJob(tx, IMPORT_READ_JOB, input.id, { inMs: 0 })
-      await announceImport(tx, input.groupId, actorId, IMPORT_EVENTS.created)
-      return toSummary(row, this.kinds)
+      return await this.insert(tx, input, input.file, input.file.byteLength, actorId, role, kind)
     })
+  }
+
+  /**
+   * Makes the import of an upload whose every part has arrived, and queues its read, after the
+   * checks of {@link create}. The import takes the upload's id, so completing again answers it as it
+   * is, and a cancelled one is not found.
+   */
+  async completeUpload(
+    input: ImportUploadInput,
+    actorId: number,
+    kind: ImportKind,
+  ): Promise<ImportSummary> {
+    return await this.sql.begin(async (tx) => {
+      const role = assertMayAct(await lockRole(tx, input.groupId, actorId), kind, actorId, actorId)
+      const [done] = isUuid(input.id)
+        ? await tx<ImportRow[]>`
+          SELECT ${columns(tx)} FROM imports
+          WHERE id = ${input.id} AND group_id = ${input.groupId} AND user_id = ${actorId}
+        `
+        : []
+      if (done) return toSummary(done, this.kinds)
+      const byteSize = await this.uploads.claim(tx, actorId, input.id)
+      const summary = await this.insert(tx, input, null, byteSize, actorId, role, kind)
+      await tx`UPDATE group_import_uploads SET import_id = ${input.id} WHERE id = ${input.id}`
+      return summary
+    })
+  }
+
+  /**
+   * Stores a new import in `tx`, which holds the group's lock, and queues its read. `file` is `null`
+   * for an upload sent in parts, which counts towards the group's waiting imports but not their
+   * bytes: only an installation that takes files of any size has one.
+   */
+  private async insert(
+    tx: postgres.TransactionSql,
+    input: ImportUploadInput,
+    file: Uint8Array | null,
+    byteSize: number,
+    actorId: number,
+    role: GroupRole,
+    kind: ImportKind,
+  ): Promise<ImportSummary> {
+    await assertUploadRoom(tx, kind, input.groupId, role, this.plan)
+    // The group row is locked, so uploads to one group count one after the other.
+    const [waiting] = await tx<{ count: number; bytes: number }[]>`
+      SELECT count(*)::int AS count,
+        coalesce(sum(file_size) FILTER (WHERE file IS NOT NULL), 0)::float8 AS bytes
+      FROM imports WHERE group_id = ${input.groupId} AND (
+        file IS NOT NULL
+        OR EXISTS (SELECT 1 FROM group_import_uploads WHERE import_id = imports.id)
+      )
+    `
+    if (waiting.count >= IMPORT_PENDING_MAX) {
+      throw new ImportError(
+        "UPLOADS_PENDING",
+        `This group already has ${IMPORT_PENDING_MAX} imports waiting. Finish or cancel one first.`,
+      )
+    }
+    if (file && waiting.bytes + byteSize > IMPORT_PENDING_BYTES_MAX) {
+      throw new ImportError(
+        "UPLOADS_PENDING",
+        `The group's waiting imports would pass ${
+          IMPORT_PENDING_BYTES_MAX / 1024 / 1024
+        } MiB. Finish or cancel one first.`,
+      )
+    }
+    if (input.options !== undefined && !kind.readOptions) throw noOptions(kind)
+    const options = kind.readOptions
+      ? await kind.readOptions(tx, input.options ?? {}, { groupId: input.groupId, actorId, role })
+      : null
+    const [row] = await tx<ImportRow[]>`
+      INSERT INTO imports (
+        id, group_id, user_id, kind, status, file_name, file_size, file, options
+      )
+      VALUES (
+        ${input.id}, ${input.groupId}, ${actorId}, ${input.kind}, ${ImportStatus.READING},
+        ${input.fileName}, ${byteSize}, ${file},
+        ${options == null ? null : tx.json(options as postgres.JSONValue)}
+      )
+      RETURNING ${columns(tx)}
+    `
+    await enqueueJob(tx, IMPORT_READ_JOB, input.id, { inMs: 0 })
+    await announceImport(tx, input.groupId, actorId, IMPORT_EVENTS.created)
+    return toSummary(row, this.kinds)
   }
 
   /** The import `id` of the group, or `null`. Never its file. */
@@ -351,6 +409,42 @@ export class PostgresImportRepository {
         options: found.options,
       })
     })
+  }
+
+  /**
+   * The widest row of a read import whose file was sent in parts, or `null` for one stored whole.
+   * A mapping is checked against it without reading the file.
+   */
+  async uploadColumns(id: string): Promise<number | null> {
+    const [row] = await this.sql<{ columnCount: number | null }[]>`
+      SELECT column_count AS "columnCount" FROM imports
+      WHERE id = ${id} AND EXISTS (SELECT 1 FROM group_import_uploads WHERE import_id = ${id})
+    `
+    return row?.columnCount ?? null
+  }
+
+  /**
+   * Gives `use` the rows of `found`, whose file was sent in parts, for a check. They are read while
+   * `use` runs, from one snapshot, so a cancel or a save meanwhile does not cut the file short.
+   */
+  async readUpload<T>(
+    kind: ImportKind,
+    found: ImportSummary,
+    use: (read: ImportStreamRead) => Promise<T>,
+  ): Promise<T> {
+    return await this.sql.begin(`isolation level repeatable read read only`, async (tx) => {
+      const upload = await tx`SELECT 1 FROM group_import_uploads WHERE import_id = ${found.id}`
+      if (upload.length === 0) throw new ImportError("IMPORT_REFUSED", `The file is gone`)
+      return await use(withRows(
+        await openUpload(kind, found.fileSize, {
+          tx,
+          importId: found.id,
+          groupId: found.groupId,
+          actorId: found.userId,
+          options: found.options,
+        }),
+      ))
+    }) as T
   }
 
   /**

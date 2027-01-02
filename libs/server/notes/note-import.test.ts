@@ -159,6 +159,55 @@ describe("reading a notes file", () => {
   })
 })
 
+describe("reading a notes file sent in parts", () => {
+  /** The file `chunk` bytes at a time, read as often as the kind opens it. */
+  async function stream(bytes: Uint8Array, options: unknown = null, chunk = 3) {
+    const answer = await noteImportKind.readStream!(async function* () {
+      for (let at = 0; at < bytes.length; at += chunk) yield bytes.subarray(at, at + chunk)
+    }, { ...CONTEXT, options })
+    if (`needsInput` in answer) throw new Error(`asked for input`)
+    const { columns, mapping } = answer
+    const rows: string[][] = []
+    for await (const row of answer.rows) rows.push([...row])
+    return { columns, mapping, rows }
+  }
+  const words = (run: Promise<unknown>) => run.then(() => `read`, (error: Error) => error.message)
+
+  it("reads what a whole file reads, with characters and quoted lines split across parts", async () => {
+    const text = `title,body\r\n"Zoë 🌱, ""x""","one\ntwo"\r\nŁódź,=1+1\r\n`
+    const cyrillic = Uint8Array.of(0xcf, 0xf0, 0xe8, 0x2c, 0xe2, 0x0a, 0xe5, 0x2c, 0xf2, 0x0a)
+    const files: [Uint8Array, unknown][] = [
+      [utf8(text), null],
+      [utf8(`\uFEFF${text}`), null],
+      [utf16le(text.replaceAll(`,`, `;`)), null],
+      [utf8(text), { header: `false` }],
+      [cyrillic, { encoding: `windows-1251` }],
+      [cyrillic, null],
+      [utf8(`Milk\nBread`), null],
+    ]
+    for (const [bytes, options] of files) {
+      expect(await stream(bytes, options)).toEqual(await read(bytes, options))
+    }
+  })
+
+  it("has no row limit", async () => {
+    const lines = Array.from({ length: NOTE_IMPORT_MAX_ROWS + 1 }, (_, index) => `T${index}`)
+    const { rows } = await stream(utf8(`title\n${lines.join(`\n`)}`), null, 4096)
+    expect(rows).toHaveLength(NOTE_IMPORT_MAX_ROWS + 1)
+    expect(rows.at(-1)).toEqual([`T${NOTE_IMPORT_MAX_ROWS}`])
+  })
+
+  it("refuses a file that is not text, has no rows or is malformed near its end, in words", async () => {
+    const many = `title\n${`Note\n`.repeat(100)}`
+    expect(await words(stream(utf8(`${many}A\0B`)))).toBe(`The file is not a text file.`)
+    expect(await words(stream(Uint8Array.of(0xff, 0xfe, 0x00, 0xd8, 0x41, 0x00))))
+      .toBe(`The file is not a text file.`)
+    expect(await words(stream(utf8(`title,body\n`)))).toBe(`The file has no rows to import.`)
+    expect(await words(stream(utf8(`${many}"open`))))
+      .toBe(`A quote on line 102 is never closed.`)
+  })
+})
+
 describe("checking a note row", () => {
   it("refuses a row without a title and one whose title is too long, in words", () => {
     const { result } = checkRows(noteImportKind, [[``, `body`], [

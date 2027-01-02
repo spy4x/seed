@@ -23,7 +23,7 @@
 import { type Browser, type BrowserContext, chromium, type Page } from "playwright"
 import { APP } from "../../apps/mpa/screenshots/capture.ts"
 import { OG_CARDS } from "../../apps/mpa/screenshots/og-cards.ts"
-import { clickLike, typeLike } from "./human-mouse.ts"
+import { clickLike, typeLike } from "../../media/demo/recipe/human-mouse.ts"
 
 const BASE_URL = Deno.env.get("BASE_URL") ?? APP
 const OUT_DIR = new URL(".", import.meta.url).pathname
@@ -301,20 +301,19 @@ async function recordFlow(browser: Browser, dir: string): Promise<Recording> {
     trim = (Date.now() - started) / 1000
     await page.waitForTimeout(900)
 
-    const h = VIEWPORT.height
-    await typeLike(page, pointer, page.locator("[data-e2e=auth-form-login]"), DEMO.email, h)
+    await typeLike(page, pointer, page.locator("[data-e2e=auth-form-login]"), DEMO.email)
     await page.waitForTimeout(300)
-    await typeLike(page, pointer, page.locator("[data-e2e=auth-form-password]"), DEMO.password, h)
+    await typeLike(page, pointer, page.locator("[data-e2e=auth-form-password]"), DEMO.password)
     await page.waitForTimeout(500)
     const before = await lastMailText(page, DEMO.email)
-    await clickLike(page, pointer, page.locator("[data-e2e=auth-form-submit]"), h)
+    await clickLike(page, pointer, page.locator("[data-e2e=auth-form-submit]"))
     const codeInput = page.locator("[data-e2e=mailed-code-step-code]")
     await codeInput.waitFor()
     const code = await nextCode(page, DEMO.email, before)
     await page.waitForTimeout(600)
-    await typeLike(page, pointer, codeInput, code, h)
+    await typeLike(page, pointer, codeInput, code)
     await page.waitForTimeout(400)
-    await clickLike(page, pointer, page.locator("[data-e2e=mailed-code-step-submit]"), h)
+    await clickLike(page, pointer, page.locator("[data-e2e=mailed-code-step-submit]"))
     // From the click until the notes page has loaded, the page shows parts of it (the group chip
     // as a bare chevron, no checklist yet); the GIF leaves that stretch out.
     const clicked = (Date.now() - started) / 1000
@@ -325,21 +324,24 @@ async function recordFlow(browser: Browser, dir: string): Promise<Recording> {
     await page.waitForTimeout(1200)
 
     // The account menu's header opens the profile, where the person names themselves.
-    await clickLike(page, pointer, page.locator("[data-e2e=account-menu-button]"), h)
+    // The button is in the fixed side rail: a wheel would scroll the notes instead of bringing it up.
+    await clickLike(page, pointer, page.locator("[data-e2e=account-menu-button]"), {
+      scroll: false,
+    })
     await page.waitForTimeout(500)
-    await clickLike(page, pointer, page.locator("[data-e2e=account-menu-header]"), h)
+    await clickLike(page, pointer, page.locator("[data-e2e=account-menu-header]"))
     await profileLoaded(page, DEMO.email)
     const edit = page.locator("[data-e2e=profile-edit]")
     await page.waitForTimeout(800)
 
-    await clickLike(page, pointer, edit, h)
+    await clickLike(page, pointer, edit)
     await page.locator("[data-e2e=profile-first-name]").waitFor()
     await page.waitForTimeout(400)
-    await typeLike(page, pointer, page.locator("[data-e2e=profile-first-name]"), DEMO.firstName, h)
+    await typeLike(page, pointer, page.locator("[data-e2e=profile-first-name]"), DEMO.firstName)
     await page.waitForTimeout(300)
-    await typeLike(page, pointer, page.locator("[data-e2e=profile-last-name]"), DEMO.lastName, h)
+    await typeLike(page, pointer, page.locator("[data-e2e=profile-last-name]"), DEMO.lastName)
     await page.waitForTimeout(400)
-    await clickLike(page, pointer, page.locator("[data-e2e=profile-save]"), h)
+    await clickLike(page, pointer, page.locator("[data-e2e=profile-save]"))
     await page.locator("[data-e2e=profile-saved]").getByText("Profile saved", { exact: true })
       .waitFor()
     await page.waitForTimeout(1800)

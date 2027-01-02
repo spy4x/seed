@@ -19,12 +19,17 @@ import {
   groupTimeZone,
 } from "@domain/groups"
 import type { GroupRow } from "./groups-screen.tsx"
-import { useAppText } from "../shell/i18n.ts"
-import { type Message, messageText } from "../shell/message.ts"
-import { type Navigate, SCREEN_PATHS, ScreenForm } from "../shell/progressive.tsx"
+import {
+  type Message,
+  messageText,
+  type Navigate,
+  SCREEN_PATHS,
+  ScreenForm,
+  TimeZonePicker,
+  useAppText,
+} from "../shell/+lib.ts"
 import { useSelling } from "../billing/+lib.ts"
-import { FORM_WIDTH } from "../notes/tag-editor-screen.tsx"
-import { TimeZonePicker } from "../shell/time-zone-picker.tsx"
+import { FORM_WIDTH } from "../notes/+lib.ts"
 
 /** What the editor's fields hold. The emoji is the text typed, an empty string for none. */
 export interface GroupDraft {

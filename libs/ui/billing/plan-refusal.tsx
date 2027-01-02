@@ -4,8 +4,7 @@ import { Button } from "@spy4x/preact-ui/button"
 import { Notice } from "@spy4x/preact-ui/notice"
 import { isolate } from "@spy4x/preact-ui/bdi"
 import type { FeatureKey, LimitKey, PlanRefusal } from "@domain/billing"
-import { GROUP_PATHS, type Navigate } from "../shell/progressive.tsx"
-import { useAppText } from "../shell/i18n.ts"
+import { GROUP_PATHS, type Navigate, useAppText } from "../shell/+lib.ts"
 import { useSelling } from "./selling.ts"
 
 /**

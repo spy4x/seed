@@ -10,7 +10,7 @@ import appEn from "@i18n/app/en.ts"
 import appRu from "@i18n/app/ru.ts"
 import { GroupRole } from "@domain/groups"
 import { SellingContext } from "../billing/+lib.ts"
-import { GROUP_PATHS } from "../shell/progressive.tsx"
+import { GROUP_PATHS } from "../shell/+lib.ts"
 import {
   EMPTY_GROUP_DRAFT,
   GroupEditorScreen,

@@ -28,10 +28,9 @@ import {
   type AdminRepeatingJob,
 } from "@domain/identity"
 import { CatalogThumbnail } from "./catalog.tsx"
-import { type Navigate, ScreenForm } from "../shell/progressive.tsx"
+import { type Navigate, ScreenForm, useAdminText } from "../shell/+lib.ts"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import type { Translator } from "@spy4x/platform/universal/i18n"
-import { useAdminText } from "../shell/i18n.ts"
 import {
   ADMIN_JOB_PATHS,
   AtClock,

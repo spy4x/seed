@@ -27,6 +27,7 @@ import { tagMovable } from "@server/tags/tag-movable.ts"
 import { PostgresTagRepository } from "@server/tags/postgres-tag-repository.ts"
 import { PostgresAttachmentRepository } from "@server/attachments/postgres-attachment-repository.ts"
 import type { AttachmentKind } from "@server/attachments/kind.ts"
+import type { GuestClientUploadBudget } from "@server/files/guest-upload-budget.ts"
 import { PostgresNoteRepository } from "@server/notes/postgres-note-repository.ts"
 import { PostgresNoteOverview } from "@server/notes/note-overview.ts"
 import { PostgresPersonalBillingRepository } from "@server/billing/personal-billing.ts"
@@ -276,10 +277,14 @@ export class AppDbBase extends DbServiceBase {
    * The attachments of the kind named `name`, one of `kinds` (`attachmentKinds`), whose files the
    * group's caps count together. Built per access, like `note`. Throws for a kind not in `kinds`.
    */
-  attachments(kinds: readonly AttachmentKind[], name: string): PostgresAttachmentRepository {
+  attachments(
+    kinds: readonly AttachmentKind[],
+    name: string,
+    guestClientBudget?: GuestClientUploadBudget,
+  ): PostgresAttachmentRepository {
     const kind = kinds.find((candidate) => candidate.name === name)
     if (!kind) throw new Error(`No attachment kind ${name}`)
-    return new PostgresAttachmentRepository(this.sql, kind, kinds)
+    return new PostgresAttachmentRepository(this.sql, kind, kinds, guestClientBudget)
   }
 
   /** Each group's subscription and customer. Built per access, like `group`. */

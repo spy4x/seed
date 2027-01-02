@@ -1,69 +1,158 @@
 /// <reference lib="deno.ns" />
 import { expect } from "@std/expect"
 import { fromFileUrl } from "@std/path"
-import { changedFiles, plan, specsOutput } from "./browser-plan.ts"
+import { changedFiles, needsFull, specsOutput } from "./browser-plan.ts"
 
-const read = (name: string) =>
-  Deno.readTextFile(fromFileUrl(new URL(`../../.woodpecker/${name}`, import.meta.url)))
-const WORKFLOWS = [await read(`ci-browser.yml`), await read(`ci.yml`)] as const
+/** Files of changes that skip the slow jobs: a feature, its tests, a guide, a translation. */
+const ORDINARY = [
+  `apps/api/features/notes/handlers.ts`,
+  `apps/api/features/tags/transports.test.ts`,
+  `apps/mpa/islands/search.tsx`,
+  `apps/spa/src/views/NotesView.tsx`,
+  `apps/spa/src/state/groups.ts`,
+  `libs/server/notes/postgres-note-repository.ts`,
+  `libs/ui/shell/search-palette.tsx`,
+  `libs/ui/notes/design.tsx`,
+  `libs/server/signals/summary.ts`,
+  `e2e/tags.e2e.ts`,
+  `i18n/app/notes/en.ts`,
+  `infra/scripts/video-cut.ts`,
+  `README.md`,
+  `docs/billing.md`,
+]
 
-const ALL = {
-  lighthouse: true,
-  pages: true,
-  smoke: true,
-  integration: true,
-  runtimes: true,
-  files: true,
+/** Files of changes that run every slow job before the merge, by what makes them high-risk. */
+const HIGH_RISK: Record<string, string[]> = {
+  migrations: [
+    `libs/server/db/migrations/2027_01_25_0001_subscription_paid_dates.sql`,
+    `libs/server/db/schema.sql`,
+    `infra/scripts/db-migrate.ts`,
+    `tests/integration/migrations.ts`,
+    `infra/postgres/Dockerfile`,
+  ],
+  payments: [
+    `libs/server/billing/admin-billing.ts`,
+    `libs/domain/billing/plans.ts`,
+    `apps/api/routes/billing-webhook.ts`,
+    `apps/spa/src/views/BillingViews.tsx`,
+    `apps/spa/src/state/referral.ts`,
+    `apps/mpa/routes/[[lang]]/pricing.tsx`,
+    `e2e/plan-limits.e2e.ts`,
+  ],
+  "sign-in": [
+    `libs/server/auth/sessions.ts`,
+    `libs/domain/identity/oauth.ts`,
+    `libs/platform/owed-sign-out.ts`,
+    `libs/ui/auth/two-factor.ts`,
+    `libs/ui/profile/profile-security.tsx`,
+    `libs/server/jobs/email-code-mail.ts`,
+    `libs/server/api-tokens/api-tokens.ts`,
+    `apps/api/routes/auth.ts`,
+    `apps/api/routes/users.ts`,
+    `apps/api/routes/view-as.ts`,
+    `apps/spa/src/views/SignInCodeView.tsx`,
+    `apps/spa/src/views/ConfirmSignUpView.tsx`,
+    `apps/spa/src/views/UnsentSignOut.tsx`,
+    `e2e/passkeys.e2e.ts`,
+    `libs/ui/auth/TOTPView.tsx`,
+  ],
+  "code that acts on sign-in or billing under another name": [
+    `apps/admin/src/modules/groups/state.ts`,
+    `apps/api/features/groups/free-group-cap.ts`,
+    `apps/api/routes/admin/+routes.ts`,
+    `apps/api/routes/admin/blog-videos.ts`,
+    `apps/api/routes/admin/demo-guard.ts`,
+    `apps/api/routes/admin/groups.ts`,
+    `apps/api/routes/dev.ts`,
+    `apps/api/routes/group-files.ts`,
+    `apps/api/routes/ws.ts`,
+    `apps/api/telegram/bot.ts`,
+    `apps/spa/src/realtime/index.ts`,
+    `apps/spa/src/state/realtime-call.ts`,
+    `apps/spa/src/views/AppShell.tsx`,
+    `apps/spa/src/views/GroupEditorView.tsx`,
+    `apps/spa/src/views/ProfileView.tsx`,
+    `apps/spa/src/views/profile-deletion.ts`,
+    `libs/domain/groups/group.ts`,
+    `libs/server/groups/admin-group-actions.ts`,
+    `libs/server/groups/group-lifecycle.ts`,
+    `libs/server/groups/group-membership.ts`,
+    `libs/server/groups/purge-deleted-groups.ts`,
+    `libs/server/jobs/cleanup.ts`,
+    `libs/server/mail/mail.ts`,
+    `libs/ui/admin/frame.tsx`,
+    `libs/ui/admin/groups-detail.tsx`,
+    `libs/ui/groups/group-transfer.tsx`,
+    `libs/ui/profile/profile-screen.tsx`,
+    `libs/ui/profile/profile-telegram.tsx`,
+  ],
+  "the code they run on": [
+    `apps/api/app.ts`,
+    `apps/api/cqrs/actor.ts`,
+    `apps/api/middlewares/mutation-guards.ts`,
+    `apps/api/services/config.ts`,
+    `apps/api/features/operation-buses.ts`,
+    `apps/api/routes/mount-workspace.ts`,
+    `apps/api/routes/admin/mount.ts`,
+    `apps/worker/+main.ts`,
+    `apps/spa/src/app.tsx`,
+    `apps/spa/src/state/api.ts`,
+    `apps/admin/src/state.ts`,
+    `libs/server/http/client-ip.ts`,
+    `libs/server/jobs/wiring.ts`,
+  ],
+  "the file store": [
+    `libs/server/files/files.ts`,
+    `tests/files/garage.test.ts`,
+  ],
+  "dependencies and setup": [
+    `deno.jsonc`,
+    `deno.lock`,
+    `linked.txt`,
+    `package.json`,
+    `libs/ui/deno.json`,
+    `.dockerignore`,
+    `Dockerfile.base`,
+    `apps/mpa/dockerfile.prod`,
+    `infra/compose/compose.prod.yml`,
+    `infra/configs/garage.toml`,
+    `infra/envs/.env.example`,
+    `infra/backup/backup.sh`,
+    `apps/spa/nginx.conf`,
+  ],
+  "CI itself": [
+    `.github/workflows/browser.yml`,
+    `.woodpecker/ci.yml`,
+    `infra/scripts/browser-plan.ts`,
+    `infra/scripts/e2e-local-plan.ts`,
+    `playwright.config.ts`,
+    `e2e/mpa/run.sh`,
+    `tests/files/run.sh`,
+    `tests/runtimes/smoke.sh`,
+  ],
 }
 
-Deno.test(`the plan runs the jobs whose Woodpecker path lists a changed file matches`, () => {
-  const cases: [string, boolean, boolean, boolean, boolean, boolean, boolean][] = [
-    [`libs/ui/a.tsx`, true, true, true, true, true, false],
-    [`apps/spa/a.tsx`, false, true, true, true, false, false],
-    [`docs/capacity.md`, true, true, false, false, false, false],
-    [`infra/scripts/e2e-local.sh`, false, false, true, true, true, false],
-    [`infra/backup/backup.sh`, false, false, false, true, false, false],
-    [`README.md`, false, false, false, false, false, false],
-  ]
-  for (const [file, lighthouse, pages, smoke, integration, runtimes, files] of cases) {
-    expect({ file, ...plan(...WORKFLOWS, [file]) })
-      .toEqual({ file, lighthouse, pages, smoke, integration, runtimes, files })
+Deno.test(`an ordinary change runs no slow job`, () => {
+  for (const file of ORDINARY) {
+    expect({ file, full: needsFull([file]) }).toEqual({ file, full: false })
   }
-  expect(plan(...WORKFLOWS, [])).toEqual(ALL)
-  expect(plan(...WORKFLOWS, [`linked.txt`])).toEqual(ALL)
+  expect(needsFull(ORDINARY)).toBe(false)
 })
 
-Deno.test(`the file store suite runs for the file code, its Garage setup and a library version`, () => {
-  const cases: [string, boolean][] = [
-    [`libs/server/files/files.ts`, true],
-    [`tests/files/garage.test.ts`, true],
-    [`infra/configs/garage.toml`, true],
-    [`infra/compose/compose.shared.yml`, true],
-    [`infra/scripts/close-fds.sh`, true],
-    [`infra/scripts/e2e-local-reclaim.sh`, true],
-    [`deno.lock`, true],
-    [`infra/compose/compose.prod.yml`, false],
-  ]
-  for (const [file, files] of cases) {
-    expect({ file, files: plan(...WORKFLOWS, [file]).files }).toEqual({ file, files })
-  }
-})
+for (const [risk, files] of Object.entries(HIGH_RISK)) {
+  Deno.test(`a change to ${risk} runs every slow job, also among ordinary files`, () => {
+    for (const file of files) {
+      expect({
+        file,
+        alone: needsFull([file]),
+        mixed: needsFull([...ORDINARY, file, ...ORDINARY]),
+      }).toEqual({ file, alone: true, mixed: true })
+    }
+  })
+}
 
-Deno.test(`a change to any repository file tests/files/run.sh names runs the file store suite`, async () => {
-  const script = await Deno.readTextFile(
-    fromFileUrl(new URL(`../../tests/files/run.sh`, import.meta.url)),
-  )
-  const named = [...new Set(script.match(/\binfra\/[\w./-]*\w/g))]
-  // A pattern that finds nothing would pass the check below.
-  expect(named).toEqual(expect.arrayContaining([
-    `infra/scripts/close-fds.sh`,
-    `infra/scripts/e2e-local-reclaim.sh`,
-    `infra/compose/compose.shared.yml`,
-    `infra/configs/garage.toml`,
-  ]))
-  const missed = named.filter((file) => !plan(...WORKFLOWS, [file]).files)
-  expect(missed.map((file) => `add ${file} to FILE_STORE_PATHS in infra/scripts/browser-plan.ts`))
-    .toEqual([])
+Deno.test(`an empty list of changed files runs every slow job`, () => {
+  expect(needsFull([])).toBe(true)
 })
 
 Deno.test(`the smoke job is told only the changed specs, as one line of JSON`, () => {
@@ -89,9 +178,7 @@ Deno.test(`a changed spec reaches the smoke run through both scripts`, async () 
     const commit = `git add . && git -c user.name=t -c user.email=t@example.com commit -qm t`
     await run(`bash`, [
       `-ec`,
-      `git init -q; cp -r "$1.woodpecker" .; ${commit}; mkdir e2e; echo > e2e/tags.e2e.ts; ${commit}`,
-      `bash`,
-      root,
+      `git init -q; echo > a; ${commit}; mkdir e2e; echo > e2e/tags.e2e.ts; ${commit}`,
     ], dir)
     const output = `${dir}/output`
     await run(
@@ -105,7 +192,10 @@ Deno.test(`a changed spec reaches the smoke run through both scripts`, async () 
       dir,
       { GITHUB_OUTPUT: output },
     )
-    const specs = (await Deno.readTextFile(output)).match(/^specs=(.*)$/m)?.[1]
+    const written = await Deno.readTextFile(output)
+    const slow = [`lighthouse`, `pages`, `smoke`, `integration`, `runtimes`, `files`]
+    expect(written.split(`\n`).slice(0, -2)).toEqual(slow.map((name) => `${name}=false`))
+    const specs = written.match(/^specs=(.*)$/m)?.[1]
     expect(specs).toBe(`["e2e/tags.e2e.ts"]`)
     const passes = await run(
       `deno`,
@@ -126,17 +216,7 @@ Deno.test(`a changed spec reaches the smoke run through both scripts`, async () 
   }
 })
 
-Deno.test(`a change to the GitHub workflow or to what plans it runs every job`, () => {
-  for (
-    const file of [
-      `.github/workflows/browser.yml`,
-      `infra/scripts/browser-plan.ts`,
-      `infra/scripts/woodpecker-path.ts`,
-    ]
-  ) expect({ file, ...plan(...WORKFLOWS, [file]) }).toEqual({ file, ...ALL })
-})
-
-Deno.test(`the changed files hold a moved file's old path too, and a non-ASCII name as it is`, async () => {
+Deno.test(`a file moved away from a high-risk path still counts there, and a non-ASCII name stays as it is`, async () => {
   const dir = await Deno.makeTempDir()
   const git = async (...args: string[]) => {
     const { success, stderr } = await new Deno.Command(`git`, {
@@ -148,16 +228,18 @@ Deno.test(`the changed files hold a moved file's old path too, and a non-ASCII n
   try {
     await git(`init`, `-q`)
     await git(`config`, `diff.renames`, `true`)
-    await Deno.mkdir(`${dir}/libs`)
-    await Deno.writeTextFile(`${dir}/libs/a.ts`, `export const a = 1\n`)
+    await Deno.mkdir(`${dir}/billing`)
+    await Deno.writeTextFile(`${dir}/billing/a.ts`, `export const a = 1\n`)
     await git(`add`, `.`)
     await git(`commit`, `-qm`, `one`)
-    await Deno.mkdir(`${dir}/infra`)
-    await git(`mv`, `libs/a.ts`, `infra/a.ts`)
+    await Deno.mkdir(`${dir}/notes`)
+    await git(`mv`, `billing/a.ts`, `notes/a.ts`)
     await Deno.writeTextFile(`${dir}/café.md`, `a\n`)
     await git(`add`, `.`)
     await git(`commit`, `-qm`, `two`)
-    expect((await changedFiles(dir)).sort()).toEqual([`café.md`, `infra/a.ts`, `libs/a.ts`])
+    const changed = await changedFiles(dir)
+    expect(changed.sort()).toEqual([`billing/a.ts`, `café.md`, `notes/a.ts`])
+    expect(needsFull(changed)).toBe(true)
   } finally {
     await Deno.remove(dir, { recursive: true })
   }

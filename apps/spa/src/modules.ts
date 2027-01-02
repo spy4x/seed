@@ -148,6 +148,11 @@ interface Session {
    * runs and its socket is open.
    */
   port: CallPort
+  /**
+   * The same user's calls over HTTP alone, for {@link callQueryOverHttp} and
+   * {@link callCommandOverHttp}.
+   */
+  httpPort: CallPort
   /** The timer and page events that trigger the pull while no socket is open. */
   runner: SyncRunner
   /** Whether the runner is started: it is while no socket is open. */
@@ -193,6 +198,24 @@ export async function callCommand<T>(
   return result
 }
 
+/**
+ * Like {@link callCommand}, but over HTTP alone: it never waits for the socket or sends a frame
+ * over it. Use it for slow or paid commands that must not be resent over HTTP after a socket drop
+ * mid-call. Every try still goes as the user who started it, and while no socket is open the page
+ * checks for changes after the write.
+ */
+export async function callCommandOverHttp<T>(
+  name: string,
+  payload: unknown,
+  options?: RetryOptions,
+): Promise<T> {
+  const started = sessionOrThrow()
+  const result = await sendCommand<T>(started.httpPort, name, payload, options)
+  // A stopped runner (the socket is open, or the session ended) does nothing.
+  void started.runner.kick()
+  return result
+}
+
 /** Whether a read can use the socket now without waiting for its first open. */
 export const socketAvailable = socketCalls.isAvailable
 
@@ -203,6 +226,19 @@ export async function callQuery<T>(
   options?: RetryOptions,
 ): Promise<T> {
   return await sendQuery<T>(sessionOrThrow().port, name, payload, options)
+}
+
+/**
+ * Like {@link callQuery}, but over HTTP alone: it never waits for the socket or sends a frame over
+ * it. Use it for slow or paid queries that must not be resent over HTTP after a socket drop
+ * mid-call.
+ */
+export async function callQueryOverHttp<T>(
+  name: string,
+  payload?: unknown,
+  options?: RetryOptions,
+): Promise<T> {
+  return await sendQuery<T>(sessionOrThrow().httpPort, name, payload, options)
 }
 
 /** Whether a call made now reaches the server as the signed-in user. */
@@ -278,6 +314,7 @@ export function startModules(userId: number, reads: ChangeReads, options: StartO
   const port = createAppCallPort(
     switches.realtime ? { userId, socket: socketCalls, socketFirstOpen } : { userId },
   )
+  const httpPort = createAppCallPort({ userId })
   // The start-up pull waits for the socket's first handshake outcome, so it reads after the server
   // adopted the socket and the transport's pulls of held cursors are skipped. It reports whether
   // it read, so a failed read runs those pulls instead: the runner stops once the socket opens.
@@ -307,6 +344,7 @@ export function startModules(userId: number, reads: ChangeReads, options: StartO
     userId,
     operatorId,
     port,
+    httpPort,
     runner,
     polling: false,
     full: true,

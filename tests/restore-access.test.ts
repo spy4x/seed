@@ -33,7 +33,7 @@ const GIVES_NO_ACCESS = new Set(
   idempotency_keys image_variants images import_records imports migrations note_attachments
   note_tags notes notifications outbox_events password_check_failures password_failures
   post_video_sends post_video_uploads post_videos push_messages referral_credits referral_links
-  referrals search_counts sign_in_method_changes starter_data_requests subscriber_issue_content
+  referrals search_counts sign_in_method_changes site_indexnow_pages starter_data_requests strategy_reports subscriber_issue_content
   subscriber_send_failures subscriber_send_locks subscriber_send_recipients subscriber_sends
   subscriber_unsubscribes subscribers subscription_requests subscriptions tags telegram_messages
   user_billing_customers user_preferences user_settings user_subscriptions weekly_digests

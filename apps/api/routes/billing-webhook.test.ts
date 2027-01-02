@@ -236,6 +236,19 @@ describe("the billing webhook", () => {
     })
   })
 
+  // https://github.com/spy4x/seed/issues/2641
+  it("applies the end date of a portal cancellation that leaves the period-end flag off", async () => {
+    const { applied, post } = webhook()
+    const body = subscriptionEvent({ reference: groupId, cancelAt: 1682288167 })
+
+    const response = await post(body, await stripeSignature(body))
+
+    expect(response.status).toBe(200)
+    expect(applied).toMatchObject([
+      { subscription: { cancelAtPeriodEnd: false, cancelAt: new Date(1682288167 * 1000) } },
+    ])
+  })
+
   it(`logs only a fixed error for each unsigned, forged, stale or tampered delivery`, async () => {
     const body = subscriptionEvent({ reference: groupId })
     const forged = await stripeSignature(body, "whsec_someone_else")

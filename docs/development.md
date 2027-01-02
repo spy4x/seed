@@ -119,18 +119,21 @@ editing a manifest by hand, and commit `deno.lock`.
 `deno task test` prints the failures and one summary line. Give it files or folders to run only
 those, with their permissions and all their output: `deno task test apps/api/routes/auth.test.ts
 --filter=429`. `--verbose`, or `CI=true` as in CI, prints the whole output of every run. The test
-groups and their permissions are in `infra/scripts/test.ts`. Source scans in `tests/` share one
-process and the union of their read paths. Scans that need the whole checkout, tests eligible for
-`--related` and tests without permissions each have a separate group. In the app groups each test
-file has Web Lock names of its own (`infra/scripts/test-locks.ts`), because a parallel run shares
-one lock table, and a file that ends while it waits for a lock can leave that lock held. A full
-run fails at once and names each test file in no group, so a new test never skips silently. It
-names a shell test (`*.test.sh`) that no CI step runs too: CI runs those directly in
-`infra/scripts/` (`bash infra/scripts/shell-tests.sh` here, with `jq` and `rsync`; in Seed's own
-repository only, on GitHub) and `infra/backup/restore.test.sh`. On
-a CI pull request, `deno task test` and `deno task test:integration` run only the test files a
-change can affect ([woodpecker-ci-setup.md](woodpecker-ci-setup.md)); a local run, without
-those CI variables, runs them all by default.
+groups and their permissions are in `infra/scripts/test.ts`. A new test file gets the permissions of
+the group that runs its folder, with no edit there. One that needs others is named once, in the
+group that has them, and its folder then leaves it out. Source scans are the default in `tests/`:
+they share one process and the union of their read paths, so a scan that reads another path adds it
+there. Scans that need the whole checkout, tests eligible for `--related` and tests without
+permissions each have a separate group. In the app groups each test file has Web Lock names of its
+own (`infra/scripts/test-locks.ts`), because a parallel run shares one lock table, and a file that
+ends while it waits for a lock can leave that lock held. A full run fails at once and names each
+test file in no group, so a new test never skips silently, and each file that two groups name or
+that does not exist. It names a shell test (`*.test.sh`) that no CI step runs too: CI runs those
+directly in `infra/scripts/` (`bash infra/scripts/shell-tests.sh` here, with `jq` and `rsync`; in
+Seed's own repository only, on GitHub) and `infra/backup/restore.test.sh`. On a CI pull request,
+`deno task test` and `deno task test:integration` run only the test files a change can affect
+([woodpecker-ci-setup.md](woodpecker-ci-setup.md)); a local run, without those CI variables, runs
+them all by default.
 
 A group of a full run is killed after 25 minutes. A group that was killed, or ended without `deno
 test`'s summary, prints lines starting `Stopped:` with its paths, the cause and the last test Deno
@@ -167,12 +170,22 @@ every checkout shares. It prints the Deno it uses. When the download fails, it c
 Deno; a red format or lint check may then come from the version difference.
 
 The full check runs when the push sets `FULL_CHECK=1` (`FULL_CHECK=1 git push`), changes a path that
-runs every test in CI (any `deno.json` or `deno.jsonc`, and `RUN_ALL` in `infra/scripts/test.ts`:
-`deno.lock`, `package.json`, the migrations and the like) and has no entry in `READERS`
-(`infra/scripts/test-readers.ts`), changes a path git quotes, or has no history shared with
+can affect any test (any `deno.json` or `deno.jsonc`, and `RUN_ALL` in
+`infra/scripts/test-readers.ts`: `deno.lock`, `package.json`, the migrations and the like) and has
+no entry in `READERS` in the same file, changes a path git quotes, or has no history shared with
 `origin/main`. It also runs when the hook cannot ask `infra/scripts/test.ts` about the paths, when
 a blog post or CI file with a `READERS` entry is deleted or renamed, and when the checkout has
-none of the test files to run for it. The full check runs
+none of the test files to run for it.
+
+One exception, on a push to `spy4x/seed` itself, told by the URL the push goes to (ssh or https,
+with or without `.git`). GitHub's `check` job runs the tests again on the pull request there, so a
+changed, deleted or renamed path from the list above gets the scoped check instead, with
+`deno task ts:check` on the whole repository: a lockfile or config change can break files it did
+not touch. It records no tree. `FULL_CHECK=1`, a path git quotes, a runner that cannot answer and
+no shared history with `origin/main` still run the full check. A product built on Seed has no such
+GitHub job, so its push keeps the full check.
+
+The full check runs
 `deno install --frozen` with CI's three attempts (after 10 and 30 seconds; each stops after five
 minutes where the host has `timeout`), and then each task `check:all` runs, one after another, in
 CI's locale (`en_US.UTF-8`) on the working tree, all in one `heavy.sh` slot when the machine has
@@ -183,30 +196,31 @@ a failed test's name or a test group's `Stopped:` lines. When no `heavy.sh` slot
 later: the check did not run. `deno task check:all` runs those tasks at once, lets each finish, and
 ends with `Checks passed!` or a line for each that failed.
 
-`READERS` in `infra/scripts/test-readers.ts` names two kinds of file that run every test in CI
+`READERS` in `infra/scripts/test-readers.ts` names two kinds of file that no import leads to
 but that only some tests read: blog posts (`libs/server/blog/seed-posts/<slug>.md`, not the covers
 or pictures beside them) and Woodpecker files (`.woodpecker/*`). A push that changes only those,
 with or without internal Markdown, gets the narrow check: the same install, `fmt:check`, and
 `deno task test` of the test files that read them, without lint or a type check, since no
 TypeScript changed. It records no tree. With other code in the push, the scoped check also runs
 those test files. When a test starts naming one of these folders, or listing every file git tracks,
-`tests/push-readers.test.ts` fails until the list or its own exceptions name that test. CI is
-unchanged: it still runs every test for these paths.
+`tests/push-readers.test.ts` fails until the list or its own exceptions name that test. CI uses the
+same list on a pull request ([below](#which-tests-a-pull-request-runs)).
 
 The scoped check runs for any other code push, in well under the full check's minutes. It runs the
 same install, then `fmt:check` and `lint:check` on the whole repository, `deno check` of the changed
 `.ts` and `.tsx` files together with the Deno and Vite types (`infra/scripts/scoped-types.d.ts`),
 and `deno task test` of each changed test file, of the `<name>.test.ts` or `<name>.test.tsx` next
-to each changed source file, deleted or not, and of the readers above. Its last part, `rules`, runs
-the other `tests/*.test.ts` files with `--no-check`: many read the whole repository, so any file can
-turn one red, and they take about 15 seconds on a 16-core machine. It leaves out `pre-push-hook*`,
-`db-reset-main` and `e2e-local-install`, which take about 40 seconds more and test a few scripts and
-CI files: a change to one of those scripts, the hook included, that breaks its test is caught in
-CI, not here. Everything runs in the same locale and on the working tree, without a `heavy.sh`
-slot. Test files under `tests/integration`, `tests/files` and
-`infra/scripts/video-cut-flow.test.ts` are left to their own tasks. A red part refuses the push the
-same way. Other tests that import a changed file run in CI on the pull request, as do the
-integration tests, which need services.
+to each changed source file, deleted or not, and of the readers above. On a push to any URL but
+`spy4x/seed`'s own, its last part, `rules`, runs the other `tests/*.test.ts` files with
+`--no-check`: many read the whole repository, so any file can turn one red, and they take about 15
+seconds on a 16-core machine. It leaves out `pre-push-hook*`, `db-reset-main` and
+`e2e-local-install`, which take about 40 seconds more and test a few scripts and CI files: a change
+to one of those scripts, the hook included, that breaks its test is caught in CI, not here. A push
+to `spy4x/seed` has no `rules` part: GitHub's `check` job runs those tests on the pull request.
+Everything runs in the same locale and on the working tree, without a `heavy.sh` slot. Test files
+under `tests/integration`, `tests/files` and `infra/scripts/video-cut-flow.test.ts` are left to
+their own tasks. A red part refuses the push the same way. Other tests that import a changed file
+run in CI on the pull request, as do the integration tests, which need services.
 
 A push that changes only internal Markdown runs `deno task fmt:check` instead: root `*.md`, any
 `README.md`, `docs/**/*.md` and `i18n/*.md`, the Markdown part of `markdown_only` in
@@ -229,6 +243,33 @@ header says what it needs. Their arguments go to `playwright test` as they are:
 Each app also has tasks of its own, in its `deno.json`. Run one from the root with
 `deno task --cwd apps/<app> <task>`. The website's `screenshots` and `loops` tasks record its
 pictures and videos.
+
+## Which tests a pull request runs
+
+On a pull request, `deno task test` and `deno task test:integration` run the tests whose imports
+reach a change. Some files are read from disk, so no import leads to them:
+
+| A pull request edits                                                                          | Unit tests               | Integration tests     |
+| --------------------------------------------------------------------------------------------- | ------------------------ | --------------------- |
+| A blog post (`libs/server/blog/seed-posts/<slug>.md`)                                         | Those that read posts    | Those that read posts |
+| A file in `.woodpecker/` other than `ci.yml`                                                  | Those that read CI files | None more             |
+| A migration or `schema.sql`                                                                   | None more                | All                   |
+| `e2e/fixtures`                                                                                | Those that import it     | Those that import it  |
+| `apps/mpa/testdata`                                                                           | None more                | None more             |
+| Anything else in `RUN_ALL` (`infra/scripts/test-readers.ts`), any `deno.json` or `deno.jsonc` | All                      | All                   |
+
+"None more" still includes the test groups that always run whole, and every unit test that reads
+those files is in one. Deleting or renaming any file in the table runs every test, and so does
+`.woodpecker/ci.yml`, which sets the images and services the tests run on. `READERS` in
+`infra/scripts/test-readers.ts` lists the tests that read posts and CI files. A push to `main` runs
+every unit test and the hourly run tests everything, so they catch a reader missing from the list.
+
+In Seed's own repository the integration tests run before the merge only for a
+[high-risk change](woodpecker-ci-setup.md#pull-request-steps-on-github). A blog post is not one, so
+the hourly run tests it against the database.
+
+To find the integration tests that read a folder, also through other code, run them without
+permission to read it, and list the ones that fail.
 
 ## Recovering an empty installed module
 

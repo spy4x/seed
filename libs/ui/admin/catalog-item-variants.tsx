@@ -32,7 +32,7 @@ import type {
   CatalogItemDraft,
   CatalogSizeDraft,
 } from "./catalog-item-draft.ts"
-import { useAdminText } from "../shell/i18n.ts"
+import { useAdminText } from "../shell/+lib.ts"
 
 /** The optional texts after the name, each with its label's key in the `admin` catalog. */
 const TEXT_FIELDS = [

@@ -16,7 +16,7 @@ import { PendingInvitations } from "@ui/groups/group-invitations.tsx"
 import { GroupTransferForm } from "@ui/groups/group-transfer.tsx"
 import { providerProofOf } from "@ui/auth/provider-proof.tsx"
 import { canManageInvitations, type GroupExportFormat, GroupRole } from "@domain/groups"
-import { entitlementsOf } from "@domain/billing"
+import { entitlementsOf, type Plan, PLANS } from "@domain/billing"
 import type { GroupRow } from "@ui/groups/groups-screen.tsx"
 import { moveTargetsOf } from "@ui/notes/notes-screen.tsx"
 import { GROUP_PATHS, SCREEN_PATHS } from "@ui/shell/progressive.tsx"
@@ -192,7 +192,11 @@ export function GroupPage({ groupId, tab }: { groupId: string; tab?: string }) {
  * invitations.
  */
 export function GroupEditorView(
-  { groupId = null, tab = GroupTab.GENERAL }: { groupId?: string | null; tab?: GroupTab },
+  { groupId = null, tab = GroupTab.GENERAL, plans = PLANS }: {
+    groupId?: string | null
+    tab?: GroupTab
+    plans?: readonly Plan[]
+  },
 ) {
   const [, navigate] = useLocation()
   const t = useAppText()
@@ -201,7 +205,9 @@ export function GroupEditorView(
   useEffect(() => network.watch(), [])
   return (
     <>
-      {groupId === null ? <NewGroup /> : <ExistingGroup groupId={groupId} tab={tab} />}
+      {groupId === null
+        ? <NewGroup />
+        : <ExistingGroup groupId={groupId} tab={tab} plans={plans} />}
       <UnsavedGuard
         when={store.unsaved(groupId)}
         owns={(url) => isSpaPath(url.pathname)}
@@ -253,7 +259,9 @@ function NewGroup() {
 }
 
 /** `/groups/:groupId` and its tabs: the group's details, members, invitations, plan and log. */
-function ExistingGroup({ groupId, tab }: { groupId: string; tab: GroupTab }) {
+function ExistingGroup(
+  { groupId, tab, plans = PLANS }: { groupId: string; tab: GroupTab; plans?: readonly Plan[] },
+) {
   const [, navigate] = useLocation()
   const t = useAppText()
   const store = groupsStore
@@ -352,7 +360,8 @@ function ExistingGroup({ groupId, tab }: { groupId: string; tab: GroupTab }) {
       members={ours ? team.members.value : null}
       memberCount={ours ? team.memberCount.value ?? undefined : undefined}
       memberLimit={billingOurs &&
-        entitlementsOf(billingOurs.planId, billingOurs.enabled).limits.maxMembers}
+        entitlementsOf(billingOurs.planId, billingOurs.enabled, plans, billingOurs.ownerPlanId)
+          .limits.maxMembers}
       membersError={ours ? team.loadError.value : null}
       memberPendingId={ours ? team.pendingUserId.value : null}
       memberError={ours ? team.memberError.value : null}

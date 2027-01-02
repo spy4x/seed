@@ -11,6 +11,7 @@ import {
   BillingPurchaseCommand,
   type BillingRepository,
   BillingTrialQuery,
+  endsWithinPeriod,
   entitlementsOf,
   findPlan,
   FOUNDING_OFFER,
@@ -105,7 +106,16 @@ export function createBillingGetHandler(
   return async ({ data }) => {
     const role = await groups.roleOf(data.groupId, data.actor.userId)
     assertCanReadBilling(role)
-    const [subscription, customerId, members, handedOver, gift, purchases, bought] = provider
+    const [
+      subscription,
+      customerId,
+      members,
+      handedOver,
+      gift,
+      purchases,
+      bought,
+      ownerSubscription,
+    ] = provider
       ? await Promise.all([
         billing.get(data.groupId),
         billing.customerOf(data.groupId),
@@ -114,8 +124,9 @@ export function createBillingGetHandler(
         billing.giftOf(data.groupId),
         billing.purchasesOf(data.groupId),
         billing.purchasedProductsOf(data.groupId),
+        billing.ownerSubscriptionOf(data.groupId),
       ])
-      : [null, null, 0, false, null, [], []]
+      : [null, null, 0, false, null, [], [], null]
     const unknown = unknownProductIds(bought, catalog)
     if (unknown.length > 0) {
       log(`error: a group bought a product the catalog no longer names, so it grants nothing`, {
@@ -141,9 +152,11 @@ export function createBillingGetHandler(
       plans,
       gift,
       owned,
+      ownerSubscription,
     )
     // A group with no note cap may hold any number of notes, so they are not counted.
-    const capped = entitlementsOf(view.planId, view.enabled, plans).limits.maxNotes !== null
+    const capped = entitlementsOf(view.planId, view.enabled, plans, view.ownerPlanId).limits
+      .maxNotes !== null
     const notesUsed = capped ? await countNotes(data.groupId) : null
     // Only a group that could check out now has an offer to take.
     const sold = (plans ?? PLANS).find((plan) => plan.founding)
@@ -191,7 +204,7 @@ function checkoutBlock(
   if (giftIsActive(gift, now) && isGroupPlan(findPlan(gift.planId, plans))) {
     return new BillingError("GIFTED_PLAN", "The group has its plan as a gift")
   }
-  if (hasLiveSubscription(current) && !(handedOver && current!.cancelAtPeriodEnd)) {
+  if (hasLiveSubscription(current) && !(handedOver && endsWithinPeriod(current!))) {
     return new BillingError("ALREADY_SUBSCRIBED", "The group already has a subscription")
   }
   return null
@@ -214,8 +227,8 @@ export function createBillingCheckoutHandler(
     // A second checkout would start a second subscription and charge twice; the portal changes the
     // plan of the one the group has. Any stored subscription that is not cancelled counts, even a
     // paused or incomplete one that shows as the free plan. The one exception is a
-    // subscription the previous owner pays after a transfer and has cancelled at its period's end:
-    // the new owner checks out with a customer of their own, first charged when it ends.
+    // subscription the previous owner pays after a transfer that ends by its period's end: the new
+    // owner checks out with a customer of their own, first charged when it ends.
     const [current, customerId, handedOver, gift, owned] = await Promise.all([
       dependencies.billing.get(data.groupId),
       dependencies.billing.customerOf(data.groupId),

@@ -82,7 +82,7 @@ function stack(plan = PRO_PLAN_ID) {
   commands.use(createEntitlementGate({
     billingEnabled: true,
     plans: TEST_PLANS,
-    planOf: () => Promise.resolve(plan),
+    planOf: () => Promise.resolve({ planId: plan, ownerPlanId: null }),
     roleOf: async (_group, user) => (await groups.getForMember(groupId, user))?.role ?? null,
     usage: testUsage(),
   }, ENTITLEMENT_NEEDS))

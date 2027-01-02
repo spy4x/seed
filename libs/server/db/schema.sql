@@ -622,6 +622,8 @@ CREATE TABLE subscriptions (
     founding BOOLEAN DEFAULT FALSE NOT NULL,
     -- A late failure can correct grace only after the last known non-overdue state.
     grace_after TIMESTAMPTZ,
+    -- The date the provider ends it on, with or without `cancel_at_period_end`; `NULL` without one.
+    cancel_at TIMESTAMPTZ,
     CONSTRAINT subscriptions_status_check CHECK (status BETWEEN 1 AND 6),
     CONSTRAINT subscriptions_provider_event_rank_check CHECK (provider_event_rank BETWEEN 1 AND 3),
     CONSTRAINT subscriptions_past_due_since_check
@@ -669,6 +671,7 @@ CREATE TABLE user_subscriptions (
     active_since TIMESTAMPTZ,
     canceled_at TIMESTAMPTZ,
     grace_after TIMESTAMPTZ,
+    cancel_at TIMESTAMPTZ,
     CONSTRAINT user_subscriptions_status_check CHECK (status BETWEEN 1 AND 6),
     CONSTRAINT user_subscriptions_provider_event_rank_check
         CHECK (provider_event_rank BETWEEN 1 AND 3),
@@ -1899,7 +1902,7 @@ CREATE TABLE imports (
     kind VARCHAR(64) NOT NULL,
     status INT2 NOT NULL,
     file_name VARCHAR(255) NOT NULL,
-    file_size INT4 NOT NULL,
+    file_size BIGINT NOT NULL,
     file BYTEA,
     columns JSONB,
     sample JSONB,
@@ -1921,6 +1924,7 @@ CREATE TABLE imports (
     input_reason VARCHAR(64),
     input_payload JSONB,
     refusal JSONB,
+    column_count INT4,
     CONSTRAINT imports_status_check CHECK (status BETWEEN 1 AND 7),
     CONSTRAINT imports_file_size_check CHECK (file_size >= 0),
     CONSTRAINT imports_failure_check CHECK ((failure IS NULL) = (failed_at IS NULL)),
@@ -2504,7 +2508,7 @@ CREATE TABLE billing_founding_places (
 CREATE INDEX idx_billing_founding_places_group_id ON billing_founding_places (group_id);
 
 -- #2056: the parts of a large group import, its preview and its result. See migration
--- 2027_02_10_0018_group_import_uploads.sql.
+-- 2027_02_10_0018_group_import_uploads.sql. An import claims its upload through `import_id`.
 CREATE TABLE group_import_uploads (
     id UUID PRIMARY KEY,
     user_id INT4 NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -2513,6 +2517,7 @@ CREATE TABLE group_import_uploads (
     result JSONB,
     updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
     purpose TEXT DEFAULT 'group' NOT NULL,
+    import_id UUID UNIQUE REFERENCES imports(id) ON DELETE CASCADE,
     CONSTRAINT group_import_uploads_byte_size_check CHECK (byte_size > 0)
 );
 
@@ -2523,4 +2528,25 @@ CREATE TABLE group_import_upload_parts (
     part BIGINT NOT NULL,
     data BYTEA NOT NULL,
     PRIMARY KEY (upload_id, part)
+);
+
+-- #1379: each website address the hourly `site.indexnow` job knows, with its sitemap `lastmod`.
+-- See migration 2027_02_11_0007_site_indexnow_pages.sql.
+CREATE TABLE site_indexnow_pages (
+    url TEXT PRIMARY KEY,
+    lastmod TEXT NOT NULL
+);
+
+-- A database belongs to one product. Never store raw events or operator prose.
+CREATE TABLE strategy_reports (
+    cadence TEXT NOT NULL CHECK (cadence IN ('daily', 'weekly')),
+    first_day DATE NOT NULL,
+    sign_ups INTEGER NOT NULL CHECK (sign_ups >= 0),
+    started INTEGER CHECK (started >= 0),
+    ended INTEGER CHECK (ended >= 0),
+    CHECK ((started IS NULL) = (ended IS NULL)),
+    action TEXT NOT NULL CHECK (action IN ('lost', 'drop', 'stalled', 'none')),
+    issues INTEGER[] NOT NULL DEFAULT '{}' CHECK (cardinality(issues) <= 3 AND 0 < ALL(issues)),
+    PRIMARY KEY (cadence, first_day),
+    CHECK (cadence = 'daily' OR extract(isodow FROM first_day) = 1)
 );

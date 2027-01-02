@@ -2,6 +2,7 @@ import type { Context } from "hono"
 import type { ContentfulStatusCode } from "hono/utils/http-status"
 import { PlanError, type PlanErrorCode, toPlanRefusal } from "@domain/billing"
 import { ImportError, type ImportErrorCode } from "@domain/imports"
+import { GroupError } from "@domain/groups"
 import { AccessError } from "@domain/identity"
 import type { APIContext } from "../../_types.ts"
 import {
@@ -44,6 +45,11 @@ const ERROR_DEFINITIONS: Record<ImportFeatureErrorCode, ErrorDefinition> = {
   IMPORT_REFUSED: { status: 422, message: "The file cannot be imported" },
   IMPORT_BUSY: { status: 429, message: "The import is busy. Try again in a moment." },
   UPLOADS_PENDING: { status: 409, message: "Too many imports are waiting" },
+  UPLOAD_NOT_FOUND: { status: 404, message: "Upload not found. Upload the file again" },
+  IMPORT_UPLOAD_INCOMPLETE: {
+    status: 409,
+    message: "Not every part of the file has arrived. Send the missing parts",
+  },
   FILE_TOO_LARGE: { status: 413, message: "The file is too large" },
   ITEM_NOT_FOUND: { status: 404, message: "Import not found" },
   VERSION_CONFLICT: { status: 409, message: "The import cannot take this step now" },
@@ -62,7 +68,11 @@ const ERROR_DEFINITIONS: Record<ImportFeatureErrorCode, ErrorDefinition> = {
  * what to change ("Choose the column that holds Title"); any other refusal gets its code's. A plan's
  * refusal also carries the limit it met, for the client's notice.
  */
-export function importErrorResponse(c: Context<APIContext>, error: unknown): Response {
+export function importErrorResponse(c: Context<APIContext>, caught: unknown): Response {
+  // The storage of a file sent in parts is shared with group files and refuses in their error.
+  const error = caught instanceof GroupError && caught.code in ERROR_DEFINITIONS
+    ? new ImportError(caught.code as ImportErrorCode, caught.message)
+    : caught
   const busy = groupBusyResponse(c, error)
   if (busy) return busy
   const refusedGuest = guestRefusalResponse(c, error)

@@ -22,7 +22,7 @@ import {
   type NewNoteDialogProps,
   type NewNoteGroup,
 } from "./new-note-dialog.tsx"
-import { GROUP_PATHS, NOTE_PATHS } from "../shell/progressive.tsx"
+import { GROUP_PATHS, NOTE_PATHS } from "../shell/+lib.ts"
 
 const window = new Window({ url: "http://app.localhost/" })
 const own = {

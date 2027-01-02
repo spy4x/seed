@@ -138,6 +138,7 @@ function stack(
       customerOf: () => Promise.resolve(customer),
       membersOf: () => Promise.resolve(members),
       handedOver: () => Promise.resolve(handedOver),
+      ownerSubscriptionOf: () => Promise.resolve(null),
       giftOf: () => Promise.resolve(gift),
       referralCodeOf: (id: string) => Promise.resolve(`code of ${id}`),
       purchasesOf: () => Promise.resolve([]),
@@ -212,6 +213,7 @@ const PRO: StoredSubscription = {
   status: BillingStatus.Active,
   currentPeriodEnd: new Date("2026-11-01T00:00:00Z"),
   cancelAtPeriodEnd: false,
+  cancelAt: null,
   pastDueSince: null,
   trialEnd: null,
   quantity: 1,
@@ -740,9 +742,11 @@ describe("billing over REST", () => {
     expect(read.billing).toEqual({
       enabled: false,
       planId: "free",
+      ownerPlanId: null,
       status: null,
       currentPeriodEnd: null,
       cancelAtPeriodEnd: false,
+      cancelAt: null,
       trialEnd: null,
       notice: null,
       owned: false,
@@ -780,7 +784,6 @@ describe("billing over REST", () => {
         expectedOrigin: "http://local",
       }),
     )
-
     const response = await app.request(`http://local/groups/${groupId}/billing/checkout`, {
       method: "POST",
       headers: {
@@ -791,7 +794,6 @@ describe("billing over REST", () => {
       },
       body: JSON.stringify({ planId: "pro" }),
     })
-
     expect([response.status, await code(response)]).toEqual([403, "REQUEST_ORIGIN_INVALID"])
     expect(recorder.checkouts).toEqual([])
   })

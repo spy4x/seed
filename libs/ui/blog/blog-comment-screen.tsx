@@ -15,11 +15,8 @@ import { Notice } from "@spy4x/preact-ui/notice"
 import { PageHeader } from "@spy4x/preact-ui/page-header"
 import { GUEST_REFUSALS } from "../profile/+lib.ts"
 import { GUEST_PATHS } from "../auth/+lib.ts"
-import { useAppText } from "../shell/i18n.ts"
-import { type Message, messageText } from "../shell/message.ts"
-import { useWaited } from "../notes/notes-screen.tsx"
-import { type Navigate, ScreenForm } from "../shell/progressive.tsx"
-import { FORM_WIDTH } from "../notes/tag-editor-screen.tsx"
+import { type Message, messageText, type Navigate, ScreenForm, useAppText } from "../shell/+lib.ts"
+import { FORM_WIDTH, useWaited } from "../notes/+lib.ts"
 
 /** What {@link BlogCommentScreen} takes. */
 export interface BlogCommentScreenProps {

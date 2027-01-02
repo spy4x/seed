@@ -60,6 +60,21 @@ changed=$(git status --porcelain --untracked-files=all -- \
 [[ -z $changed ]] || stop "Commit or undo the changes to the migrations and their test, then push."
 deno task test tests/migration-names.test.ts ||
   stop "Fix the migration naming problem the test reports, push and let CI run again."
+# gh refuses these states itself and merges nothing, so stop before the attempt is recorded. GitHub
+# computes the state in the background. It stays unknown for a merged pull request, whose retry goes on.
+for try in 1 2 3 4 5; do
+  [[ $try == 1 ]] || sleep 2
+  pull=$(gh api "repos/$repo/pulls/$1") || stop "Could not read #$1. Retry."
+  state=$(jq -r 'if .merged then "merged" elif .mergeable == false then "dirty"
+    elif .mergeable == null then "unknown" else .mergeable_state end' <<< "$pull")
+  [[ $state == unknown ]] || break
+done
+case $state in
+  dirty) stop "#$1 conflicts with main. Merge main into its branch, push and let CI run again." ;;
+  behind) stop "#$1 is behind main. Merge main into its branch, push and let CI run again." ;;
+  blocked) stop "Branch protection blocks #$1. Meet the requirement its page names, then retry." ;;
+  unknown) stop "GitHub has not computed whether #$1 can merge. Retry later." ;;
+esac
 # Even a failed command can mean GitHub merged but its response was lost.
 echo "$1" > "$dir/attempt"
 mv "$dir/attempt" "$dir/last"

@@ -13,10 +13,15 @@ import { Rich } from "@spy4x/preact-ui/i18n"
 import { isolate } from "@spy4x/preact-ui/bdi"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { type GuestSwitchState, OAUTH_PROVIDER_NAMES, type OAuthProviderId } from "@domain/identity"
-import { HoneypotField, honeypotOf } from "../shell/honeypot.tsx"
-import { useAppText } from "../shell/i18n.ts"
-import { type Navigate, SCREEN_PATHS, ScreenForm } from "../shell/progressive.tsx"
-import { FORM_WIDTH } from "../notes/tag-editor-screen.tsx"
+import {
+  HoneypotField,
+  honeypotOf,
+  type Navigate,
+  SCREEN_PATHS,
+  ScreenForm,
+  useAppText,
+} from "../shell/+lib.ts"
+import { FORM_WIDTH } from "../notes/+lib.ts"
 
 /** The pages of guest accounts. */
 export const GUEST_PATHS = {
@@ -66,7 +71,7 @@ export interface KeepScreenProps {
   kept: KeepMethod | null
   onProvider: (provider: OAuthProviderId) => void
   onPasskey: () => void
-  /** Called with the honeypot field's value too, which the sign-up carries (`../shell/honeypot.tsx`). */
+  /** Called with the honeypot field's value too, which the sign-up carries (`../shell/+lib.ts`). */
   onEmail: (email: string, password: string, honeypot: string) => void
   /** "Done": back to the page the person came from. */
   onDone: () => void

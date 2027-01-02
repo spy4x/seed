@@ -12,9 +12,8 @@ import { PageHeader } from "@spy4x/preact-ui/page-header"
 import { SegmentedControl } from "@spy4x/preact-ui/segmented-control"
 import { type AdminBlogComment, BLOG_COMMENT_STATUSES, type BlogCommentStatus } from "@domain/blog"
 import { ADMIN_BLOG_PATHS } from "./blog-list.tsx"
-import { ListCard, ListEmpty } from "../notes/notes-screen.tsx"
-import type { Navigate } from "../shell/progressive.tsx"
-import { useAdminText } from "../shell/i18n.ts"
+import { ListCard, ListEmpty } from "../notes/+lib.ts"
+import { type Navigate, useAdminText } from "../shell/+lib.ts"
 
 export interface AdminBlogCommentsScreenProps {
   /** The status the list shows. */

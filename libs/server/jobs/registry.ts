@@ -46,10 +46,15 @@ import {
   duplicateSubscriptionJob,
 } from "../billing/duplicate-subscriptions.ts"
 import { OWNED_PLAN_CANCEL_JOB, ownedPlanCancelJob } from "../billing/owned-plans.ts"
+import {
+  SUBSCRIPTION_REFRESH_JOB,
+  subscriptionRefreshJob,
+} from "../billing/subscription-refresh.ts"
 import type { Notifier } from "../signals/notify.ts"
 import { blogPublishJob, queueDueBlogJobs } from "../blog/blog-publish-job.ts"
 import { blogIndexNowJob } from "../blog/blog-indexnow-job.ts"
 import type { IndexNowSetup } from "./indexnow.ts"
+import { SITE_INDEXNOW_JOB, siteIndexNowJob } from "./site-indexnow-job.ts"
 import { CATALOG_DEFAULT_SETTINGS, CATALOG_INDEXNOW_JOB } from "@domain/catalog"
 import { catalogIndexNowJob, type CatalogPages } from "../catalog/catalog-indexnow-job.ts"
 import { DEFAULT_ITEM_PATH } from "../catalog/tracking.ts"
@@ -160,7 +165,7 @@ export interface JobDeps {
   /** IndexNow's key and the website's origin, or `null` while IndexNow is off. */
   indexNow: IndexNowSetup | null
   /**
-   * How the website names an item's pages, for the `catalog.indexnow` job; the defaults
+   * How the website names an item's pages, for the IndexNow jobs; the defaults
    * (`/{category}/{slug}`, English) when left out.
    */
   catalogPages?: CatalogPages
@@ -270,6 +275,12 @@ export function defineJob(definition: JobDefinition): JobDefinition {
     throw new RangeError(`job ${kind}: userIn must be a table name`)
   }
   return Object.freeze({ ...definition })
+}
+
+/** How the website names an item's pages when `JobDeps.catalogPages` is left out. */
+const DEFAULT_CATALOG_PAGES: CatalogPages = {
+  itemPath: DEFAULT_ITEM_PATH,
+  languages: CATALOG_DEFAULT_SETTINGS.languages,
 }
 
 /** The mail dependencies every mail job takes, with the pool. */
@@ -531,6 +542,14 @@ export const JOBS: readonly JobDefinition[] = [
       if (provider) await releaseFoundingPlaces(sql, provider, { log: mail.log })
     },
   }),
+  // Reads stored non-canceled subscriptions and applies changes via webhook rules: a rerun skips unchanged rows.
+  defineJob({
+    kind: SUBSCRIPTION_REFRESH_JOB,
+    label: `Subscription refresh`,
+    repeat: { cron: `15 4 * * *` },
+    handler: ({ sql, provider, plans, products, log }) =>
+      subscriptionRefreshJob({ sql, provider, plans, products, log }),
+  }),
   // Each reward has a row and an idempotency key of its own: a rerun credits nobody twice.
   defineJob({
     kind: REFERRAL_REWARDS_JOB,
@@ -629,9 +648,22 @@ export const JOBS: readonly JobDefinition[] = [
       catalogIndexNowJob({
         sql,
         setup: indexNow,
-        pages: catalogPages ??
-          { itemPath: DEFAULT_ITEM_PATH, languages: CATALOG_DEFAULT_SETTINGS.languages },
+        pages: catalogPages ?? DEFAULT_CATALOG_PAGES,
         log: mail.log,
+      }),
+  }),
+  // A page is remembered once IndexNow took it, so a rerun sends only what the last one did not.
+  defineJob({
+    kind: SITE_INDEXNOW_JOB,
+    label: `Tell search engines which website pages changed`,
+    repeat: { cron: `53 * * * *` },
+    handler: ({ sql, mail, indexNow, catalogPages, fetch }) =>
+      siteIndexNowJob({
+        sql,
+        setup: indexNow,
+        catalogPages: catalogPages ?? DEFAULT_CATALOG_PAGES,
+        log: mail.log,
+        fetch,
       }),
   }),
   // Mails no one itself, and a second run queues nothing while the first one's jobs wait.
@@ -701,12 +733,14 @@ export const BULK_JOB_KINDS: readonly string[] = [
   BLOG_SHARE_READ_JOB,
   BLOG_VIDEO_SEND_JOB,
   REFERRAL_REWARDS_JOB,
+  SUBSCRIPTION_REFRESH_JOB,
   OUTBOX_CLEANUP_JOB,
   BLOG_PUBLISH_JOB,
   BLOG_CROSSPOST_JOB,
   ...Object.values(BLOG_POST_JOBS),
   BLOG_INDEXNOW_JOB,
   CATALOG_INDEXNOW_JOB,
+  SITE_INDEXNOW_JOB,
 ]
 
 /** The job of `kind`, or `undefined` for a kind no entry has (an old row, a group change). */

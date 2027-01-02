@@ -8,8 +8,8 @@
 #
 # `SPA_SERVER` says where nginx comes from:
 # - `container` (the default): builds the image of `apps/spa/dockerfile.prod` as a deploy does and
-#   runs it, with the container tool `CONTAINER_PROVIDER` (`podman` by default here;
-#   `deno task compose` runs Docker by default). The images it builds are removed when it ends.
+#   runs it, with Podman or Docker (prefers Podman when both are installed; `CONTAINER_PROVIDER`
+#   overrides it). The images it builds are removed when it ends.
 # - `nginx`: for a machine without a container tool that is thrown away afterwards, which is the CI
 #   step (.woodpecker/ci-browser.yml). It builds the SPA here and copies it, `nginx.conf`, the generated
 #   header file and the allow list to the paths the image has them at, under /etc and /usr/share,
@@ -44,8 +44,14 @@ case "$SPA_SERVER" in
 esac
 export FRONT_PORT API_PORT API_WS_PORT SITE_PORT
 
+source infra/scripts/close-fds.sh
+source infra/scripts/container-provider.sh
+source infra/scripts/e2e-local-reclaim.sh
 DENO_VERSION=${DENO_VERSION:-2.9.7}
-CONTAINER=${CONTAINER_PROVIDER:-podman}
+CONTAINER=""
+if [ "$SPA_SERVER" = container ]; then
+  CONTAINER=$(resolve_container_provider)
+fi
 # Named after this run, so two runs at once never share an image, and removed at the end.
 BASE_IMAGE="template-e2e-spa-base:$$"
 SPA_IMAGE="template-e2e-spa:$$"
@@ -55,13 +61,10 @@ SPA_CONTAINER="template-e2e-spa-$$"
 ERROR_TRACKER_ORIGIN=https://errors.example.com
 export ERROR_TRACKER_ORIGIN
 
-source infra/scripts/close-fds.sh
-source infra/scripts/e2e-local-reclaim.sh
 RUN_ID="$$-$RANDOM"
 LABELS=(--label "$E2E_RUN_LABEL=$RUN_ID" --label "$E2E_OWNER_LABEL=$E2E_OWNER")
 # What killed runs left. The engine only if this run uses it.
-ENGINE=""
-[ "$SPA_SERVER" != container ] || ENGINE=$CONTAINER
+ENGINE=$CONTAINER
 e2e_local_reclaim "$ENGINE" "$PWD/e2e/results" ||
   echo "$CONTAINER did not answer, so what finished runs left there stays; going on" >&2
 
