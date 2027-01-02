@@ -38,7 +38,7 @@ case "$*" in
     esac
     ;;
   # The built SPA in the machine's own nginx would write under /etc, so that run ends here.
-  run*"e2e-local-plan.ts "*) [ "$E2E_BUILT" != nginx ] || { log "plan \${*##*e2e-local-plan.ts }"; exit 97; }
+  run*"e2e-local-plan.ts "*) [ "$E2E_BUILT" != nginx ] || { args="$*"; log "plan \${args##*e2e-local-plan.ts }"; exit 97; }
     log plan; echo "pass \${E2E_SPA:-dev} all" ;;
   *npm:playwright@*" test"*) log playwright; exit "$FAKE_PLAYWRIGHT_STATUS" ;;
   run*"e2e-local-ports.ts 8") log ports; echo "40001 40002 40003 40004 40005 40006 40007 40008" ;;
