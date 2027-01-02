@@ -3,11 +3,15 @@
 # image and the config the `garage` service uses (infra/compose/compose.shared.yml,
 # infra/configs/garage.toml), with throw-away keys and no volume. The container is removed when the
 # run ends or is stopped; after a killed run, the next run of this or of another script that
-# sources e2e-local-reclaim.sh removes it. Needs Docker, or Podman with CONTAINER_PROVIDER=podman.
+# sources e2e-local-reclaim.sh removes it. Uses Podman or Docker automatically (prefers Podman when
+# both are installed; CONTAINER_PROVIDER overrides it).
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
-ENGINE=${CONTAINER_PROVIDER:-docker}
+source infra/scripts/close-fds.sh
+source infra/scripts/container-provider.sh
+source infra/scripts/e2e-local-reclaim.sh
+ENGINE=$(resolve_container_provider)
 IMAGE=$(sed -n "s/^ *image: \(docker.io\/dxflrs\/garage:.*\)$/\1/p" infra/compose/compose.shared.yml)
 [ -n "$IMAGE" ] || { echo "FAILED: compose.shared.yml names no Garage image"; exit 1; }
 TRAEFIK_IMAGE=$(sed -n "s/^ *image: \(docker.io\/library\/traefik:.*\)$/\1/p" infra/compose/compose.proxy.yml)
@@ -15,8 +19,6 @@ TRAEFIK_IMAGE=$(sed -n "s/^ *image: \(docker.io\/library\/traefik:.*\)$/\1/p" in
 RUST_LOG=$(sed -n "/^  garage:/,/^  [a-z-]*:$/s/^ *- RUST_LOG=\(.*\)$/\1/p" infra/compose/compose.shared.yml)
 [ -n "$RUST_LOG" ] || { echo "FAILED: compose.shared.yml sets no RUST_LOG for Garage"; exit 1; }
 
-source infra/scripts/close-fds.sh
-source infra/scripts/e2e-local-reclaim.sh
 RUN_ID="$$-$RANDOM"
 # What killed runs left.
 e2e_local_reclaim "$ENGINE" "$PWD/e2e/results" ||

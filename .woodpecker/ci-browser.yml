@@ -87,6 +87,7 @@ variables:
     - infra/scripts/e2e-local*
     - infra/scripts/e2e-switched.ts
     - infra/scripts/close-fds.sh
+    - infra/scripts/container-provider.sh
     - infra/scripts/heavy.sh
     - infra/scripts/db-migrate.ts
     - infra/scripts/vapid-keys-create.ts
@@ -111,6 +112,7 @@ variables:
     - media/demo/**
     - infra/scripts/e2e-local-reclaim.sh
     - infra/scripts/close-fds.sh
+    - infra/scripts/container-provider.sh
     - infra/scripts/heavy.sh
     - infra/scripts/db-migrate.ts
     - infra/scripts/vapid-keys-create.ts

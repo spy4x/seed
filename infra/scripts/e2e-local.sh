@@ -12,8 +12,8 @@
 #                                                `CI_PIPELINE_FILES`, a JSON array of changed files
 #
 # What it starts, each on a spare loopback port, and removes again when it ends or is stopped:
-#   - Postgres and Valkey containers named `template-e2e-…`, with `CONTAINER_PROVIDER` (`podman`
-#     by default here; `deno task compose` runs Docker by default), their data in memory;
+#   - Postgres and Valkey containers named `template-e2e-…`, with Podman or Docker (prefers
+#     Podman when both are installed; `CONTAINER_PROVIDER` overrides it), their data in memory;
 #   - the API, the worker and the Vite dev server of this checkout (`E2E_SPA=built` puts the
 #     built SPA there instead, see below);
 #   - a file store in memory for the API (`e2e-local-files.ts`), so a spec can upload a file;
@@ -105,9 +105,10 @@ set -euo pipefail
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 cd "$ROOT"
 source infra/scripts/close-fds.sh
+source infra/scripts/container-provider.sh
 source infra/scripts/e2e-local-reclaim.sh
 
-CONTAINER=${CONTAINER_PROVIDER:-podman}
+CONTAINER=""
 SERVICES=${E2E_SERVICES:-containers}
 BUILT_SERVER=${E2E_BUILT:-container}
 case "$SERVICES" in containers | environment) ;; *)
@@ -155,19 +156,31 @@ COPY_DIR="$ROOT/e2e/results/.local-$RUN_ID"
 # The container tool runs Postgres and Valkey, and the image of the built SPA.
 TOOLS=(deno curl openssl)
 if [ "$SERVICES" = containers ]; then
+  CONTAINER=$(resolve_container_provider)
   TOOLS+=("$CONTAINER")
 elif [[ " ${PASS_SERVER[*]} " == *" built "* ]]; then
-  [ "$BUILT_SERVER" = nginx ] && TOOLS+=(nginx) || TOOLS+=("$CONTAINER")
+  if [ "$BUILT_SERVER" = nginx ]; then
+    TOOLS+=(nginx)
+  else
+    CONTAINER=$(resolve_container_provider)
+    TOOLS+=("$CONTAINER")
+  fi
 fi
 for tool in "${TOOLS[@]}"; do
   command -v "$tool" >/dev/null || { echo "e2e:local needs $tool"; exit 1; }
 done
 
+# Chromium resolves *.localhost itself; Playwright's own requests ask the system resolver.
+if ! getent hosts app.localhost >/dev/null 2>&1; then
+  echo "e2e:local: app.localhost does not resolve; add this line to /etc/hosts:" >&2
+  echo "127.0.0.1 app.localhost" >&2
+  exit 1
+fi
+
 log() { echo "[e2e:local] $*"; }
 
 # Before this run starts anything: what killed runs left. The engine only if this run uses it.
-ENGINE=""
-[[ " ${TOOLS[*]} " != *" $CONTAINER "* ]] || ENGINE=$CONTAINER
+ENGINE=$CONTAINER
 e2e_local_reclaim "$ENGINE" "$ROOT/e2e/results" ||
   log "$CONTAINER did not answer, so what finished runs left there stays; going on"
 
@@ -532,10 +545,6 @@ if [ "${E2E_SITE:-}" = 1 ]; then
     deno serve --allow-all --port "$SITE_PORT" --host 127.0.0.1 apps/mpa/dist/server.js
   wait_for site "${PIDS[-1]}" 60 answers "http://127.0.0.1:$SITE_PORT/health"
 fi
-
-# Chromium resolves *.localhost itself; Playwright's own requests ask the system resolver.
-getent hosts app.localhost >/dev/null 2>&1 ||
-  log "warning: app.localhost does not resolve here; requests the specs make outside the browser will fail"
 
 # The copy of the fixtures, and a config that points at it. Each pass adds its specs, with the port
 # named. It lives inside the checkout so `@playwright/test` resolves through this node_modules.

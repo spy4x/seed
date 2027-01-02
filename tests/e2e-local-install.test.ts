@@ -89,6 +89,7 @@ fi
   timeout: FAKE_TIMEOUT,
   curl: `#!/bin/sh\n`,
   openssl: `#!/bin/sh\necho 0\n`,
+  getent: `#!/bin/sh\nexit 0\n`,
 }
 
 /**
@@ -104,7 +105,15 @@ async function run(shell: string, command: string, installs: string, playwrightS
     for (const [name, body] of Object.entries(FAKES)) {
       await Deno.writeTextFile(`${dir}/bin/${name}`, body, { mode: 0o755 })
     }
-    for (const script of [`e2e-local.sh`, `close-fds.sh`, `e2e-local-reclaim.sh`, `linked.sh`]) {
+    for (
+      const script of [
+        `e2e-local.sh`,
+        `close-fds.sh`,
+        `container-provider.sh`,
+        `e2e-local-reclaim.sh`,
+        `linked.sh`,
+      ]
+    ) {
       await Deno.copyFile(new URL(script, SCRIPTS), `${dir}/infra/scripts/${script}`)
     }
     for (
