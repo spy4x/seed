@@ -1,8 +1,9 @@
 [Unit]
 Description=Check the latest Seed main commit on both CI providers
-# A GitHub read that came back empty (often its hourly request limit) exits 4. Try again every 15
-# minutes, and fail only after about two hours of it.
-StartLimitIntervalSec=2h
+# A GitHub or Woodpecker read that came back empty or unusable exits 4, often because GitHub's hourly
+# request limit is used up. Try again every 15 minutes, and fail after about two hours of it. The
+# window must be longer than all 8 starts take, or the limit never trips.
+StartLimitIntervalSec=2h30min
 StartLimitBurst=8
 
 [Service]
