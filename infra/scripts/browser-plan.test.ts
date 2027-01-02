@@ -1,7 +1,7 @@
 /// <reference lib="deno.ns" />
 import { expect } from "@std/expect"
 import { fromFileUrl } from "@std/path"
-import { changedFiles, needsFull, specsOutput } from "./browser-plan.ts"
+import { changedFiles, needsFull, PATH_OUTPUTS, pathOutputs, specsOutput } from "./browser-plan.ts"
 
 /** Files of changes that skip the slow jobs: a feature, its tests, a guide, a translation. */
 const ORDINARY = [
@@ -194,7 +194,9 @@ Deno.test(`a changed spec reaches the smoke run through both scripts`, async () 
     )
     const written = await Deno.readTextFile(output)
     const slow = [`lighthouse`, `pages`, `smoke`, `integration`, `runtimes`, `files`]
-    expect(written.split(`\n`).slice(0, -2)).toEqual(slow.map((name) => `${name}=false`))
+    const byPath = Object.keys(PATH_OUTPUTS)
+    expect(written.split(`\n`).slice(0, -2))
+      .toEqual([...slow, ...byPath].map((name) => `${name}=false`))
     const specs = written.match(/^specs=(.*)$/m)?.[1]
     expect(specs).toBe(`["e2e/tags.e2e.ts"]`)
     const passes = await run(
@@ -252,4 +254,36 @@ Deno.test(`a diff git cannot make fails the plan instead of skipping the jobs`, 
   } finally {
     await Deno.remove(dir, { recursive: true })
   }
+})
+
+const ciYml = await Deno.readTextFile(
+  fromFileUrl(new URL(`../../.woodpecker/ci.yml`, import.meta.url)),
+)
+const needed = (changed: string[]) =>
+  Object.entries(pathOutputs(ciYml, changed)).filter(([, run]) => run).map(([name]) => name)
+const EVERY = [`restore`, `alerts`, `images`, `data`, `android`, `video`]
+
+Deno.test(`a job with paths of its own runs only when its Woodpecker step's paths change`, () => {
+  const cases: [string, string[]][] = [
+    [`apps/api/features/notes/handlers.ts`, []],
+    [`infra/postgres/Dockerfile`, [`restore`, `data`]],
+    [`infra/configs/alerts.yml`, [`alerts`]],
+    [`infra/configs/README.md`, []],
+    [`apps/api/dockerfile`, [`images`]],
+    [`apps/android/capacitor.config.ts`, [`android`]],
+    [`infra/scripts/video-cut.ts`, [`video`]],
+    [`deno.jsonc`, [`images`, `android`, `video`]],
+    // A change to either CI's workflow proves every job.
+    [`.woodpecker/ci.yml`, EVERY],
+    [`.github/workflows/browser.yml`, EVERY],
+  ]
+  for (const [file, jobs] of cases) {
+    expect({ file, jobs: needed([file]) }).toEqual({ file, jobs })
+  }
+  // An empty list says nothing about the change.
+  expect(needed([])).toEqual(EVERY)
+})
+
+Deno.test(`a step the plan cannot find in ci.yml fails the plan instead of skipping its job`, () => {
+  expect(() => pathOutputs(`steps: {}`, [`a.ts`])).toThrow(`backup-restore`)
 })
