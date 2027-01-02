@@ -5,11 +5,13 @@ import { createPushTokenStore } from "@server/push/push-token-store.ts"
 import { createWebPushService } from "@server/push/web-push-service.ts"
 import { browserKeys, fakePushService } from "@server/push/testing.ts"
 import { generateVapidKeyPair } from "@spy4x/integrations/push"
+import { compareMigrationFiles } from "@spy4x/server/db"
 import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { deviceName } from "@spy4x/net/user-agent"
 import { PUSH_SUBSCRIPTION_LIMITS } from "@spy4x/platform/model"
+import { applyMigrations, migrationNames } from "./migrations.ts"
 
 interface IdRow extends postgres.Row {
   id: number
@@ -19,7 +21,6 @@ interface CountRow extends postgres.Row {
   count: number
 }
 
-const MIGRATIONS = "libs/server/db/migrations"
 const PUSH_MIGRATION = "2026_09_30_0001_push_token_one_per_device.sql"
 const SNAPSHOT = "libs/server/db/schema.sql"
 
@@ -75,10 +76,6 @@ async function serviceOver(sql: postgres.Sql, failures: Record<string, number> =
   return { service, endpoints: () => push.requests.map((request) => request.endpoint) }
 }
 
-async function applyMigration(sql: postgres.Sql, name: string): Promise<void> {
-  await sql.unsafe(await Deno.readTextFile(`${MIGRATIONS}/${name}`))
-}
-
 async function insertUser(sql: postgres.Sql): Promise<number> {
   const rows = await sql<IdRow[]>`
     WITH auth_user AS (INSERT INTO auth_users DEFAULT VALUES RETURNING id)
@@ -111,9 +108,11 @@ Deno.test({
 
     try {
       await admin`CREATE SCHEMA ${admin(schema)}`
-      const names = [...Deno.readDirSync(MIGRATIONS)].map((entry) => entry.name).sort()
-      const before = names.filter((name) => name < PUSH_MIGRATION)
-      for (const name of before) await applyMigration(sql, name)
+      const names = migrationNames()
+      await applyMigrations(
+        sql,
+        names.filter((name) => compareMigrationFiles(name, PUSH_MIGRATION) < 0),
+      )
 
       const userA = await insertUser(sql)
       const userB = await insertUser(sql)
@@ -130,9 +129,10 @@ Deno.test({
           '2026-09-01T00:00:00Z')`
       // The push migrations and every later one, applied to a table that holds rows, as it is on
       // a deployed database.
-      for (const name of names.filter((name) => name >= PUSH_MIGRATION)) {
-        await applyMigration(sql, name)
-      }
+      await applyMigrations(
+        sql,
+        names.filter((name) => compareMigrationFiles(name, PUSH_MIGRATION) >= 0),
+      )
 
       await t.step(
         "migration erases the deleted duplicate and keeps the refreshed subscription intact",
