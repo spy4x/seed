@@ -21,7 +21,7 @@ export FAKE_DENO_DEPTH=1
 log() { echo "$*" >> "$FAKE_DIR/deno.log"; }
 server() { exec "$REAL_SLEEP" 149.73; }
 case "$*" in
-  "task e2e:local --max-failures=10") log suite; exit "$FAKE_PLAYWRIGHT_STATUS" ;;
+  "task e2e:local --max-failures=10 --shard=1/4") log suite; exit "$FAKE_PLAYWRIGHT_STATUS" ;;
   run*" --allow-net=api.github.com "*"infra/scripts/linked.ts merge") log merge; exit 65 ;;
   run*"infra/scripts/linked.ts install") log linked; [ "$FAKE_INSTALLS" = ok ] || exit 65 ;;
   install*)
@@ -37,7 +37,7 @@ case "$*" in
       *) exit 1 ;;
     esac
     ;;
-  run*e2e-local-plan.ts*) log plan; echo "pass \${E2E_SPA:-dev} all" ;;
+  run*e2e-local-plan.ts*) log "plan\${5:+ $5}"; echo "pass \${5:-dev} all" ;;
   *npm:playwright@*" test"*) log playwright; exit "$FAKE_PLAYWRIGHT_STATUS" ;;
   run*"e2e-local-ports.ts 8") log ports; echo "40001 40002 40003 40004 40005 40006 40007 40008" ;;
   run*"stack-database.ts create "*) log create; echo fake_db ;;
@@ -241,6 +241,20 @@ linuxTest(`e2e:local runs failing specs once and exits with Playwright's code`, 
   expect(await runScript(`ok`, 1)).toMatchObject({ ...attempted(1), playwrightRuns: 1, code: 1 })
 })
 
+// The install fails, so the run ends before it would put files into this machine's nginx.
+for (
+  const [env, plan] of [
+    [`E2E_BUILT=nginx`, `plan built`],
+    [`E2E_BUILT=nginx E2E_SPA=dev`, `plan dev`],
+    [``, `plan`],
+  ]
+) {
+  linuxTest(`e2e:local with "${env}" asks for the passes of "${plan}"`, async () => {
+    const script = `exec env ${env} bash infra/scripts/e2e-local.sh`
+    expect((await run(`bash`, script, `fail fail fail`)).calls[0]).toBe(plan)
+  })
+}
+
 linuxTest(`e2e:local starts no other install attempt after SIGTERM`, async () => {
   const result = await runScript(`term ok`)
   expect(result).toMatchObject({ ...attempted(1), waits: [], code: 143 })
@@ -251,18 +265,20 @@ const { steps } = parse(await Deno.readTextFile(CI_BROWSER)) as {
   steps: Record<string, { commands: string[] }>
 }
 
-const full = parse(await Deno.readTextFile(new URL(`e2e-full.yml`, CI_BROWSER))) as {
+const shards = parse(await Deno.readTextFile(new URL(`e2e-shards.yml`, CI_BROWSER))) as {
   steps: typeof steps
 }
-// Run the install and task in workflow order under sh -e, leaving /etc/hosts alone.
+// Run the install and task in workflow order under sh -e, leaving /etc/hosts alone. Woodpecker fills
+// in the matrix row's `SHARD`; here the shell does.
 const suite = [
   `set -e`,
-  ...full.steps[`e2e-full`].commands.filter((command) =>
+  `SHARD=1/4`,
+  ...shards.steps[`e2e-shards`].commands.filter((command) =>
     command.includes(`deno install`) || command.includes(`deno task`)
   ),
 ].join(`\n`)
 
-linuxTest(`e2e-full retries an interrupted download before the suite (#3833)`, async () => {
+linuxTest(`e2e-shards retries an interrupted download before the suite (#3833)`, async () => {
   expect(await run(`sh`, suite, `fail ok`)).toMatchObject({
     calls: [...attempted(2).installs, `suite`],
     ...attempted(2),
@@ -271,7 +287,7 @@ linuxTest(`e2e-full retries an interrupted download before the suite (#3833)`, a
   })
 })
 
-linuxTest(`e2e-full stops before the suite after three failed installs`, async () => {
+linuxTest(`e2e-shards stops before the suite after three failed installs`, async () => {
   const result = await run(`sh`, suite, `fail fail fail`)
   expect(result).toMatchObject({ ...attempted(3), waits: [`10`, `30`] })
   expect(result.calls).toEqual(attempted(3).installs)
@@ -279,7 +295,7 @@ linuxTest(`e2e-full stops before the suite after three failed installs`, async (
 })
 
 for (const status of [0, 1]) {
-  linuxTest(`e2e-full runs the suite once and returns its exit code ${status}`, async () => {
+  linuxTest(`e2e-shards runs the suite once and returns its exit code ${status}`, async () => {
     expect(await run(`sh`, suite, `ok`, status)).toMatchObject({
       ...attempted(1),
       calls: [`install --frozen`, `suite`],
@@ -289,14 +305,14 @@ for (const status of [0, 1]) {
   })
 }
 
-linuxTest(`e2e-full starts the suite once after the linked install succeeds`, async () => {
+linuxTest(`e2e-shards starts the suite once after the linked install succeeds`, async () => {
   expect(await run(`sh`, `touch linked.txt\n${suite}`, `ok`)).toMatchObject({
     calls: [`linked`, `suite`],
     code: 0,
   })
 })
 
-linuxTest(`e2e-full stops when the linked installer rejects a pin`, async () => {
+linuxTest(`e2e-shards stops when the linked installer rejects a pin`, async () => {
   expect(await run(`sh`, `touch linked.txt\n${suite}`, `reject`)).toMatchObject({
     calls: [`linked`],
     code: 65,
