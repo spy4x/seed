@@ -56,6 +56,7 @@ import {
 import { ADMIN_FILE_AUDIT_KINDS, type UserRole } from "@domain/identity"
 import { attachmentFiles, type AttachmentKind } from "@server/attachments/kind.ts"
 import { attachmentKinds } from "@server/attachments/registry.ts"
+import { hasPaid, joinReceipts } from "@server/billing/payment-evidence.ts"
 import { readPurchasesOf } from "@server/billing/purchases.ts"
 import { readAdminReferrals } from "@server/billing/referrals.ts"
 import { NOTES_ON } from "@server/notes/setup.ts"
@@ -185,16 +186,17 @@ function groupColumns(
               AND b.plan_id IN ${sql(ids)}
           )),
           -- A subscription to a group plan in the catalog, trialing or active, or past due within
-          -- its grace (none when it never was active), and only until its access end (the trial's
+          -- its grace (none until it has paid), and only until its access end (the trial's
           -- end, the period's end when cancelled at it, or the date it ends on).
           (3, (
             SELECT s.plan_id FROM subscriptions s
+            ${joinReceipts(sql)}
             WHERE s.group_id = g.id
               AND s.plan_id IN ${sql(ids)}
               AND (
                 s.status IN ${sql([BillingStatus.Trialing, BillingStatus.Active])}
                 OR (s.status = ${BillingStatus.PastDue} AND now() < CASE
-                  WHEN s.ever_active THEN s.past_due_since + ${graceDays} * interval '24 hours'
+                  WHEN ${hasPaid(sql)} THEN s.past_due_since + ${graceDays} * interval '24 hours'
                   ELSE s.past_due_since
                 END)
               )
