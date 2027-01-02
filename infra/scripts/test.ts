@@ -15,8 +15,9 @@
  *   `--parallel` Deno may not name the test that was running; run the printed command without it
  *   to see which one it was. A group that exits by itself while a process it started holds its
  *   output is waited on until the deadline and keeps its own exit status. At the deadline every
- *   process the group started is stopped. A run of given paths has no deadline and names only a
- *   signal.
+ *   process the group started is stopped. `SIGINT`, `SIGTERM` and `SIGHUP` stop every running group
+ *   and its descendants before exiting, and start no queued or later groups. A run of given paths
+ *   has no deadline and names only a signal.
  * - File or folder paths (`deno task test apps/api/routes/auth.test.ts --filter=429`): runs them
  *   with their group's permissions and prints everything. Other `-` arguments go to `deno test`.
  * - A full run first fails, naming each one, when a test file in the repository is in no group, or a
@@ -27,7 +28,7 @@
  *   imports reach a change, or that `READERS` lists for it (`relatedFlags` below).
  */
 
-import { capture, UNIT_ENV } from "./test-capture.ts"
+import { capture, groupMark, stopGroup, UNIT_ENV } from "./test-capture.ts"
 import { ANSI, missingCounts, type Run, stoppedOf, SUMMARY } from "./test-stopped.ts"
 import { failuresIn, failuresOf } from "./test-failures.ts"
 import {
@@ -630,11 +631,15 @@ export function reportOf(run: Run, paths: string[], args: string[], verbose: boo
 const JOBS = 2
 
 /** Runs `tasks` with at most `limit` at a time and returns their results in order. */
-async function pool<T>(tasks: (() => Promise<T>)[], limit: number): Promise<T[]> {
+async function pool<T>(
+  tasks: (() => Promise<T>)[],
+  limit: number,
+  stop?: AbortSignal,
+): Promise<T[]> {
   const results: T[] = []
   let next = 0
   const worker = async () => {
-    while (next < tasks.length) {
+    while (next < tasks.length && !stop?.aborted) {
       const index = next++
       results[index] = await tasks[index]()
     }
@@ -644,7 +649,7 @@ async function pool<T>(tasks: (() => Promise<T>)[], limit: number): Promise<T[]>
 }
 
 /** Runs the given paths, each with its group's permissions, printing everything as it comes. */
-async function runPaths(paths: string[], extra: string[]): Promise<number> {
+async function runPaths(paths: string[], extra: string[], stop?: AbortSignal): Promise<number> {
   const runs = new Map<TestGroup, string[]>()
   for (const path of paths) {
     const group = groupOf(path)
@@ -657,10 +662,22 @@ async function runPaths(paths: string[], extra: string[]): Promise<number> {
   let code = 0
   const red: string[] = []
   for (const [group, groupPaths] of runs) {
-    const { success, signal } = await new Deno.Command(`deno`, {
+    if (stop?.aborted) return 1
+    const mark = groupMark()
+    const label = `deno task test ${groupPaths.join(` `)}`
+    const child = new Deno.Command(`deno`, {
       args: testArgs(group, groupPaths, extra),
-      env: UNIT_ENV,
-    }).spawn().status
+      env: { ...UNIT_ENV, [mark]: `1` },
+    }).spawn()
+    let cleaning: Promise<void> | undefined
+    const onStop = () => {
+      cleaning = stopGroup(mark, label)
+    }
+    stop?.addEventListener(`abort`, onStop, { once: true })
+    const { success, signal } = await child.status
+    stop?.removeEventListener(`abort`, onStop)
+    if (cleaning) await cleaning
+    if (stop?.aborted) return 1
     if (signal) console.log(`Stopped: ${groupPaths.join(` `)}: killed by ${signal}`)
     if (!success) {
       code = 1
@@ -676,7 +693,12 @@ async function runPaths(paths: string[], extra: string[]): Promise<number> {
  * Runs every group, a few at a time, and prints failures and one summary line, or everything. The
  * `related` flags limit the groups that `selectable` allows.
  */
-async function runAll(extra: string[], verbose: boolean, related: string[]): Promise<number> {
+async function runAll(
+  extra: string[],
+  verbose: boolean,
+  related: string[],
+  stop?: AbortSignal,
+): Promise<number> {
   const files = await testFiles()
   const faults = tableFaults(files)
   if (faults.length) {
@@ -696,11 +718,16 @@ async function runAll(extra: string[], verbose: boolean, related: string[]): Pro
   }
   const started = performance.now()
   const args = (group: TestGroup) => testArgs(group, group.paths, extra, related)
-  const run = (group: TestGroup) => () => capture(args(group))
+  const run = (group: TestGroup) => () => capture(args(group), undefined, stop)
   const parallel = GROUPS.filter((group) => !group.serial)
   const serial = GROUPS.filter((group) => group.serial)
-  const runs = await pool(parallel.map(run), JOBS)
-  for (const group of serial) runs.push(await run(group)())
+  if (stop?.aborted) return 1
+  const runs = await pool(parallel.map(run), JOBS, stop)
+  for (const group of serial) {
+    if (stop?.aborted) break
+    runs.push(await run(group)())
+  }
+  if (stop?.aborted) return 1
   const order = [...parallel, ...serial]
   const seconds = Math.round((performance.now() - started) / 1000)
   const { line, results, failed } = summaryOf(runs, seconds)
@@ -726,13 +753,20 @@ if (import.meta.main) {
     console.log(pushPlan(changed.split(`\n`).filter(Boolean)).join(`\n`))
     Deno.exit(0)
   }
+  const stop = new AbortController()
+  const onSignal = () => {
+    if (!stop.signal.aborted) stop.abort()
+  }
+  for (const signal of [`SIGINT`, `SIGTERM`, `SIGHUP`] as const) {
+    Deno.addSignalListener(signal, onSignal)
+  }
   const verbose = Deno.args.includes(`--verbose`) || Deno.env.get(`CI`) === `true`
   const extra = Deno.args.filter((arg) =>
     arg.startsWith(`-`) && arg !== `--verbose` && arg !== `--changed`
   )
   const paths = Deno.args.filter((arg) => !arg.startsWith(`-`))
-  if (paths.length) Deno.exit(await runPaths(paths, extra))
+  if (paths.length) Deno.exit(await runPaths(paths, extra, stop.signal))
   const { flags, note } = await relatedFlags(Deno.args.includes(`--changed`))
   if (note) console.log(`test: ${note}`)
-  Deno.exit(await runAll(extra, verbose, flags))
+  Deno.exit(await runAll(extra, verbose, flags, stop.signal))
 }
