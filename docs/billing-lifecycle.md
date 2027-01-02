@@ -51,7 +51,9 @@ The webhook keeps these rules:
 - A repeated event id changes nothing, so Stripe's retries are safe.
 - A subscription event reads the current subscription from Stripe. A failed read gets 500, so
   Stripe retries. After a missed event the plan can stay stale until another event for that
-  subscription arrives or [an operator resends the event](billing-operator.md#rejected-signatures).
+  subscription arrives, the nightly refresh job (`billing.subscription-refresh`,
+  [billing-operator.md](billing-operator.md#nightly-subscription-refresh)) runs, or
+  [an operator resends the event](billing-operator.md#rejected-signatures).
 - Events of one subscription are ordered by Stripe's `created` second, then by kind (created,
   updated, deleted). An older event cannot roll that subscription back.
 - When the held subscription no longer pays, a new trial or active subscription on a known price

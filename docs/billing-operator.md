@@ -277,6 +277,27 @@ Use the Stripe Dashboard for events up to 15 days old or the Stripe CLI for up t
 30 days. A repeated event id changes nothing. Confirm a 200 response and verify the customer's
 plan in the admin panel.
 
+## Nightly subscription refresh
+
+The worker runs `billing.subscription-refresh` every day at 04:15 UTC on the bulk lane
+([jobs.md](jobs.md#lanes)). It reads every stored group and personal subscription whose status is
+not cancelled from the provider in batches, without writing to `billing_events` or rewriting rows
+that already match the provider. Billing off, a provider without `readSubscription`, and cancelled
+rows cause no reads.
+
+- **What it recovers:** missed cancellations (putting the group or person back on Free and
+  unblocking checkout) and missed status, plan, period, seat-count, trial, customer or
+  cancellation-flag updates for stored subscriptions, including handed-over group subscriptions
+  running out their period. Changes run through the same transaction rules as a webhook, so
+  ordering, ownership checks, notices, `group.plan.changed` and duplicate protections still hold.
+  A read timestamp is taken before calling the provider, so a newer webhook arriving during the read
+  still wins. One failed read logs a warning with the subscription id, leaves that plan intact, and
+  continues with the rest.
+- **What it cannot recover:** a subscription whose initial creation event was never stored, or
+  non-subscription events such as invoice receipts (`billing_invoices`), one-time purchases and
+  disputes. [Resend those events](https://docs.stripe.com/webhooks#manual-retries) from Stripe as
+  described above.
+
 ## Fix it in the Stripe dashboard
 
 The app cannot reach these cases. Fix each one in the Stripe dashboard:
