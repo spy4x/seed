@@ -107,7 +107,7 @@ function specifiersOf(file: string, source: string): string[] {
 function targetOf(file: string, specifier: string): string | undefined {
   if (specifier.startsWith(`.`)) return repoPath(join(dirname(file), specifier))
   if (specifier.startsWith(UI_ALIAS)) {
-    return repoPath(UI_PREFIX + specifier.slice(UI_ALIAS.length))
+    return repoPath(join(UI_PREFIX, specifier.slice(UI_ALIAS.length)))
   }
   return undefined
 }
@@ -181,6 +181,8 @@ Deno.test(`relative and aliased private cross-feature imports are breaches`, () 
   expect(breached(`libs/ui/profile/x.tsx`, `import "@ui/groups/group-picker.tsx"`)).toEqual([
     `@ui/groups/group-picker.tsx`,
   ])
+  expect(breached(`libs/ui/profile/x.tsx`, `import "@ui/profile/../groups/group-picker.tsx"`))
+    .toEqual([`@ui/profile/../groups/group-picker.tsx`])
 })
 
 Deno.test(`type-only and inline TSImportType cross-feature private imports are breaches`, () => {
