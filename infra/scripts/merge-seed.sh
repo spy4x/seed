@@ -34,15 +34,16 @@ if [[ -f $dir/last ]]; then
 fi
 
 head=$(git rev-parse HEAD)
-# The checks branch protection requires, read for this exact commit. GitHub would refuse the merge
-# too, but only after the attempt is recorded, which holds up every other pull request.
+# Branch protection requires `browser` alone. A Woodpecker pull request check that reported on this
+# exact commit has to pass too: a commit pushed before GitHub ran the secret scan has it only there.
 checks=$(gh api "repos/$repo/commits/$head/status?per_page=100" &&
   gh api "repos/$repo/commits/$head/check-runs?check_name=browser&per_page=100") ||
   stop "Could not read the checks of $head. Retry."
 missing=$(jq -rs '
   (.[0].statuses | map({(.context): .state}) | add // {}) +
   {browser: (.[1].check_runs | map(select(.app.slug == "github-actions")) | max_by(.id).conclusion)}
-  | . as $results | ["ci/woodpecker/pr/ci", "ci/woodpecker/pr/ci-browser", "browser"]
+  | . as $results
+  | [("ci/woodpecker/pr/ci", "ci/woodpecker/pr/ci-browser" | select(in($results))), "browser"]
   | map(select($results[.] != "success") | "\(.) is \($results[.] // "missing or running")")
   | join(", ")' <<< "$checks")
 [[ -z $missing ]] || stop "On $head, $missing. Every required check must pass first."
