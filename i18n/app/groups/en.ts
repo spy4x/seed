@@ -404,6 +404,12 @@ export default {
     "one": "{count} member",
     "other": "{count} members",
   },
+  "Groups.moreMembers": {
+    "one": "{count} more",
+    "other": "{count} more",
+  },
+  "Groups.actions": "Actions for {name}",
+  "Groups.settings": "Settings",
   "Groups.current": "Current",
   "Groups.currentNamed": "{name}, current group",
   "Groups.roleViewer": "Viewer",

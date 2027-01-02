@@ -42,6 +42,7 @@ const own = {
   document: globalThis.document,
   FormData: globalThis.FormData,
   getComputedStyle: globalThis.getComputedStyle,
+  HTMLElement: globalThis.HTMLElement,
   location: globalThis.location,
   DataTransfer: globalThis.DataTransfer,
 }
@@ -51,6 +52,8 @@ beforeAll(() => {
     document: window.document,
     FormData: window.FormData,
     getComputedStyle: window.getComputedStyle.bind(window),
+    // HoverCard checks `showPopover` on `HTMLElement.prototype`.
+    HTMLElement: window.HTMLElement,
     location: window.location,
     // The file picker writes the chosen file back onto its input through a DataTransfer.
     DataTransfer: window.DataTransfer,
