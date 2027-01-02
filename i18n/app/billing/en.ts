@@ -160,6 +160,8 @@ export default {
   },
   "GroupBillingPanel.joinInstead":
     "Joining someone else's group? Ask its owner for an invitation link instead of paying.",
+  "GroupBillingPanel.handoverRenewing":
+    "The previous owner's plan is still active. Refresh in a moment to choose a plan.",
   "ReferralLink.title": "Invite a friend",
   "ReferralLink.descriptionCredit":
     "Share your link. When a friend signs up through it and pays, each group gets one member's monthly price in credit, capped at its own first payment.",
