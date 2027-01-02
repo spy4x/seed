@@ -16,6 +16,9 @@ import { DEADLINE_MS, type Run } from "./test-stopped.ts"
 export const LOCALE_ENV = { LANG: `en_US.UTF-8`, LC_ALL: `en_US.UTF-8` }
 export const UNIT_ENV = { ...LOCALE_ENV, DENO_JOBS: `4` }
 
+/** How long a process has to end after `SIGTERM` before it is sent `SIGKILL`. */
+const GRACE_MS = 5_000
+
 /** The variable `capture()` names a run's processes with. */
 const MARK = /^SEED_TEST_GROUP_[0-9a-f]{8}(_[0-9a-f]{4}){3}_[0-9a-f]{12}$/
 
@@ -28,9 +31,13 @@ const processes = {
 
 /**
  * Sends `SIGTERM` to every process that has `mark`, and `SIGKILL` to those still running after
- * five seconds. It looks again until none is left, because one can start another between two looks.
+ * `graceMs`. It looks again until none is left, because one can start another between two looks.
  */
-export async function stopMarked(mark: string, proc = processes): Promise<void> {
+export async function stopMarked(
+  mark: string,
+  proc = processes,
+  graceMs = GRACE_MS,
+): Promise<void> {
   // Any other variable, such as `CI`, could be set to 1 in a process no test group started.
   if (!MARK.test(mark)) throw new Error(`not a test group's variable: ${mark}`)
   function hasMark(pid: number) {
@@ -41,16 +48,18 @@ export async function stopMarked(mark: string, proc = processes): Promise<void> 
     }
   }
   const asked = new Set<number>()
-  for (let look = 0; look < 100; look++) {
+  // One look each 100 ms: the grace period, then five seconds of `SIGKILL`.
+  const grace = graceMs / 100
+  for (let look = 0; look < grace + 50; look++) {
     const pids = proc.pids().filter(hasMark)
     if (!pids.length) return
     for (const pid of pids) {
-      if (look < 50 && asked.has(pid)) continue
+      if (look < grace && asked.has(pid)) continue
       // A PID can be reused during the scan. Rechecking narrows the race with kill.
       if (!hasMark(pid)) continue
       asked.add(pid)
       try {
-        proc.kill(pid, look < 50 ? `SIGTERM` : `SIGKILL`)
+        proc.kill(pid, look < grace ? `SIGTERM` : `SIGKILL`)
       } catch {
         // It has ended.
       }
@@ -69,8 +78,9 @@ export function groupMark(): string {
  * Stops every process carrying `mark` via a separate full-permission process, because reading
  * `/proc` and killing by id need more permissions than `test.ts` gets.
  */
-export async function stopGroup(mark: string, label: string): Promise<void> {
-  const stop = await runCommand([`deno`, `run`, `--quiet`, `-A`, import.meta.url, mark])
+export async function stopGroup(mark: string, label: string, graceMs = GRACE_MS): Promise<void> {
+  const args = [import.meta.url, mark, String(graceMs)]
+  const stop = await runCommand([`deno`, `run`, `--quiet`, `-A`, ...args])
   if (!stop.success) {
     console.error(`Could not stop every process of ${label}: ${stop.stderr}`)
   }
@@ -92,6 +102,7 @@ export async function capture(
   args: string[],
   deadline = DEADLINE_MS,
   stop?: AbortSignal,
+  graceMs = GRACE_MS,
 ): Promise<Run> {
   if (stop?.aborted) {
     return { success: false, output: ``, code: -1, signal: null, timedOut: false }
@@ -109,11 +120,13 @@ export async function capture(
   })
   clearTimeout(slow)
   if (abort.aborted) {
-    await stopGroup(mark, `deno ${args.join(` `)}`)
+    await stopGroup(mark, `deno ${args.join(` `)}`, graceMs)
   }
   // A killed run can end in the middle of a line, which stderr must not continue.
   const output = (stdout && !stdout.endsWith(`\n`) ? `${stdout}\n` : stdout) + stderr
   return { success, output, code, signal, timedOut: timeout.aborted && !success }
 }
 
-if (import.meta.main) await stopMarked(Deno.args[0])
+if (import.meta.main) {
+  await stopMarked(Deno.args[0], processes, Deno.args[1] ? Number(Deno.args[1]) : GRACE_MS)
+}
