@@ -103,7 +103,10 @@ export function ImportNewScreen(props: ImportNewScreenProps): JSX.Element {
   const options = kind.options
   const value = props.options ?? options?.initial ?? {}
   const ready = options ? options.ready(value) : true
-  const limits = t.t(`Import.fileHint`, { types, size, rows: format.number(kind.limits.maxRows) })
+  const hint = { types, size, rows: format.number(kind.limits.maxRows) }
+  const limits = kind.fixedColumns
+    ? t.t(`Import.fileHintNoHeader`, hint)
+    : t.t(`Import.fileHint`, hint)
   const form = useRef<HTMLDivElement>(null)
   // A file was chosen before the options were ready; the picker says so until they are.
   const [early, setEarly] = useState(false)

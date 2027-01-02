@@ -81,23 +81,22 @@ restrictive keys that `hardDeleteAccount` handles before deleting the user.
 
 **Naming a migration.**
 
-1. Take the newest file name in `libs/server/db/migrations/` on `main`. In a product, use the
-   product's `main` and count both Seed and product migrations together.
-2. Go one step past it: the same date with the next number, or the next date with `0001`. The date
-   is a counter, not the calendar, so never use today's date.
-3. Name the file `YYYY_MM_DD_NNNN_words_in_snake_case.sql`. A statement that cannot run in a
+1. Use the current UTC time: `date -u +%Y_%m_%d_%H%M%S`.
+2. Name the file `YYYY_MM_DD_HHMMSS_words_in_snake_case.sql`. A statement that cannot run in a
    transaction ends in `.no_transaction.sql`.
+3. Never rename or delete existing migrations on `main`. Existing legacy counter files
+   (`YYYY_MM_DD_NNNN_*`) stay as they are and always sort before UTC timestamp migrations.
 
-The runner sorts by full file name. If two migrations on `main` share a date and number but
-have different descriptive suffixes, those suffixes determine their order. Each migration
-has its own history row. Check that an empty database can apply both in that order and that
-a database with either one already applied can run the other and reach the same result.
+The runner orders files by era, then by full file name: legacy counter files first, then `t_*`
+timestamp files, then UTC timestamp files (`YYYY_MM_DD_HHMMSS_*`). Each migration has its own
+history row. Because parallel branches use independent UTC timestamps, they do not need renumbering
+when another pull request merges first. Check that an empty database can apply both in either order
+and reach the same result.
 
 `tests/migration-names.test.ts` compares your files with `origin/main`, so run
-`git fetch origin main` first. When another pull request merges a migration first, rename yours
-past it with all the commands the test prints, in order. The same rule applies when
-[taking Seed's changes](products.md#migrations). Never rename one on `main`: databases know it
-by its name.
+`git fetch origin main` first. It checks that new migrations have a valid UTC timestamp no more
+than 1 hour ahead of now, share no recorded stem with another file, and sort after the newest
+migration at your branch's fork point. Never rename one on `main`: databases know it by its name.
 
 A development database that already ran the old name stops the next migration run with
 `MigrationRenamedError`, as long as the file's body is unchanged. Either recreate the database
@@ -113,9 +112,8 @@ also changed the body, the runner raises no rename error and runs the file as a 
 recreate the database.
 
 Two pull requests can still merge out of order, when the second one's CI ran before the first one
-merged. The push check on `main` then fails and prints a rename: do not run it, because the file is
-on `main` now. The check compares only the last commit, so the next commit on `main` passes. First
-read both files. When neither uses what the other creates or changes, the order does no harm. When
+merged. Out-of-order merges on `main` pass the naming check, so read both files when two migrations
+land together. When neither uses what the other creates or changes, the order does no harm. When
 the earlier name needs the later one, an empty database cannot be built, and that needs a repair
 before anything else merges.
 
