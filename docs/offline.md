@@ -49,6 +49,10 @@ app looks for the person's queue databases without opening them. It sends what i
 for the next try. A write the server refuses is dropped, since there is no conflict screen, and a
 warning names up to three of them.
 
+An older page may have recorded that cached reads need deleting without recording what to do
+with unsent edits. The app leaves those edits on the device across account changes. Only their
+owner can send or discard them from the sign-out dialog. A recorded discard still retries deletion.
+
 ## Removing the WebSocket module
 
 1. Delete the folder `apps/spa/src/realtime/`.
@@ -59,7 +63,7 @@ warning names up to three of them.
    - the `realtime` switch.
 3. Make `advanceGroupCursor` an empty function, and make `connectionDisplay` always answer
    `"idle"`.
-4. Delete `tests/realtime-removal.test.ts` and its entry in `infra/scripts/test.ts`.
+4. Delete `tests/realtime-removal.test.ts`.
 5. Delete the e2e specs that test the socket itself: `e2e/groups-socket.e2e.ts` and
    `e2e/realtime-resume.e2e.ts`.
 
@@ -138,6 +142,8 @@ from these steps.
     also delete the `watchNotesQueue` import and the effect that calls it. Nothing then imports
     `apps/spa/src/views/review-changes.ts`. Delete it and
     `apps/spa/src/views/review-changes.test.ts`.
+    In both editors, replace each `announceSave` call with `toasts.success` on its last argument.
+    Remove the imports and delete `apps/spa/src/views/editor-save.ts`.
     In `TagEditorView.tsx` and `apps/spa/src/views/GroupEditorView.tsx`, delete the `currentLayer`
     import and make the check that calls it `false`. In `apps/spa/src/notes-off.test.tsx`, delete
     the test "gives the notes store no device copy or queue while it is off, and the tags store
@@ -146,11 +152,13 @@ from these steps.
 11. In `apps/spa/src/views/GuestViews.tsx`, delete the `checkGuestQueue` import and make the queue
     `GuestTakenView` reads always `empty`. In `libs/ui/auth/guest-keep-screens.tsx`, the question
     before a move and the line about unsent changes in the delete question can then go. In
-    `e2e/guest.e2e.ts`, delete the test about a guest with an unsent edit.
+    `e2e/guest.e2e.ts`, delete the test about a guest with an unsent edit. In
+    `apps/spa/src/views/approval-return.test.tsx`, drop the `databases` and `offline` options in
+    `guestWithNothingUnsent`.
 12. Delete the specs `e2e/offline.e2e.ts`, `e2e/local-data.e2e.ts`, `e2e/search-offline.e2e.ts`,
     `e2e/tags-offline.e2e.ts` and `e2e/notes-restore-offline.e2e.ts`, and their names in
     `OFFLINE_SPECS` of `infra/scripts/e2e-local-plan.ts`.
-13. Delete `tests/offline-removal.test.ts` and its group in `infra/scripts/test.ts`.
+13. Delete `tests/offline-removal.test.ts`.
 
 The app then reads and writes over the network only. The server's changes read (`group.changes`)
 stays and is not called; the notes store pages the REST list instead.

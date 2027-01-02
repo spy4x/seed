@@ -28,6 +28,7 @@ import { CHANGELOG_FORMAT, CHANGELOG_PATH } from "./changelog.ts"
 import { CHECKLIST_PATH } from "./launch-checklist.ts"
 import { DOCS_PATH } from "./docs-site.ts"
 import { contactFooterLinks } from "./contact-links.ts"
+import MenuEscape from "./islands/menu-escape.tsx"
 import SiteSearchIsland, { SITE_SEARCH_KEY_PREFIXES } from "./islands/site-search.tsx"
 import { SEARCH_INDEX_PATH, SEARCH_PAGE_PATH, searchGroups } from "./search-paths.ts"
 import {
@@ -136,7 +137,7 @@ export function spaLinks(
 
 export type SpaLinks = ReturnType<typeof spaLinks>
 
-/** The `rel` of every link to the app's `/try`: opening it makes an account, so no crawler should. */
+/** Keep crawlers off `/try`, which can create a guest account on arrival outside the demo. */
 export const TRY_REL = `nofollow`
 
 // Seed's own site: see docs/start-a-product.md
@@ -338,9 +339,8 @@ export const NAV_LINKS = [
  * The frame of every page of the public website: its head tags, a link that skips to the content,
  * the header with the language menu and the way into the demo, the content as full-width bands,
  * and the footer with the legal pages, the language links and, while the API takes subscriptions,
- * the newsletter form.
- * Every link and form works with JavaScript turned off, and every link to another page of the site
- * keeps the page's language.
+ * the newsletter form. Every link and form works with JavaScript turned off, and every link to
+ * another page of the site keeps the page's language.
  */
 export function SiteFrame(
   { state, path, head, footerNewsletter = true, children }: SiteFrameProps,
@@ -360,6 +360,7 @@ export function SiteFrame(
     const empty = to === BLOG_PATH && target !== language && !state.blogLanguages?.has(target)
     return localePath(target, empty ? `/` : to)
   }
+  const picker = { languages: SITE_LANGUAGES, current: language, href: languageHref }
   return (
     <>
       <Head>
@@ -417,14 +418,9 @@ export function SiteFrame(
         }))}
         actions={
           <>
-            {/* A phone narrower than 375 px has no room for it; the footer lists every language. */}
+            {/* A phone narrower than 374 px has no room for it; the phone menu lists them there. */}
             <div class="max-[374px]:hidden" data-e2e="site-header-languages">
-              <LanguagePicker
-                mode="menu"
-                languages={SITE_LANGUAGES}
-                current={language}
-                href={languageHref}
-              />
+              <LanguagePicker mode="menu" {...picker} />
             </div>
             <div class="flex items-center gap-2">
               <SiteSearchIsland
@@ -472,7 +468,17 @@ export function SiteFrame(
             </div>
           </>
         }
+        phoneMenuFooter={
+          <div class="min-[374px]:hidden" data-e2e="site-phone-languages">
+            <LanguagePicker
+              mode="links"
+              {...picker}
+              class="mt-4 border-t border-subtle pt-4 [&_a]:min-h-11 [&_a]:min-w-11 [&>span]:h-11"
+            />
+          </div>
+        }
       />
+      <MenuEscape />
       <main id="main" tabIndex={-1} class="outline-none">
         <FormatContext.Provider value={siteFormat(language)}>{children}</FormatContext.Provider>
       </main>
@@ -501,12 +507,7 @@ export function SiteFrame(
               />
             </p>
             <div data-e2e="site-languages">
-              <LanguagePicker
-                mode="links"
-                languages={SITE_LANGUAGES}
-                current={language}
-                href={languageHref}
-              />
+              <LanguagePicker mode="links" {...picker} />
             </div>
           </div>
         }
@@ -650,7 +651,7 @@ export function LegalPage(
               <OnThisPage links={sectionLinks(sections)} label={en.t(`OnThisPage.title`)} />
             </div>
             {/* Links in the text only: a heading's anchor (Prose's `anchors`) and a link inside a heading keep their own style. */}
-            <article class="flex min-w-0 max-w-3xl flex-col gap-4 lg:order-1 lg:col-span-3 [&_a:not([data-prose-anchor],:is(h2,h3,h4)_a)]:text-primary [&_a:not([data-prose-anchor],:is(h2,h3,h4)_a)]:underline [&_h2]:mt-6 [&_h2]:scroll-mt-16 [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:tracking-tight [&_li]:text-pretty [&_p]:text-pretty [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:ps-6">
+            <article class="flex min-w-0 max-w-3xl flex-col gap-4 lg:order-1 lg:col-span-3 [&_a:not([data-prose-anchor],:is(h2,h3,h4)_a)]:text-primary [&_a:not([data-prose-anchor],:is(h2,h3,h4)_a)]:underline [&_h2]:mt-6 [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:tracking-tight [&_li]:text-pretty [&_p]:text-pretty [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:ps-6">
               {children}
             </article>
           </div>

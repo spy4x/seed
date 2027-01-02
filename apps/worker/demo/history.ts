@@ -21,11 +21,11 @@ import { periodCharge } from "@server/billing/fake-payments.ts"
 import { DEFAULT_SUBSCRIBER_LIST } from "@domain/subscribers"
 import { isExampleAddress } from "@spy4x/email/address"
 import { BACKUP_TARGET_DATABASE } from "@server/jobs/admin-system.ts"
-import { WELCOME_NOTE_BODY, WELCOME_NOTE_TITLE } from "@server/jobs/starter-data.ts"
+import { welcomeNote } from "@server/jobs/starter-data.ts"
 import { PostgresNoteRepository } from "@server/notes/postgres-note-repository.ts"
 import type { NotesSetup } from "@server/notes/setup.ts"
 import { createListCrypto, type SubscribersSetup } from "@server/subscribers/subscribers.ts"
-import { operatorIdentifier } from "../../api/services/admin.ts"
+import { operatorIdentifier } from "@server/auth/admin-audit.ts"
 import { DAY, type FakeDemoData, type FakeUser, HOUR, VIDEO_PERSON_INDEX } from "./fake-data.ts"
 
 /**
@@ -99,16 +99,18 @@ export async function backdateAccounts(
   accounts: readonly Joined[],
   notes: NotesSetup,
 ): Promise<void> {
-  const requests = await sql<{ id: string; userId: number; groupId: string }[]>`
-    SELECT r.id, r.user_id, m.group_id FROM starter_data_requests r
+  const requests = await sql<{ id: string; userId: number; groupId: string; name: string }[]>`
+    SELECT r.id, r.user_id, m.group_id, g.name FROM starter_data_requests r
     JOIN group_members m ON m.user_id = r.user_id
+    JOIN groups g ON g.id = m.group_id
     WHERE r.done_at IS NULL AND r.user_id IN ${sql(accounts.map((a) => a.userId))}
   `
   const repository = new PostgresNoteRepository(sql)
   for (const request of notes.on ? requests : []) {
     const welcome = { id: request.id, groupId: request.groupId }
     await repository.create(
-      { ...welcome, title: WELCOME_NOTE_TITLE, body: WELCOME_NOTE_BODY },
+      // Seeded demo people have no language of their own.
+      { ...welcome, ...welcomeNote("en", request.name) },
       request.userId,
       null,
     )
@@ -472,6 +474,7 @@ export async function writeBilling(
       })
     }
     let lastAgo = Math.min(subscription.customerSinceAgo, ...subscription.paymentsAgo)
+    const beforeFailure = at(lastAgo)
     let rank = subscription.paymentsAgo.length > 0 ? 2 : 1
     if (subscription.pastDueSinceAgo !== null) {
       event(5, subscription.pastDueSinceAgo)
@@ -497,7 +500,7 @@ export async function writeBilling(
         group_id, provider_subscription_id, plan_id, status, current_period_end,
         cancel_at_period_end, provider_event_at, provider_event_rank, updated_at, past_due_since,
         trial_end, quantity, ever_active, provider_customer_id, billing_period, active_since,
-        canceled_at
+        canceled_at, grace_after
       ) VALUES (
         ${groupId}, ${subscriptionId}, ${PRO_PLAN_ID}, ${subscription.status},
         ${ahead(subscription.periodEndIn)}, ${subscription.cancelAtPeriodEnd}, ${at(lastAgo)},
@@ -506,7 +509,8 @@ export async function writeBilling(
         ${subscription.trialEndIn === null ? null : ahead(subscription.trialEndIn)},
         ${subscription.seats}, ${subscription.everActive}, ${customerId}, ${BillingPeriod.Monthly},
         ${subscription.everActive ? since : null},
-        ${subscription.status === BillingStatus.Canceled ? at(lastAgo) : null}
+        ${subscription.status === BillingStatus.Canceled ? at(lastAgo) : null},
+        ${subscription.pastDueSinceAgo === null ? at(lastAgo) : beforeFailure}
       )
     `
     if (subscription.status === BillingStatus.Trialing) {

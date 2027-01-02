@@ -13,11 +13,17 @@ import { Modal } from "@spy4x/preact-ui/modal"
 import { Notice } from "@spy4x/preact-ui/notice"
 import { TOUCH_TARGET } from "@spy4x/preact-ui/page-header"
 import type { SignInReview, SignInReviewAnswer } from "@domain/identity"
-import { useAppText } from "../shell/i18n.ts"
-import { type Message, messageText } from "../shell/message.ts"
-import { type Navigate, profilePath, ScreenForm } from "../shell/progressive.tsx"
+import {
+  type Message,
+  messageText,
+  type Navigate,
+  profilePath,
+  ScreenForm,
+  useAppText,
+} from "../shell/+lib.ts"
 import { focusPageHeading } from "./guest-screens.tsx"
 import {
+  isWrongPassword,
   MethodDetails,
   SIGN_IN_METHODS_LOAD_FAILURE,
   signInMethodName,
@@ -170,9 +176,14 @@ function ReviewForm(
   // `autofocus` places focus as the dialog opens; this does once the list has been read.
   useEffect(() => intro.current?.focus(), [])
   useEffect(() => {
-    if (error) passwordInput.current?.focus()
+    if (!error) return
+    passwordInput.current?.focus()
+    passwordInput.current?.form?.scrollIntoView({ block: `end` })
   }, [error])
+  const wrongPassword = isWrongPassword(error)
+  const refusal = messageText(t, error)
   const { methods } = review
+  const hasChat = methods.some((method) => method.kind === `telegram`)
   return (
     <ScreenForm pending={pending !== null} onSubmit={() => passwordInput.current?.focus()}>
       <Stack>
@@ -225,20 +236,29 @@ function ReviewForm(
             </Link>
           </p>
         )}
-        <p class="text-sm">
-          {t.t(
-            methods.some((method) => method.current)
-              ? `SignInReview.removingCurrent`
-              : `SignInReview.removing`,
+        <div class="space-y-2 text-sm">
+          {(!hasChat || methods.length > 1) && (
+            <p>
+              {t.t(
+                methods.some((method) => method.current)
+                  ? `SignInReview.removingCurrent`
+                  : `SignInReview.removing`,
+              )}
+            </p>
           )}
-          {methods.some((method) => method.kind === `passkey`) &&
-            ` ${t.t(`SignInReview.passkeysToo`)}`}
-          {methods.some((method) => method.kind === `telegram`) &&
-            ` ${t.t(`SignInReview.telegramToo`)}`}
-        </p>
+          {methods.some((method) => method.kind === `passkey`) && (
+            <p>{t.t(`SignInReview.passkeysToo`)}</p>
+          )}
+          {hasChat && (
+            <p>
+              {t.t(methods.length === 1 ? `SignInReview.telegramOnly` : `SignInReview.telegramToo`)}
+            </p>
+          )}
+        </div>
         <Field
           id="sign-in-review-password"
-          label={t.t(`EmailScreen.currentPassword`)}
+          error={wrongPassword ? refusal : null}
+          label={t.t(`SignInReview.password`)}
           hint={t.t(`SignInReview.passwordHint`)}
           required
         >
@@ -253,7 +273,7 @@ function ReviewForm(
             required
           />
         </Field>
-        <ErrorState message={messageText(t, error)} />
+        <ErrorState message={wrongPassword ? null : refusal} />
         <DialogActions>
           <Button
             type="button"

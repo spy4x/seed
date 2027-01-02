@@ -31,7 +31,7 @@ import {
 
 /**
  * A group's export file and the import of one, over the registered aggregates
- * (`PORTABLE_AGGREGATES` in `apps/api/services/db-base.ts`). The handlers check who may do what
+ * (`PORTABLE_AGGREGATES` in `libs/server/db/db-base.ts`). The handlers check who may do what
  * first; this checks the file, counts it against a new group's plan and writes the import in one
  * transaction. A part of a file whose aggregate is in `ignored` (one switched off, such as the
  * notes with `NOTES=false`) is neither checked nor written; the check and the import list its

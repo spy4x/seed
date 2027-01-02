@@ -5,13 +5,15 @@ import { DialogActions } from "@spy4x/preact-ui/dialog-actions"
 import { ConfirmDialog } from "@spy4x/preact-ui/confirm-dialog"
 import { ErrorState } from "@spy4x/preact-ui/error-state"
 import { Stack } from "@spy4x/preact-ui/layout"
+import { Link } from "@spy4x/preact-ui/link"
 import { Modal } from "@spy4x/preact-ui/modal"
+import { Notice } from "@spy4x/preact-ui/notice"
 import { RadioChips } from "@spy4x/preact-ui/radio-chips"
 import { adminGrantableRoles, type AdminUserDetail, type UserRole } from "@domain/identity"
 import { adminUserName, adminUserSubtitle, roleLabel } from "./users-screen.tsx"
-import { ScreenForm } from "../shell/progressive.tsx"
+import { type Navigate, ScreenForm, useAdminText } from "../shell/+lib.ts"
+import { ADMIN_BILLING_PATHS } from "./billing-list.tsx"
 import { Rich } from "@spy4x/preact-ui/i18n"
-import { useAdminText } from "../shell/i18n.ts"
 import { sessionName } from "./user-tabs.tsx"
 import type { AdminAction, AdminActionInput, AdminOperator } from "./user-screen.tsx"
 
@@ -98,7 +100,18 @@ const CALM_ACTIONS: readonly AdminAction[] = ["unblock", "change-role", "passwor
  * confirm-only action is a `ConfirmDialog`; changing the role needs a choice, so it is a form.
  */
 export function ActionDialog(
-  { action, detail, address, operator, sessionId, actionError, pending, onAction, onCloseDialog }: {
+  {
+    action,
+    detail,
+    address,
+    operator,
+    sessionId,
+    actionError,
+    pending,
+    onAction,
+    onCloseDialog,
+    navigate,
+  }: {
     action: AdminAction
     detail: AdminUserDetail
     /** Where a password-reset email goes, or `null` when it cannot. */
@@ -110,6 +123,7 @@ export function ActionDialog(
     pending: boolean
     onAction: (action: AdminAction, input?: AdminActionInput) => void
     onCloseDialog: () => void
+    navigate?: Navigate
   },
 ): JSX.Element {
   const t = useAdminText()
@@ -122,6 +136,9 @@ export function ActionDialog(
   const session = detail.sessions.find((one) => one.id === sessionId)
   // Turning two-factor off says which person of this name it is.
   const person = action === "reset-totp" ? adminUserSubtitle(detail.user) : null
+
+  // A block cancels nothing, and a blocked owner cannot reach the billing portal.
+  const billed = action === "block" ? detail.groups.filter((group) => group.billingContinues) : []
 
   if (action !== "change-role") {
     const input = action === "end-session" && sessionId !== null ? { sessionId } : undefined
@@ -177,6 +194,33 @@ export function ActionDialog(
             </p>
           )}
           <ErrorState message={actionError} />
+          {billed.length > 0 && (
+            // Not a live region: the alert dialog already reads its whole body.
+            <Notice
+              tone="warning"
+              live={false}
+              title={t.t(`AdminUser.blockBillingTitle`)}
+              data-e2e="admin-block-billing"
+            >
+              <p>{t.t(`AdminUser.blockBillingText`)}</p>
+              <ul class="mt-1">
+                {billed.map((group) => (
+                  <li key={group.id}>
+                    {/* Not `pc-link`: its muted colour is too dim on the warning in dark mode. */}
+                    <Link
+                      href={ADMIN_BILLING_PATHS.customer(group.id)}
+                      navigate={navigate}
+                      class="flex min-h-11 items-center py-1 font-medium text-foreground underline underline-offset-2 wrap-anywhere hover:no-underline sm:min-h-9"
+                      translate={false}
+                      data-e2e={`admin-block-billing-${group.id}`}
+                    >
+                      <bdi class="min-w-0">{group.name}</bdi>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </Notice>
+          )}
         </Stack>
       </ConfirmDialog>
     )

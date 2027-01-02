@@ -245,6 +245,8 @@ export function createGroupsStore(dependencies: GroupsDependencies) {
   let queued: Promise<void> | null = null
 
   let generation = 0
+  // A lost reply may have left this exact create on the server.
+  let pendingCreate: Parameters<GroupsDependencies["create"]>[0] | null = null
 
   async function readAll(via: ReadChannel, current: () => boolean): Promise<void> {
     const layer = currentLayer()
@@ -409,7 +411,10 @@ export function createGroupsStore(dependencies: GroupsDependencies) {
    */
   function openEditor(groupId: string | null): void {
     if (groupId === null && editor.value?.groupId === null) return
-    if (editor.value?.groupId !== groupId) editor.value = null
+    if (editor.value?.groupId !== groupId) {
+      if (editor.value?.groupId === null) pendingCreate = null
+      editor.value = null
+    }
     editorErrors.value = {}
   }
 
@@ -424,6 +429,7 @@ export function createGroupsStore(dependencies: GroupsDependencies) {
 
   /** Puts the editor back to the group as saved, or empties the new group's form. */
   function discard(): void {
+    pendingCreate = null
     editor.value = null
     editorErrors.value = {}
   }
@@ -440,29 +446,42 @@ export function createGroupsStore(dependencies: GroupsDependencies) {
       editorErrors.value = checked.errors
       return null
     }
+    const { name, details } = checked
+    if (
+      pendingCreate?.name !== name || pendingCreate.description !== details.description ||
+      pendingCreate.color !== details.color || pendingCreate.emoji !== details.emoji ||
+      pendingCreate.timeZone !== details.timeZone
+    ) {
+      pendingCreate = { id: dependencies.newId(), name, ...details }
+    }
+    const request = pendingCreate
+    const session = generation
     creating.value = true
     editorErrors.value = {}
     try {
-      const { group } = await dependencies.create({
-        id: dependencies.newId(),
-        name: checked.name,
-        ...checked.details,
-      })
+      const { group } = await dependencies.create(request)
+      if (session !== generation) return null
+      // A reply from before a discard must not retire a newer request.
+      const stillCurrent = pendingCreate === request
+      if (stillCurrent) pendingCreate = null
       groups.value = [group, ...groups.value.filter((existing) => existing.id !== group.id)]
       dependencies.advance(group.id, Number(group.changeSequence))
-      if (editor.value?.groupId === null) editor.value = null
+      if (stillCurrent && editor.value?.groupId === null) editor.value = null
       return group
     } catch (cause) {
-      editorErrors.value = refusedZone(cause)
-        ? { timeZone: { key: GROUP_MESSAGES.timeZoneInvalid } }
-        : {
-          form: cause instanceof RealtimeRequestError
-            ? describeMessage(cause, { key: GROUP_MESSAGES.create })
-            : { key: GROUP_MESSAGES.createOffline },
-        }
+      if (session !== generation) return null
+      if (pendingCreate === request) {
+        editorErrors.value = refusedZone(cause)
+          ? { timeZone: { key: GROUP_MESSAGES.timeZoneInvalid } }
+          : {
+            form: cause instanceof RealtimeRequestError
+              ? describeMessage(cause, { key: GROUP_MESSAGES.create })
+              : { key: GROUP_MESSAGES.createOffline },
+          }
+      }
       return null
     } finally {
-      creating.value = false
+      if (session === generation) creating.value = false
     }
   }
 
@@ -589,6 +608,7 @@ export function createGroupsStore(dependencies: GroupsDependencies) {
 
   function reset(): void {
     generation++
+    pendingCreate = null
     moved.value = null
     groups.value = []
     deleted.value = []

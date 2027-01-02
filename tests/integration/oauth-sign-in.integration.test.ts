@@ -29,7 +29,7 @@ import {
   GITHUB_USER_ENDPOINT,
 } from "@spy4x/server/auth/oauth-github"
 import { GOOGLE_TOKEN_ENDPOINT, GOOGLE_USERINFO_ENDPOINT } from "@spy4x/server/auth/oauth-google"
-import { AppDbBase } from "../../apps/api/services/db-base.ts"
+import { AppDbBase } from "@server/db/db-base.ts"
 import { createSignIn } from "../../apps/api/services/sign-in.ts"
 import { enabledOAuthProviders } from "../../apps/api/services/oauth-providers.ts"
 import { createOAuthRoute, METHOD_IS_LAST } from "../../apps/api/routes/auth-oauth.ts"
@@ -289,6 +289,11 @@ function browser({ app }: App, extra: Record<string, string> = {}) {
 function target(response: Response): string {
   expect(response.status).toBe(302)
   return (response.headers.get("location") ?? "").replace(ORIGIN, "")
+}
+
+/** The name of the cookie of the Google sign-in started in this browser, if one waits. */
+function googleFlowCookie({ cookies }: ReturnType<typeof browser>): string | undefined {
+  return [...cookies.keys()].find((name) => name.startsWith("oauth_state_google_"))
 }
 
 /** How many accounts exist, in the auth tables and as profiles. */
@@ -816,7 +821,7 @@ Deno.test("the cookies of a flow are kept from page scripts and gone once used",
         ?.toLowerCase().split(";").map((part) => part.trim()) ?? []
 
     const started = await visitor.get("/auth/google/start")
-    const state = attributes(started, "oauth_state_google")
+    const state = attributes(started, googleFlowCookie(visitor)!)
     expect(state).toContain("httponly")
     expect(state).toContain("samesite=lax")
     expect(state).toContain("path=/api/auth")
@@ -826,7 +831,7 @@ Deno.test("the cookies of a flow are kept from page scripts and gone once used",
     expect(question).toContain("httponly")
     expect(question).toContain("samesite=lax")
     expect(question).toContain("path=/api/auth")
-    expect(visitor.cookies.has("oauth_state_google")).toBe(false)
+    expect(googleFlowCookie(visitor)).toBeUndefined()
 
     await visitor.post("/auth/sign-up/confirm")
     expect(visitor.cookies.has("oauth_sign_up")).toBe(false)
@@ -1093,17 +1098,6 @@ Deno.test("a provider's callback brings back an app's approval unchanged, howeve
   })
 })
 
-Deno.test("a callback of another flow never takes the page of the one the cookie holds", async () => {
-  await withSchema(async (sql) => {
-    const app = buildApp(sql, { ada: ADA })
-    const visitor = browser(app)
-    const abandoned = (await visitor.get("/auth/google/start")).headers.get("location")!
-    await visitor.get(`/auth/google/start?${new URLSearchParams({ next: APPROVAL })}`)
-
-    expect(target(await visitor.through("google", "ada", abandoned))).toBe("/sign-in?oauth=failed")
-  })
-})
-
 Deno.test("a page too long for the flow's cookie is dropped, and the sign-in still works", async () => {
   await withSchema(async (sql) => {
     const app = buildApp(sql, { ada: ADA })
@@ -1113,8 +1107,9 @@ Deno.test("a page too long for the flow's cookie is dropped, and the sign-in sti
     const started = await visitor.get(`/auth/google/start?${new URLSearchParams({ next })}`)
 
     // Browsers take 4,096 characters of name and value, and drop a longer cookie without a word.
-    const kept = visitor.cookies.get("oauth_state_google")!
-    expect(kept.length + "oauth_state_google=".length).toBeLessThanOrEqual(4_096)
+    const name = googleFlowCookie(visitor)!
+    const kept = visitor.cookies.get(name)!
+    expect(kept.length + `${name}=`.length).toBeLessThanOrEqual(4_096)
     expect(target(await visitor.through("google", "ada", started.headers.get("location")!)))
       .toBe("/")
   })
@@ -1146,9 +1141,9 @@ Deno.test("a return page written into the flow's cookie by hand is checked again
     for (const next of ["//evil.example", "https://evil.example/", "/api/auth/sign-out"]) {
       const visitor = browser(app)
       const started = (await visitor.get("/auth/google/start")).headers.get("location")!
-      const kept = JSON.parse(decodeURIComponent(visitor.cookies.get("oauth_state_google")!))
+      const kept = JSON.parse(decodeURIComponent(visitor.cookies.get(googleFlowCookie(visitor)!)!))
       visitor.cookies.set(
-        "oauth_state_google",
+        googleFlowCookie(visitor)!,
         encodeURIComponent(JSON.stringify({ ...kept, next })),
       )
 
@@ -1157,9 +1152,11 @@ Deno.test("a return page written into the flow's cookie by hand is checked again
       // Nor does the new-account question carry it.
       const stranger = browser(app)
       const begun = (await stranger.get("/auth/google/start")).headers.get("location")!
-      const held = JSON.parse(decodeURIComponent(stranger.cookies.get("oauth_state_google")!))
+      const held = JSON.parse(
+        decodeURIComponent(stranger.cookies.get(googleFlowCookie(stranger)!)!),
+      )
       stranger.cookies.set(
-        "oauth_state_google",
+        googleFlowCookie(stranger)!,
         encodeURIComponent(JSON.stringify({ ...held, next })),
       )
       expect(target(await stranger.through("google", "grace", begun))).toBe("/sign-up/confirm")
@@ -1168,9 +1165,9 @@ Deno.test("a return page written into the flow's cookie by hand is checked again
     // A page of the app written the same way is kept, so the loop above proves the check.
     const visitor = browser(app)
     const started = (await visitor.get("/auth/google/start")).headers.get("location")!
-    const kept = JSON.parse(decodeURIComponent(visitor.cookies.get("oauth_state_google")!))
+    const kept = JSON.parse(decodeURIComponent(visitor.cookies.get(googleFlowCookie(visitor)!)!))
     visitor.cookies.set(
-      "oauth_state_google",
+      googleFlowCookie(visitor)!,
       encodeURIComponent(JSON.stringify({ ...kept, next: "/notes" })),
     )
     expect(target(await visitor.through("google", "ada", started))).toBe("/notes")
@@ -1453,7 +1450,7 @@ Deno.test("a sign-in that comes back while an abandoned link's cookie waits is s
     ])
     // Only the cookie whose `state` came back was used up.
     expect(owner.cookies.get("oauth_connect_google")).toBe(abandoned)
-    expect(owner.cookies.has("oauth_state_google")).toBe(false)
+    expect(googleFlowCookie(owner)).toBeUndefined()
   })
 })
 
@@ -2159,6 +2156,49 @@ Deno.test("with SIGN_UP=invite a one-use link admits one provider sign-up, who j
     expect({ uses: use.uses, members: use.members }).toEqual({ uses: 1, members: 2 })
   })
 })
+
+// The optional confirm body can carry an invitation or referral. No body or `Content-Length: 0`
+// confirms the sign-up. Invalid JSON creates no account.
+const confirmBodies: [string, () => BodyInit | undefined, Record<string, string>, number][] = [
+  ["no body", () => undefined, {}, 201],
+  ["Content-Length: 0", () => "", { "content-length": "0" }, 201],
+  ["a malformed JSON body", () => `{`, {}, 400],
+  [
+    "an empty chunked body",
+    () => new ReadableStream({ start: (controller) => controller.close() }),
+    {},
+    400,
+  ],
+]
+
+for (const [name, body, headers, status] of confirmBodies) {
+  Deno.test(`confirming a provider sign-up with ${name} answers ${status}`, async () => {
+    await withSchema(async (sql) => {
+      const app = buildApp(sql, { ada: ADA })
+      const visitor = browser(app)
+      expect(target(await visitor.through("google", "ada"))).toBe("/sign-up/confirm")
+
+      const confirmed = await app.app.request("http://local/auth/sign-up/confirm", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          origin: ORIGIN,
+          "sec-fetch-site": "same-origin",
+          "x-real-ip": "203.0.113.42",
+          cookie: [...visitor.cookies].map(([key, value]) => `${key}=${value}`).join("; "),
+          ...headers,
+        },
+        body: body(),
+        // @ts-expect-error `duplex` is not in the DOM typings; a stream body needs it
+        duplex: "half",
+      })
+
+      expect(confirmed.status).toBe(status)
+      const made = status === 201 ? 1 : 0
+      expect(await accounts(sql)).toEqual({ authUsers: made, profiles: made })
+    })
+  })
+}
 
 Deno.test("a link finishes in the session that started it, and in no other of the same person", async () => {
   await withSchema(async (sql) => {

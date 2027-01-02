@@ -150,6 +150,10 @@ export default {
   "Reason.ID_ALREADY_EXISTS": "Das gibt es schon. Lade die Seite neu und versuche es noch einmal.",
   "Reason.IMPORT_BUSY": "Wir arbeiten noch an diesem Import. Versuche es gleich noch einmal.",
   "Reason.IMPORT_REFUSED": "Diese Datei können wir nicht importieren. Es wurde nichts geändert.",
+  "Reason.IMPORT_UPLOAD_FINISHED":
+    "Diese Datei wurde schon importiert. Du findest die Gruppe in deiner Liste.",
+  "Reason.IMPORT_UPLOAD_INCOMPLETE":
+    "Die Datei ist nicht vollständig angekommen. Wähle sie noch einmal aus.",
   "Reason.INTERNAL_ERROR": "Bei uns ist etwas schiefgelaufen. Versuche es noch einmal.",
   "Reason.INVALID_CURSOR": "Die Liste hat sich geändert. Lade die Seite neu.",
   "Reason.INVALID_REQUEST": "Hier stimmt etwas nicht. Prüfe es und versuche es noch einmal.",
@@ -165,6 +169,8 @@ export default {
   "Reason.ITEM_NOT_FOUND": "Diesen Artikel gibt es nicht mehr.",
   "Reason.FREE_GROUP_LIMIT_REACHED":
     "Du hast schon so viele Gruppen, wie der Free-Tarif erlaubt. Upgrade eine davon oder lösche eine, um eine neue zu erstellen.",
+  "Reason.FREE_IMPORT_LIMIT_REACHED":
+    "Du hast schon so viele Gruppen importiert, wie der Free-Tarif erlaubt. Eine gelöschte Gruppe zählt noch 30 Tage mit. Wähle für eine davon einen bezahlten Tarif oder versuche es später noch einmal.",
   "Reason.LAST_GROUP": "Du brauchst mindestens eine Gruppe. Erstelle zuerst eine neue.",
   "Reason.LAST_OWNER":
     "Eine Gruppe braucht einen Inhaber. Übertrage die Gruppe zuerst an ein anderes Mitglied.",
@@ -241,6 +247,8 @@ export default {
   "Reason.SHARE_NOT_FOUND": "Diesen geteilten Eintrag gibt es nicht mehr.",
   "Reason.SIGN_UP_CLOSED":
     "Auf diesem Server kannst du dich nur mit einer Einladung registrieren. Bitte ein Mitglied um eine Einladung.",
+  "Reason.SIGN_UP_CODES_UNAVAILABLE":
+    "Wir können gerade keine Registrierungscodes per E-Mail senden. Versuche es später noch einmal.",
   "Reason.SLUG_LOCKED":
     "Nach dem Veröffentlichen ist die Adresse gesperrt. Ändere sie über „URL ändern“.",
   "Reason.SLUG_TAKEN": "Diese Adresse ist schon vergeben. Nimm bitte eine andere.",

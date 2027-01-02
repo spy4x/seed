@@ -16,13 +16,13 @@ import { ADMIN_GROUP_PATHS } from "./groups-list.tsx"
 import {
   type EnglishWordsOption,
   type PageCommand,
+  quoted,
   SETTINGS_ALIASES,
   shortcutKeys,
   SHORTCUTS_ALIASES,
   SIGN_OUT_ALIASES,
   themeCommand,
-} from "../shell/palette-commands.ts"
-import { quoted } from "../shell/palette-commands.ts"
+} from "../shell/+app.ts"
 
 /** What a picked command asks the admin app to do. */
 export type AdminSearchChoice =
@@ -110,6 +110,21 @@ const GO_TO_ALIASES: Readonly<Record<string, readonly string[]>> = {
   blog: [`posts`, `articles`, `write`, `блог`, `посты`, `статьи`],
   "contact-links": [`contacts`, `social links`, `links`, `контакты`, `ссылки`],
   feedback: [`reviews`, `suggestions`, `ideas`, `отзывы`, `обратная связь`],
+  search: [
+    `search`,
+    `queries`,
+    `search terms`,
+    `palette`,
+    `zero results`,
+    `found nothing`,
+    `top searches`,
+    `aliases`,
+    `поиск`,
+    `запросы`,
+    `ничего не найдено`,
+    `подсказки`,
+    `синонимы`,
+  ],
   catalog: [`products`, `items`, `categories`, `каталог`, `товары`],
   audit: [`history`, `log`, `changes`, `журнал`, `аудит`, `история`],
   jobs: [`queue`, `background jobs`, `tasks`, `задачи`, `очередь`],

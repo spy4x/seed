@@ -1,5 +1,8 @@
 name: ${PROJECT}
 
+volumes:
+  backup-state:
+
 services:
 
   # region Storages
@@ -249,6 +252,12 @@ services:
       - 'traefik.http.routers.files-${PROJECT}.entrypoints=web'
       - 'traefik.http.routers.files-${PROJECT}.service=files-${PROJECT}'
       - 'traefik.http.routers.files-${PROJECT}.middlewares=files-headers-${PROJECT}'
+      - 'traefik.http.routers.files-put-${PROJECT}.rule=Host(`${DOMAIN}`) && PathPrefix(`/${S3_BUCKET:-${PROJECT}-files}/`) && Method(`PUT`)'
+      - 'traefik.http.routers.files-put-${PROJECT}.priority=1001'
+      - 'traefik.http.routers.files-put-${PROJECT}.entrypoints=web'
+      - 'traefik.http.routers.files-put-${PROJECT}.service=files-${PROJECT}'
+      - 'traefik.http.routers.files-put-${PROJECT}.middlewares=files-upload-auth-${PROJECT},files-headers-${PROJECT}'
+      - 'traefik.http.middlewares.files-upload-auth-${PROJECT}.forwardauth.address=http://${PROJECT}-api:${API_PORT:-8000}/_internal/upload-auth'
       - "traefik.http.middlewares.files-headers-${PROJECT}.headers.customresponseheaders.Content-Security-Policy=sandbox; default-src 'none'"
       - 'traefik.http.middlewares.files-headers-${PROJECT}.headers.customresponseheaders.X-Content-Type-Options=nosniff'
       - 'traefik.http.services.files-${PROJECT}.loadbalancer.server.port=3900'
@@ -406,10 +415,10 @@ services:
     environment:
       # Lets infra/configs/vector.yml and vector-logs.yml read the project's two names, VLOGS_URL
       # and the VLOGS_AUTH made above. Vector calls it dangerous because a config from someone else
-      # could read any variable; this config is ours, and the six values below are all the
-      # container is given.
+      # could read any variable. This config is ours.
       - VECTOR_DANGEROUSLY_ALLOW_ENV_VAR_INTERPOLATION=true
       - PROJECT=${PROJECT}
+      - API_PORT=${API_PORT:-8000}
       # The project name as Compose writes it on its containers' labels: lower case.
       - COMPOSE_PROJECT_NAME=${COMPOSE_PROJECT_NAME}
       - VLOGS_URL=${VLOGS_URL:-http://victorialogs:9428}
@@ -832,7 +841,9 @@ services:
           selinux: z
       # Save this mount only with the files profile, even if an old store remains on disk.
       - ../../.volumes/garage:/run/files:ro,z
+      - backup-state:/var/lib/backup-state
     environment:
+      - BACKUP_CHECK_FILE=/var/lib/backup-state/check
       # The host of every snapshot this project saves (infra/backup/backup.sh).
       - PROJECT=${PROJECT}
       - VAPID_FILE=/run/vapid.json
@@ -873,32 +884,9 @@ services:
       dockerfile: Dockerfile.base
       args:
         - DENO_VERSION=${DENO_VERSION}
+        - SEED_PACKAGE_REFRESH=${SEED_PACKAGE_REFRESH:-}
     profiles:
       - donotstart
-
-  # Development only, never started by `up`: `deno task compose` runs it when ENV=dev
-  # (compose-plan.ts). After `down` it hands all of `.volumes` to `DEV_USER`: Postgres and Valkey
-  # write it as their own users, so `git worktree remove` could not delete it. Both images take
-  # their data back at their next start, as root before they drop to their own user. Before `up`
-  # it hands over only `/volumes/garage` (Garage runs as DEV_USER in development, compose.dev.yml,
-  # and an older checkout wrote that folder as root): the stack may be running, and a running
-  # Postgres cannot read files it no longer owns.
-  volumes-owner:
-    container_name: ${PROJECT}-volumes-owner
-    image: ${PROJECT}/deno-base:${DENO_VERSION}
-    profiles:
-      - donotstart
-    user: "0:0"
-    entrypoint: [ 'chown', '-R', '${DEV_USER:-1000:1000}' ]
-    command: [ '/volumes' ]
-    volumes:
-      # Read by every data service, each with its own SELinux label, so labels are off here.
-      - ../../.volumes:/volumes
-      # Created here when missing, so Garage's own mount does not create it as root first.
-      - ../../.volumes/garage:/volumes/garage
-    security_opt:
-      - label=disable
-    network_mode: none
 
   # Applies pending migrations, then exits. The API and the worker start only after it exits with 0,
   # so a deploy never serves traffic on the old schema, and a failed migration stops `compose up`
@@ -915,6 +903,7 @@ services:
       args:
         - DENO_VERSION=${DENO_VERSION}
         - BASE_IMAGE=${PROJECT}/deno-base:${DENO_VERSION}
+        - SEED_PACKAGE_REFRESH=${SEED_PACKAGE_REFRESH:-}
     command: [ 'deno', 'task', 'db:migrate' ]
     deploy:
       resources:
@@ -951,6 +940,7 @@ services:
       args:
         - DENO_VERSION=${DENO_VERSION}
         - BASE_IMAGE=${PROJECT}/deno-base:${DENO_VERSION}
+        - SEED_PACKAGE_REFRESH=${SEED_PACKAGE_REFRESH:-}
     volumes:
       # Long form so a missing file fails the start with an error instead of Docker creating an
       # empty directory there. `deno task deploy` generates the file on the server. Shared label
@@ -980,6 +970,7 @@ services:
       # Guest accounts, "Try it now" (docs/guests.md): on unless `false`.
       - GUEST_MODE=${GUEST_MODE:-}
       - SIGN_UP=${SIGN_UP:-}
+      - LARGE_IMPORTS=${LARGE_IMPORTS:-}
       # The SPA (docs/apps.md, "Without the SPA"): `false` closes sign-up and every other
       # account route but sign-out on every host but the admin host. On unless `false`.
       - SPA=${SPA:-}
@@ -1185,7 +1176,7 @@ services:
   # with the API's (docs/stack.md, "Database connections").
   worker:
     container_name: ${PROJECT}-worker
-    stop_grace_period: 60s
+    stop_grace_period: 450s
     restart: unless-stopped
     build:
       context: ../..
@@ -1193,6 +1184,7 @@ services:
       args:
         - DENO_VERSION=${DENO_VERSION}
         - BASE_IMAGE=${PROJECT}/deno-base:${DENO_VERSION}
+        - SEED_PACKAGE_REFRESH=${SEED_PACKAGE_REFRESH:-}
     command: [ 'deno', 'run', '--allow-sys', '--allow-env', '--allow-net', '--allow-read=/tmp/images,libs/server/blog/seed-posts,vapid.json', '--allow-write=/tmp/images', '--allow-run=vips,vipsheader', 'apps/worker/+main.ts' ]
     volumes:
       # The API's web push keys, as the api service mounts them, but read-only: the worker only
@@ -1244,6 +1236,11 @@ services:
       - BILLING_REFERRALS=${BILLING_REFERRALS:-}
       - STRIPE_PRICE_CREDITS=${STRIPE_PRICE_CREDITS:-}
       - BILLING_MANAGED_PAYMENTS=${BILLING_MANAGED_PAYMENTS:-}
+      # Chargeback alerts (docs/billing-operator.md) go to the operators' ntfy topic.
+      - SIGNALS_NOTIFY=${SIGNALS_NOTIFY:-}
+      - ALERT_NTFY_URL=${ALERT_NTFY_URL:-}
+      - ALERT_NTFY_TOPIC=${ALERT_NTFY_TOPIC:-alerts}
+      - ALERT_NTFY_TOKEN=${ALERT_NTFY_TOKEN:-}
       # Mail subscriptions: the API checks the links the worker signs. Unset → off in production.
       - SUBSCRIBERS_SECRET=${SUBSCRIBERS_SECRET:-}
       - SUBSCRIBERS_PREVIOUS_SECRETS=${SUBSCRIBERS_PREVIOUS_SECRETS:-}
@@ -1269,6 +1266,10 @@ services:
       - LINKEDIN_ACCESS_TOKEN=${LINKEDIN_ACCESS_TOKEN:-}
       - LINKEDIN_MEMBER_ID=${LINKEDIN_MEMBER_ID:-}
       - LINKEDIN_TOKEN_EXPIRES_AT=${LINKEDIN_TOKEN_EXPIRES_AT:-}
+      # YouTube (docs/blog.md#youtube): approved long videos upload to this channel when all three are set.
+      - YOUTUBE_CLIENT_ID=${YOUTUBE_CLIENT_ID:-}
+      - YOUTUBE_CLIENT_SECRET=${YOUTUBE_CLIENT_SECRET:-}
+      - YOUTUBE_REFRESH_TOKEN=${YOUTUBE_REFRESH_TOKEN:-}
       # The blog's post files (docs/blog.md): `true` loads them at every start. Unset → off.
       - BLOG_POST_FILES=${BLOG_POST_FILES:-}
       # The public demo (docs/demo.md): `true` wipes and seeds the database every night and gives
@@ -1329,6 +1330,7 @@ services:
       args:
         - DENO_VERSION=${DENO_VERSION}
         - BASE_IMAGE=${PROJECT}/deno-base:${DENO_VERSION}
+        - SEED_PACKAGE_REFRESH=${SEED_PACKAGE_REFRESH:-}
     environment:
       - DENO_LOG=${DENO_LOG}
       - VITE_ENV=prod
@@ -1341,6 +1343,8 @@ services:
       - SPA_OFFLINE_WINDOW=${SPA_OFFLINE_WINDOW:-}
       # The API's own switch, so `FILES=false` also hides the upload controls (docs/files.md).
       - SPA_FILES=${FILES:-}
+      # The API's own switch, so `SEARCH_INSIGHTS=false` stops the SPA from sending search counts.
+      - SPA_SEARCH_INSIGHTS=${SEARCH_INSIGHTS:-}
       # The public demo (docs/demo.md) shows its line on the sign-in and sign-up pages.
       - SPA_DEMO=${DEMO_MODE:-}
       - SPA_DEMO_SIGN_UP_URL=${DEMO_SIGN_UP_URL:-}
@@ -1404,6 +1408,7 @@ services:
       args:
         - DENO_VERSION=${DENO_VERSION}
         - BASE_IMAGE=${PROJECT}/deno-base:${DENO_VERSION}
+        - SEED_PACKAGE_REFRESH=${SEED_PACKAGE_REFRESH:-}
     environment:
       - ENV=${ENV}
       - DOMAIN=${DOMAIN}
@@ -1493,6 +1498,7 @@ services:
       args:
         - DENO_VERSION=${DENO_VERSION}
         - BASE_IMAGE=${PROJECT}/deno-base:${DENO_VERSION}
+        - SEED_PACKAGE_REFRESH=${SEED_PACKAGE_REFRESH:-}
     deploy:
       resources:
         limits:

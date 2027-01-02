@@ -24,10 +24,9 @@ import {
   type ContactKind,
   type ContactLinkRecord,
 } from "@domain/contact-links"
-import { ListCard, ListEmpty, MENU_TRIGGER_CLASSES } from "../notes/notes-screen.tsx"
-import { type Navigate, ScreenForm } from "../shell/progressive.tsx"
+import { ListCard, ListEmpty, MENU_TRIGGER_CLASSES } from "../notes/+lib.ts"
+import { type Navigate, ScreenForm, useAdminText } from "../shell/+lib.ts"
 import { Rich } from "@spy4x/preact-ui/i18n"
-import { useAdminText } from "../shell/i18n.ts"
 import { Isolated } from "@spy4x/preact-ui/bdi"
 
 /** The contact-links module's pages in the admin app. */

@@ -557,6 +557,10 @@ describe("audit log screen", () => {
 
   it("names each event, and shows the code of one it does not know", () => {
     expect(auditEventLabel(T, accountAuditEvent(AuthAuditEventType.SIGNED_UP))).toBe("Signed up")
+    expect(auditEventLabel(T, accountAuditEvent(AuthAuditEventType.SIGN_IN_METHODS_KEPT)))
+      .toBe("Kept all sign-in methods after password reset")
+    expect(auditEventLabel(T, accountAuditEvent(AuthAuditEventType.EMAIL_CHANGED)))
+      .toBe("Sign-in email changed")
     expect(auditEventLabel(T, accountAuditEvent(AuthAuditEventType.SIGNED_IN), "email-link")).toBe(
       "Signed in with an email link",
     )

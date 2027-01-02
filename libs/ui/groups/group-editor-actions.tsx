@@ -18,10 +18,8 @@ import type { GroupMemberRow } from "./group-members.tsx"
 import { GroupMoveAllForm, type MoveAllResult } from "./group-move-all.tsx"
 import { transferCandidates } from "./group-transfer.tsx"
 import type { GroupRow } from "./groups-screen.tsx"
-import { useAppText } from "../shell/i18n.ts"
-import type { Message } from "../shell/message.ts"
-import type { MoveTarget } from "../notes/notes-screen.tsx"
-import type { Navigate } from "../shell/progressive.tsx"
+import { type Message, type Navigate, useAppText } from "../shell/+lib.ts"
+import type { MoveTarget } from "../notes/+lib.ts"
 
 /** A "More actions" item the command palette reaches too. */
 export type GroupAction = "transfer" | "export" | "exportSpreadsheets" | "leave" | "delete"

@@ -99,6 +99,7 @@ Deno.test("a paid personal checkout is stored on the person's account, and on no
       status: Active,
       currentPeriodEnd: new Date("2026-11-01T10:00:00Z"),
       cancelAtPeriodEnd: false,
+      cancelAt: null,
       pastDueSince: null,
       trialEnd: null,
       quantity: 1,
@@ -248,8 +249,11 @@ Deno.test("a late payment for a replaced personal subscription queues no refund"
     const { reference, billing, row } = await person(sql)
     await billing.applyEvent(event(reference, T0, Active))
     await billing.applyEvent(event(reference, after(2), Canceled))
-    await billing.applyEvent(event(reference, after(3), Active, { id: "sub_2" }))
+    expect(await billing.applyEvent(event(reference, after(1), Trialing, { id: "sub_2" })))
+      .toBe("applied")
     await billing.applyEvent(event(reference, after(4), Canceled, { id: "sub_2" }))
+    expect(await billing.applyEvent(event(reference, after(5), Active))).toBe("stale")
+    expect((await row()).providerSubscriptionId).toBe("sub_2")
     await billing.applyEvent(event(reference, after(6), Active, { id: "sub_3" }))
 
     expect(await billing.applyEvent(event(reference, after(1), Active))).toBe("stale")
@@ -265,6 +269,10 @@ Deno.test("a late payment for a replaced personal subscription queues no refund"
     expect(await rowCount(sql, "billing_duplicate_subscriptions")).toBe(1)
     expect(await sql`SELECT 1 FROM outbox_events WHERE event_kind = ${DUPLICATE_SUBSCRIPTION_JOB}`)
       .toHaveLength(1)
+    expect((await row()).providerSubscriptionId).toBe("sub_3")
+    await billing.applyEvent(event(reference, after(8), Canceled, { id: "sub_3" }))
+    expect(await billing.applyEvent(event(reference, after(9), Active, { id: "sub_4" })))
+      .toBe("canceling")
     expect((await row()).providerSubscriptionId).toBe("sub_3")
   })
 })
@@ -403,6 +411,7 @@ Deno.test("a person's data export lists their own plan, and nobody else's", asyn
       trialEnd: null,
       currentPeriodEnd: `2026-11-01T10:00:00.000Z`,
       cancelAtPeriodEnd: false,
+      cancelAt: null,
     }])
     expect(Object.values(files).join(`\n`)).not.toContain(`cus_1`)
     expect(JSON.parse(theirs[`data.json`]).sections.personal_subscription).toEqual([])

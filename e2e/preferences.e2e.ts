@@ -1,3 +1,4 @@
+import { seedGroup } from "./fixtures/commands.ts"
 import { seedNote } from "./fixtures/notes.ts"
 import type { APIRequestContext, BrowserContext, Page } from "@playwright/test"
 import { expect, test } from "./fixtures/stack.ts"
@@ -117,7 +118,6 @@ test.describe("preferences across devices", () => {
   })
 
   test("a region format and clock saved on the profile write the dates on other screens and in the admin app", async ({ browser, request }) => {
-    test.setTimeout(90_000)
     const email = `e2e-preferences-format-${uuidV7().slice(-8)}@example.com`
     let device: BrowserContext | null = null
     let admin: BrowserContext | null = null
@@ -137,11 +137,7 @@ test.describe("preferences across devices", () => {
       device = await browser.newContext({ timezoneId: "Europe/Berlin", locale: "en-GB" })
       const page = await openOnDevice(device, email, "region")
       const groupId = uuidV7()
-      const group = await page.request.post(`${appBase}/api/groups`, {
-        headers,
-        data: { id: groupId, name: "Format team" },
-      })
-      expect(group.status(), await group.text()).toBe(201)
+      await seedGroup(page.request, headers, { id: groupId, name: "Format team" })
       await payForGroup(page.request, appBase, groupId)
       const noteId = uuidV7()
       await seedNote(page.request, headers, {

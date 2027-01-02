@@ -116,6 +116,19 @@ Deno.test("vmagent pushes to VM_REMOTE_WRITE_URL, or to the bundled VictoriaMetr
   expect(vmagent.environment).toContain("VM_REMOTE_WRITE_PASSWORD=${VM_REMOTE_WRITE_PASSWORD:-}")
 })
 
+Deno.test("Vector probes this project's API on its configured port and exports the heartbeat", async () => {
+  const { vector } = await services()
+  expect(vector.environment).toContain("API_PORT=${API_PORT:-8000}")
+  const config = parse(await Deno.readTextFile(VECTOR_CONFIG)) as {
+    sources: { api_health: { endpoint: string } }
+    sinks: { metrics: { inputs: string[] } }
+  }
+  expect(config.sources.api_health.endpoint).toBe(
+    "http://${PROJECT}-api:${API_PORT:-8000}/api/health",
+  )
+  expect(config.sinks.metrics.inputs).toContain("api_health_metrics")
+})
+
 Deno.test("Vector ships to VLOGS_URL, or to the bundled VictoriaLogs", async () => {
   const { vector } = await services()
   expect(vector.environment).toContain("VLOGS_URL=${VLOGS_URL:-http://victorialogs:9428}")
@@ -126,10 +139,14 @@ Deno.test("Vector ships to VLOGS_URL, or to the bundled VictoriaLogs", async () 
 Deno.test("the API and the worker are told nothing about monitoring", async () => {
   const all = await services()
   for (const name of [`api`, `worker`]) {
-    const told = (all[name].environment ?? []).filter((entry) => /^(VM_|VLOGS_|ALERT_)/.test(entry))
+    // The worker may know the operators' ntfy topic: it sends them alerts of its own.
+    const allowed = name === `worker` ? /^ALERT_NTFY_(URL|TOPIC|TOKEN)=/ : /^$/
+    const told = (all[name].environment ?? []).filter((entry) =>
+      /^(VM_|VLOGS_|ALERT_)/.test(entry) && !allowed.test(entry)
+    )
     expect(
       told,
-      `The API and the worker know nothing of the monitoring mode, only vmagent's address (docs/stack.md, "Monitoring"); remove each variable below from ${name} in compose.shared.yml.`,
+      `The API and the worker know nothing of the monitoring mode, only vmagent's address (docs/stack.md, "Monitoring"), and the worker the operators' ALERT_NTFY_* topic; remove each variable below from ${name} in compose.shared.yml.`,
     ).toEqual([])
   }
 })

@@ -33,7 +33,7 @@ import { siteEnglishText } from "@ui/newsletter/site-text.ts"
  * The day this page's prices or wording last changed: the hero's "Updated" line and the sitemap's
  * `lastmod`. Change it with them.
  */
-export const PRICING_UPDATED = `2026-12-26`
+export const PRICING_UPDATED = `2027-01-01`
 
 /** The page's title and description in the language of `t`. */
 export function pricingHead(t: Translator<string>): { title: string; description: string } {
@@ -55,7 +55,7 @@ const FAQ = [
 const REFERRAL_FAQ = {
   id: `faq-referral`,
   question: `PricingFaq.referralQuestion`,
-  answer: `PricingFaq.referralAnswer`,
+  answer: `PricingFaq.referralCreditAnswer`,
 } as const
 
 /** The questions in the language of `t`, each answer as plain text for the structured data. */
@@ -89,7 +89,8 @@ interface Data {
 /**
  * `GET` shows what Seed costs. `POST` is where a demo plan's "Try in the demo" form goes without
  * JavaScript, in every language, from the plans on `/features#demo-plans`: plans are chosen inside
- * the app, so it sends the visitor to the app's `/try`, which opens the demo as a guest account.
+ * the app, so it sends the visitor to `/try`, which opens the demo as a guest account, or to
+ * sign-up or sign-in when there is no demo or guest account.
  */
 export const handler = define.handlers<Data>({
   async GET(ctx) {

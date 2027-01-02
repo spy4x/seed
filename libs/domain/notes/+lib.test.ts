@@ -366,4 +366,49 @@ describe("reading a note from an export file", () => {
     )
     expect(performance.now() - started).toBeLessThan(1_000)
   })
+
+  it("drops repeated tag ids before counting and checks unique values", () => {
+    const ids = Array.from(
+      { length: NOTE_TAG_MAX + 1 },
+      (_, i) => `0199f2a0-0000-7000-8000-${String(i + 1).padStart(12, "0")}`,
+    )
+    const repeated = [...ids.slice(0, NOTE_TAG_MAX), ids[0], ids[1]]
+    const parsed = parseNoteExportEntry({ ...entry, tagIds: repeated })
+    expect(parsed.tagIds).toEqual(ids.slice(0, NOTE_TAG_MAX))
+
+    expect(problem({ ...entry, tagIds: ids })).toBe(
+      `A note can carry at most ${NOTE_TAG_MAX} tags`,
+    )
+    expect(
+      problem({ ...entry, tagIds: [...ids.slice(0, NOTE_TAG_MAX - 1), ids[0], ids[0], "nope"] }),
+    )
+      .toBe(`the tag id is not valid`)
+
+    expect(problem({ ...entry, tagIds: Array(1_001).fill(ids[0]) })).toBe(
+      `A note can carry at most ${NOTE_TAG_MAX} tags`,
+    )
+  })
+
+  it("accepts dates at the export bounds and refuses dates outside them", () => {
+    const min = "1970-01-01T00:00:00.000Z"
+    const max = "2100-01-01T00:00:00.000Z"
+    const parsed = parseNoteExportEntry({ ...entry, createdAt: min, updatedAt: max })
+    expect(parsed.createdAt).toEqual(new Date(min))
+    expect(parsed.updatedAt).toEqual(new Date(max))
+
+    for (const outOfRange of ["1969-12-31T23:59:59.999Z", "9999-01-01T00:00:00.000Z"]) {
+      expect(problem({ ...entry, createdAt: outOfRange })).toBe(
+        "the creation date must be a date and time",
+      )
+      expect(problem({ ...entry, updatedAt: outOfRange })).toBe(
+        "the last change date must be a date and time",
+      )
+    }
+  })
+
+  it("refuses a note with 400,000 unknown keys on the first one", () => {
+    const huge: Record<string, unknown> = { ...entry }
+    for (let i = 0; i < 400_000; i++) huge[`k${i}`] = 1
+    expect(problem(huge)).toBe(`it holds "k0", which a note does not have`)
+  })
 })

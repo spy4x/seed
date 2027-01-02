@@ -23,15 +23,14 @@ import {
   type AdminGroupStoredFile,
 } from "@server/groups/admin-groups.ts"
 import { downloadDisposition } from "@server/files/files.ts"
-import type { AppDbBase } from "@api/services/db-base.ts"
+import type { AppDbBase } from "@server/db/db-base.ts"
 import { readFeatureJson } from "@api/services/json-body.ts"
 import type { APIContext } from "../../_types.ts"
 import { type AdminApiModule, type AdminModuleContext, servedAttachmentKinds } from "./module.ts"
 import { NOTE_WIDGETS, NoteError, noteWidgetPeriods, parseNoteWidgetRequest } from "@domain/notes"
 import { readApiCallSeries } from "@server/api-tokens/api-call-counts.ts"
 import { NOTES_ON, type NotesSetup } from "@server/notes/setup.ts"
-import { entitlementsOf } from "@domain/billing"
-import { createPlanOf } from "../../features/billing/config.ts"
+import { createAdminFileCaps } from "../../features/billing/config.ts"
 import { NOTE_WIDGET_READERS, type NoteWidgetRequest } from "../../features/notes/widgets.ts"
 import { codeForStatus, errorResponse, validationResponse } from "../../services/error-response.ts"
 
@@ -193,15 +192,28 @@ function operatorOf(c: Context<APIContext>): AdminGroupOperator {
 }
 
 /**
+ * A group detail as the public demo's admin account may read it: no members' profile pictures, so
+ * the admin app shows initials.
+ */
+function forPublicDemo(detail: AdminGroupDetail): AdminGroupDetail {
+  return {
+    ...detail,
+    members: detail.members.map((member) => ({ ...member, pictureId: null })),
+  }
+}
+
+/**
  * The group routes of the operator area, mounted at `/api/admin` behind the gate in
  * `+routes.ts`: only an operator with a full session reaches them.
  *
  * - `GET /groups?q=&status=&sort=&page=` lists groups: `{ groups, total, page, pageSize }`.
  * - `GET /groups/:id` is one group: its counts, subscription, members, invitations and activity.
- *   Never a note's text, a tag's name, the description, or a title from the activity log.
+ *   Never a note's text, a tag's name, the description, or a title from the activity log. For the
+ *   public demo's admin account, every member's `pictureId` is `null`.
  * - `POST /groups/:id/invitations/:invitationId/revoke` and `/groups/:id/members/:userId/remove`
  *   take no body; `POST /groups/:id/transfer` takes `{ userId }`. Each answers the group's page,
- *   `{ group }`, as it reads after the change, and writes the group's audit row naming the
+ *   `{ group }`, as it reads after the change (with every member's `pictureId` as `null` for the
+ *   public demo's admin account), and writes the group's audit row naming the
  *   operator. Like the people actions they ask for no password (owner's decision, 2026-10-15).
  * - `GET /groups/:id/files?q=&page=` is one page of the group's files whose name holds `q`, newest
  *   first, with the group's room: `AdminGroupFiles`. Each file's name, type, size, uploader, date
@@ -231,7 +243,7 @@ export function createAdminGroupsRoutes(
     }
     const group = await groups.detail(groupId)
     if (!group) return errorResponse(c, `not_found`, { message: ADMIN_GROUP_NOT_FOUND })
-    return c.json({ group })
+    return c.json({ group: c.get(`publicDemoAdmin`) ? forPublicDemo(group) : group })
   }
 
   /**
@@ -307,7 +319,7 @@ export function createAdminGroupsRoutes(
       const groupId = c.req.param(`id`)
       const detail = isUuid(groupId) ? await groups.detail(groupId) : null
       if (!detail) return errorResponse(c, `not_found`, { message: ADMIN_GROUP_NOT_FOUND })
-      return c.json(detail)
+      return c.json(c.get(`publicDemoAdmin`) ? forPublicDemo(detail) : detail)
     })
     .get(`/groups/:id/widgets/:widgetId`, limit, async (c) => {
       const { id: groupId, widgetId } = c.req.param()
@@ -474,11 +486,7 @@ export const groupsAdminModule: AdminApiModule = {
   routes: (context) => {
     const { db, limit, thumbnailLimit, billing, readFile, notes } = context
     // Read on the first call: the routes are built before any database is reached.
-    const fileCaps: AdminFileCaps = async (groupId) => {
-      const plan = await createPlanOf(db.billing, billing)(groupId)
-      const { limits } = entitlementsOf(plan, billing.provider !== null)
-      return { maxFiles: limits.maxAttachments, maxBytes: limits.storageBytes }
-    }
+    const fileCaps: AdminFileCaps = (groupId) => createAdminFileCaps(db.billing, billing)(groupId)
     return createAdminGroupsRoutes({
       limit,
       thumbnailLimit,

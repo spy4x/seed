@@ -34,7 +34,13 @@ import { SignUpCodeScreen } from "./sign-up-code-screen.tsx"
 import { CodeStep, DeadCode, SignInCodeScreen } from "./sign-in-code-screen.tsx"
 import { ForgotPasswordScreen, ResetPasswordScreen } from "./password-reset-screen.tsx"
 import { SignInReviewDialog, SignInReviewNotice } from "./sign-in-review.tsx"
-import { ProfileScreen, type ProfileScreenProps } from "../profile/profile-screen.tsx"
+import {
+  GuestAccountDelete,
+  GuestRefusalDialog,
+  GuestSignInMethods,
+  ProfileScreen,
+  type ProfileScreenProps,
+} from "../profile/+lib.ts"
 import {
   GuestBanner,
   GuestSignOutDialog,
@@ -44,11 +50,6 @@ import {
   type KeepScreenProps,
   TryScreen,
 } from "./guest-screens.tsx"
-import {
-  GuestAccountDelete,
-  GuestRefusalDialog,
-  GuestSignInMethods,
-} from "../profile/guest-profile.tsx"
 
 const window = new Window({ url: "http://app.localhost/" })
 const own = {
@@ -118,6 +119,9 @@ const DATA = [
   `Firefox on Linux`,
   `Safari on iPhone`,
   `ada@example.com`,
+  // MethodDetails allows a line break before the domain.
+  `ada@`,
+  `example.com`,
   `a***@example.com`,
   `Ada Lovelace`,
   `Personal`,
@@ -556,9 +560,10 @@ const screens: Record<string, VNode> = {
   "profile security": <ProfileScreen {...profile} section="security" />,
   "profile notifications": <ProfileScreen {...profile} section="notifications" />,
   "profile danger zone": <ProfileScreen {...profile} section="danger-zone" />,
-  "try, failed": <TryScreen state={{ kind: `failed` }} onRetry={nothing} />,
-  "try, signed in": <TryScreen state={{ kind: `signed-in` }} onRetry={nothing} />,
-  "try, off": <TryScreen state={{ kind: `off` }} onRetry={nothing} />,
+  "try, notice": <TryScreen state={{ kind: `notice` }} onStart={nothing} />,
+  "try, failed": <TryScreen state={{ kind: `failed` }} onStart={nothing} />,
+  "try, signed in": <TryScreen state={{ kind: `signed-in` }} onStart={nothing} />,
+  "try, off": <TryScreen state={{ kind: `off` }} onStart={nothing} />,
   keep: <KeepScreen {...keep} />,
   "keep, kept": <KeepScreen {...keep} kept="passkey" />,
   "keep, not a guest": <KeepScreen {...keep} isGuest={false} />,

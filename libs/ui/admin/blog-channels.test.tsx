@@ -107,6 +107,7 @@ function channelOf(id: string, overrides: Partial<AdminBlogChannelRow> = {}): Ad
     utmSource: "reddit-selfhosted",
     addUtm: true,
     autoPost: false,
+    copyDelayDays: 0,
     languages: ["en"],
     startsAt: null,
     archivedAt: null,
@@ -255,6 +256,27 @@ describe("the sharing channels list", () => {
     await clickOn(row(0).querySelector("[data-e2e=blog-channel-archive]")!)
     expect(calls).toEqual([["archive", REDDIT.id, true]])
     expect(await openMenu(1)).toEqual(["Edit channel", "Archive channel", "Delete channel…"])
+  })
+
+  it("shows wait days in channel facts only when copyDelayDays > 0 and channel posts automatically", async () => {
+    const list = {
+      ...LIST,
+      channels: [
+        { ...DEVTO, id: "c0", copyDelayDays: 0 },
+        { ...DEVTO, id: "c1", copyDelayDays: 1 },
+        { ...DEVTO, id: "c3", copyDelayDays: 3 },
+        { ...DEVTO, id: "cm", copyDelayDays: 3, autoPost: false },
+        { ...DEVTO, id: "ca", copyDelayDays: 3, archivedAt: NOW },
+      ],
+    }
+    await mount(<AdminBlogChannelsScreen {...listProps([], { list, archived: true })} />)
+    const facts = (index: number) =>
+      row(index).querySelector("[data-e2e=blog-channel-facts]")?.textContent ?? ""
+    expect(facts(0)).not.toContain("waits")
+    expect(facts(1)).toContain("waits 1 day")
+    expect(facts(2)).toContain("waits 3 days")
+    expect(facts(3)).not.toContain("waits")
+    expect(facts(4)).not.toContain("waits")
   })
 
   it("deletes a channel only after the dialog is confirmed", async () => {
@@ -526,5 +548,68 @@ describe("the channel form", () => {
     const described = (field.getAttribute("aria-describedby") ?? "").split(" ")
       .map((id) => document.getElementById(id)?.textContent).join(" ")
     expect(described).toContain("Start the link with https://.")
+  })
+
+  it("shows copy delay only for devto and hashnode with autoPost on, preserving its value when hidden", async () => {
+    const calls: unknown[][] = []
+    const devto = { ...blankChannelForm("devto"), autoPost: true }
+    expect(devto.copyDelayDays).toBe("0")
+    await mount(<AdminBlogChannelScreen {...formProps(calls, { value: devto })} />)
+    const input = find<HTMLInputElement>("[data-e2e=blog-channel-copy-delay]")
+    expect(input.value).toBe("0")
+    expect(input.getAttribute("type")).toBe("text")
+    expect(input.getAttribute("inputMode")).toBe("numeric")
+    expect(input.getAttribute("dir")).toBe("ltr")
+    await type("[data-e2e=blog-channel-copy-delay]", "3")
+    expect(lastValue(calls)).toMatchObject({ kind: "devto", copyDelayDays: "3" })
+
+    const hashnode = { ...blankChannelForm("hashnode"), autoPost: true, copyDelayDays: "365" }
+    await mount(<AdminBlogChannelScreen {...formProps(calls, { value: hashnode })} />)
+    expect(find<HTMLInputElement>("[data-e2e=blog-channel-copy-delay]").value).toBe("365")
+
+    // Turning autoPost off hides the field but keeps copyDelayDays in form state.
+    await clickOn(find("[data-e2e=blog-channel-auto-post] [role=switch]"))
+    const hiddenValue = lastValue(calls)
+    expect(hiddenValue).toMatchObject({ kind: "hashnode", autoPost: false, copyDelayDays: "365" })
+    await mount(<AdminBlogChannelScreen {...formProps(calls, { value: hiddenValue })} />)
+    expect(document.querySelector("[data-e2e=blog-channel-copy-delay]")).toBeNull()
+
+    // Non-full-copy kinds never show the delay field.
+    for (
+      const kind of [
+        "telegram",
+        "mastodon",
+        "bluesky",
+        "linkedin",
+        "reddit",
+        "hackernews",
+        "newsletter",
+        "other",
+      ] as const
+    ) {
+      await mount(
+        <AdminBlogChannelScreen
+          {...formProps(calls, { value: { ...blankChannelForm(kind), autoPost: true } })}
+        />,
+      )
+      expect(document.querySelector("[data-e2e=blog-channel-copy-delay]")).toBeNull()
+    }
+  })
+
+  it("focuses the copy delay field and links its error via aria-describedby", async () => {
+    const devto = { ...blankChannelForm("devto"), autoPost: true, copyDelayDays: "366" }
+    await mount(
+      <AdminBlogChannelScreen
+        {...formProps([], {
+          value: devto,
+          errors: { copyDelayDays: "Enter a whole number from 0 to 365." },
+        })}
+      />,
+    )
+    const field = find<HTMLInputElement>("[data-e2e=blog-channel-copy-delay]")
+    expect(document.activeElement?.id).toBe("blog-channel-copyDelayDays")
+    const described = (field.getAttribute("aria-describedby") ?? "").split(" ")
+      .map((id) => document.getElementById(id)?.textContent).join(" ")
+    expect(described).toContain("Enter a whole number from 0 to 365.")
   })
 })

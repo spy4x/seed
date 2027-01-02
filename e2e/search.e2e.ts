@@ -1,3 +1,4 @@
+import { callCommand, seedGroup } from "./fixtures/commands.ts"
 import { seedNote } from "./fixtures/notes.ts"
 import { type APIRequestContext, type Page } from "@playwright/test"
 import { expect, test } from "./fixtures/stack.ts"
@@ -28,11 +29,7 @@ async function signUp(request: APIRequestContext, email: string): Promise<void> 
 async function groupWithNote(page: Page, name: string, title: string, body: string) {
   const groupId = uuidV7()
   const noteId = uuidV7()
-  const group = await page.request.post(`${apiBase}/api/groups`, {
-    headers,
-    data: { id: groupId, name },
-  })
-  expect(group.status(), await group.text()).toBe(201)
+  await seedGroup(page.request, headers, { id: groupId, name })
   await payForGroup(page.request, apiBase, groupId)
   await seedNote(page.request, headers, { groupId, id: noteId, title, body })
   return { groupId, noteId }
@@ -40,10 +37,7 @@ async function groupWithNote(page: Page, name: string, title: string, body: stri
 
 /** Opens `groupId`'s notes online; the page saves them on the device as it lists them. */
 async function openNotes(page: Page, groupId: string, title: string): Promise<void> {
-  const selected = await page.request.put(`${apiBase}/api/groups/selected`, {
-    headers,
-    data: { groupId },
-  })
+  const selected = await callCommand(page.request, headers, `group.select`, { groupId })
   expect(selected.ok(), await selected.text()).toBe(true)
   await gotoApp(page, "/notes", page.locator("[data-e2e=shell-ws-status]"))
   await expect(page.locator("[data-e2e=shell-ws-status]")).toHaveText("Online")
@@ -119,6 +113,17 @@ test.describe("search", () => {
       await expect(palette(page)).toBeHidden()
       await expect(railSearch).toBeFocused()
 
+      const readCounts = async () => {
+        const res = await request.post(`${apiBase}/api/test/search-counts`, {
+          data: { query: "tomato" },
+        })
+        expect(res.status(), await res.text()).toBe(200)
+        return (await res.json() as {
+          row: { sessions: number; picked: number; picked1: number } | null
+        }).row
+      }
+      const before = await readCounts()
+
       await page.keyboard.press("Control+k")
       await expect(page.locator("dialog[open]")).toHaveCount(1)
       await expect(field(page)).toBeFocused()
@@ -132,6 +137,12 @@ test.describe("search", () => {
       // Focus lands on the note's heading, not on the page body or back where the search began.
       await expect(page.getByRole("heading", { level: 1, name: "Garden notes" })).toBeFocused()
       await expect(page.locator("[data-e2e=group-picker]")).toHaveAccessibleName(/Side project/)
+
+      await expect.poll(readCounts).toMatchObject({
+        sessions: (before?.sessions ?? 0) + 1,
+        picked: (before?.picked ?? 0) + 1,
+        picked1: (before?.picked1 ?? 0) + 1,
+      })
     } finally {
       await context.close()
       await cleanup(request, user)

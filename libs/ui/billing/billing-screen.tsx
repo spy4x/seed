@@ -20,10 +20,13 @@ import {
   BillingNoticeKind,
   BillingPeriod,
   BillingStatus,
+  cancellationEndsAt,
+  endsWithinPeriod,
   findPlan,
   FREE_PLAN_ID,
   freePlanAllowsNothing,
   type GroupBilling,
+  isEnding,
   isGroupPlan,
   needsFirstPlan,
   periodsOf,
@@ -34,8 +37,7 @@ import {
   type SeatPrice,
   yearlySavingOf,
 } from "@domain/billing"
-import { useAppText } from "../shell/i18n.ts"
-import { type Message, messageText } from "../shell/message.ts"
+import { type Message, messageText, useAppText } from "../shell/+lib.ts"
 import { OwnedPlanText, PlanConfirming, type PlanOfferActions, PlanOffers } from "./plan-offer.tsx"
 import { FoundingMemberPrice, PriceLine, SoldOutNotice, usePricePhrase } from "./founding-price.tsx"
 import { PortalRows } from "./portal-rows.tsx"
@@ -100,7 +102,7 @@ export enum BillingState {
   FREE = "free",
   TRIAL = "trial",
   PRO = "pro",
-  /** Cancelled, and paid until the end of its period. */
+  /** Cancelled at the end of its period, or on a date. */
   ENDING = "ending",
   PAST_DUE = "past-due",
   /** An operator gave the group its plan: nothing to buy while the gift lasts. */
@@ -126,7 +128,7 @@ function subscriptionState(billing: GroupBilling): BillingState {
   if (!billing.enabled) return BillingState.OFF
   if (billing.status === BillingStatus.PastDue) return BillingState.PAST_DUE
   if (!billing.subscribed || billing.planId === FREE_PLAN_ID) return BillingState.FREE
-  if (billing.cancelAtPeriodEnd) return BillingState.ENDING
+  if (isEnding(billing)) return BillingState.ENDING
   if (billing.status === BillingStatus.Trialing) return BillingState.TRIAL
   return BillingState.PRO
 }
@@ -260,7 +262,11 @@ export function GroupBillingPanel(props: GroupBillingPanelProps): JSX.Element {
                 paid={offeredPlan(props)}
                 // A gift leaves the subscription as it is: its owner may still cancel what they pay.
                 trial={subscriptionState(billing) === BillingState.TRIAL}
-                renews={[BillingState.TRIAL, BillingState.PRO].includes(subscriptionState(billing))}
+                renews={[BillingState.TRIAL, BillingState.PRO].includes(
+                  subscriptionState(billing),
+                ) ||
+                  (subscriptionState(billing) === BillingState.ENDING &&
+                    !endsWithinPeriod(billing))}
                 pending={props.pending}
                 onPortal={props.onPortal}
               />
@@ -319,7 +325,15 @@ function PlanSummary(props: GroupBillingPanelProps & { billing: GroupBilling }):
   const total = seats
     ? price(seats.amount * seats.seats, seats.currency, format.locale)
     : flatAmount !== null && money(flatAmount)
-  const periodEnd = billing.currentPeriodEnd && day(format, billing.currentPeriodEnd)
+  /** When the plan renews, or ends when it is cancelled. */
+  const cancelEnd = cancellationEndsAt(billing)
+  const nextDate = billing.status === BillingStatus.Trialing && !billing.cancelAtPeriodEnd &&
+      billing.trialEnd !== null
+    ? (cancelEnd !== null && cancelEnd.getTime() < billing.trialEnd.getTime()
+      ? cancelEnd
+      : billing.trialEnd)
+    : cancelEnd ?? billing.currentPeriodEnd
+  const periodEnd = nextDate && day(format, nextDate)
   /** The group's name inside a sentence: the person's data, isolated and never translated. */
   const group = (key: string, values: Record<string, string | number>) => (
     <Rich
@@ -426,7 +440,7 @@ function PlanSummary(props: GroupBillingPanelProps & { billing: GroupBilling }):
           class="flex flex-col gap-1"
         >
           <div class={`h-9 w-32 ${BAR}`} />
-          {["w-64", "w-48", "w-72", "w-56"].map((width) => (
+          {["w-64", "w-48", "w-72", "w-56", "w-64 sm:hidden", "w-48 sm:hidden"].map((width) => (
             <div key={width} class={`h-4 max-w-full ${width} ${BAR}`} />
           ))}
         </div>
@@ -475,9 +489,20 @@ function PlanSummary(props: GroupBillingPanelProps & { billing: GroupBilling }):
           {offer}
         </p>
       )
-    body = sellsYearly
-      ? (
-        <div class="flex flex-col gap-3">
+    // The card's heading names the plan the group is on, so the offer names the plan it sells. It
+    // shows while the offer is read too, so nothing moves when it lands.
+    const offered = (holding || founding) && !start && (
+      <h4 class="text-sm font-medium text-foreground" data-e2e="billing-offer-plan">
+        <Rich
+          parts={t.parts(`GroupBillingPanel.planHeading`, { plan: pro })}
+          tags={{ plan: (text) => <>{text}</> }}
+        />
+      </h4>
+    )
+    body = (
+      <div class="flex flex-col gap-3">
+        {offered}
+        {sellsYearly && (
           <SegmentedControl
             class="w-full sm:w-auto [&>button]:flex-1 sm:[&>button]:flex-none"
             ariaLabel={t.t(`GroupBillingPanel.periodTitle`)}
@@ -489,10 +514,10 @@ function PlanSummary(props: GroupBillingPanelProps & { billing: GroupBilling }):
               { value: `year`, label: t.t(`GroupBillingPanel.yearly`) },
             ]}
           />
-          {prices}
-        </div>
-      )
-      : prices
+        )}
+        {prices}
+      </div>
+    )
     // Back from the checkout, the payment is on its way: a second checkout could be paid twice.
     action = !billing.subscribed && !confirming && !purchaseConfirming && (
       <Button
@@ -521,19 +546,21 @@ function PlanSummary(props: GroupBillingPanelProps & { billing: GroupBilling }):
         <IconArrowUpRight class="size-4" aria-hidden="true" />
       </Button>
     )
-    // What a yearly checkout takes and renews at, the amount named twice; a per-member plan whose
-    // members are not read yet has no total to name.
-    const yearTotal = yearly && !holding && quantity !== null ? price * quantity : null
+    // What a yearly or a founding checkout takes and renews at, the amount named twice; a per-member
+    // plan whose members are not read yet has no total to name.
+    const renewal = (yearly || founding) && !holding && quantity !== null ? price * quantity : null
     fine = !billing.subscribed && !confirming && (
       <>
-        {yearTotal !== null && (
+        {renewal !== null && (
           <span class="block" data-e2e="billing-renewal">
             {withTrial
-              ? t.t(`GroupBillingPanel.renewsYearTrial`, {
-                count: paid.trialDays,
-                amount: money(yearTotal),
-              })
-              : t.t(`GroupBillingPanel.renewsYear`, { amount: money(yearTotal) })}
+              ? t.t(
+                yearly ? `GroupBillingPanel.renewsYearTrial` : `GroupBillingPanel.renewsMonthTrial`,
+                { count: paid.trialDays, amount: money(renewal) },
+              )
+              : t.t(yearly ? `GroupBillingPanel.renewsYear` : `GroupBillingPanel.renewsMonth`, {
+                amount: money(renewal),
+              })}
           </span>
         )}
         {trialUsed && (

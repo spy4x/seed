@@ -1,6 +1,5 @@
 /// <reference lib="deno.ns" />
 import type postgres from "postgres"
-import * as OTPAuth from "@hectorm/otpauth"
 import { expect } from "@std/expect"
 import { pkceChallenge } from "@spy4x/server/auth/oauth"
 import { SecondFactorStatus, SessionCookie } from "@spy4x/server/sign-in"
@@ -8,7 +7,7 @@ import { randomBase64Url } from "@spy4x/platform/tokens"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { API_TOKENS_MAX, ApiTokenAccess } from "@domain/api-tokens"
 import { API_TOKEN_CREATED_MAIL_JOB } from "@server/jobs/api-token-mail.ts"
-import { AuthAuditEventType, UserMFAStatus, UserRole } from "@domain/identity"
+import { AuthAuditEventType, UserRole } from "@domain/identity"
 import { PostgresGroupRepository } from "@server/groups/postgres-group-repository.ts"
 import { NOTES_ON } from "@server/notes/setup.ts"
 import { APPROVAL_FIELDS } from "@ui/auth/approval-screen.tsx"
@@ -17,12 +16,12 @@ import { createAuthRateLimits } from "../../apps/api/middlewares/auth-rate-limit
 import { refuseViewWrites } from "../../apps/api/middlewares/view-only.ts"
 import { createMcpOAuth } from "../../apps/api/routes/mcp-oauth.ts"
 import { createApiTokens } from "../../apps/api/services/api-tokens.ts"
-import { AppDbBase } from "../../apps/api/services/db-base.ts"
+import { AppDbBase } from "@server/db/db-base.ts"
 import { createSignIn } from "../../apps/api/services/sign-in.ts"
-import { createTotpFailures } from "../../apps/api/services/totp-failures.ts"
+import { createTotpFailures } from "@server/auth/totp-failures.ts"
 import { generousLimits } from "../../apps/api/_testing/auth-routes.ts"
 import { COOKIE_SECRET, inRequest, PASSWORD, PEPPER, withSchema } from "./demo.ts"
-import { createApproval } from "./oauth-approval.ts"
+import { createApproval, enrol, totpCode } from "./oauth-approval.ts"
 
 /**
  * The page at `/authorize` against a real Postgres, through the real sign-in and the library's
@@ -376,6 +375,31 @@ Deno.test("an app that asks to read only cannot be given more by a changed form"
   })
 })
 
+for (const table of [`password_check_failures`, `user_totp`]) {
+  Deno.test(`approval gives a usable code when the ${table} refund fails (#2620)`, async () => {
+    await withSchema(async (sql) => {
+      const app = await buildApp(sql)
+      const ada = await person(sql, `ada@example.com`)
+      const secret = table === `user_totp` ? await enrol(sql, ada) : null
+      const path = await query()
+      const fields: Record<string, string> = await formOf(app, path, ada)
+      if (secret) fields[APPROVAL_FIELDS.code] = totpCode(secret, Date.now())
+      await sql`CREATE FUNCTION reject_refund() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN RAISE EXCEPTION 'refund failed'; END $$`
+      await sql`CREATE TRIGGER reject_refund BEFORE UPDATE ON ${sql(table)}
+        FOR EACH ROW WHEN (NEW.failed_attempts < OLD.failed_attempts) EXECUTE FUNCTION reject_refund()`
+      const response = await post(app, path, fields, ada)
+      expect(response.status).toBe(302)
+      const [counter] = await sql`SELECT failed_attempts FROM ${sql(table)}`
+      expect(counter.failedAttempts).toBe(1)
+      expect(await written(sql)).toEqual({ approvals: 1, codes: 1, audits: 1 })
+      const code = new URL(response.headers.get(`location`)!).searchParams.get(`code`)!
+      expect((await redeem(app, code)).status).toBe(200)
+      expect((await redeem(app, code)).status).toBe(400)
+    })
+  })
+}
+
 Deno.test("an approval that fails halfway writes nothing, is reported, and can be sent again", async () => {
   await withSchema(async (sql) => {
     const app = await buildApp(sql)
@@ -415,14 +439,6 @@ Deno.test("wrong passwords here and in personal tokens share one lock", async ()
     ).rejects.toThrow()
   })
 })
-
-const totpCode = (secret: string, timestamp: number) =>
-  new OTPAuth.TOTP({
-    secret: OTPAuth.Secret.fromBase32(secret),
-    algorithm: "SHA1",
-    digits: 6,
-    period: 30,
-  }).generate({ timestamp })
 
 Deno.test("a person with an authenticator app approves only with the password and a code used once", async () => {
   await withSchema(async (sql) => {
@@ -470,19 +486,6 @@ Deno.test("wrong codes end in a lock that refuses the right code too", async () 
     expect(await written(sql)).toEqual(NOTHING)
   })
 })
-
-/** Turns on an authenticator app for the person; their session has passed it. */
-async function enrol(sql: postgres.Sql, { userId, cookie }: Person): Promise<string> {
-  const secret = new OTPAuth.Secret({ size: 20 }).base32
-  await sql`
-    INSERT INTO user_totp (user_id, secret, confirmed_at) VALUES (${userId}, ${secret}, now())
-  `
-  await sql`UPDATE users SET mfa = ${UserMFAStatus.CONFIGURED} WHERE id = ${userId}`
-  await sql`UPDATE auth_sessions SET second_factor = ${SecondFactorStatus.Completed}
-    WHERE user_id = ${userId}`
-  if (!cookie) throw new Error("the person is not signed in")
-  return secret
-}
 
 Deno.test("a session that owes its second factor, like no session, goes to sign-in and back with the same query", async () => {
   await withSchema(async (sql) => {

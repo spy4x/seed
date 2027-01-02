@@ -70,6 +70,7 @@ const USER: User = {
 /** The API's reply to a review answer. */
 let reply: { signedOut: boolean; alreadyEnded?: boolean }
 let switchUser = false
+let review = REVIEW
 
 function answer(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const url = input instanceof Request ? input.url : String(input)
@@ -83,7 +84,7 @@ function answer(input: RequestInfo | URL, init?: RequestInit): Promise<Response>
     signInReviewStore.reset()
     sessionState.value = { ...sessionState.value, user: { ...USER, id: 2 } }
   }
-  return Promise.resolve(Response.json(method === `POST` ? reply : { review: REVIEW }))
+  return Promise.resolve(Response.json(method === `POST` ? reply : { review }))
 }
 
 let root: HTMLElement
@@ -106,6 +107,7 @@ beforeAll(() => {
 beforeEach(() => {
   reply = { signedOut: false }
   switchUser = false
+  review = REVIEW
   emailStore.status.value = UNPROVEN
   signInReviewStore.review.value = REVIEW
 })
@@ -153,8 +155,8 @@ async function press(hook: string): Promise<void> {
   })
 }
 
-/** Opens the review, types the password and sends "Remove all". */
-async function removeAll(): Promise<void> {
+/** Opens the review, types the password and chooses an answer. */
+async function answerReview(choice: `keep` | `remove`): Promise<void> {
   await press(`sign-in-review-open`)
   const input = document.querySelector<HTMLInputElement>(`[data-e2e=sign-in-review-password]`)!
   await act(async () => {
@@ -162,7 +164,7 @@ async function removeAll(): Promise<void> {
     input.dispatchEvent(new window.Event(`input`, { bubbles: true }) as unknown as Event)
     await Promise.resolve()
   })
-  await press(`sign-in-review-remove`)
+  await press(`sign-in-review-${choice}`)
 }
 
 describe(`the sign-in review on the shell`, () => {
@@ -185,9 +187,32 @@ describe(`the sign-in review on the shell`, () => {
     expect(shows(`sign-in-review-notice`)).toBe(false)
   })
 
+  it(`reports only the chat unlink when there were no sign-ins to remove`, async () => {
+    review = {
+      ...REVIEW,
+      methods: [{
+        id: 21,
+        kind: `telegram`,
+        current: false,
+        createdAt: REVIEW.resetAt,
+      }],
+    }
+    await openShell()
+    await answerReview(`remove`)
+    expect(toasts.list.value.map((toast) => toast.body))
+      .toEqual([`Your Telegram chat was unlinked. Your password still works.`])
+  })
+
+  it(`says where to remove access later after keeping it`, async () => {
+    await openShell()
+    await answerReview(`keep`)
+    expect(toasts.list.value.map((toast) => toast.body))
+      .toEqual([`You can remove any of these anytime in your profile.`])
+  })
+
   it(`ends the notice and says what was removed`, async () => {
     await openShell()
-    await removeAll()
+    await answerReview(`remove`)
 
     expect(shows(`sign-in-review-notice`)).toBe(false)
     expect(toasts.list.value.map((toast) => [toast.title, toast.body])).toEqual([[
@@ -201,7 +226,7 @@ describe(`the sign-in review on the shell`, () => {
   it(`closes without a success message when another tab already answered`, async () => {
     reply = { signedOut: false, alreadyEnded: true }
     await openShell()
-    await removeAll()
+    await answerReview(`remove`)
     expect(toasts.list.value).toEqual([])
     expect(shows(`sign-in-review-password`)).toBe(false)
     expect(shows(`sign-in-review-notice`)).toBe(false)
@@ -213,7 +238,7 @@ describe(`the sign-in review on the shell`, () => {
     reply = { signedOut: true }
     switchUser = true
     await openShell()
-    await removeAll()
+    await answerReview(`remove`)
     expect(sessionState.value.user?.id).toBe(2)
     expect(page.history).toEqual([`/profile/account`])
     expect(toasts.list.value).toEqual([])
@@ -222,7 +247,7 @@ describe(`the sign-in review on the shell`, () => {
   it(`goes to plain sign-in, signed out, when this device was signed out too`, async () => {
     reply = { signedOut: true }
     await openShell()
-    await removeAll()
+    await answerReview(`remove`)
 
     expect(sessionState.value.user).toBe(null)
     expect(page.history?.at(-1)).toBe(`/sign-in`)

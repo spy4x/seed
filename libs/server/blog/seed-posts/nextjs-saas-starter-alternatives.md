@@ -73,6 +73,9 @@ parts.
 | Billing         | Stripe, one per team | Stripe, per member            | Stripe, Polar, Lemon Squeezy | Stripe or Polar; flat, per seat or metered  | Stripe, Polar, Creem, Dodo Payments; per seat                 |
 | Hosting         | Vercel               | Docker Compose on your server | Fly.io or Railway            | Vercel recommended; Cloudflare, Docker, VPS | Vercel, Docker, Coolify and others                            |
 
+Lemon Squeezy no longer takes new sign-ups and
+[shuts down on 31 March 2027](https://www.lemonsqueezy.com/).
+
 The facts come from the [Next.js SaaS Starter](https://github.com/nextjs/saas-starter) and
 [Open SaaS](https://github.com/wasp-lang/open-saas) repositories,
 [Makerkit's pricing](https://makerkit.dev/pricing) and

@@ -73,6 +73,10 @@ export default {
     "{when}，你在 {host} 的账号取消关联了 {provider}，之后无法再用它登录。",
   "SignInMethodMail.unlinkedNotYou":
     "如果这不是你本人，请登录、修改密码，然后重新关联 {provider}。",
+  "EmailChangedMail.subject": "你的登录邮箱已更改",
+  "EmailChangedMail.changed": "{when}，你在 {host} 的账号更改了登录邮箱。",
+  "EmailChangedMail.notYou":
+    "如果这不是你本人，请使用其他方式登录以改回原邮箱并修改密码，或联系 {host} 的团队。",
   "ApiTokenMail.subject": "已创建新的 API 令牌",
   "ApiTokenMail.created": "你在 {host} 的账号创建了一个名为“{name}”的 API 令牌。",
   "ApiTokenMail.readUntil": "它可以读取群组“{group}”，将于{date}过期。",

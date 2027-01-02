@@ -1,3 +1,4 @@
+import { callCommand, seedGroup } from "./fixtures/commands.ts"
 import { callNote, seedNote } from "./fixtures/notes.ts"
 import { type APIRequestContext, type BrowserContext, type Page } from "@playwright/test"
 import { expect, test } from "./fixtures/stack.ts"
@@ -35,11 +36,7 @@ async function signInOnline(page: Page, email: string): Promise<void> {
 async function groupWithNote(page: Page, name: string, title: string) {
   const groupId = uuidV7()
   const noteId = uuidV7()
-  const group = await page.request.post(`${apiBase}/api/groups`, {
-    headers,
-    data: { id: groupId, name },
-  })
-  expect(group.status(), await group.text()).toBe(201)
+  await seedGroup(page.request, headers, { id: groupId, name })
   await payForGroup(page.request, apiBase, groupId)
   await seedNote(page.request, headers, { groupId, id: noteId, title, body: "" })
   return { groupId, noteId }
@@ -52,10 +49,7 @@ async function groupWithNote(page: Page, name: string, title: string) {
  * so cutting the network before that would start the app on the group it had before.
  */
 async function openNotesAndCacheShell(page: Page, groupId: string, title: string): Promise<void> {
-  const selected = await page.request.put(`${apiBase}/api/groups/selected`, {
-    headers,
-    data: { groupId },
-  })
+  const selected = await callCommand(page.request, headers, `group.select`, { groupId })
   expect(selected.ok(), await selected.text()).toBe(true)
   await gotoApp(page, "/notes", page.locator("[data-e2e=shell-ws-status]"))
   await expect(page.locator("[data-e2e=shell-ws-status]")).toHaveText("Online")
@@ -95,11 +89,6 @@ async function serverNotes(page: Page, groupId: string): Promise<{ title: string
 test.use({ viewport: { width: 1280, height: 1600 } })
 
 test.describe("offline notes", () => {
-  // Each spec signs in up to twice, loads the app three times so the service worker holds it, and
-  // goes offline and back. That takes 15 s on an idle machine, up to 29 s on a loaded one, and one run
-  // went past the 30 s default (it timed out in the cleanup after its last step).
-  test.describe.configure({ timeout: 60_000 })
-
   test("a person with no network opens the app, reads notes, adds one, and it syncs when the network is back", async ({ browser, request }) => {
     const user = "e2e_offline_writer@example.com"
     await cleanup(request, user)

@@ -1,5 +1,5 @@
 import type { JSX } from "preact"
-import { useRef } from "preact/hooks"
+import { useId, useRef } from "preact/hooks"
 import { Button } from "@spy4x/preact-ui/button"
 import { followLinkClick } from "@spy4x/preact-ui/link"
 import { useFormat } from "@spy4x/preact-ui/format"
@@ -10,9 +10,8 @@ import { Notice } from "@spy4x/preact-ui/notice"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import { AuthCard } from "./auth-screen.tsx"
-import { useAppText } from "../shell/i18n.ts"
-import { type Navigate, SCREEN_PATHS, withNext } from "../shell/progressive.tsx"
-import { useWaited } from "../notes/notes-screen.tsx"
+import { type Navigate, SCREEN_PATHS, useAppText, withNext } from "../shell/+lib.ts"
+import { useWaited } from "../notes/+lib.ts"
 import {
   GUEST_PATHS,
   type GuestTakenChoice,
@@ -35,12 +34,13 @@ export {
   WordDivider,
 }
 
-/** What `/try` shows while and after it starts a guest account. */
+/** Guest entry, including confirmation on the public demo. */
 export type TryState =
+  | { kind: `notice` }
   | { kind: "working" }
   /** Too many new accounts from this network: `message` says how long to wait. */
   | { kind: "rate-limited"; message: string }
-  /** Offline, or the server failed. */
+  /** The runtime config or guest request failed. */
   | { kind: "failed" }
   /** A full account is open in this browser: no guest is made. */
   | { kind: "signed-in" }
@@ -49,16 +49,13 @@ export type TryState =
 
 export interface TryScreenProps {
   state: TryState
-  onRetry: () => void
+  onStart: () => void
   navigate?: Navigate
 }
 
-/**
- * `/try`: the page the website's "Try the live demo" and the sign-up page's "Try it now" open. The
- * app starts the guest account as the page loads and moves on to the app; this screen draws the
- * wait (after 300 ms, so a quick start shows nothing) and every way it can end short of that.
- */
-export function TryScreen({ state, onRetry, navigate }: TryScreenProps): JSX.Element | null {
+/** Show the demo notice immediately. Only the opening spinner waits 300 ms. */
+export function TryScreen({ state, onStart, navigate }: TryScreenProps): JSX.Element | null {
+  const noticeId = useId()
   const waited = useWaited(state.kind === "working")
   const t = useAppText()
   const signUp = (variant: "primary" | "ghost") => (
@@ -73,6 +70,24 @@ export function TryScreen({ state, onRetry, navigate }: TryScreenProps): JSX.Ele
     </Button>
   )
   switch (state.kind) {
+    case `notice`:
+      return (
+        <AuthCard title={t.t(`GuestScreens.tryTitle`)} focusTitle>
+          <div id={noticeId} class="space-y-2 text-sm">
+            <p>{t.t(`GuestScreens.dailyWipe`)}</p>
+            <p>{t.t(`AuthScreen.demoGuestDetails`)}</p>
+          </div>
+          <Button
+            type="button"
+            class="w-full"
+            data-e2e="try-start"
+            aria-describedby={noticeId}
+            onClick={onStart}
+          >
+            {t.t(`GuestScreens.tryNow`)}
+          </Button>
+        </AuthCard>
+      )
     case "working":
       if (!waited) return null
       return (
@@ -101,7 +116,7 @@ export function TryScreen({ state, onRetry, navigate }: TryScreenProps): JSX.Ele
           e2e="try-failed"
         >
           <Stack gap="sm">
-            <Button type="button" class="w-full" onClick={onRetry} data-e2e="try-again">
+            <Button type="button" class="w-full" onClick={onStart} data-e2e="try-again">
               {t.t(`GuestScreens.tryAgain`)}
             </Button>
             {signUp("ghost")}
@@ -206,15 +221,14 @@ export function TryItNow(
       <p class="text-sm text-muted">
         {t.t(demo ? `GuestScreens.dailyWipe` : `GuestScreens.tryLine`)}
       </p>
-      <TermsLine legal={legal} guest />
+      {(!demo || legal) && <TermsLine legal={legal} guest />}
     </div>
   )
 }
 
 /**
- * The block under the sign-in card for a person with no account: an outline button to the guest
- * entry and its line. Outside the card, so a returning person's Tab path finishes every way into
- * their own account first.
+ * Guest entry comes before the sign-in fields on the demo. Elsewhere it follows the card so
+ * returning people can tab through their own sign-in methods first.
  */
 export function NoAccountYet(
   { demo, navigate, next = null }: { demo: boolean; navigate?: Navigate; next?: string | null },

@@ -34,7 +34,7 @@ import {
 } from "@server/files/files.ts"
 import type { LedgerUpload, UploadRefusal } from "@server/files/upload-ledger.ts"
 import { UserProfileUpdatedEvent } from "../../cqrs/events.ts"
-import type { AppDbBase } from "../../services/db-base.ts"
+import type { AppDbBase } from "@server/db/db-base.ts"
 import type { OperationBuses } from "../operation-buses.ts"
 import { operationRequest } from "../../cqrs/actor.ts"
 
@@ -42,6 +42,7 @@ import { operationRequest } from "../../cqrs/actor.ts"
 export interface PictureStore {
   reserve(upload: LedgerUpload, budget: AttachmentUploadBudget): Promise<UploadRefusal | null>
   claim(id: string, userId: number): Promise<LedgerUpload | null>
+  unclaim(id: string, userId: number): Promise<void>
   release(id: string, userId: number): Promise<void>
   /**
    * Sets or clears the picture and writes the person's `auth_audits` row, in one transaction.
@@ -86,7 +87,7 @@ export interface PictureStoreTransaction {
 export interface PictureStoreDatabase {
   pictures: Pick<
     AppDbBase[`pictures`],
-    `reserve` | `claim` | `release` | `queueDeletion` | `forgetDeletion`
+    `reserve` | `claim` | `unclaim` | `release` | `queueDeletion` | `forgetDeletion`
   >
   begin<T>(work: (tx: PictureStoreTransaction) => Promise<T>): Promise<T>
 }
@@ -99,6 +100,7 @@ export function createPictureStore(db: PictureStoreDatabase): PictureStore {
   return {
     reserve: (upload, budget) => db.pictures.reserve(upload, budget),
     claim: (id, userId) => db.pictures.claim(id, userId),
+    unclaim: (id, userId) => db.pictures.unclaim(id, userId),
     release: (id, userId) => db.pictures.release(id, userId),
     queueDeletion: (objectKey) => db.pictures.queueDeletion(objectKey),
     forgetDeletion: (objectKey) => db.pictures.forgetDeletion(objectKey),
@@ -207,13 +209,17 @@ export function createPictureConfirmHandler(
     const key = pictureObjectKey(upload.id)
     const queue = (objectKey: string) => pictures.queueDeletion(objectKey)
     let confirmed: FileResult<FileFacts>
+    await pictures.forgetDeletion(key)
     try {
       confirmed = await files.confirmUpload(upload.stagingKey, key, {
         contentType: upload.contentType,
         size: upload.size,
       })
     } catch (error) {
-      if (!(error instanceof FilesOffError)) await deleteOrQueue(files, key, queue)
+      if (!(error instanceof FilesOffError)) {
+        await deleteOrQueue(files, key, queue)
+        await pictures.unclaim(upload.id, data.actor.userId).catch(() => {})
+      }
       throw error
     }
     if (!confirmed.success) throw refusalError(confirmed.error)

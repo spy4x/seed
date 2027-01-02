@@ -59,7 +59,11 @@ function plain(value: unknown): string | number | boolean | null | object {
 
 /** One row with exactly the section's columns, in its order. */
 function pick(section: DataExportSection, row: postgres.Row): Record<string, unknown> {
-  return Object.fromEntries(section.columns.map((column) => [column, plain(row[column])]))
+  return Object.fromEntries(section.columns.map((column) => {
+    const value = row[column]
+    if (value !== null && section.jsonColumns?.includes(column)) return [column, JSON.parse(value)]
+    return [column, plain(value)]
+  }))
 }
 
 function csvColumns(section: DataExportSection): CsvColumn<Record<string, unknown>>[] {

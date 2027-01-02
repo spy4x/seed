@@ -1,6 +1,6 @@
 # The scheduled browser specs that need a stack started with a switch (`SWITCHED_SPECS` in
-# infra/scripts/e2e-local-plan.ts), which `e2e-full` (e2e-full.yml) skips. A workflow of its own:
-# the two would not fit into one workflow's 90 minutes, and one of these stacks builds the website
+# infra/scripts/e2e-local-plan.ts), which `e2e-shards` (e2e-shards.yml) skips. A workflow of its own:
+# its stacks start one after another, and one of them builds the website
 # into apps/mpa/dist, which `browser` builds too. A pull request that changes one of these specs
 # runs it in `e2e-smoke` instead (docs/browser-tests.md, "What CI runs").
 
@@ -32,6 +32,13 @@ steps:
       E2E_BUILT: nginx
     commands:
       - deno --version
+      # A cold deno task can download packages before e2e-local.sh gets to its install retries.
+      - |
+          if [ -f linked.txt ]; then
+            sh infra/scripts/linked.sh install
+          else
+            timeout 300 deno install --frozen || { sleep 10; timeout 300 deno install --frozen; } || { sleep 30; timeout 300 deno install --frozen; }
+          fi
       - echo "127.0.0.1 app.localhost" >> /etc/hosts
       - deno task e2e:switched
 

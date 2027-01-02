@@ -21,13 +21,20 @@ import {
   type ImportSummary,
   ImportUndoCommand,
   importUpload,
+  ImportUploadCompleteCommand,
+  ImportUploadDeleteCommand,
+  ImportUploadPartCommand,
   importUploadQuerySchema,
+  importUploadStartBodySchema,
+  ImportUploadStartCommand,
   parseImportFileName,
   parseImportOptions,
   parseImportOptionsBody,
   parseImportRequest,
 } from "@domain/imports"
+import type { GroupImportUpload } from "@domain/groups"
 import { readFeatureJson } from "@api/services/json-body.ts"
+import { readImportPart } from "../services/import-part.ts"
 import { actorFromAuth } from "../cqrs/actor.ts"
 import type { APIContext } from "../_types.ts"
 import type { OpenUploads } from "../middlewares/open-uploads.ts"
@@ -38,6 +45,10 @@ export interface ImportsRouteDependencies {
   isGuest(userId: number): Promise<boolean>
   mayCreate(query: ImportMayCreateQuery): Promise<void>
   create(command: ImportCreateCommand): Promise<ImportSummary>
+  startUpload(command: ImportUploadStartCommand): Promise<GroupImportUpload>
+  putPart(command: ImportUploadPartCommand): Promise<void>
+  completeUpload(command: ImportUploadCompleteCommand): Promise<ImportSummary>
+  deleteUpload(command: ImportUploadDeleteCommand): Promise<void>
   list(query: ImportListQuery): Promise<{ imports: ImportSummary[] }>
   get(query: ImportGetQuery): Promise<ImportSummary>
   check(query: ImportCheckQuery): Promise<ImportCheckResult>
@@ -45,7 +56,7 @@ export interface ImportsRouteDependencies {
   options(command: ImportOptionsCommand): Promise<ImportSummary>
   undo(command: ImportUndoCommand): Promise<ImportSummary>
   cancel(command: ImportCancelCommand): Promise<void>
-  /** See `NotesRouteDependencies.expectedOrigin`. */
+  /** The origin the browser sends; see `GroupsRouteDependencies.expectedOrigin`. */
   expectedOrigin?: string
 }
 
@@ -57,6 +68,11 @@ export interface ImportsRouteDependencies {
  * - `POST /?kind=<kind>&name=<file name>&options=<JSON>` takes the file as the body, at most
  *   `IMPORT_FILE_MAX_BYTES`; 201 with the import, which a job then reads. `options` is optional,
  *   for a kind that reads them.
+ * - `POST /uploads`, with the same query and `{ byteSize }`, starts a file of any size where
+ *   `LARGE_IMPORTS` allows it and the kind reads one: 201 with its `id` and `partBytes`. Its parts go
+ *   to `PUT /uploads/:uploadId/parts/:part` (raw bytes, from 0), then
+ *   `POST /uploads/:uploadId/complete`, with the same query, answers 201 with the import, the same
+ *   one when asked again. `DELETE /uploads/:uploadId` drops an unfinished upload.
  * - `GET /` lists the person's own imports in the group, newest first.
  * - `GET /:importId` answers one import with its preview.
  * - `POST /:importId/check` takes `{ mapping }` and answers every refused row, capped, and the
@@ -79,35 +95,82 @@ export function createImportsRoute(dependencies: ImportsRouteDependencies): Hono
         new ImportFeatureError("REQUEST_ORIGIN_INVALID", "Mutation origin check failed"),
       ),
   })
+  const refuseGuest: MiddlewareHandler<APIContext> = async (c, next) => {
+    if (await dependencies.isGuest(actorOf(c).userId)) throw new GuestRefusalError("upload")
+    await next()
+  }
   const requireMayUpload: MiddlewareHandler<APIContext> = async (c, next) => {
-    const actor = actorOf(c)
-    if (await dependencies.isGuest(actor.userId)) throw new GuestRefusalError("upload")
-    const { kind } = uploadQueryOf(c)
-    await dependencies.mayCreate(new ImportMayCreateQuery({ actor, groupId: groupIdOf(c), kind }))
+    await dependencies.mayCreate(new ImportMayCreateQuery(uploadTargetOf(c)))
     await next()
   }
   return new Hono<APIContext>()
     .onError((error, c) => importErrorResponse(c, error))
     .use(requireAuthentication)
-    .post("/", requireSameOrigin, requireMayUpload, dependencies.uploads.limit, async (c) => {
-      const groupId = groupIdOf(c)
-      const query = uploadQueryOf(c)
-      const fileName = parseImportFileName(query.name)
-      const options = parseImportOptions(c.req.query("options"))
-      const file = await importUpload(await readFile(c, dependencies.uploads.deadlineMs))
-      const created = await dependencies.create(
-        new ImportCreateCommand({
-          actor: actorOf(c),
-          groupId,
-          kind: query.kind,
-          fileName,
-          file,
-          options,
-          requestId: c.get("requestId"),
-          idempotencyKey: c.req.header("idempotency-key"),
-        }),
+    .post(
+      "/",
+      requireSameOrigin,
+      refuseGuest,
+      requireMayUpload,
+      dependencies.uploads.limit,
+      async (c) => {
+        const target = uploadTargetOf(c)
+        const file = await importUpload(await readFile(c, dependencies.uploads.deadlineMs))
+        const created = await dependencies.create(
+          new ImportCreateCommand({
+            ...target,
+            file,
+            requestId: c.get("requestId"),
+            idempotencyKey: c.req.header("idempotency-key"),
+          }),
+        )
+        return c.json(created, 201)
+      },
+    )
+    .post("/uploads", requireSameOrigin, refuseGuest, dependencies.uploads.limit, async (c) => {
+      const target = uploadTargetOf(c)
+      const { byteSize } = parseImportRequest(importUploadStartBodySchema, await readJson(c))
+      return c.json(
+        await dependencies.startUpload(new ImportUploadStartCommand({ ...target, byteSize })),
+        201,
       )
-      return c.json(created, 201)
+    })
+    .put(
+      "/uploads/:uploadId/parts/:part",
+      requireSameOrigin,
+      refuseGuest,
+      dependencies.uploads.limit,
+      async (c) => {
+        await dependencies.putPart(
+          new ImportUploadPartCommand({
+            actor: actorOf(c),
+            uploadId: c.req.param("uploadId"),
+            ...await readImportPart(c, dependencies.uploads.deadlineMs),
+          }),
+        )
+        return c.body(null, 204)
+      },
+    )
+    .post(
+      "/uploads/:uploadId/complete",
+      requireSameOrigin,
+      refuseGuest,
+      dependencies.uploads.limit,
+      async (c) => {
+        const created = await dependencies.completeUpload(
+          new ImportUploadCompleteCommand({
+            ...uploadTargetOf(c),
+            uploadId: c.req.param("uploadId"),
+            requestId: c.get("requestId"),
+          }),
+        )
+        return c.json(created, 201)
+      },
+    )
+    .delete("/uploads/:uploadId", requireSameOrigin, async (c) => {
+      await dependencies.deleteUpload(
+        new ImportUploadDeleteCommand({ actor: actorOf(c), uploadId: c.req.param("uploadId") }),
+      )
+      return c.body(null, 204)
     })
     .get("/", async (c) => {
       return c.json(
@@ -205,11 +268,19 @@ function actorOf(c: Context<APIContext>): Actor {
   return actorFromAuth(c.get("auth")!)
 }
 
-function uploadQueryOf(c: Context<APIContext>) {
-  return parseImportRequest(importUploadQuerySchema, {
+/** Who uploads what where: the actor, the group and the query of an upload, checked. */
+function uploadTargetOf(c: Context<APIContext>) {
+  const { kind, name } = parseImportRequest(importUploadQuerySchema, {
     kind: c.req.query("kind"),
     name: c.req.query("name"),
   })
+  return {
+    actor: actorOf(c),
+    groupId: groupIdOf(c),
+    kind,
+    fileName: parseImportFileName(name),
+    options: parseImportOptions(c.req.query("options")),
+  }
 }
 
 function groupIdOf(c: Context<APIContext>): string {

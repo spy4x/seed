@@ -99,8 +99,12 @@ sign-in page with "That sign-in did not work. Try again.", and linking it on the
   too while the free plan allows nothing, and makes the account even when it is refused.
 - **The page a sign-in was started for** (`next`) travels in the flow's state cookie and is checked
   when it is stored and again when it is read. It comes back whether the person is signed in, is
-  asked the new-account question, owes a second factor or cancelled. A `next` too long for the
-  cookie is dropped, and the person lands on the home page.
+  asked the new-account question, owes a second factor or cancelled, and when the callback met its
+  rate limit or failed. A `next` too long for the cookie is dropped, and the person lands on the
+  home page.
+- **Every started sign-in has a state cookie of its own**, named after the provider and the `state`,
+  so sign-ins started in two tabs both finish, each on its own page. A start deletes the oldest of
+  these cookies when they would take more room together than two of the longest.
 - **An app asking to connect** sends the person to `/authorize?…`, which the API answers. Every way
   in returns there as a page load with the query unchanged, except a query that `safeRedirectPath`
   refuses: one with an encoded backslash or control character (such as a line break), one with more

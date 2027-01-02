@@ -17,6 +17,18 @@ groups:
 
   - name: api
     rules:
+      # A successful Vector scrape identifies the project even before its first API response.
+      - alert: ApiDown
+        expr: |
+          max by (project) (up{job="vector",project!=""} == 1)
+          unless max by (project) (api_last_success_timestamp_seconds) >= time() - 120
+        for: 3m
+        labels:
+          severity: critical
+        annotations:
+          summary: '{{ $labels.project }}: API health check failed'
+          description: 'Check the API container, database and connectivity from Vector to /api/health.'
+
       # api_requests_total is counted by Vector from the API's request log (infra/configs/vector.yml).
       - alert: ApiErrors
         expr: sum by (project) (increase(api_requests_total{project!="",status=~"5xx|socket_error"}[5m])) >= 5
@@ -26,16 +38,38 @@ groups:
           summary: '{{ $labels.project }}: {{ $value | printf "%.0f" }} API failures in 5 minutes (HTTP 5xx or unexpected WebSocket errors)'
           description: 'Read the API log in Grafana (VictoriaLogs, container_name: the api container) and the error tracker.'
 
-      # Vector first exposes a series on failure. Count that first sample from zero.
+      # Vector first exposes a series on failure. Carry its last value across scrape gaps
+      # for its retention period. Sample at vmagent's cadence so resets remain visible.
       - alert: BillingWebhookFailures
         expr: |
-          sum by (project, status) (increase_pure(billing_webhook_failures_total{project!="",status="500"}[5m])) >= 1
-          or sum by (project, status) (increase_pure(billing_webhook_failures_total{project!="",status="400"}[5m])) >= 2
+          sum by (project, status) (
+            increase_pure(last_over_time(billing_webhook_failures_total{project!="",status="500"}[1d])[5m:30s])
+          ) >= 1
+        labels:
+          severity: critical
+        annotations: &billing
+          summary: '{{ $labels.project }}: billing webhook returned HTTP {{ $labels.status }}'
+          description: 'Check payment deliveries and the API log for POST /api/webhooks/billing.'
+
+      - alert: BillingSignatureFailures
+        expr: |
+          sum by (project, status) (
+            increase_pure(last_over_time(billing_webhook_failures_total{project!="",status="400"}[1d])[5m:30s])
+          ) >= 2
+        labels:
+          severity: warning
+        annotations: *billing
+
+      - alert: BillingPaymentUnapplied
+        expr: |
+          sum by (project, outcome) (
+            increase_pure(last_over_time(billing_unapplied_payments_total{project!=""}[1d])[5m:30s])
+          ) >= 1
         labels:
           severity: critical
         annotations:
-          summary: '{{ $labels.project }}: billing webhook returned HTTP {{ $labels.status }}'
-          description: 'Check payment deliveries and the API log for POST /api/webhooks/billing.'
+          summary: '{{ $labels.project }}: payment gave no plan ({{ $labels.outcome }})'
+          description: 'Find the event in the API log and reconcile the payment in Stripe.'
 
   - name: website
     rules:
@@ -97,6 +131,14 @@ groups:
 
   - name: backup
     rules:
+      - alert: BackupCheckFailed
+        expr: max by (project) (last_over_time(backup_check_failed[14d])) == 1
+        labels:
+          severity: critical
+        annotations:
+          summary: '{{ $labels.project }}: the weekly backup check failed'
+          description: 'Read the restic error in deno task compose logs backup and follow docs/backups.md.'
+
       # backup_last_success_timestamp_seconds is the time of the backup service's last complete
       # run, which Vector reads from its "Backup done." line (infra/configs/vector.yml). Its newest
       # value over 14 days, so a gap in the series (Vector restarted, a day with no line) does not

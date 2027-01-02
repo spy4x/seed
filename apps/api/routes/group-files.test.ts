@@ -9,9 +9,12 @@ import {
   GROUP_EXPORT_FORMAT,
   GROUP_EXPORT_VERSION,
   GROUP_IMPORT_MAX_BYTES,
+  GROUP_IMPORT_PART_BYTES,
   GroupError,
   type GroupFilePorter,
+  type GroupImportResult,
   GroupRole,
+  type GroupUploadPorter,
 } from "@domain/groups"
 import { notePortable } from "@server/notes/note-portable.ts"
 import { tagPortable } from "@server/tags/tag-portable.ts"
@@ -22,7 +25,13 @@ import {
   createGroupExportHandler,
   createGroupImportCheckHandler,
   createGroupImportHandler,
-  type GroupFileHandlerDependencies,
+  createGroupImportLimitsHandler,
+  createGroupImportUploadCheckHandler,
+  createGroupImportUploadDeleteHandler,
+  createGroupImportUploadImportHandler,
+  createGroupImportUploadPartHandler,
+  createGroupImportUploadStartHandler,
+  type GroupUploadHandlerDependencies,
 } from "../features/groups/files.ts"
 import {
   createGroupFileRateLimits,
@@ -77,20 +86,32 @@ function note(title: string) {
 interface Setup {
   roles?: Record<number, GroupRole>
   porter?: Partial<GroupFilePorter>
+  uploads?: Partial<GroupUploadPorter>
+  largeImports?: boolean
   limits?: GroupFileRateLimits
-  uploads?: OpenUploads
+  openUploads?: OpenUploads
   guest?: boolean
   /** A session whose second factor is still to come. */
   halfSignedIn?: boolean
   /** `null` is a request with no session. */
   userId?: number | null
   /** The Free-group cap; it lets everyone through unless a test passes its own. */
-  freeGroupCap?: GroupFileHandlerDependencies["freeGroupCap"]
+  freeGroupCap?: GroupUploadHandlerDependencies["freeGroupCap"]
+}
+
+const unused = () => Promise.reject(new Error(`Not used`))
+const noUploads: GroupUploadPorter = {
+  start: unused,
+  putPart: unused,
+  check: unused,
+  finished: unused,
+  importUpload: unused,
+  remove: unused,
 }
 
 function app(setup: Setup = {}) {
   const real = new PostgresGroupPorter(noDatabase, [tagPortable, notePortable])
-  const dependencies: GroupFileHandlerDependencies = {
+  const dependencies: GroupUploadHandlerDependencies = {
     roleOf: (groupId, userId) =>
       Promise.resolve(groupId === GROUP_ID ? setup.roles?.[userId] ?? null : null),
     porter: {
@@ -101,6 +122,8 @@ function app(setup: Setup = {}) {
     },
     newGroupAllowances: () => ({ maxNotes: null }),
     freeGroupCap: setup.freeGroupCap ?? (() => Promise.resolve()),
+    uploads: { ...noUploads, ...setup.uploads },
+    largeImports: () => setup.largeImports ?? true,
   }
   const hono = new Hono<APIContext>()
   hono.use("*", async (c, next) => {
@@ -125,8 +148,14 @@ function app(setup: Setup = {}) {
       exportGroup: createGroupExportHandler(dependencies),
       check: createGroupImportCheckHandler(dependencies),
       importGroup: createGroupImportHandler(dependencies),
+      limits: createGroupImportLimitsHandler(dependencies),
+      startUpload: createGroupImportUploadStartHandler(dependencies),
+      putPart: createGroupImportUploadPartHandler(dependencies),
+      checkUpload: createGroupImportUploadCheckHandler(dependencies),
+      importUpload: createGroupImportUploadImportHandler(dependencies),
+      deleteUpload: createGroupImportUploadDeleteHandler(dependencies),
       rateLimits: setup.limits ?? noLimits,
-      uploads: setup.uploads ?? new OpenUploads(),
+      uploads: setup.openUploads ?? new OpenUploads(),
       isGuest: () => Promise.resolve(setup.guest ?? false),
     }),
   )
@@ -314,7 +343,7 @@ describe("group import routes", () => {
     })
   })
 
-  it("refuses a file that is not JSON, or too large, as a bad file", async () => {
+  it("refuses a file that is not JSON, too large, or wrong content-type as before", async () => {
     const notJson = await app().request(post("/import/check", `{"format":`))
     expect(notJson.status).toBe(422)
     expect(await apiError(notJson)).toMatchObject({
@@ -329,6 +358,15 @@ describe("group import routes", () => {
       .toEqual([
         { kind: "too_large", maxBytes: GROUP_IMPORT_MAX_BYTES },
       ])
+    const wrongType = await app().request(
+      new Request("http://local/groups/import/check", {
+        method: "POST",
+        headers: { ...sameOrigin, "content-type": "text/plain" },
+        body: JSON.stringify(exportFile([])),
+      }),
+    )
+    expect(wrongType.status).toBe(400)
+    expect((await apiError(wrongType)).reason).toBe("INVALID_REQUEST")
   })
 
   it("refuses a newer or invalid file on import before the database is reached", async () => {
@@ -361,25 +399,24 @@ describe("group import routes", () => {
     expect(given!.name).toBe("Ours")
   })
 
-  it("refuses an import past the Free plan's group cap with 402 and creates nothing", async () => {
-    let imported = false
-    const response = await app({
-      freeGroupCap: () =>
-        Promise.reject(
-          new GroupError("FREE_GROUP_LIMIT_REACHED", "The Free plan's groups are used"),
-        ),
-      porter: {
-        importGroup: () => {
-          imported = true
-          return Promise.resolve({ group: { id: GROUP_ID } as never, parts: [], skipped: [] })
+  for (const code of ["FREE_GROUP_LIMIT_REACHED", "FREE_IMPORT_LIMIT_REACHED"] as const) {
+    it(`refuses an import with 402 ${code} and creates nothing`, async () => {
+      let imported = false
+      const response = await app({
+        freeGroupCap: () => Promise.reject(new GroupError(code, "The Free plan's room is used")),
+        porter: {
+          importGroup: () => {
+            imported = true
+            return Promise.resolve({ group: { id: GROUP_ID } as never, parts: [], skipped: [] })
+          },
         },
-      },
-    }).request(post("/import", JSON.stringify({ file: exportFile([]) })))
+      }).request(post("/import", JSON.stringify({ file: exportFile([]) })))
 
-    expect(response.status).toBe(402)
-    expect((await apiError(response)).reason).toBe("FREE_GROUP_LIMIT_REACHED")
-    expect(imported).toBe(false)
-  })
+      expect(response.status).toBe(402)
+      expect((await apiError(response)).reason).toBe(code)
+      expect(imported).toBe(false)
+    })
+  }
 
   const slowPost = (path: string, body: ReadableStream) =>
     new Request(`http://local/groups${path}`, { method: "POST", headers: sameOrigin, body })
@@ -422,10 +459,14 @@ describe("group import routes", () => {
   })
 
   it("gives up a file still arriving at the deadline and takes the next one", async () => {
-    const groups = app({ uploads: new OpenUploads(100) })
+    const groups = app({ openUploads: new OpenUploads(100) })
     // An empty file gets each route's own answer, so it was let in.
     for (const [path, next] of [["/import/check", 422], ["/import", 400]] as const) {
-      expect((await groups.request(slowPost(path, slowFile(2000).body))).status).toBe(422)
+      const late = await groups.request(slowPost(path, slowFile(2000).body))
+      expect(late.status).toBe(408)
+      const error = await apiError(late)
+      expect(error).toMatchObject({ code: "timeout", reason: "UPLOAD_TIMEOUT" })
+      expect(error.message).toMatch(/took too long|time/i)
       expect((await groups.request(post(path, "{}"))).status).toBe(next)
     }
   })
@@ -475,5 +516,158 @@ describe("group import routes", () => {
       expect((await limited.request(post("/import", body))).status).toBe(201)
     }
     expect((await limited.request(post("/import", body))).status).toBe(429)
+  })
+})
+
+describe("the routes of a large import", () => {
+  const id = uuidV7()
+  const json = (method: string, path: string, body?: unknown, headers = sameOrigin) =>
+    new Request(`http://local/groups/import${path}`, {
+      method,
+      headers,
+      ...(body !== undefined && { body: JSON.stringify(body) }),
+    })
+  const part = (number: string, body: Uint8Array<ArrayBuffer>, type = "application/octet-stream") =>
+    new Request(`http://local/groups/import/uploads/${id}/parts/${number}`, {
+      method: "PUT",
+      headers: { ...sameOrigin, "content-type": type },
+      body,
+    })
+
+  it("checks the second factor and guest status before accepting upload bytes", async () => {
+    for (
+      const request of [
+        json("POST", "/uploads", { byteSize: 1 }),
+        part("0", new Uint8Array(1)),
+        json("POST", `/uploads/${id}/import`, {}),
+      ]
+    ) {
+      expect((await apiError(await app({ guest: true }).request(request.clone()))).reason)
+        .toBe("GUEST_NEEDS_SIGN_IN_METHOD")
+      expect((await apiError(await app({ halfSignedIn: true }).request(request))).reason)
+        .toBe("MFA_REQUIRED")
+    }
+  })
+
+  it("shares the upload slot and deadline with small imports while a part arrives", async () => {
+    const groups = app({ openUploads: new OpenUploads(100) })
+    const file = slowBody(new Uint8Array(1), 2000)
+    const pending = groups.request(new Request(part("0", new Uint8Array(1)), { body: file.body }))
+    await file.read
+    expect((await groups.request(json("POST", "/check", {}))).status).toBe(429)
+    expect((await pending).status).toBe(400)
+    expect((await groups.request(json("POST", "/check", {}))).status).toBe(422)
+  })
+
+  it("says there is no limit where large imports are on, and 5 MiB where they are off", async () => {
+    const on = await app({ userId: OWNER }).request(json("GET", "/limits"))
+    expect(await on.json()).toEqual({ maxBytes: null })
+    const off = await app({ userId: OWNER, largeImports: false }).request(json("GET", "/limits"))
+    expect(await off.json()).toEqual({ maxBytes: GROUP_IMPORT_MAX_BYTES })
+  })
+
+  it("refuses an upload as too large where large imports are off", async () => {
+    const response = await app({ userId: OWNER, largeImports: false })
+      .request(json("POST", "/uploads", { byteSize: 1 }))
+    expect(response.status).toBe(422)
+    expect((await response.json()).error.details.problems).toEqual([
+      { kind: "too_large", maxBytes: GROUP_IMPORT_MAX_BYTES },
+    ])
+  })
+
+  it("refuses a size that is not a whole number of at least 1", async () => {
+    for (const body of [{}, { byteSize: 0 }, { byteSize: 1.5 }, { byteSize: "9" }]) {
+      const response = await app({ userId: OWNER }).request(json("POST", "/uploads", body))
+      expect(response.status).toBe(400)
+    }
+  })
+
+  it("refuses every unfinished step after large imports are switched off, but allows deletion", async () => {
+    const api = app({
+      userId: OWNER,
+      largeImports: false,
+      uploads: { finished: () => Promise.resolve(null), remove: () => Promise.resolve() },
+    })
+    for (
+      const request of [
+        part("0", new Uint8Array(1)),
+        json("POST", `/uploads/${id}/check`),
+        json("POST", `/uploads/${id}/import`, {}),
+      ]
+    ) {
+      const response = await api.request(request)
+      expect(response.status).toBe(422)
+      expect((await response.json()).error.details.problems).toEqual([
+        { kind: "too_large", maxBytes: GROUP_IMPORT_MAX_BYTES },
+      ])
+    }
+    expect((await api.request(json("DELETE", `/uploads/${id}`))).status).toBe(204)
+  })
+
+  it("accepts every part offset through the largest safe file size", async () => {
+    const last = Math.floor(Number.MAX_SAFE_INTEGER / GROUP_IMPORT_PART_BYTES)
+    const received: number[] = []
+    const api = app({
+      userId: OWNER,
+      uploads: { putPart: (_user, _id, index) => Promise.resolve(void received.push(index)) },
+    })
+    expect((await api.request(part(String(last), new Uint8Array(1)))).status).toBe(204)
+    expect(received).toEqual([last])
+    for (const invalid of [String(last + 1), "1.5", "1e2", "9007199254740993"]) {
+      expect((await api.request(part(invalid, new Uint8Array(1)))).status).toBe(400)
+    }
+  })
+
+  it("refuses another site, and no session, on every write", async () => {
+    const requests = () => [
+      json("POST", "/uploads", { byteSize: 1 }),
+      part("0", new Uint8Array(1)),
+      json("POST", `/uploads/${id}/check`),
+      json("POST", `/uploads/${id}/import`, {}),
+      json("DELETE", `/uploads/${id}`),
+    ]
+    for (const request of requests()) {
+      request.headers.set("origin", "http://evil.example")
+      request.headers.set("sec-fetch-site", "cross-site")
+      expect((await app({ userId: OWNER }).request(request)).status).toBe(403)
+    }
+    for (const request of requests()) {
+      expect((await app({ userId: null }).request(request)).status).toBe(401)
+    }
+  })
+
+  it("refuses a part of another type, over 1 MiB or with no number", async () => {
+    const big = new Uint8Array(1024 * 1024 + 1)
+    for (
+      const request of [
+        part("0", new Uint8Array(1), "text/plain"),
+        part("0", big),
+        part("-1", new Uint8Array(1)),
+      ]
+    ) {
+      expect((await app({ userId: OWNER }).request(request)).status).toBe(400)
+    }
+  })
+
+  it("answers a finished upload's result without asking for room for another group", async () => {
+    const result = { group: {}, parts: [], skipped: [] } as unknown as GroupImportResult
+    const response = await app({
+      userId: OWNER,
+      uploads: { finished: () => Promise.resolve(result) },
+      largeImports: false,
+      freeGroupCap: () => Promise.reject(new Error(`Full`)),
+    }).request(json("POST", `/uploads/${id}/import`, {}))
+    expect(response.status).toBe(201)
+    expect(await response.json()).toEqual(result)
+  })
+
+  it("asks to retry a busy import in 5 seconds", async () => {
+    const response = await app({
+      userId: OWNER,
+      uploads: { check: () => Promise.reject(new GroupError("IMPORT_BUSY", "busy")) },
+    }).request(json("POST", `/uploads/${id}/check`))
+    expect(response.status).toBe(409)
+    expect(response.headers.get("retry-after")).toBe("5")
+    expect((await response.json()).error.reason).toBe("IMPORT_BUSY")
   })
 })

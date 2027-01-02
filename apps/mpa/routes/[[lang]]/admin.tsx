@@ -9,7 +9,6 @@ import { ADMIN_VIDEO, ADMIN_VIDEO_DURATION } from "../../admin-video.ts"
 import { AdminVideoPlayer } from "../../components/admin-video.tsx"
 import { Band } from "../../components/band.tsx"
 import { CtaBand } from "../../components/cta-band.tsx"
-import { NotYetList } from "../../components/features-section.tsx"
 import { SectionIntro } from "../../components/section-intro.tsx"
 import {
   PERSON_JSON_LD,
@@ -46,7 +45,7 @@ export function adminHero(t: Translator<string>): { title: string; lead: string 
 export const ADMIN_HERO = adminHero(siteEnglishText())
 
 /** The day this page last changed: the sitemap's `lastmod`, the hero's date and the JSON-LD's. */
-export const ADMIN_UPDATED = `2026-12-25`
+export const ADMIN_UPDATED = `2026-12-31`
 
 /** The admin app's code on GitHub. */
 const ADMIN_CODE = {
@@ -65,10 +64,9 @@ const GUARANTEES = [
   `AdminTour.guarantee2fa`,
   `AdminTour.guaranteeHidden`,
   `AdminTour.guaranteeLogged`,
+  `AdminTour.guaranteeView`,
   `AdminTour.guaranteePrivate`,
 ] as const
-
-const NOT_YET = [`AdminTour.notYetImpersonate`] as const
 
 /** The page's structured data: the page, its author, the video and the page's place under the home. */
 function adminJsonLd(t: Translator<string>, origin: string, language: Language): unknown[] {
@@ -265,7 +263,6 @@ function Roles(): JSX.Element {
               </li>
             ))}
           </ul>
-          <NotYetList items={NOT_YET.map((label) => ({ label: t.t(label) }))} />
           <TextLink href={ADMIN_CODE.href} e2e="admin-roles-code" event="read-code" from="roles">
             {t.t(ADMIN_CODE.label)}
           </TextLink>

@@ -12,8 +12,9 @@ import type {
   PushDevicesUpdatedEvent,
   UserProfileUpdatedEvent,
   UserSignedOutEvent,
+  WeeklyDigestUpdatedEvent,
 } from "@api/cqrs/events.ts"
-import type { AppDbBase } from "@api/services/db-base.ts"
+import type { AppDbBase } from "@server/db/db-base.ts"
 import type { SubscribersSetup } from "@server/subscribers/subscribers.ts"
 import type { AdminIntegrationSettings, SignUpMode } from "@domain/identity"
 import type { BlogChannelKind } from "@domain/blog"
@@ -48,9 +49,15 @@ export interface AdminModuleContext {
   resetByAddress(email: string): Promise<RateLimitDecision>
   /**
    * Closes a person's sockets after their sessions end, or tells their open tabs that their push
-   * devices or their profile changed.
+   * devices, their profile or their weekly digest changed.
    */
-  emit(event: UserSignedOutEvent | PushDevicesUpdatedEvent | UserProfileUpdatedEvent): void
+  emit(
+    event:
+      | UserSignedOutEvent
+      | PushDevicesUpdatedEvent
+      | UserProfileUpdatedEvent
+      | WeeklyDigestUpdatedEvent,
+  ): void
   now(): Date
   /** The secret that signs the audit log's page cursors, the one note cursors use. */
   cursorSecret: string
@@ -103,6 +110,8 @@ export interface AdminModuleContext {
   files: Pick<ServerFiles, `put` | `read` | `readRange` | `delete`>
   /** Stats' Umami settings, or which are missing, and the website's item address. */
   websiteStats: WebsiteStatsContext
+  /** Whether search insights collection is on (`SEARCH_INSIGHTS`); left out, it is. */
+  searchInsights?: boolean
 }
 
 /**

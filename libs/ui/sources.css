@@ -1,4 +1,4 @@
-/* Makes Tailwind scan the screens of libs/ui. Each app's stylesheet imports this file.
+/* The SPA and admin scan all screens. The public site imports mpa-sources.css.
 
    The @source line sits here, not in the app, because Tailwind reads it relative to this file, so
    the path never leaves its folder. Inside the Alpine image Tailwind's native scanner cannot

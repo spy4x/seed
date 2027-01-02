@@ -27,7 +27,7 @@ import { PICTURE_NOT_FOUND, pictureBody } from "../pictures.ts"
 import type { APIContext } from "../../_types.ts"
 import type { AdminApiModule } from "./module.ts"
 import { identifierForPublicDemo } from "./demo-guard.ts"
-import { visitorRequestInfo } from "../../services/client-ip.ts"
+import { visitorRequestInfo } from "@server/http/client-ip.ts"
 import { codeForStatus, errorResponse, validationResponse } from "../../services/error-response.ts"
 
 /** What the people routes call. */
@@ -136,16 +136,27 @@ export function serialIdOf(raw: string): number | null {
 }
 
 /**
+ * A person row as the public demo's admin account may read it: no uploaded profile picture id or
+ * state, so the admin app shows initials and cannot tell whether a visitor uploaded one.
+ */
+function forPublicDemo(user: AdminUserRow): AdminUserRow {
+  return { ...user, pictureId: null, pictureState: null }
+}
+
+/**
  * The people routes of the operator area, mounted at `/api/admin` behind the gate in
  * `+routes.ts`: only an operator with a full session reaches them.
  *
  * - `GET /users?q=&role=&blocked=&sort=&page=` lists people: `{ users, total, page, pageSize }`.
- *   `sort` is `key:direction` rules, such as `name:asc,createdAt:desc`.
+ *   `sort` is `key:direction` rules, such as `name:asc,createdAt:desc`. The public demo's admin
+ *   account receives `pictureId: null` and `pictureState: null` for every row.
  * - `GET /users/:id` is one person: `{ user, methods, sessions, groups, audits }`. The public
- *   demo's admin account reads no subscriber's address in `audits` (`identifierForPublicDemo`).
+ *   demo's admin account reads no subscriber's address in `audits` (`identifierForPublicDemo`)
+ *   and receives `user` with `pictureId: null` and `pictureState: null`.
  * - `GET /users/pictures/:pictureId` is any person's profile picture, for the avatars of
  *   the operator area. It answers the bytes, not a redirect: the store is on the product's host,
- *   which this host's `img-src 'self'` does not allow.
+ *   which this host's `img-src 'self'` does not allow. The demo guard refuses the public demo's
+ *   admin account this route with 403 `DEMO_REFUSED`.
  * - `GET /users/:id/data-exports` is the person's data exports: `{ exports }`, their
  *   status, size and dates. The operator never gets the file: it holds the person's private notes.
  * - `GET /users/export.csv?q=&role=&blocked=&sort=` is every person the filter matches, on all its
@@ -156,7 +167,9 @@ export function serialIdOf(raw: string): number | null {
  *   (a guest account only, deleted at once; the audit row is the operator's),
  *   `/totp/reset` (ends all sessions, 409 without a confirmed authenticator),
  *   `/telegram/unlink` (409 when none is linked) and `/picture/remove` (409 when
- *   there is none; the worker deletes the file) take no body and answer `{ user }`.
+ *   there is none; the worker deletes the file; refused with 403 `DEMO_REFUSED` for the public
+ *   demo's admin account) take no body and answer `{ user }` (with `pictureId: null` and
+ *   `pictureState: null` for the public demo's admin account).
  *   `/sessions/:sessionId/end` ends one session. `/role` takes `{ role }`.
  *   They ask for no fresh password or code: the owner chose the audit trail over a confirmation
  *   password (2026-10-15). Each writes an audit row on the person naming the operator. Block
@@ -214,13 +227,15 @@ export function createAdminUsersRoutes(
         }),
       )
     }
-    return c.json({ user })
+    return c.json({ user: user && c.get(`publicDemoAdmin`) ? forPublicDemo(user) : user })
   }
 
   const route = new Hono<APIContext>()
     .get(`/users`, dependencies.limit, async (c) => {
       const filter = parseAdminUserFilter(new URL(c.req.url).searchParams)
-      return c.json(await admin.list(filter))
+      const list = await admin.list(filter)
+      if (!c.get(`publicDemoAdmin`)) return c.json(list)
+      return c.json({ ...list, users: list.users.map(forPublicDemo) })
     })
     // Before `/users/:id`, which would otherwise take `export.csv` as an id.
     .get(`/users/export.csv`, dependencies.limit, async (c) => {
@@ -273,7 +288,7 @@ export function createAdminUsersRoutes(
         ...row,
         identifier: identifierForPublicDemo(row.eventType, row.identifier),
       }))
-      return c.json({ ...detail, audits })
+      return c.json({ ...detail, user: forPublicDemo(detail.user), audits })
     })
     .get(`/users/pictures/:pictureId`, dependencies.limit, async (c) => {
       const pictureId = c.req.param(`pictureId`)

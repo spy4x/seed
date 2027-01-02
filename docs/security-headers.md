@@ -9,15 +9,15 @@ The four apps send the header set of `securityHeaders` in
 [`@spy4x/server/http/security-headers`](https://jsr.io/@spy4x/server/doc) with every response,
 error answers included.
 
-| Header                                                                                                                             | What it does                                                                    |
-| ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| `Content-Security-Policy`                                                                                                          | Names everything a page may load or run; the tables below list it.              |
-| `X-Content-Type-Options: nosniff`                                                                                                  | The browser never guesses a file's type, so an upload cannot run as script.     |
-| `Referrer-Policy: no-referrer`                                                                                                     | No address leaves in a `Referer`; some carry a reset code or a token.           |
-| `X-Frame-Options: DENY`, and `frame-ancestors 'none'` in the policy                                                                | No site can show the app in a frame to trick a click.                           |
-| `Strict-Transport-Security: max-age=15552000; includeSubDomains`                                                                   | For 180 days the browser reaches the domain and its subdomains over HTTPS only. |
+| Header                                                                                                                             | What it does                                                                                                       |
+| ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `Content-Security-Policy`                                                                                                          | Names everything a page may load or run; the tables below list it.                                                 |
+| `X-Content-Type-Options: nosniff`                                                                                                  | The browser never guesses a file's type, so an upload cannot run as script.                                        |
+| `Referrer-Policy: no-referrer`                                                                                                     | No address leaves in a `Referer`; some carry a reset code or a token.                                              |
+| `X-Frame-Options: DENY`, and `frame-ancestors 'none'` in the policy                                                                | No site can show the app in a frame to trick a click.                                                              |
+| `Strict-Transport-Security: max-age=15552000; includeSubDomains`                                                                   | For 180 days the browser reaches the domain and its subdomains over HTTPS only.                                    |
 | `Cross-Origin-Opener-Policy` and `Cross-Origin-Resource-Policy: same-origin`                                                       | Another site can neither hold a handle on the app's window nor embed its files (the MPA's images excepted, below). |
-| `Origin-Agent-Cluster`, `X-DNS-Prefetch-Control`, `X-Download-Options`, `X-Permitted-Cross-Domain-Policies`, `X-XSS-Protection: 0` | The remaining defaults of Hono's `secureHeaders`, which the helper wraps.       |
+| `Origin-Agent-Cluster`, `X-DNS-Prefetch-Control`, `X-Download-Options`, `X-Permitted-Cross-Domain-Policies`, `X-XSS-Protection: 0` | The remaining defaults of Hono's `secureHeaders`, which the helper wraps.                                          |
 
 `Strict-Transport-Security` covers subdomains, so every host under the product's domain must be
 served over HTTPS. The production Compose file does that, the MPA's `MPA_DOMAIN` included. Grafana
@@ -30,18 +30,18 @@ app host out of their results and people find the website instead. Its `robots.t
 
 ## The SPA's policy
 
-| Directive         | Allows                                                                                          | Why                                                                                                                      |
-| ----------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `default-src`     | `'self'`                                                                                        | Anything not named below, such as the web manifest and the fonts in `/fonts/`, comes from the app's own origin.          |
-| `script-src`      | `'self'` and one `'sha256-…'`                                                                   | The built files, the service worker `/sw.js`, and the inline script that paints the stored theme before the first frame. |
-| `style-src`       | `'self'` and one `'sha256-…'`                                                                   | The built stylesheet and the inline `<style>` of `index.html`.                                                           |
-| `img-src`         | `'self'`, `data:`, `https://lh3.googleusercontent.com`, `https://avatars.githubusercontent.com` | The icons, the two-factor QR code as a `data:` address, and the provider's picture on "Create a new account?".           |
-| `connect-src`     | `'self'`, the origin of `SPA_ERROR_REPORT_DSN` when it is set, and the origin of `MPA_UMAMI_ORIGIN` when `SPA_UMAMI_WEBSITE_ID` is set too | The API and its WebSocket, `/config.json`, the error tracker, and the app's events ([Analytics](analytics.md#the-apps-events)).                                                        |
-| `object-src`      | `'none'`                                                                                        | No plugins.                                                                                                              |
-| `base-uri`        | `'self'`                                                                                        | An injected `<base>` cannot move the app's relative addresses to another site.                                           |
-| `form-action`     | `'self'`                                                                                        | A form posts to the app only.                                                                                            |
-| `frame-ancestors` | `'none'`                                                                                        | No framing.                                                                                                              |
-| `script-src`, `frame-src` | also `https://challenges.cloudflare.com` when `SPA_TURNSTILE_SITE_KEY` is set | Cloudflare's bot-check script and widget ([Bot check](bot-check.md)). |
+| Directive                 | Allows                                                                                                                                     | Why                                                                                                                             |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| `default-src`             | `'self'`                                                                                                                                   | Anything not named below, such as the web manifest and the fonts in `/fonts/`, comes from the app's own origin.                 |
+| `script-src`              | `'self'` and one `'sha256-…'`                                                                                                              | The built files, the service worker `/sw.js`, and the inline script that paints the stored theme before the first frame.        |
+| `style-src`               | `'self'` and one `'sha256-…'`                                                                                                              | The built stylesheet and the inline `<style>` of `index.html`.                                                                  |
+| `img-src`                 | `'self'`, `data:`, `https://lh3.googleusercontent.com`, `https://avatars.githubusercontent.com`                                            | The icons, the two-factor QR code as a `data:` address, and the provider's picture on "Create a new account?".                  |
+| `connect-src`             | `'self'`, the origin of `SPA_ERROR_REPORT_DSN` when it is set, and the origin of `MPA_UMAMI_ORIGIN` when `SPA_UMAMI_WEBSITE_ID` is set too | The API and its WebSocket, `/config.json`, the error tracker, and the app's events ([Analytics](analytics.md#the-apps-events)). |
+| `object-src`              | `'none'`                                                                                                                                   | No plugins.                                                                                                                     |
+| `base-uri`                | `'self'`                                                                                                                                   | An injected `<base>` cannot move the app's relative addresses to another site.                                                  |
+| `form-action`             | `'self'`                                                                                                                                   | A form posts to the app only.                                                                                                   |
+| `frame-ancestors`         | `'none'`                                                                                                                                   | No framing.                                                                                                                     |
+| `script-src`, `frame-src` | also `https://challenges.cloudflare.com` when `SPA_TURNSTILE_SITE_KEY` is set                                                              | Cloudflare's bot-check script and widget ([Bot check](bot-check.md)).                                                           |
 
 There is no `'unsafe-inline'` and no `'unsafe-eval'`. The service worker and the web manifest need
 no directive of their own: `worker-src` falls back to `script-src`, and `manifest-src` to
@@ -81,6 +81,9 @@ nginx serves no byte ranges (`max_ranges 0`), because its 416 answer would carry
 twice. A product that serves video or large downloads from the SPA's origin needs ranges back, and
 then a `location` for those files that sets the headers itself.
 
+Both apps' nginx configs hide the nginx version (`server_tokens off`), in the `Server` header and on
+nginx's own error pages. The header still says `nginx`.
+
 The Vite dev server sends none of these headers: it injects inline code that no fixed policy fits.
 The policy is checked behind nginx.
 
@@ -107,19 +110,19 @@ approving an app ends in a redirect to that app.
 
 ## The MPA's policy
 
-| Directive                                               | Allows                | When                                                     |
-| ------------------------------------------------------- | --------------------- | -------------------------------------------------------- |
-| `default-src`, `script-src`, `style-src`, `connect-src` | `'self'`              | Always.                                                  |
-| `img-src`                                               | `'self'`, `data:`     | Always.                                                  |
-| `img-src`                                               | also `https:`         | On the blog's list and a post's page, in any language.   |
-| `script-src`, `connect-src`                             | also the Umami origin | With `MPA_UMAMI_ORIGIN` set ([Analytics](analytics.md)). |
-| `script-src`, `frame-src` | also `https://challenges.cloudflare.com` | With `TURNSTILE_SITE_KEY` set ([Bot check](bot-check.md)). |
-| `form-action`                                           | `'self'`              | Always.                                                  |
-| `form-action`                                           | also the SPA's origin | When `MPA_DOMAIN` differs from `DOMAIN`.                 |
-| `form-action` | also the demo's origin | When `DEMO_ORIGIN` is set ([demo](demo.md#a-demo-on-its-own-host)). |
-| `object-src`                                            | `'none'`              | Always.                                                  |
-| `base-uri`                                              | `'self'`              | Always.                                                  |
-| `frame-ancestors`                                       | `'none'`              | Always.                                                  |
+| Directive                                               | Allows                                   | When                                                                |
+| ------------------------------------------------------- | ---------------------------------------- | ------------------------------------------------------------------- |
+| `default-src`, `script-src`, `style-src`, `connect-src` | `'self'`                                 | Always.                                                             |
+| `img-src`                                               | `'self'`, `data:`                        | Always.                                                             |
+| `img-src`                                               | also `https:`                            | On the blog's list and a post's page, in any language.              |
+| `script-src`, `connect-src`                             | also the Umami origin                    | With `MPA_UMAMI_ORIGIN` set ([Analytics](analytics.md)).            |
+| `script-src`, `frame-src`                               | also `https://challenges.cloudflare.com` | With `TURNSTILE_SITE_KEY` set ([Bot check](bot-check.md)).          |
+| `form-action`                                           | `'self'`                                 | Always.                                                             |
+| `form-action`                                           | also the SPA's origin                    | When `MPA_DOMAIN` differs from `DOMAIN`.                            |
+| `form-action`                                           | also the demo's origin                   | When `DEMO_ORIGIN` is set ([demo](demo.md#a-demo-on-its-own-host)). |
+| `object-src`                                            | `'none'`                                 | Always.                                                             |
+| `base-uri`                                              | `'self'`                                 | Always.                                                             |
+| `frame-ancestors`                                       | `'none'`                                 | Always.                                                             |
 
 A post's cover and the images in its body are `https:` addresses wherever the operator keeps them
 ([Blog](blog.md)). Only operators write posts, and an image runs no code. Every other page keeps

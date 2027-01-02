@@ -2,7 +2,10 @@
 import { expect } from "@std/expect"
 import { MemoryAuthStore } from "@spy4x/server/auth/memory-store"
 import { PASSWORD_METHOD } from "@spy4x/server/auth/password"
-import { prove } from "./sign-up.ts"
+import type { PasswordHasher } from "@spy4x/server/sign-in"
+import type { User, UserBase } from "@domain/identity"
+import type { AppDbBase } from "@server/db/db-base.ts"
+import { prove, signUp, SignUpRefusedError } from "./sign-up.ts"
 
 /** A store with one proven and one unproven address, recording every key it is asked to prove. */
 async function storeWithAddresses() {
@@ -71,4 +74,52 @@ Deno.test(`prove skips an unproven key that belongs to another user when userId 
   expect(await prove(db, `ann@example.com`, unprovenUserId)).toBe(true)
   expect(proved).toEqual([unprovenKey])
   expect((await store.findKey(PASSWORD_METHOD, `ann@example.com`))?.provenAt).not.toBeNull()
+})
+
+Deno.test(`signUp creates an account with no session and throws SignUpRefusedError on duplicate`, async () => {
+  const authStore = new MemoryAuthStore()
+  const sessionCalls: string[] = []
+  const tx = {
+    authStore,
+    user: {
+      createForAuthUser: (id: number, data: UserBase): Promise<User> => {
+        const now = new Date()
+        return Promise.resolve({
+          id,
+          ...data,
+          createdAt: now,
+          updatedAt: now,
+          deletedAt: null,
+          blockedAt: null,
+          guestSince: null,
+          pictureState: null,
+        })
+      },
+    },
+    group: { createFirst: () => Promise.resolve() },
+    starterData: { queue: () => Promise.resolve() },
+    authAudit: { insert: () => Promise.resolve() },
+    sessionStore: new Proxy({}, {
+      get: (_target, prop) => () => {
+        sessionCalls.push(String(prop))
+        throw new Error(`unexpected sessionStore.${String(prop)} call`)
+      },
+    }),
+  }
+  const db = {
+    ...tx,
+    begin: <T>(fn: (dbTx: AppDbBase) => Promise<T>) => fn(tx as unknown as AppDbBase),
+  } as unknown as AppDbBase
+  const hasher: PasswordHasher = {
+    hash: (password) => Promise.resolve(`hashed:${password}`),
+    verify: () => Promise.resolve({ valid: false, needsRehash: false }),
+  }
+
+  const userId = await signUp(db, `p`.repeat(32), `new@example.com`, `secret`, hasher)
+
+  expect(userId).toBeGreaterThan(0)
+  expect(sessionCalls).toEqual([])
+  expect((await authStore.findKey(PASSWORD_METHOD, `new@example.com`))?.userId).toBe(userId)
+  await expect(signUp(db, `p`.repeat(32), `new@example.com`, `secret`, hasher))
+    .rejects.toThrow(SignUpRefusedError)
 })

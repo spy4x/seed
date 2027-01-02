@@ -7,6 +7,7 @@ import {
   type PublicBlogFeedItem,
   type PublicBlogPost,
   type PublicBlogPostSummary,
+  YOUTUBE_VIDEO_ID_PATTERN,
 } from "@domain/blog"
 import { type Language, LANGUAGES } from "@domain/identity"
 import type { Api } from "./api.ts"
@@ -36,6 +37,11 @@ export const BLOG_INTRO = siteEnglishText().t(`Blog.intro`)
 /** A post's address on this website in the default language; {@link postAddress} adds its own. */
 export function postPath(slug: string): string {
   return `${BLOG_PATH}/${slug}`
+}
+
+/** The thumbnail image path served by the website for a post's published video. */
+export function postVideoThumbnailPath(slug: string): string {
+  return `${BLOG_PATH}/video-thumbnails/${encodeURIComponent(slug)}`
 }
 
 /** A post's own address: in the language it is written in, `/de/blog/<slug>` for German. */
@@ -69,7 +75,11 @@ const summary = type({
   coverFile: `string | null`,
 })
 
-const postsAnswer = type({ posts: summary.array() })
+/** A post's live versions in other languages. */
+const translations = type({ language, slug: `string` }).array()
+
+// Optional: during a deploy an older API may answer the list without them.
+const postsAnswer = type({ posts: summary.and({ "translations?": translations }).array() })
 
 const headings = type({ id: `string`, text: `string`, depth: `number` }).array()
 
@@ -81,6 +91,16 @@ const segments = type({ kind: `'html'`, html: `string` }).or({
   line: `number`,
 }).array()
 
+const publicVideo = type({
+  youtubeId: type.string.matching(YOUTUBE_VIDEO_ID_PATTERN),
+  title: `string`,
+  description: `string`,
+  uploadDate: `string`,
+  durationSeconds: `number | null`,
+  hasThumbnail: `boolean`,
+  transcript: `string | null`,
+})
+
 const postAnswer = type({
   post: summary.and({
     seoTitle: `string | null`,
@@ -91,7 +111,9 @@ const postAnswer = type({
     headings,
     authorName: `string | null`,
     authorUrl: `string | null`,
-    translations: type({ language, slug: `string` }).array(),
+    translations,
+    // Optional so an older API during a rolling deploy still validates.
+    "video?": publicVideo.or(`null`),
   }),
   readNext: summary.array(),
 })
@@ -131,7 +153,9 @@ function apiFailure(status: number, path: string): HttpError {
 }
 
 /** Every live post in every language, newest first. */
-export async function listPosts(api: Api): Promise<PublicBlogPostSummary[]> {
+export async function listPosts(
+  api: Api,
+): Promise<(PublicBlogPostSummary & { translations?: BlogTranslation[] })[]> {
   return (await read(api, `/api/blog/posts`, postsAnswer)).posts
 }
 
@@ -152,7 +176,11 @@ export async function readPost(
   if (answer.status === 404) return null
   if (answer.status === 200) {
     const body = postAnswer.or(movedAnswer)(answer.body)
-    if (!(body instanceof type.errors)) return body
+    if (!(body instanceof type.errors)) {
+      return `moved` in body
+        ? body
+        : { ...body, post: { ...body.post, video: body.post.video ?? null } }
+    }
   }
   throw apiFailure(answer.status, path)
 }
@@ -185,6 +213,8 @@ export interface BlogPage {
   description: string
   /** The last significant change: the newest post's for the index, else the post's own. */
   lastmod: string
+  /** A post's live language versions, itself first; an index has none. */
+  versions?: { language: Language; path: string }[]
 }
 
 /**
@@ -193,7 +223,7 @@ export interface BlogPage {
  * `llms.txt` still list the other pages then.
  */
 export async function blogPages(api: Api): Promise<BlogPage[]> {
-  let posts: PublicBlogPostSummary[]
+  let posts: Awaited<ReturnType<typeof listPosts>>
   try {
     posts = await listPosts(api)
   } catch {
@@ -205,6 +235,8 @@ export async function blogPages(api: Api): Promise<BlogPage[]> {
     description: post.description,
     lastmod: post.updatedAt ?? post.publishedAt,
     language: post.language,
+    versions: [post, ...post.translations ?? []]
+      .map(({ language, slug }) => ({ language, path: postPath(slug) })),
   }))
   const indexes = [...new Set(pages.map((page) => page.language))].map((language) => ({
     path: localePath(language, BLOG_PATH),

@@ -21,7 +21,7 @@ export const PRIVACY_HEAD = {
   title: `Privacy: what Seed's demo and site keep`,
   description: `What seedsaas.com and the Seed demo store about you, why, for how long, and ` +
     `how to delete it. No ads, no tracking cookies, no data sold.`,
-  updated: `2026-12-30`,
+  updated: `2027-01-01`,
 } as const
 
 /**
@@ -81,15 +81,23 @@ export default define.page(function Privacy({ state }) {
             <p>
               If your browser sends Do Not Track, nothing is counted. Known bots are not counted.
               The page a newsletter link opens is not counted, so the link's code never reaches the
-              statistics. The demo counts nothing.
+              statistics. Umami runs on this website only, not in the demo; the app's own daily
+              search counts are listed below under <a href="#stores">What the demo stores</a>.
             </p>
           </>
         )
-        : <p>This website keeps no visitor statistics, and neither does the demo.</p>}
+        : (
+          <p>
+            Neither this website nor the demo keeps visitor statistics. The app's own daily search
+            counts are listed below under <a href="#stores">What the demo stores</a>.
+          </p>
+        )}
       <h2 id="stores">What the demo stores</h2>
       <p>
-        Anyone can open the demo’s admin panel and see your IP address and any email address you add
-        to your account. Use made-up details. We delete demo accounts and their data every day.
+        Anyone can open the demo’s admin panel and see your name, email address, IP address,
+        devices, sessions and group names. Uploaded profile pictures and files attached to notes
+        stay hidden from the public demo admin. Use made-up details. We delete demo accounts and
+        their data every day.
       </p>
       <p>
         The longer time limits below apply when the app runs without the daily reset. The reset
@@ -121,7 +129,8 @@ export default define.page(function Privacy({ state }) {
         <li>
           Each device you are signed in on: a device name taken from your browser's user agent, your
           IP address with its last part hidden, and when it was last used. Your profile lists them
-          and lets you sign the others out.
+          and lets you sign the others out. Ended sessions (signed out or expired) are deleted 90
+          days after their last use.
         </li>
         <li>
           Your display preferences: the theme, the region format, the time zone, the clock and the
@@ -135,6 +144,12 @@ export default define.page(function Privacy({ state }) {
           What the people in your groups see of you: everyone in a group sees your name, your
           profile picture, your role there and the group's notes. The group's owner and its admins
           also see the address you sign in with and when you were last active.
+        </li>
+        <li>
+          What an operator of the demo can open: to help you, an operator can open a read-only view
+          of the app as you see it, your notes included. A view lasts at most 30 minutes, and
+          nothing can be changed in it. Your account's audit log records when it starts and ends.
+          The demo's public admin account cannot open one.
         </li>
         <li>
           A group's activity log: who did what in the group and when. The group's owner and its
@@ -161,6 +176,10 @@ export default define.page(function Privacy({ state }) {
           Your browser's push address, only if you allow notifications. Turning them off removes it.
         </li>
         <li>
+          Your Telegram user ID (a number, not your phone number), only if you link Telegram.
+          Unlinking removes it.
+        </li>
+        <li>
           Your weekly digest setting, only if you turn it on: the weekday, the hour and your time
           zone. It is kept until you turn it off or delete your account.
         </li>
@@ -180,6 +199,20 @@ export default define.page(function Privacy({ state }) {
         <li>
           If billing is on and you choose a paid plan, Stripe takes the payment. The demo keeps only
           Stripe's customer and subscription numbers, never your card.
+        </li>
+        <li>
+          Daily counts of searches in the app's search palette: the folded query (lower case,
+          without accents, whitespace collapsed, cut to 64 characters), how many sessions searched
+          it, how many found no results, and how many picked a result (and at position 1, 2, 3, or 4
+          and beyond). Queries shorter than 3 characters, or that look like an e-mail address, a
+          phone number, or hold 6 digits in a row, are dropped and not counted. No user ID, group
+          ID, IP address or other person identifier is stored in the counts, so a count cannot be
+          linked back to the person who searched, and the counts are not part of a data export or
+          account deletion. Because the query is free text, it can still hold a word or name someone
+          typed. Counts are kept for 90 days (deleted nightly after 90 days when the app runs
+          without the daily demo reset; wiped every day in the public demo). They are stored in the
+          app's own database, separate from website visitor statistics, and are off when{" "}
+          <code>SEARCH_INSIGHTS=false</code>.
         </li>
       </ul>
       <p>
@@ -206,17 +239,18 @@ export default define.page(function Privacy({ state }) {
         </li>
       </ul>
       <p>
-        The demo has no advertising cookies, no analytics and no tracking. So that the app opens
-        without a network, it also keeps in your browser's own storage: who is signed in, a copy of
-        your notes and groups, the group you last selected, the position the realtime connection
-        reached, so it picks up where it left off, whether you dismissed the offer to install the
-        app, and the device's time zone if you chose to keep yours instead. Signing out forgets that
-        zone.
+        The demo has no advertising cookies, no visitor analytics and no tracking. So that the app
+        opens without a network, it also keeps in your browser's own storage: who is signed in, a
+        copy of your notes and groups, the group you last selected, the position the realtime
+        connection reached, so it picks up where it left off, whether you dismissed the offer to
+        install the app, and the device's time zone if you chose to keep yours instead. Signing out
+        forgets that zone.
       </p>
       <h2 id="does-not">What it does not do</h2>
       <p>
         It does not sell your data and shows no ads. Outside the app, your data goes only to the
-        providers named above. Inside it, the people in your groups see what is listed above.
+        providers named above. Inside it, the people in your groups and the demo's operators see
+        what is listed above.
       </p>
       <p>
         The exception is an app you approve. It can read the group you chose, and what it reads goes

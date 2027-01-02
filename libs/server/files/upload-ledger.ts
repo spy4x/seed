@@ -3,7 +3,9 @@ import {
   ATTACHMENT_PENDING_MAX,
   ATTACHMENT_PENDING_MINUTES,
   type AttachmentUploadBudget,
+  GUEST_UPLOAD_TOTAL_BYTES,
 } from "@domain/attachments"
+import type { GuestBudgetReservation, GuestClientUploadBudget } from "./guest-upload-budget.ts"
 
 /**
  * One signed upload in `file_uploads`, the ledger every feature's uploads share (docs/files.md), so
@@ -85,37 +87,107 @@ export function uploadLimitRefusal(
   return null
 }
 
+/** Extra context {@link reserveUpload} checks for guest accounts. */
+export interface ReserveUploadOptions {
+  /** Code-registered attachment table names, counted so confirmed guest files stay under the cap. */
+  attachmentTables?: readonly string[]
+  /** The client address (`signUpClient`) for the shared guest hourly upload budget. */
+  client?: string
+  /** Shared hourly upload budget across all guests of one client address. */
+  guestClientBudget?: GuestClientUploadBudget
+}
+
+/**
+ * Bytes a guest holds in confirmed `attachmentTables` plus `file_uploads` rows of `userId` not
+ * already in those tables. Confirmed rows stay counted after ledger clean-up and are never
+ * double-counted while both rows exist; open and cancelled uploads count until clean-up.
+ */
+export async function guestUsedBytes(
+  sql: postgres.Sql | postgres.TransactionSql,
+  userId: number,
+  attachmentTables: readonly string[] = [],
+): Promise<number> {
+  if (attachmentTables.length === 0) {
+    const [row] = await sql<{ bytes: string }[]>`
+      SELECT coalesce(sum(size_bytes), 0)::text AS bytes
+      FROM file_uploads
+      WHERE user_id = ${userId}
+    `
+    return Number(row.bytes)
+  }
+  const confirmed = attachmentTables
+    .map((table) =>
+      sql`SELECT id, size_bytes FROM ${sql(table)} WHERE created_by_user_id = ${userId}`
+    )
+    .reduce((all, branch) => sql`${all} UNION ALL ${branch}`)
+  const [row] = await sql<{ bytes: string }[]>`
+    WITH confirmed AS (${confirmed})
+    SELECT (
+      coalesce((SELECT sum(size_bytes) FROM confirmed), 0)
+      + coalesce((
+        SELECT sum(u.size_bytes) FROM file_uploads u
+        WHERE u.user_id = ${userId}
+          AND NOT EXISTS (SELECT 1 FROM confirmed c WHERE c.id = u.id)
+      ), 0)
+    )::text AS bytes
+  `
+  return Number(row.bytes)
+}
+
 /**
  * Keeps the person's new signed upload, or answers why not. It locks the person's row first and
  * counts after the lock, so signs sent at once wait for each other and each counts the ones before
- * it. Nothing is written when it refuses. A burst of signs once left this transaction open on a
- * busy pool (spy4x/seed#1003); postgres.js 4's `sql.begin` waits for a connection of its own.
+ * it. For a guest account, it also enforces the per-guest total cap and consumes from the client
+ * address's shared hourly guest budget, releasing that reservation if the insert fails. Nothing is
+ * written when it refuses. A burst of signs once left this transaction open on a busy pool
+ * (spy4x/seed#1003); postgres.js 4's `sql.begin` waits for a connection of its own.
  */
 export async function reserveUpload(
   sql: postgres.Sql,
   upload: LedgerUpload,
   budget: AttachmentUploadBudget,
+  options: ReserveUploadOptions = {},
 ): Promise<UploadRefusal | null> {
-  return await sql.begin(async (tx) => {
-    await tx`SELECT 1 FROM users WHERE id = ${upload.userId} FOR NO KEY UPDATE`
-    const pending = await countPendingUploads(tx, upload.userId)
-    const signed = await uploadsInLastHour(tx, upload.userId)
-    const refusal = uploadLimitRefusal(
-      { pending, hourlyFiles: signed.files, hourlyBytes: signed.bytes },
-      upload.size,
-      budget,
-    )
-    if (refusal) return refusal
-    await tx`
-      INSERT INTO file_uploads (
-        id, record_kind, record_id, user_id, staging_key, name, content_type, size_bytes
-      ) VALUES (
-        ${upload.id}, ${upload.recordKind}, ${upload.recordId}, ${upload.userId}, ${upload.stagingKey}, ${upload.name},
-        ${upload.contentType}, ${upload.size}
+  const held: { reservation: GuestBudgetReservation | null } = { reservation: null }
+  try {
+    return await sql.begin(async (tx) => {
+      const [user] = await tx<{ guestSince: Date | null }[]>`
+        SELECT guest_since AS "guestSince" FROM users WHERE id = ${upload.userId} FOR NO KEY UPDATE
+      `
+      const pending = await countPendingUploads(tx, upload.userId)
+      const signed = await uploadsInLastHour(tx, upload.userId)
+      const refusal = uploadLimitRefusal(
+        { pending, hourlyFiles: signed.files, hourlyBytes: signed.bytes },
+        upload.size,
+        budget,
       )
-    `
-    return null
-  })
+      if (refusal) return refusal
+      if (user?.guestSince !== null && user?.guestSince !== undefined) {
+        const used = await guestUsedBytes(tx, upload.userId, options.attachmentTables)
+        if (used + upload.size > GUEST_UPLOAD_TOTAL_BYTES) return `UPLOAD_BUDGET`
+        if (options.guestClientBudget && options.client !== undefined) {
+          held.reservation = await options.guestClientBudget.consume(
+            options.client,
+            { id: upload.id, size: upload.size },
+            budget,
+          )
+          if (!held.reservation) return `UPLOAD_BUDGET`
+        }
+      }
+      await tx`
+        INSERT INTO file_uploads (
+          id, record_kind, record_id, user_id, staging_key, name, content_type, size_bytes
+        ) VALUES (
+          ${upload.id}, ${upload.recordKind}, ${upload.recordId}, ${upload.userId}, ${upload.stagingKey}, ${upload.name},
+          ${upload.contentType}, ${upload.size}
+        )
+      `
+      return null
+    })
+  } catch (error) {
+    if (held.reservation) await held.reservation.release()
+    throw error
+  }
 }
 
 /**
@@ -156,6 +228,48 @@ export async function cancelUpload(
         cancelled_at = coalesce(cancelled_at, now())
     WHERE id = ${id} AND user_id = ${userId} AND ${ofPurpose(sql, purpose)}
   `
+}
+
+/**
+ * Releases a claimed upload so a retry can settle it again after a transient store error. Never
+ * un-settles a cancelled upload, another person's upload, or another feature's.
+ */
+export async function unclaimUpload(
+  sql: postgres.Sql,
+  id: string,
+  userId: number,
+  purpose: UploadPurpose,
+): Promise<void> {
+  await sql`
+    UPDATE file_uploads
+    SET settled_at = NULL
+    WHERE id = ${id} AND user_id = ${userId} AND settled_at IS NOT NULL AND cancelled_at IS NULL
+      AND ${ofPurpose(sql, purpose)}
+  `
+}
+
+/**
+ * How many HTTP `PUT` attempts one signed upload accepts before forwardAuth refuses further
+ * writes, leaving room for a dropped upload to be retried.
+ */
+export const MAX_UPLOAD_PUT_ATTEMPTS = 3
+
+/**
+ * Claims one HTTP `PUT` attempt for the open upload at `stagingKey`. One atomic update checks
+ * that the upload is neither settled nor cancelled and still below
+ * {@link MAX_UPLOAD_PUT_ATTEMPTS}, so concurrent requests cannot exceed the cap.
+ */
+export async function claimUploadAttempt(
+  sql: postgres.Sql | postgres.TransactionSql,
+  stagingKey: string,
+): Promise<boolean> {
+  const [row] = await sql`
+    UPDATE file_uploads SET put_attempts = put_attempts + 1
+    WHERE staging_key = ${stagingKey} AND settled_at IS NULL AND cancelled_at IS NULL
+      AND put_attempts < ${MAX_UPLOAD_PUT_ATTEMPTS}
+    RETURNING 1
+  `
+  return row !== undefined
 }
 
 /**

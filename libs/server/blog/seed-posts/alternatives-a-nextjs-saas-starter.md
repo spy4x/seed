@@ -75,6 +75,9 @@ faudra écrire ce qui manque.
 | Facturation         | Stripe, une par équipe | Stripe, par membre               | Stripe, Polar, Lemon Squeezy | Stripe ou Polar ; forfait, au siège ou à l'usage | Stripe, Polar, Creem, Dodo Payments ; au siège                |
 | Hébergement         | Vercel                 | Docker Compose sur votre serveur | Fly.io ou Railway            | Vercel recommandé ; Cloudflare, Docker, VPS      | Vercel, Docker, Coolify et d'autres                           |
 
+Lemon Squeezy n'accepte plus de nouvelles inscriptions et
+[ferme le 31 mars 2027](https://www.lemonsqueezy.com/).
+
 Ces informations viennent des dépôts du
 [Next.js SaaS Starter](https://github.com/nextjs/saas-starter) et
 d'[Open SaaS](https://github.com/wasp-lang/open-saas), des

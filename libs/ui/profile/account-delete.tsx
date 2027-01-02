@@ -15,12 +15,11 @@ import {
 } from "@domain/identity"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { Rich } from "@spy4x/preact-ui/i18n"
-import { useAppText } from "../shell/i18n.ts"
-import { useSelling } from "../billing/selling.ts"
+import { GROUP_PATHS, type Navigate, profilePath, ScreenForm, useAppText } from "../shell/+lib.ts"
+import { useSelling } from "../billing/+lib.ts"
 import { TOUCH_TARGET } from "@spy4x/preact-ui/page-header"
-import { GROUP_PATHS, type Navigate, profilePath, ScreenForm } from "../shell/progressive.tsx"
 import { DATA_EXPORT_ANCHOR } from "./profile-export.tsx"
-import { type ProviderProof, ProviderProofNotice } from "../auth/provider-proof.tsx"
+import { type ProviderProof, ProviderProofNotice } from "../auth/+lib.ts"
 import { SettingList, SettingRow } from "@spy4x/preact-ui/setting-row"
 import { useFormat } from "@spy4x/preact-ui/format"
 import type { Formatters } from "@spy4x/time/format"
@@ -45,13 +44,13 @@ export interface AccountDeleteErrors {
 }
 
 /**
- * What a blocker asks the person to do, shown under its heading. A date is written in the
- * person's own format.
+ * What a blocker asks the person to do. Plan dates use the same UTC day as billing,
+ * written in the person's format.
  */
 export function blockerHint(
   t: Translator<string>,
   blocker: AccountDeletionBlocker,
-  format: Pick<Formatters, "date">,
+  format: Pick<Formatters, `utc`>,
 ): string {
   const personal = blocker.groupId === null
   switch (blocker.reason) {
@@ -62,7 +61,7 @@ export function blockerHint(
     case AccountDeletionBlockReason.PlanEnding:
       return blocker.endsAt
         ? t.t(personal ? `AccountDelete.personalEnding` : `AccountDelete.planEnding`, {
-          day: format.date(blocker.endsAt, "long"),
+          day: format.utc().date(blocker.endsAt, `long`),
         })
         : t.t(personal ? `AccountDelete.personalEndingPeriod` : `AccountDelete.planEndingPeriod`)
   }

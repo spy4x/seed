@@ -18,10 +18,11 @@ import type { EmailMessage } from "@spy4x/email/message"
 import { HONEYPOT_FIELD_NAME } from "@spy4x/platform/universal/honeypot"
 import { createOutboxProcessor } from "@server/jobs/wiring.ts"
 import { BOT_CHECK_OFF } from "../../apps/api/_testing/bot-check.ts"
-import { AppDbBase } from "../../apps/api/services/db-base.ts"
+import { MailTransport } from "@server/mail/mail.ts"
+import { AppDbBase } from "@server/db/db-base.ts"
 import { createSignIn } from "../../apps/api/services/sign-in.ts"
 import { enabledOAuthProviders } from "../../apps/api/services/oauth-providers.ts"
-import { createTotpFailures } from "../../apps/api/services/totp-failures.ts"
+import { createTotpFailures } from "@server/auth/totp-failures.ts"
 import { createEmailCodeFailures } from "../../apps/api/services/email-code-failures.ts"
 import { createPasswordFailures } from "../../apps/api/services/password-failures.ts"
 import { createOAuthRoute, METHOD_IS_LAST } from "../../apps/api/routes/auth-oauth.ts"
@@ -175,6 +176,7 @@ function buildApp(sql: postgres.Sql, people: Record<string, ProviderPerson>) {
       signIn,
       emit: () => {},
       botCheck: BOT_CHECK_OFF,
+      mail: { transport: MailTransport.Console },
       mutationGuards,
       rateLimits: createAuthRateLimits({
         windowMs: 60_000,

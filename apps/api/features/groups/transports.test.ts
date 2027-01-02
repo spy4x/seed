@@ -53,7 +53,7 @@ import { createGroupOperations } from "./operations.ts"
  * The group is on `plan`, Pro unless a test says otherwise, so the plan allows every member command.
  */
 import { isUuid } from "@spy4x/platform/universal/uuid"
-import { PasswordLockedError } from "../../services/password-locked.ts"
+import { PasswordLockedError } from "@server/auth/password-locked.ts"
 import { PROVIDER_PROOF_REQUIRED } from "../../routes/auth-answers.ts"
 import { apiError } from "../../_testing/api-error.ts"
 import { checkedError } from "../../_testing/api-error.ts"
@@ -82,7 +82,7 @@ function stack(plan = PRO_PLAN_ID) {
   commands.use(createEntitlementGate({
     billingEnabled: true,
     plans: TEST_PLANS,
-    planOf: () => Promise.resolve(plan),
+    planOf: () => Promise.resolve({ planId: plan, ownerPlanId: null }),
     roleOf: async (_group, user) => (await groups.getForMember(groupId, user))?.role ?? null,
     usage: testUsage(),
   }, ENTITLEMENT_NEEDS))

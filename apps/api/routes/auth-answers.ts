@@ -9,7 +9,7 @@ import { SecondFactorStatus } from "@spy4x/server/sign-in"
 import { UserSignedOutEvent } from "@api/cqrs/events.ts"
 import { APIContext } from "../_types.ts"
 import type { Lockout } from "@spy4x/server/lockout"
-import { visitorRequestInfo } from "../services/client-ip.ts"
+import { visitorRequestInfo } from "@server/http/client-ip.ts"
 import { errorResponse } from "../services/error-response.ts"
 import { checkCounted } from "../services/totp-failures.ts"
 import type { AuthRouteDependencies } from "./auth.ts"
@@ -25,7 +25,8 @@ export const MAILED_CODE_WRONG = "That code isn't right. Check the latest email 
 
 /**
  * The answer when no request waits in this browser, it expired, its guesses ran out, or the
- * account is blocked or gone: one answer for all.
+ * account is blocked or gone: one answer for all. A sign-up that still waits, but whose code is used
+ * up, answers it too.
  */
 export const MAILED_CODE_DEAD = "This code no longer works. Send a new one."
 

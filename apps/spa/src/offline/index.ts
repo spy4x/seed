@@ -92,6 +92,8 @@ export interface TabChannel extends OutboxChannel {
 
 /** The device copy and the queue of one signed-in user. */
 export interface OfflineLayer {
+  /** The full pull's limit on live notes. Zero keeps every note. */
+  window: number
   userId: number
   /** The read copies: what an offline-readable list answers from when the server is unreachable. */
   reads: ReadCache
@@ -300,10 +302,10 @@ export function notesOnDeviceVersion(): number {
 }
 
 /** `write` that runs `settled` when it settles, so a later read sees it. */
-function bumping<A extends unknown[]>(write: (...args: A) => Promise<void>, settled: () => void) {
-  return async (...args: A): Promise<void> => {
+function bumping<A extends unknown[], T>(write: (...args: A) => Promise<T>, settled: () => void) {
+  return async (...args: A): Promise<T> => {
     try {
-      await write(...args)
+      return await write(...args)
     } finally {
       settled()
     }
@@ -354,7 +356,10 @@ export function startOffline(
   const copyChannel = storage.openChannel?.(userId, `notes-copy`)
   if (copyChannel) channels.push(copyChannel)
   const tabs = copyChannel && closedPostsDropped(copyChannel)
-  tabs?.addEventListener(`message`, () => deviceVersion++)
+  tabs?.addEventListener(`message`, () => {
+    device.invalidate()
+    deviceVersion++
+  })
   const settled = () => {
     deviceVersion++
     tabs?.postMessage(`changed`)
@@ -370,6 +375,12 @@ export function startOffline(
       put: bumping(device.notes.put, settled),
       remove: bumping(device.notes.remove, settled),
       clear: bumping(device.notes.clear, settled),
+    },
+    tags: {
+      ...device.tags,
+      put: bumping(device.tags.put, settled),
+      remove: bumping(device.tags.remove, settled),
+      clear: bumping(device.tags.clear, settled),
     },
   }
   const cache = copy.notes
@@ -431,6 +442,7 @@ export function startOffline(
     if (layer === started) runner.start()
   })
   const started: OfflineLayer = {
+    window,
     userId,
     reads: storage.openReads(userId),
     copy,

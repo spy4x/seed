@@ -4,15 +4,17 @@ import type { Actor } from "@domain/identity"
 import {
   canRead,
   canWrite,
+  firstUnknownKey,
   type GroupImportIssue,
   GroupRole,
+  isExportDateInRange,
   legacyExportColor,
   plainEntryProblem,
 } from "@domain/groups"
 import { hasUnsafeTextCharacters } from "@spy4x/platform/universal/text"
 import { UUID_PATTERN } from "@spy4x/platform/universal/uuid"
 import { hexColor } from "@spy4x/platform/universal/color"
-import { type FieldErrors, fieldErrors } from "@spy4x/validation"
+import { type FieldErrors, fieldErrors, FORM_FIELD } from "@spy4x/validation"
 
 /**
  * Tags: the second reference aggregate, and the parent of notes. A tag belongs to one group, has a
@@ -361,11 +363,19 @@ export const tagExportEntrySchema = type({
 })
 export type TagExportEntry = typeof tagExportEntrySchema.infer
 
+const TAG_EXPORT_KEYS = new Set(["id", "name", "color", "createdAt", "updatedAt"])
+
 /**
  * Checks one tag of a file with the rules of a create, reading an old colour name as its hex.
  * Throws `TagError("INVALID_REQUEST")`.
  */
 export function parseTagExportEntry(value: unknown): TagExportEntry {
+  const unknown = firstUnknownKey(value, TAG_EXPORT_KEYS)
+  if (unknown !== undefined) {
+    throw new TagError("INVALID_REQUEST", `it holds "${unknown}", which a tag does not have`, {
+      [FORM_FIELD]: { code: "unknownKey", values: { key: unknown } },
+    })
+  }
   const shape = tagExportEntrySchema(value)
   if (shape instanceof type.errors) {
     throw new TagError(
@@ -374,7 +384,18 @@ export function parseTagExportEntry(value: unknown): TagExportEntry {
       fieldErrors(shape),
     )
   }
-  return parseTagRequest(tagExportEntrySchema, value) as TagExportEntry
+  const parsed = parseTagRequest(tagExportEntrySchema, value) as TagExportEntry
+  if (!isExportDateInRange(parsed.createdAt)) {
+    throw new TagError("INVALID_REQUEST", "the creation date must be a date and time", {
+      createdAt: { code: "notDate" },
+    })
+  }
+  if (!isExportDateInRange(parsed.updatedAt)) {
+    throw new TagError("INVALID_REQUEST", "the last change date must be a date and time", {
+      updatedAt: { code: "notDate" },
+    })
+  }
+  return parsed
 }
 
 /** What a refusal calls each field of a tag in a file. */
@@ -404,6 +425,8 @@ export function tagExportProblems(
   }
   const names = new Set<string>()
   tags.forEach((tag, index) => {
+    // Locale-independent pre-check without DB access; `tagPortable.write` catches any Postgres
+    // `lower()` collation collision on `idx_tags_group_name` and turns it into GroupImportError.
     const name = tag.name.toLowerCase()
     if (names.has(name)) {
       problems.push({

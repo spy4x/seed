@@ -13,7 +13,8 @@ protection requires both. In `spy4x/seed` itself, a pull request's `check`, `lig
 `browser`, `e2e-smoke`, `integration` and `runtimes` run
 [on GitHub](#pull-request-steps-on-github).
 
-The nightly run adds three workflows: `e2e-full.yml`, the whole browser suite, `e2e-switched.yml`,
+The nightly run adds four workflows: `e2e-shards.yml`, the whole browser suite in four parts,
+`e2e-full.yml`, which reports that all four passed, `e2e-switched.yml`,
 the browser specs that need a stack started with a switch, and `nightly-notice.yml`, which
 [reports a red night](#the-notice-of-a-red-night).
 
@@ -22,9 +23,8 @@ It also accepts `nightly` and `hourly` on `main` (below). `ci-browser.yml` runs 
 pushes to `main`. A tag
 `ci-image-<n>` runs only `ci-image.yml` ([The CI image](#the-ci-image)). The `image-scan` cron runs
 only `image-scan.yml` ([The weekly image scan](#the-weekly-image-scan)). A push to `main` runs
-`install` and `audit`. It also runs `check`, `secrets`, `android` and every image step but
-`image-backup` and `image-db`.
-The pull request already ran the rest. A push to any other branch runs
+`install`, `audit`, `check` and `secrets`. The pull request already ran the rest, and the nightly
+run builds the images and the Android app. A push to any other branch runs
 nothing. Open a pull request to run the pipeline. This is the one list of CI's steps. Other pages
 link here.
 
@@ -50,38 +50,42 @@ Without confirmation it runs the check itself.
 ```
 ci.yml (Postgres and Valkey services)       ci-browser.yml (its own Postgres and two Valkeys)
 
-secrets                                     ready
+fetch-linked, secrets                       ready
 install ─┬── check                          browser (                e2e-smoke
          ├── integration                      e2e-mpa, e2e-spa)      (pull request, tag)
          ├── backup-restore                     └──────────┬───────────┘
          ├── alert-rules                    lighthouse (website changes, nightly, hourly, tag)
-         └── runtimes
+         └── runtimes                       linked-libraries (pull request)
+the nine images (Dockerfile or manifest changes, nightly, tag):
 image-node, image-bun,
 image-mpa-node, image-mpa-bun,
 image-base ── image-api, image-spa,
               image-mpa, image-admin
 image-backup, image-db (pull request: backup, database or ci.yml changes)
-android (Android app changes, main)
+android (Android app changes, nightly, tag)
 
-e2e-full.yml (nightly or hourly, after ci-browser, own Postgres and Valkey)    e2e-full
-e2e-switched.yml (nightly or hourly, own Postgres and Valkey)    e2e-switched
-nightly-notice.yml (nightly, after the four others)        nightly-notice
+e2e-shards.yml (nightly or hourly, after ci-browser, four parts, each its own Postgres and Valkey)
+e2e-full.yml (nightly or hourly, after all four parts passed)
+e2e-switched.yml (nightly or hourly, own Postgres and Valkey)
+nightly-notice.yml (nightly, after the five others)
 ```
 
-A [linked library](development.md#trying-a-library-change-before-its-release) adds
-`fetch-linked` before the install, audit and app images, and `released-libraries` after the
-browser checks. The latter keeps the pull request open until the library is released and unlinked.
+A [linked library](development.md#trying-a-library-change-before-its-release) can be on `main`, so
+`fetch-linked` runs on every event, before the install, the audit and the app images, and
+downloads the linked commits when there is a `linked.txt`. `linked-libraries` runs last on every
+pull request. It fails unless each linked commit is on its library's `main`. A release tag starts
+with `released-libraries` in `release.yml`, which refuses any linked library before an image is
+built.
 
 On a pull request of `spy4x/seed`,
 `check`, `integration`, `runtimes`, `browser`, `lighthouse` and `e2e-smoke` are
 [on GitHub](#pull-request-steps-on-github) instead.
 
 `browser` and `e2e-smoke` start together, and `lighthouse` starts when both have ended. A pull
-request that changes no file of the website skips `lighthouse`. `ready` checks for a leftover Deno
-link when there is no `linked.txt`. It always runs because a pull
-request that changes no file the browser steps read skips every other step of `ci-browser.yml`, and
-a workflow with no step left posts no status, so the required `ci/woodpecker/pr/ci-browser` would
-never arrive.
+request that changes no file of the website skips `lighthouse`. `ready` always runs, because a pull
+request that changes no file the browser steps read skips every other step of `ci-browser.yml` but
+`linked-libraries`, which waits for `ready`, and a workflow with no step left posts no status, so
+the required `ci/woodpecker/pr/ci-browser` would never arrive.
 
 A pull request that changes only Markdown outside the product (the root `*.md` files, any
 `README.md`, `docs/**/*.md`, `i18n/*.md`, `.github/` and `.claude/`: `markdown_only` under
@@ -118,9 +122,10 @@ the host with it.
 - `check` runs `deno task check`: format, lint, type check and unit tests. On a pull request or
   its title edit, the unit tests and `integration` run only the test files whose imports reach a
   file the pull request changes, since the merge base with its target branch, and the log says how
-  many ran and how many were skipped. A change the imports cannot show (`deno.lock`, a `deno.json`,
-  `.woodpecker/`, the migrations, `db-migrate.ts`, `schema.sql`, fixtures, the test scripts:
-  `RUN_ALL` in `infra/scripts/test.ts`) runs them all; the pre-push hook reads the same list.
+  many ran and how many were skipped. A blog post or a `.woodpecker/` file runs the tests that read
+  it, and a migration or `schema.sql` runs every integration test. `.woodpecker/ci.yml`,
+  `deno.lock`, a `deno.json`, `package.json`, the test scripts and any deleted file of these kinds
+  run them all ([the full list](development.md#which-tests-a-pull-request-runs)).
   A git failure fails the step, so a broken selection shows instead of silently costing a full run.
   Test groups that read the source tree from disk or run a program always run whole. A push to
   `main`, a tag and the nightly run test everything.
@@ -153,12 +158,13 @@ the host with it.
   branch) or `gitleaks git . --redact --log-opts=origin/main..HEAD` (your branch, as CI does).
   A fake value in a test must itself contain `fake` or `0123456789`; its variable's name does not
   count. If it cannot, add the value to `.gitleaks.toml` as an anchored regex (`^…$`). That file
-  allows a finding only when both match: the file is a `.test.ts` or `.test.tsx` file, and the
-  value is listed. For any other false positive, a `gitleaks:allow` comment at the end of the line
-  still works in every file. `.gitleaksignore` is for other findings in commits that are already
-  pushed. Add the fingerprint gitleaks prints, under a `#` comment that says why it is no secret.
-  A fingerprint names one commit, so after a squash merge the new commit needs its own entry. A
-  real secret is revoked first: removing it from the history does not help once it is public.
+  allows a finding only when both match: the file is a `.test.ts` or `.test.tsx` file or a `.ts`
+  file directly in `tests/integration/`, and the value is listed. For any other false positive, a
+  `gitleaks:allow` comment at the end of the line still works in every file. `.gitleaksignore` is
+  for other findings in commits that are already pushed. Add the fingerprint gitleaks prints, under
+  a `#` comment that says why it is no secret. A fingerprint names one commit, so after a squash
+  merge the new commit needs its own entry. A real secret is revoked first: removing it from the
+  history does not help once it is public.
 - `integration` runs `deno task test:integration --parallel`, four test files at a time, against a
   throw-away `postgres:19.0-alpine` service (user `tester`, password `ci-throwaway`, database
   `template_test`, reachable as host `postgres`) and a `valkey/valkey:8.1` service (password
@@ -168,6 +174,12 @@ the host with it.
   the agent's disk. Docker gives a container 64 MB there; to raise it, set
   `WOODPECKER_BACKEND_DOCKER_LIMIT_SHM_SIZE=2147483648` (2 GiB, in bytes) on the agent. It applies
   to every step and service, and used memory counts against `WOODPECKER_BACKEND_DOCKER_LIMIT_MEM`.
+  Both GitHub and Woodpecker then run `infra/scripts/blog-site-languages.sh` against the same
+  services. In a temporary copy where the website serves only the default language, it checks
+  blog requests, translations and feeds. Run it locally with
+  `bash tests/integration/run-throwaway.sh bash infra/scripts/blog-site-languages.sh`.
+  To run the full unit suite in this configuration, set `SITE_LANGUAGES` to `[DEFAULT_LANGUAGE]`
+  in `libs/domain/identity/preferences.ts` in a disposable Git worktree and run `deno task test`.
 - `backup-restore` runs `infra/backup/restore.test.sh` in the `postgres:19.0` image against the same
   Postgres service: it backs a database up with restic, restores it into an empty one and compares
   them (docs/backups.md). Pull requests and title edits run it for changes to the backup scripts
@@ -189,46 +201,55 @@ the host with it.
   Each run first waits for the host's 1-minute load to fall below its thread count
   (`apps/mpa/lighthouse/quiet.ts`), up to 8 minutes for the full run and 3 for the quick one, then
   measures either way, and prints the load at the end and at its highest. When only performance
-  failed and the host was busy during the run, it waits again, up to 8 minutes, and measures the
-  failed pages once more, three runs each; that result decides (`measure.ts`). It starts when
-  `ready` and `browser` have ended, and the e2e steps wait for it, so nothing else of
-  `ci-browser.yml` runs beside it. The nightly run and a tag run it unless `browser` failed, and a
+  failed, in a quick run or with a busy host, it waits again, up to 8 minutes, and measures the
+  failed pages once more, three runs each. If that second measurement fails only on performance
+  and the host stayed busy, it logs an inconclusive warning instead of failing; any other failure
+  is final (`measure.ts`). Lighthouse waits
+  for `ready` and for each of `browser` and `e2e-smoke` that runs. Skipped steps do not block it.
+  The nightly run and a tag run it unless `browser` failed, and a
   push to `main` never. A pull request runs it only when it changes a file the website is built
   from: the `path`
   list of the step in `ci-browser.yml` (`apps/mpa`, `libs/ui`, `libs/domain`, the `libs/server`
   members the website imports, the two API files its stand-in blog API serves, `i18n`, the guides in
   `docs/*.md` and their pictures in `docs/*.svg`, the manifests, `deno.lock` and `ci-browser.yml`
-  itself). A new import of the website from another folder adds that folder to the list. The e2e
-  steps depend on it as optional, so they still run when it is skipped.
+  itself). A new import of the website from another folder adds that folder to the list. The
+  separate nightly `e2e-shards` workflow waits for `ci-browser` to finish.
 - `image-node`, `image-bun`, `image-mpa-node` and `image-mpa-bun` build the Node and Bun images of
-  the API and the website with kaniko, pushing nothing. A push to `main` always builds them, the
-  nightly run and a tag never (`release.yml` builds the images on a tag);
-  a pull request only when it changes what decides whether an image builds: the Dockerfiles,
-  `.dockerignore`, `deno.jsonc`, `deno.lock` and `ci.yml` (`image_when` under `variables` in
-  `ci.yml`). A source change that breaks a bundle is caught by the push to `main` after the merge
-  ([ringmaster-prototype#296](https://github.com/spy4x/ringmaster-prototype/issues/296)), to save
-  CPU on the shared CI host.
+  the API and the website with kaniko, pushing nothing. The nightly run and a tag always build them,
+  a push to `main` and the hourly run never. On a tag `release.yml` waits for `ci.yml`, so it
+  publishes no image while one of them does not build. A pull request builds them only when it
+  changes what decides whether an image builds: the Dockerfiles, `.dockerignore`, `deno.jsonc`,
+  `deno.lock` and `ci.yml` (`image_when` under `variables` in `ci.yml`). A source change that breaks
+  a bundle is caught by the next nightly run
+  ([ringmaster-prototype#296](https://github.com/spy4x/ringmaster-prototype/issues/296),
+  [#3944](https://github.com/spy4x/seed/issues/3944)), to save CPU on the shared CI host. A product
+  that deploys on every push finds such a break when the server builds the images, and a repository
+  with no `nightly` cron finds it only on a tag.
 - `image-base`, `image-api`, `image-spa`, `image-mpa` and `image-admin` build the production
   Dockerfiles that `deno task deploy` builds (`Dockerfile.base`, `apps/api/dockerfile` and the
   `dockerfile.prod` of the SPA, the website and the admin app), on the same events and paths as
   the steps above. The last four start `FROM ${BASE_IMAGE}`, and kaniko starts only from an image in
   a registry, so `image-base` pushes the base to a throwaway `registry` service of the pipeline
   (no login, no secret, gone with the run) and the others pull it from there and push nothing.
+  Those four run beside `check`, whose tests delete scratch folders under `tests/`, and kaniko fails
+  when a folder vanishes while it lists its context. So each builds from an archive of the checkout
+  without `tests/`.
 - `image-backup` and `image-db` build `infra/backup/Dockerfile` and `infra/postgres/Dockerfile`,
   pushing nothing, on a pull request that changes `infra/backup`, `infra/postgres` or `ci.yml`
   (`data_image_when`). A push to `main`, a tag and the nightly run never run them.
 - `android` runs the [Android build](android.md) alongside `check` in the Android SDK image.
   It copies only `apps/android` to a temporary directory and deletes it on exit. Its install and
   Gradle distribution download are tried three times, five minutes each; the build runs once.
-  A push to `main` always builds it, the nightly run and a tag never, and a pull
+  The nightly run and a tag always build it, a push to `main` and the hourly run never, and a pull
   request only when it changes `apps/android`, `deno.jsonc` or `ci.yml`.
 - `e2e-smoke` runs the product's smoke set on a tag and on a pull request that changes a file it
   reads (the `smoke_paths` list in `ci-browser.yml`: the apps, `libs/`, `i18n/`, `e2e/`, its
   scripts, the manifests and the lockfile):
   `deno task e2e:local --smoke --changed --workers=2 --max-failures=3`, the script a developer
   runs. On a pull request `--changed` adds each `e2e/*.e2e.ts` it changes (`CI_PIPELINE_FILES`,
-  which Woodpecker leaves unset past 500 changed files); a changed spec that needs the built SPA
-  gets it from the container's nginx (`E2E_BUILT=nginx`). It runs against
+  which Woodpecker leaves unset past 500 changed files). Every spec runs against the built SPA
+  in the container's nginx (`E2E_BUILT=nginx`), built in a scratch folder of the
+  run. It runs against
   the Postgres and Valkey services (`E2E_SERVICES=environment`). It runs two spec files at once, and
   records no trace. The set is `SMOKE_SPECS` in
   `infra/scripts/e2e-local-plan.ts`: `auth-profile-ws-push.e2e.ts`, `sign-in-next.e2e.ts`,
@@ -236,14 +257,21 @@ the host with it.
   `admin-jobs.e2e.ts`. A pull request that breaks sign-in, the profile, notes, the groups pages or
   the admin app's Jobs screen in a browser fails here. Then `deno task e2e:switched --changed` runs
   each changed spec that needs a switch, on a stack started with it.
-- `e2e-full` runs every `e2e/*.e2e.ts` on `nightly` and `hourly`: `deno task e2e:local
-  --max-failures=10`, with the built SPA in the container's own nginx for the specs that start the
-  app with no network (`E2E_BUILT=nginx`). It has a workflow of its own, `e2e-full.yml`, so it has
-  a workflow's whole 90 minutes. It starts after `ci-browser` has ended, also when that failed or
-  was killed, because Lighthouse measures alone on a host they may share. It is not part of the
-  pull-request check, so it blocks no merge; a red `e2e-full` says a merge broke
-  a screen outside the smoke set.
-- `e2e-switched` runs the specs that `e2e-full` skips because they need a switch
+- `e2e-shards` runs every `e2e/*.e2e.ts` on `nightly` and `hourly`, against the built SPA in the
+  container's own nginx, as `e2e-smoke` does. The workflow is a matrix of four, and Playwright gives
+  each part a quarter of the spec files: `deno task e2e:local --max-failures=10 --shard=1/4` to
+  `4/4`. Each part has its own checkout, services and status (`ci/woodpecker/cron/e2e-shards/1` to
+  `4`), and needs a free agent of its own. It starts after `ci-browser` has ended, also when that
+  failed or was killed, because Lighthouse measures alone on a host they may share. It is not part
+  of the pull-request check, so it blocks no merge. A cold `deno task` can download packages before
+  the script starts. The workflow tries the install up to three times before running the suite once.
+  If installation fails, the suite never starts. To change the number of parts, change the matrix
+  and `shards` in `infra/scripts/seed-hourly.sh` together.
+- `e2e-full` runs after all four parts passed and does nothing else. Its one status,
+  `ci/woodpecker/cron/e2e-full`, is what the nightly sync of each product looks for
+  ([Take Seed's changes](products.md#take-seeds-changes)). When a part fails, Woodpecker skips it
+  and the status stays pending.
+- `e2e-switched` runs the specs that `e2e-shards` skips because they need a switch
   (`SWITCHED_SPECS` in `infra/scripts/e2e-local-plan.ts`), on `nightly` and `hourly`:
   `deno task e2e:switched` starts a stack of its own for each, the second also after the first
   failed.
@@ -255,9 +283,9 @@ the host with it.
 - `browser` and `e2e-smoke` run at the same time in the checkout of `ci-browser.yml`. `browser`'s
   scripts keep the API's `vapid.json` in the checkout's root and use the `valkey` service;
   `e2e-smoke` keeps its keys in a scratch folder (`VAPID_KEYS_PATH`) and uses `valkey-smoke`, so
-  neither worker takes the other's jobs. Both build into `apps/spa/dist` when a pull request
-  changes a spec that needs the built SPA, so there the two builds can meet. `ci.yml`,
-  `e2e-full.yml` and `e2e-switched.yml` have a checkout and services of their own, so their steps
+  neither worker takes the other's jobs. It builds the SPA in that scratch folder too, so its
+  build never meets `browser`'s in `apps/spa/dist`. `ci.yml`,
+  `e2e-shards.yml` and `e2e-switched.yml` have a checkout and services of their own, so their steps
   never meet these.
 - The services (`postgres`, `valkey`, `valkey-smoke`) set an `entrypoint` list, never `commands`.
   A `commands` list runs under a shell that ignores the stop signal, so the run killed the service
@@ -278,8 +306,11 @@ does not match `deno.jsonc` fails the pipeline instead of being rewritten.
 
 ## The hourly check on Seed main
 
-One user timer on the merge workstation checks the latest main commit each hour. It also
-checks once after a missed tick. Keep the user manager running between logins. Use the same
+One user timer on the merge workstation looks at the latest main commit each hour. It also
+checks once after a missed tick. It starts one pair of runs at a time: while an earlier pair is
+unfinished, a tick logs which commit it waits for and dispatches nothing. A pair dispatched more
+than 3 hours ago no longer holds the next one back, and neither does an `unknown` or `error`
+result. Keep the user manager running between logins. Use the same
 account as `merge-seed.sh`, which refuses to merge while the timer starts both runs; a direct
 merge can still land between them. When a provider then runs another commit, the timer drops
 that record and reports nothing. It checks the same commit again if it is still main's tip,
@@ -309,9 +340,10 @@ systemctl --user list-timers seed-hourly.timer
 After the first tick, inspect `journalctl --user -u seed-hourly.service` and
 `jq '.main as $sha | {$sha, run:.runs[$sha]}' ~/.local/state/seed-hourly/runs.json`.
 Follow both links and compare both commits with the recorded SHA. Only `pass` means all
-four Woodpecker workflows, their required steps and both GitHub jobs succeeded for that SHA.
+five Woodpecker workflows, their required steps and both GitHub jobs succeeded for that SHA.
 The timer rechecks a recorded commit without dispatching again. It also follows earlier
-`pending` runs and read errors after main moves, for up to a day. A null main means the
+`pending` runs and read errors after main moves, for up to a day, and asks about them before it
+decides whether to dispatch. A null main means the
 tick could not confirm the tip. A service exit of zero can still mean work is pending.
 
 On the scheduler workstation, use the installed script to select a tested commit.
@@ -338,12 +370,63 @@ after GitHub accepts a write can repeat the report. If 100 or more critical issu
 
 If a dispatch response is lost or the service stops between requests, `unknown` keeps the
 claim. Inspect both providers before manually starting any missing work. Keep the state file
-across restarts and reinstalls. A new main commit gets a separate pair of runs.
+across restarts and reinstalls. A new main commit gets a separate pair of runs, once no earlier
+pair holds it back.
 
 To roll back reporting alone, reinstall the previous scheduler after the active service
 finishes. Keep `runs.json` to preserve dispatch claims and pending reports.
 To roll back the timer, run `systemctl --user disable --now seed-hourly.timer`, let any active
 service finish and remove only the disabled `hourly` cron. Leave `nightly` in place.
+
+### Products built on Seed
+
+A product uses the same script with its own environment file and systemd template instance. The
+defaults target `spy4x/seed`, so Seed's own timer needs no environment file.
+
+Create `~/.config/seed-hourly/<product>.env` (mode `0600`) with the product's values:
+
+```sh
+HOURLY_GITHUB_REPO=<owner>/<repo>
+HOURLY_WOODPECKER_REPO_ID=<repo-id>
+HOURLY_WOODPECKER_URL=https://ci.example.com
+HOURLY_STATE_DIR=/home/<user>/.local/state/<product>-hourly
+HOURLY_MERGE_LOCK_DIR=/home/<user>/.local/state/<product>-merge
+HOURLY_WORKFLOW_SHARDS='{"e2e-full":["1/4","2/4","3/4","4/4"]}'
+```
+
+Use absolute paths because systemd `EnvironmentFile=` does not expand `%h` or `$HOME`.
+`HOURLY_WORKFLOW_SHARDS` is optional. Its default is Seed's layout, the matrix of four in
+`e2e-shards.yml` and one `e2e-full`, so leave it out once the product has those files. The value
+above is for a product whose own `e2e-full.yml` is the matrix, and `{}` for one that has not taken
+`e2e-shards.yml` and runs one `e2e-full`. List only workflows that use a Woodpecker `SHARD` matrix;
+every listed workflow must match those exact `environ.SHARD` values, and every other workflow must
+appear once. Invalid values fail before state or API access. Issue deduplication filters by
+`creator=<owner>` derived from `HOURLY_GITHUB_REPO`, and if a product uses a separate Woodpecker
+server, `woodpecker-api.sh` sends `WOODPECKER_CI_TOKEN` to `HOURLY_WOODPECKER_URL`.
+
+Install the script and template units, create the disabled `hourly` cron for `<repo-id>`, and
+start the product's timer:
+
+```sh
+install -Dm700 infra/scripts/seed-hourly.sh ~/.local/lib/seed-hourly.sh
+install -Dm644 -t ~/.config/systemd/user infra/ci/seed-hourly@.service infra/ci/seed-hourly@.timer
+systemctl --user daemon-reload
+systemctl --user enable --now seed-hourly@<product>.timer
+systemctl --user list-timers 'seed-hourly@*'
+```
+
+Inspect `journalctl --user -u seed-hourly@<product>.service`. Pass the same `HOURLY_*` variables
+when calling `--latest`, `--verify`, or `--release`. To roll back, run
+`systemctl --user disable --now seed-hourly@<product>.timer`, let any active service finish, and
+remove only the disabled `hourly` cron.
+
+### Going back to waiting for main
+
+`infra/scripts/merge-seed.sh` merges on the pull request's own checks while a run on main is red or
+pending. To make each merge wait for the previous push again, revert the change that closed
+[#3477](https://github.com/spy4x/seed/issues/3477) through a reviewed pull request. That restores
+the script, its test and the guide in `AGENTS.seed.md` together. Branch protection, the merge
+lock and its `~/.local/state/seed-merge/last` record stay as they are.
 
 ## Running the two GitHub suites on main
 
@@ -358,7 +441,7 @@ The pull request checks and Woodpecker runs are independent.
 
 ## The nightly run
 
-Seed runs the full suite on `main` at 02:00 UTC with the `nightly` schedule. The same four test
+Seed runs the full suite on `main` at 02:00 UTC with the `nightly` schedule. The same five test
 workflows also accept a cron named `hourly` on `main` only. Only `nightly` starts the notice.
 Neither `nightly-deploy` nor `image-scan` starts the suite. The demo deploy is paused and accepts
 only manual runs on `main`.
@@ -367,17 +450,18 @@ The workflow files create no schedule. Seed's [hourly check](#the-hourly-check-o
 uses a separate timer.
 
 The `nightly` job runs `ci.yml`, `ci-browser.yml` and `e2e-switched.yml` at the same time,
-`e2e-full.yml` after `ci-browser.yml`, then `nightly-notice.yml`. `ci.yml` runs `install`, `audit`
+`e2e-shards.yml` after `ci-browser.yml`, `e2e-full.yml` after its four parts, then
+`nightly-notice.yml`. `ci.yml` runs `install`, `audit`
 and `check`. It also runs
 `secrets` and the stack's steps. The stack runs `integration` and `backup-restore`.
 It also runs `alert-rules` and `runtimes`. The browser workflow is `ci-browser.yml`.
-It runs `browser` and the full `lighthouse` run. A full scheduled run takes longer from start to
-end than with all three in one workflow, since `e2e-full` waits for `ci-browser`.
-The nightly job skips the images, which the push to `main` built (`image-backup` and `image-db`
-run on pull requests only), and
-`e2e-smoke`, whose specs `e2e-full` runs too. The slow steps, `e2e-full` (about 40 minutes, more
-than 45 on a busy host) and the full Lighthouse run (about 15), run nightly. A new push cannot
-cancel a cron run, and keeping these steps off the push pipeline saves about 55 minutes for a
+It runs `browser` and the full `lighthouse` run. A full scheduled run can take longer from start
+to end than with all three in one workflow, since each part of `e2e-shards` may wait for a free
+agent and sets up its own checkout and services.
+The `nightly` job, and not the `hourly` one, also builds the nine images and the Android app, which
+no push to `main` builds (`image-backup` and `image-db` run on pull requests only). Both skip
+`e2e-smoke`, whose specs `e2e-shards` runs too. A new push cannot
+cancel a cron run, and keeping the slow steps off the push pipeline saves their time for a
 deploy that waits for `ci.yml`. A red
 nightly run is the sign that a merge broke something pull requests do not test. It blocks nothing.
 
@@ -406,7 +490,7 @@ when setting browser test timeouts.
 
 When a step of the nightly run failed, `nightly-notice.yml` sends one [ntfy](https://ntfy.sh)
 notice to the people subscribed to the repository's topic. Its title names the failed steps, such
-as `Seed nightly failed: lighthouse, e2e-full`, and its text holds the commit and the link to the
+as `Seed nightly failed: lighthouse, image-api`, and its text holds the commit and the link to the
 run. A workflow that failed outside its steps, as in its clone, is named instead. A green night
 sends nothing. When Woodpecker's API does not say how the run ended, the notice says that.
 
@@ -462,25 +546,28 @@ Create the cron once per repository, as the nightly one:
 
 ## Deploy on every push to main
 
-Deploys run from a developer's machine with `deno task deploy` ([Deploy an
-update](deploy-updates.md)) until a product turns on `.woodpecker/deploy.yml.example`. Then every
-push to the default branch that passes `ci.yml` deploys itself the same way; a push runs no
-`ci-browser.yml`, so the deploy waits for `ci` alone. Seed keeps it off
+Deploys run from a developer's machine with `deno task deploy`
+([Deploy an update](deploy-updates.md)) until a product turns on `.woodpecker/deploy.yml.example`.
+Then every push to the default branch that passes `ci.yml` deploys itself the same way; a push
+runs no `ci-browser.yml`, so the deploy waits for `ci` alone. Seed keeps it off
 and deploys its own demo from `.woodpecker/demo-deploy.yml`, which a product deletes (paused while
 the demo runs on a machine CI may not reach).
 
 1. Copy the file: `cp .woodpecker/deploy.yml.example .woodpecker/deploy.yml`. Change `main` in its
-   `when` when the default branch has another name.
+   `when` when the default branch has another name. For a private repository, give the deploy
+   step read access to `origin` through a push-only Woodpecker secret. Configure Git to use it
+   before `deno task deploy` runs. The task builds the changelog first and fetches the missing
+   history from `origin` for a shallow clone. A complete clone needs no such fetch.
 2. Make an SSH key for the pipeline alone: `ssh-keygen -t ed25519 -N '' -f deploy_key`. Add
    `deploy_key.pub` to the deploy user's `~/.ssh/authorized_keys` on the server.
 3. In Woodpecker, open the repository's secrets and add four, each for the **push** event only:
 
-   | Secret | Value |
-   | --- | --- |
-   | `deploy_ssh_key` | The private key, `deploy_key`. |
-   | `deploy_ssh_config` | An SSH `Host` block named as `SSH_TO_SERVER`, with `HostName`, `Port` and `User`. |
-   | `deploy_known_hosts` | `ssh-keyscan -p <port> <host>`, checked against the server's own keys. |
-   | `deploy_env_key` | The contents of `.age/key.txt`, the key that decrypts the env files. |
+   | Secret               | Value                                                                                                                                                     |
+   | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+   | `deploy_ssh_key`     | The private key, `deploy_key`.                                                                                                                            |
+   | `deploy_ssh_config`  | An SSH block with `HostName`, `Port` and `User`. For `SSH_TO_SERVER` set to `user@host`, use `Host host`. For an alias, use `Host` followed by the alias. |
+   | `deploy_known_hosts` | `ssh-keyscan -p <port> <host>`, checked against the server's own keys.                                                                                    |
+   | `deploy_env_key`     | The contents of `.age/key.txt`, the key that decrypts the env files.                                                                                      |
 
 4. Delete the local copies of `deploy_key` and `deploy_key.pub`, then merge the copy to the
    default branch. Its push pipeline is the first deploy. `gh pr checks` does not show it; the
@@ -532,21 +619,45 @@ run the same commands in the same images, and `tests/github-browser-workflow.tes
 they drift. `check` and `integration` also install the npm packages (Woodpecker's `install` step)
 and check out the whole history, so that they pick the pull request's test files as on Woodpecker.
 `check` runs on every pull request, without Woodpecker's lookup of an earlier push check.
-`infra/scripts/browser-plan.ts` skips another job when its step's `path` condition in
-`ci-browser.yml` or `ci.yml` does not hold for the changed files; a change to the workflow or the
-planner runs them all. The planner also names the changed specs, which `e2e-smoke` gets as
-`CI_PIPELINE_FILES`.
 
-Two jobs have no Woodpecker step, and neither the nightly run nor a tag runs them. `shell-tests`
-runs `bash infra/scripts/shell-tests.sh`, every `infra/scripts/*.test.sh`, on every pull request.
-These test Seed's own merge scripts, which need `jq`, and the deploy's copies, which need `rsync`:
-GitHub's machine has both and the CI image has neither. `file-store` runs `deno task test:files`,
-the [file store suite](files.md#check-it-works), which needs Docker. The planner runs it for a pull
-request that changes a path in its `FILE_STORE_PATHS`, the workflow or the planner.
+**Slow jobs run before the merge only for a high-risk change.** They are `lighthouse`,
+`browser-pages`, `e2e-smoke`, `integration`, `runtimes` and `file-store`.
+`infra/scripts/browser-plan.ts` runs all of them when one changed file, or the old path of a moved
+one, belongs to:
 
-The job `browser` stands for every job and fails unless each one passed or was not needed: require
-it in branch protection beside the two Woodpecker statuses. The workflow runs on a `[WIP]` pull
-request too.
+- migrations and the database,
+- payments,
+- sign-in, accounts and permissions,
+- the shared API, worker and app code these run on,
+- the file store (`libs/server/files/` and `tests/files/`),
+- dependencies, images, the server's setup or CI itself.
+
+`HIGH_RISK_NAMES` finds such files by the words in their path, and `HIGH_RISK_PATHS` lists the rest.
+Add a word or a path there for new high-risk code whose name does not say so. Code that only reads
+the session or a plan's limits, such as the notes screens, is not high-risk. An empty list of
+changed files runs every slow job, and a list git cannot make fails the check. Any other pull
+request merges on `check`, `shell-tests` and Woodpecker's quick steps, and the
+[hourly check](#the-hourly-check-on-seed-main) runs the slow suites on `main` after the merge. Keep
+its timer on: without it these suites run only at night, and `file-store` never. The `path`
+lists in `ci-browser.yml` and `ci.yml` decide for products only, except those of `backup-restore`,
+`alert-rules`, the images, `android` and `video`, which still run on Woodpecker when a file they
+read changes. The planner also names the changed specs, which `e2e-smoke` gets as
+`CI_PIPELINE_FILES`; an ordinary change to a spec first runs it in the hourly check.
+
+To roll back, revert the pull request that added this rule
+([#3476](https://github.com/spy4x/seed/issues/3476)). To run every slow job at once meanwhile, make
+`needsFull` in the planner return `true`. Branch protection needs no change either way.
+
+Two jobs have no Woodpecker step, and neither the nightly run nor a tag runs them; the hourly check
+does. `shell-tests` runs `bash infra/scripts/shell-tests.sh`, every `infra/scripts/*.test.sh`, on
+every pull request. These test Seed's own merge and sync scripts, which need `jq`, the linked
+libraries and the deploy's copies, which need `rsync`. GitHub's machine has both tools and the CI
+image has neither. `file-store` runs `deno task test:files`, the
+[file store suite](files.md#check-it-works), which needs Docker.
+
+The job `browser` stands for every job. It fails unless `changes`, `check` and `shell-tests` passed
+and each slow job passed or was not needed. Require it in branch protection beside the two
+Woodpecker statuses. The workflow runs on a `[WIP]` pull request too.
 
 A product keeps these steps on Woodpecker. What it does with the workflow:
 [Products built on Seed](products.md#the-github-browser-workflow).
@@ -564,9 +675,12 @@ pushed. Setup:
 4. Keep GitHub Actions enabled for the GitHub release. It needs no GitHub secret. Restrict who can
    push release tags.
 
-For `spy4x/seed` only, install the hourly scheduler above and follow the
-[annotated tag instructions](releases.md). Allow the guard outbound access to
-Alpine packages, `ci.antonshubin.com` and `api.github.com`. It installs Bash, curl and jq
+For `spy4x/seed` (or a product using the hourly scheduler), install the hourly scheduler above
+and follow the [annotated tag instructions](releases.md). Products enabling the release guard also
+pass the same `HOURLY_*` variables and update `spy4x/seed` in `.woodpecker/release.yml` (separate
+follow-up). Allow the guard outbound access to
+Alpine packages, the configured Woodpecker host (`ci.antonshubin.com` by default) and
+`api.github.com`. It installs Bash, curl and jq
 and reads the public runs without a token. A missing or incomplete pass stops publication.
 
 Steps: `guard` (the tagged commit must be an ancestor of `main`), then one `build-*` per
@@ -591,7 +705,7 @@ the Playwright image. The Dockerfile sets the versions of Playwright, Deno and L
 Update the browser image tag and digest in all seven workflows together:
 
 - `.woodpecker/ci-browser.yml` (`browser`, `lighthouse`, `e2e-smoke`)
-- `.woodpecker/e2e-full.yml`
+- `.woodpecker/e2e-shards.yml`
 - `.woodpecker/e2e-switched.yml`
 - `.woodpecker/ci.yml` (`check`, `integration`)
 - `.woodpecker/release.yml` (`changelog`)

@@ -24,13 +24,13 @@ import type { AppAuthState, SignIn } from "@api/services/sign-in.ts"
 import { pageOrNull, ReviewOutcome, UnlinkOutcome } from "@api/services/oauth-sign-in.ts"
 import type { AppHandOffStore } from "@api/services/oauth-app-hand-off.ts"
 import { UserSignedOutEvent } from "@api/cqrs/events.ts"
-import { PasswordLockedError, passwordLockedMessage } from "@api/services/password-locked.ts"
+import { PasswordLockedError, passwordLockedMessage } from "@server/auth/password-locked.ts"
 import { PROVIDER_PROOF_REQUIRED, signedUpProfile, signUpClosed } from "./auth-answers.ts"
 import { SignUpClosedError } from "@api/services/sign-up-gate.ts"
 import type { APIContext } from "../_types.ts"
 import type { MutationGuards } from "../middlewares/mutation-guards.ts"
 import type { AuthRateLimits } from "../middlewares/auth-rate-limits.ts"
-import { visitorRequestInfo } from "../services/client-ip.ts"
+import { visitorRequestInfo } from "@server/http/client-ip.ts"
 import { errorResponse, validationResponse } from "../services/error-response.ts"
 
 /** What the provider sign-in routes call. `index.ts` passes the app's singletons; tests pass fakes. */
@@ -177,9 +177,12 @@ export function createOAuthRoute(
     return id !== null && oauth.providers().includes(id) ? id : null
   }
 
-  /** The sign-in page saying `notice`, still on the way to the page a start was asked for. */
+  /** The sign-in page saying `notice`, still on the way to the page the sign-in was started for. */
   const toSignIn = (c: Context<APIContext>, notice: OAuthNotice) => {
-    const next = c.req.path.endsWith("/start") ? pageOrNull(c.req.query(NEXT_PARAM)) : null
+    const id = oauthProviderId(c.req.param("provider"))
+    const next = c.req.path.endsWith("/start")
+      ? pageOrNull(c.req.query(NEXT_PARAM))
+      : id && oauth.wantedPage(c, id)
     return c.redirect(page(withNotice(OAUTH_PAGES.signIn, notice, next)), 302)
   }
   /**

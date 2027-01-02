@@ -13,16 +13,20 @@ import { OnDay, When } from "@spy4x/preact-ui/format"
 import { TOUCH_TARGET } from "@spy4x/preact-ui/page-header"
 import { SettingGroup, SettingList, SettingRow } from "@spy4x/preact-ui/setting-row"
 import { OAUTH_PROVIDER_NAMES, type OAuthProviderId, type SignInMethod } from "@domain/identity"
-import { profilePath, ScreenForm } from "../shell/progressive.tsx"
+import { type Message, profilePath, say, ScreenForm, useAppText } from "../shell/+lib.ts"
 import { type ProviderProof, ProviderProofNotice } from "./provider-proof.tsx"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import type { Translator } from "@spy4x/platform/universal/i18n"
-import { type Message, say } from "../shell/message.ts"
-import { useAppText } from "../shell/i18n.ts"
 import { Isolated } from "@spy4x/preact-ui/bdi"
 
 /** The message shown when linking or unlinking failed without a message of its own. */
 export const SIGN_IN_METHODS_FAILURE = `SignInMethods.failed`
+
+/** Only the API's wrong-password reason identifies a field in these confirmations. */
+export function isWrongPassword(message: Message | null): boolean {
+  return !!message && typeof message === `object` && `error` in message &&
+    message.error.reason === `PASSWORD_INVALID`
+}
 
 /** The message shown when the list could not be read without a reason of its own, as offline. */
 export const SIGN_IN_METHODS_LOAD_FAILURE = `SignInMethods.loadFailed`
@@ -148,7 +152,9 @@ export function SignInMethods(
   /** The method whose unlink dialog is open. */
   const [confirming, setConfirming] = useState<SignInMethod | null>(null)
   const t = useAppText()
-  const errorText = error && say(t, error)
+  const dismissed = useRef<Message | null>(null)
+  const errorText = error && error !== dismissed.current ? say(t, error) : null
+  const wrongPassword = !providerProof && isWrongPassword(error)
   /** The provider whose link dialog is open, or `passkey` for the dialog before a new passkey. */
   const [linking, setLinking] = useState<OAuthProviderId | "passkey" | null>(null)
   const canAddPasskey = passkeysSupported && onAddPasskey !== undefined
@@ -158,7 +164,10 @@ export function SignInMethods(
   const passwordInput = useRef<HTMLInputElement>(null)
   const message = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    if (!error) return
+    if (!error) {
+      dismissed.current = null
+      return
+    }
     // A dialog is over the list: a refused password is fixed in its field, any other refusal is
     // read in the dialog.
     if ((linking !== null || confirming !== null) && passwordInput.current) {
@@ -170,6 +179,7 @@ export function SignInMethods(
     setPassword("")
   }
   const closeUnlink = () => {
+    dismissed.current = error
     setConfirming(null)
     setPassword("")
   }
@@ -234,7 +244,7 @@ export function SignInMethods(
       dataE2E="sign-in-methods"
     >
       <div ref={message} tabIndex={-1} data-e2e="sign-in-methods-error">
-        <ErrorState message={errorText} />
+        <ErrorState message={confirming ? null : errorText} />
       </div>
       {loadError !== null && (
         // A failed read is not a failed change: it says the list could not be read and offers a
@@ -291,7 +301,10 @@ export function SignInMethods(
                           ? `sign-in-method-remove-passkey-${method.id}`
                           : `sign-in-method-unlink-${method.kind}`}
                         disabled={pending}
-                        onClick={() => setConfirming(method)}
+                        onClick={() => {
+                          dismissed.current = error
+                          setConfirming(method)
+                        }}
                       >
                         <Rich
                           parts={t.parts(
@@ -471,6 +484,7 @@ export function SignInMethods(
               ? (
                 <>
                   <ProviderProofNotice proof={providerProof} next={profilePath("security")} />
+                  <ErrorState message={errorText} />
                   <DialogActions>
                     <Button type="button" variant="ghost" onClick={closeUnlink}>
                       {t.t(`EmailScreen.close`)}
@@ -487,6 +501,7 @@ export function SignInMethods(
                     {!providerProof && (
                       <Field
                         id="sign-in-method-unlink-password"
+                        error={wrongPassword ? errorText : null}
                         label={t.t(`SignInMethods.password`)}
                         required
                       >
@@ -502,7 +517,7 @@ export function SignInMethods(
                         />
                       </Field>
                     )}
-                    <ErrorState message={errorText} />
+                    <ErrorState message={wrongPassword ? null : errorText} />
                     <DialogActions>
                       <Button type="button" variant="ghost" onClick={closeUnlink}>
                         {t.t(`EmailScreen.cancel`)}
@@ -546,7 +561,8 @@ export function MethodDetails(
     onRename?: (methodId: number, name: string) => Promise<void>
   },
 ): JSX.Element {
-  const { passkey } = method
+  const { passkey, email } = method
+  const domain = email ? email.lastIndexOf(`@`) + 1 : 0
   const t = useAppText()
   return (
     <span class="flex flex-col items-start gap-1">
@@ -587,9 +603,11 @@ export function MethodDetails(
           </span>
         </>
       )}
-      {method.email && (
-        <bdi class="wrap-anywhere" data-e2e="sign-in-method-email" translate={false}>
-          {method.email}
+      {email && (
+        <bdi dir="ltr" class="wrap-anywhere" data-e2e="sign-in-method-email" translate={false}>
+          {email.slice(0, domain)}
+          <wbr />
+          {email.slice(domain)}
         </bdi>
       )}
       {!passkey && method.kind !== "password" && (

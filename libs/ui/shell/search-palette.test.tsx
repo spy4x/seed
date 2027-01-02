@@ -672,7 +672,9 @@ describe("SearchPalette", () => {
 
     await type("download")
 
-    expect(listed()).toContain("Download my data | Settings · A ZIP of your profile and groups")
+    expect(listed()).toContain(
+      "Download my data | Settings · A ZIP of your account data, including profile and groups",
+    )
   })
 
   it("lists Download my data and Change profile picture while files are on", async () => {
@@ -843,6 +845,7 @@ describe("SearchPalette", () => {
     expect(await offered({ twoFactor: true })).toBe(true)
     expect(await offered({})).toBe(false)
     expect(await offered({ twoFactor: true, guest: true })).toBe(false)
+    expect(await offered({ twoFactor: true, guest: true, demo: true })).toBe(false)
   })
 
   it("lists Delete my account and Sign out of all other devices for a guest too", async () => {
@@ -1294,6 +1297,21 @@ describe("SearchPalette Recent", () => {
     ])
   })
 
+  for (const online of [true, false]) {
+    it(`hides Keep from demo guests in Recent and search ${online ? "online" : "offline"}`, async () => {
+      await mount({
+        guest: true,
+        demo: true,
+        online,
+        recent: recentOf(kept([`action-keep`, `action-profile`])),
+      })
+      await open()
+      expect(recentRows()).toEqual(["Profile"])
+      await type("keep")
+      expect(listed().some((row) => row.startsWith("Keep your account"))).toBe(false)
+    })
+  }
+
   it("skips a recent pick that no row has any more", async () => {
     await mount({ recent: recentOf(kept([`action-gone`, `group-deleted`, `action-profile`])) })
     await open()
@@ -1357,5 +1375,199 @@ describe("SearchPalette notes that answer late", () => {
     await until(() => picked.length > 0)
 
     expect(picked).toEqual([{ kind: "note", noteId: tomato.id, groupId: tomato.groupId }])
+  })
+})
+
+describe("SearchPalette early device matches", () => {
+  function deferred<T>() {
+    let resolve!: (value: T) => void
+    let reject!: (reason?: unknown) => void
+    const promise = new Promise<T>((res, rej) => {
+      resolve = res
+      reject = rej
+    })
+    return { promise, resolve, reject }
+  }
+
+  it("shows early device matches before the server answers, then replaces them with server notes", async () => {
+    const finalAnswer = deferred<SearchNotesAnswer>()
+    const earlyNote = { ...PLAN, id: "note-early", title: "Weekly tomato" }
+    const serverNote = { ...PLAN, id: "note-server", title: "Tomato server" }
+    let showEarly: ((answer: SearchNotesAnswer) => void) | undefined
+    await mount({
+      searchNotes: (query, _signal, show) => {
+        if (query === "") return Promise.resolve({ notes: [], onDevice: false })
+        showEarly = show
+        return finalAnswer.promise
+      },
+    })
+    await open()
+
+    await fill("tomato")
+    await until(() => showEarly !== undefined)
+    await act(() => showEarly!({ notes: [earlyNote], onDevice: false }))
+    await until(() => listed().some((row) => row.startsWith("Weekly tomato")))
+    expect(listed()[0]).toBe("# Notes")
+
+    await act(() => finalAnswer.resolve({ notes: [serverNote], onDevice: false }))
+    await until(() => listed().some((row) => row.startsWith("Tomato server")))
+    expect(listed().some((row) => row.startsWith("Weekly tomato"))).toBe(false)
+  })
+
+  it("keeps Enter waiting for the server when early device matches are empty", async () => {
+    const finalAnswer = deferred<SearchNotesAnswer>()
+    const serverNote = { ...PLAN, id: "note-server", title: "Weekly tomato" }
+    let showEarly: ((answer: SearchNotesAnswer) => void) | undefined
+    const { picked } = await mount({
+      searchNotes: (query, _signal, show) => {
+        if (query === "") return Promise.resolve({ notes: [], onDevice: false })
+        showEarly = show
+        return finalAnswer.promise
+      },
+    })
+    await open()
+
+    await fill("tomato")
+    await until(() => showEarly !== undefined)
+    await act(() => showEarly!({ notes: [], onDevice: false }))
+    await enter()
+    expect(picked).toEqual([])
+
+    await act(() => finalAnswer.resolve({ notes: [serverNote], onDevice: false }))
+    await until(() => picked.length > 0)
+    expect(picked).toEqual([{ kind: "note", noteId: serverNote.id, groupId: serverNote.groupId }])
+  })
+
+  it("replaces early device matches with the error row and announces notesError when the server refuses", async () => {
+    const finalAnswer = deferred<SearchNotesAnswer>()
+    const earlyNote = { ...PLAN, id: "note-early", title: "Weekly tomato" }
+    let showEarly: ((answer: SearchNotesAnswer) => void) | undefined
+    await mount({
+      searchNotes: (query, _signal, show) => {
+        if (query === "") return Promise.resolve({ notes: [], onDevice: false })
+        showEarly = show
+        return finalAnswer.promise
+      },
+    })
+    await open()
+
+    await fill("tomato")
+    await until(() => showEarly !== undefined)
+    await act(() => showEarly!({ notes: [earlyNote], onDevice: false }))
+    await until(() => listed().some((row) => row.startsWith("Weekly tomato")))
+
+    await act(() =>
+      finalAnswer.reject(Object.assign(new Error("refused"), { reason: "rate_limited" }))
+    )
+    await until(() => !listed().some((row) => row.startsWith("Weekly tomato")))
+    expect(find("[data-e2e=search-notes-status]").textContent).not.toBe("")
+  })
+
+  it("switches the heading to Notes on this device when the server falls back to device", async () => {
+    const finalAnswer = deferred<SearchNotesAnswer>()
+    const earlyNote = { ...PLAN, id: "note-early", title: "Weekly tomato" }
+    let showEarly: ((answer: SearchNotesAnswer) => void) | undefined
+    await mount({
+      searchNotes: (query, _signal, show) => {
+        if (query === "") return Promise.resolve({ notes: [], onDevice: false })
+        showEarly = show
+        return finalAnswer.promise
+      },
+    })
+    await open()
+
+    await fill("tomato")
+    await until(() => showEarly !== undefined)
+    await act(() => showEarly!({ notes: [earlyNote], onDevice: false }))
+    await until(() => listed()[0] === "# Notes")
+
+    await act(() => finalAnswer.resolve({ notes: [earlyNote], onDevice: true }))
+    await until(() => listed()[0] === "# Notes on this device")
+  })
+
+  it("preserves the highlight on an early note when the server answer replaces the list", async () => {
+    const finalAnswer = deferred<SearchNotesAnswer>()
+    const first = { ...PLAN, id: "note-1", title: "Tomato one" }
+    const second = { ...PLAN, id: "note-2", title: "Tomato two" }
+    let showEarly: ((answer: SearchNotesAnswer) => void) | undefined
+    await mount({
+      searchNotes: (query, _signal, show) => {
+        if (query === "") return Promise.resolve({ notes: [], onDevice: false })
+        showEarly = show
+        return finalAnswer.promise
+      },
+    })
+    await open()
+
+    await fill("tomato")
+    await until(() => showEarly !== undefined)
+    await act(() => showEarly!({ notes: [first, second], onDevice: false }))
+    await until(() => listed().some((row) => row.startsWith("Tomato two")))
+
+    await act(() => {
+      find("[data-e2e=search] input").dispatchEvent(
+        new window.KeyboardEvent("keydown", {
+          key: "ArrowDown",
+          bubbles: true,
+        }) as unknown as Event,
+      )
+    })
+    expect(text(find("[data-e2e=search] [role=option][aria-selected=true]"))).toContain(
+      "Tomato two",
+    )
+
+    await act(() => finalAnswer.resolve({ notes: [first, second], onDevice: false }))
+    await settle()
+    expect(text(find("[data-e2e=search] [role=option][aria-selected=true]"))).toContain(
+      "Tomato two",
+    )
+  })
+
+  it("picks an early device match immediately on Enter without waiting for the server", async () => {
+    const finalAnswer = deferred<SearchNotesAnswer>()
+    const earlyNote = { ...PLAN, id: "note-early", title: "Weekly tomato" }
+    let showEarly: ((answer: SearchNotesAnswer) => void) | undefined
+    const { picked } = await mount({
+      searchNotes: (query, _signal, show) => {
+        if (query === "") return Promise.resolve({ notes: [], onDevice: false })
+        showEarly = show
+        return finalAnswer.promise
+      },
+    })
+    await open()
+
+    await fill("tomato")
+    await until(() => showEarly !== undefined)
+    await act(() => showEarly!({ notes: [earlyNote], onDevice: false }))
+    await until(() => listed().some((row) => row.startsWith("Weekly tomato")))
+
+    await enter()
+    await until(() => picked.length > 0)
+    expect(picked).toEqual([{ kind: "note", noteId: earlyNote.id, groupId: earlyNote.groupId }])
+  })
+
+  it("ignores show called after settlement or with empty notes", async () => {
+    const lateNote = { ...PLAN, id: "note-late", title: "Late tomato" }
+    const serverNote = { ...PLAN, id: "note-server", title: "Server tomato" }
+    let showEarly: ((answer: SearchNotesAnswer) => void) | undefined
+    await mount({
+      searchNotes: (query, _signal, show) => {
+        if (query === "") return Promise.resolve({ notes: [], onDevice: false })
+        showEarly = show
+        return Promise.resolve({ notes: [serverNote], onDevice: false })
+      },
+    })
+    await open()
+
+    await type("tomato")
+    await until(() => listed().some((row) => row.startsWith("Server tomato")))
+    expect(showEarly).toBeDefined()
+
+    await act(() => showEarly!({ notes: [lateNote], onDevice: false }))
+    await act(() => showEarly!({ notes: [], onDevice: false }))
+    await settle()
+
+    expect(listed().some((row) => row.startsWith("Server tomato"))).toBe(true)
+    expect(listed().some((row) => row.startsWith("Late tomato"))).toBe(false)
   })
 })

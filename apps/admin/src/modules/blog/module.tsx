@@ -28,6 +28,9 @@ import { createVideoState, type VideoState } from "./video-state.ts"
 /** How long after the last keystroke the Problems panel checks the body again, in ms. */
 const PROBLEMS_CHECK_DELAY = 1_000
 
+/** How long after the last keystroke the originals picker searches the API, in ms. */
+const ORIGINALS_SEARCH_DELAY = 300
+
 /** As in the catalog editor, show file actions until the module list rules them out. */
 const filesEnabled = (context: AdminContext) => context.moduleIds.value?.has(`files`) ?? true
 
@@ -153,6 +156,21 @@ function BlogEditorView(
     const timer = setTimeout(() => void state.renderPreview(), PROBLEMS_CHECK_DELAY)
     return () => clearTimeout(timer)
   }, [body])
+  // Search originals when the operator types, switches language, or opens another post.
+  const originalsQuery = state.originalsQuery.value
+  const postLanguage = editor.value.language
+  const originalsMount = useRef(true)
+  useEffect(() => {
+    if (originalsMount.current) {
+      originalsMount.current = false
+      return
+    }
+    const timer = setTimeout(
+      () => void state.searchOriginals(originalsQuery),
+      ORIGINALS_SEARCH_DELAY,
+    )
+    return () => clearTimeout(timer)
+  }, [editor.id, originalsQuery, postLanguage])
   // A live post's summary of where it was shared, read from its checklist.
   const sharing = sharingState(context)
   const live = editor.post?.status === `published` ? editor.post.id : null
@@ -190,6 +208,15 @@ function BlogEditorView(
         onSignificantUpdate={state.setSignificantUpdate}
         topics={state.topics.value}
         originals={state.originals.value.filter((original) => original.id !== editor.id)}
+        selectedOriginal={state.selectedOriginal.value}
+        originalsQuery={originalsQuery}
+        originalsPending={state.originalsPending.value}
+        originalsError={state.originalsError.value}
+        onOriginalsQueryChange={(next) => {
+          state.originalsQuery.value = next
+        }}
+        onSelectOriginal={state.selectOriginal}
+        onRetryOriginals={() => void state.retryOriginals()}
         newsletter={state.newsletter.value}
         siteUrl={state.siteUrl()}
         preview={preview.preview}
@@ -279,12 +306,13 @@ function BlogChannelView(
   useEffect(() => {
     if (known) state.openChannel(id)
   }, [id, known])
+  useEffect(() => () => state.closeChannel(), [state])
   const form = state.form.value
   const channel = id === null ? null : state.find(id)
   return (
     <>
       <AdminBlogChannelScreen
-        channel={channel}
+        channel={form.id === id ? channel : null}
         loading={!known || form.id !== id}
         notFound={id !== null && list !== null && channel === null}
         value={form.value}

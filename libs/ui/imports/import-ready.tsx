@@ -21,10 +21,8 @@ import type {
   ImportRowReview,
   ImportSummary,
 } from "@domain/imports"
-import { useAppText } from "../shell/i18n.ts"
+import { type Message, messageText, type Navigate, ScreenForm, useAppText } from "../shell/+lib.ts"
 import type { ImportKindView, ImportKindWords } from "./import-kinds.ts"
-import { type Message, messageText } from "../shell/message.ts"
-import { type Navigate, ScreenForm } from "../shell/progressive.tsx"
 import { ImportSaveRefusal } from "./import-plan.tsx"
 
 /** The mapper's root id: a field's select is `import-mapper-<key>`, which the main button focuses. */

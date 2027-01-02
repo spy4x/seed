@@ -52,7 +52,7 @@ export function FeatureSection(
     <section
       id={id}
       aria-labelledby={headingId}
-      class={`grid scroll-mt-16 gap-8 ${side ? "xl:grid-cols-2 xl:items-center" : ""}`}
+      class={`grid gap-8 ${side ? "xl:grid-cols-2 xl:items-center" : ""}`}
       data-e2e={`feature-${id}`}
     >
       <div
@@ -80,7 +80,7 @@ export function FeatureSection(
             : title}
         </h3>
         <p class="text-muted text-pretty">{lead}</p>
-        {facts && (
+        {facts && facts.length > 0 && (
           <>
             <p class="font-mono text-sm font-medium text-muted">
               {t.t(`FeatureSection.forDevelopers`)}
@@ -180,7 +180,7 @@ export function FeatureTier(
   const { t } = useSite()
   const headingId = `${id}-title`
   return (
-    <section id={id} aria-labelledby={headingId} class="flex scroll-mt-16 flex-col gap-12">
+    <section id={id} aria-labelledby={headingId} class="flex flex-col gap-12">
       <div
         class={children === undefined
           ? `flex flex-col gap-4`

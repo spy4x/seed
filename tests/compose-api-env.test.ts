@@ -181,6 +181,15 @@ Deno.test("the spa container takes its files switch from the API's FILES", async
   expect(compose.services?.spa?.environment).toContain("SPA_FILES=${FILES:-}")
 })
 
+// Without it `SEARCH_INSIGHTS=false` in `.env` would leave the SPA posting search events that 404:
+// the operator sets one variable, and `/config.json` gets it as `searchInsights` (public-env.allow).
+Deno.test("the spa container takes its search insights switch from the API's SEARCH_INSIGHTS", async () => {
+  const compose = parse(await Deno.readTextFile(COMPOSE)) as {
+    services?: Record<string, { environment?: string[] }>
+  }
+  expect(compose.services?.spa?.environment).toContain("SPA_SEARCH_INSIGHTS=${SEARCH_INSIGHTS:-}")
+})
+
 // Without it `SIGN_UP=invite` in `.env` would leave the SPA offering a sign-up form that always
 // fails: the operator sets one variable, and `/config.json` gets it as `signUp` (public-env.allow).
 Deno.test("the spa container takes its sign-up mode from the API's SIGN_UP", async () => {
@@ -400,5 +409,17 @@ Deno.test("the api and spa containers receive the demo's sign-up address under t
   expect(compose.services?.api?.environment).toContain("DEMO_SIGN_UP_URL=${DEMO_SIGN_UP_URL:-}")
   expect(compose.services?.spa?.environment).toContain(
     "SPA_DEMO_SIGN_UP_URL=${DEMO_SIGN_UP_URL:-}",
+  )
+})
+
+// Chargeback alerts (docs/billing-operator.md): the worker sends them to the operators' ntfy topic.
+Deno.test("the worker container receives the operators' alert channel", async () => {
+  expect(await environmentOf("worker")).toEqual(
+    expect.arrayContaining([
+      "SIGNALS_NOTIFY",
+      "ALERT_NTFY_URL",
+      "ALERT_NTFY_TOPIC",
+      "ALERT_NTFY_TOKEN",
+    ]),
   )
 })

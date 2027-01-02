@@ -23,6 +23,8 @@ import { ADMIN_PATHS, ADMIN_SEARCH_DELAY, AdminSignInScreen } from "./frame.tsx"
 import { AdminUsersScreen, type AdminUsersScreenProps } from "./users-screen.tsx"
 import { AdminUserScreen, type AdminUserScreenProps, auditTone } from "./user-screen.tsx"
 import { AdminDashboardScreen, changeTone, countAxisTop, statChange } from "./dashboard-screen.tsx"
+import { StrategyCard } from "./strategy-card.tsx"
+import { REPOSITORY_URL } from "../../domain/brand.ts"
 import { ADMIN_ENGLISH, ADMIN_PSEUDO, englishLeft } from "../shell/i18n-testing.ts"
 
 import { I18nContext } from "@spy4x/preact-ui/i18n"
@@ -772,12 +774,17 @@ describe("one person in the admin app", () => {
 
   it("colours each activity entry by what happened, the block alone as a danger", async () => {
     const tones = {
-      neutral: [AuthAuditEventType.SIGNED_IN, AuthAuditEventType.API_TOKEN_USED],
+      neutral: [
+        AuthAuditEventType.SIGNED_IN,
+        AuthAuditEventType.API_TOKEN_USED,
+        AuthAuditEventType.SIGN_IN_METHODS_KEPT,
+      ],
       success: [AuthAuditEventType.SIGNED_UP, AuthAuditEventType.USER_UNBLOCKED],
       warning: [
         AuthAuditEventType.SESSIONS_ENDED,
         AuthAuditEventType.API_TOKEN_REFUSED,
         AuthAuditEventType.UNCONFIRMED_ADDRESS_TAKEN,
+        AuthAuditEventType.EMAIL_CHANGED,
       ],
       danger: [AuthAuditEventType.USER_BLOCKED],
     }
@@ -942,6 +949,42 @@ describe("the admin dashboard", () => {
     expect([[], [0, 1, 2], [5], [6, 3], [9], [11], [40], [51], [1_200]].map(countAxisTop))
       .toEqual([5, 5, 5, 10, 10, 20, 50, 100, 2_000])
     expect(countAxisTop([Number.NaN])).toBe(5)
+  })
+
+  it("returns focus to the selected cadence on retry and leaves later focus alone", async () => {
+    const card = (failed: boolean) => (
+      <StrategyCard reports={null} failed={failed} onRetry={() => {}} />
+    )
+    await mount(card(true))
+    await click("[role=radio][aria-checked=false]")
+    const weekly = find("[role=radio][aria-checked=true]")
+    const retry = "[role=alert] + button"
+    find(retry).focus()
+    await click(retry)
+    await mount(card(false))
+    expect(document.activeElement === weekly).toBe(true)
+    const daily = find("[role=radio][aria-checked=false]")
+    daily.focus()
+    await mount(<StrategyCard reports={[]} failed={false} onRetry={() => {}} />)
+    expect(document.activeElement === daily).toBe(true)
+  })
+
+  it("keeps missing days unavailable in the strategy chart and links issue numbers", async () => {
+    const reports = ["2026-11-30", "2026-11-28"].map((start) => ({
+      cadence: "daily" as const,
+      start,
+      end: start,
+      signUps: 3,
+      started: 0,
+      ended: 0,
+      issues: [42],
+      previous: null,
+      action: "none" as const,
+    }))
+    await mount(<StrategyCard reports={reports} failed={false} onRetry={() => {}} />)
+    expect(document.querySelector("table")?.textContent).toContain("Unavailable")
+    expect(document.querySelector("a")?.href).toBe(`${REPOSITORY_URL}/issues/42`)
+    expect(document.querySelector("select")?.value).toBe("2026-11-30")
   })
 
   it("labels the sign-up chart's axis with whole numbers from 0 to the round top", async () => {

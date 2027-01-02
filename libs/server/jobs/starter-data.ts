@@ -1,8 +1,10 @@
 import type postgres from "postgres"
-import { entitlementsOf, groupPlanId, type Plan, PlanError } from "@domain/billing"
+import { entitlementsOf, groupPlans, type Plan, PlanError } from "@domain/billing"
 import type { Language } from "@domain/identity"
 import { NoteError } from "@domain/notes"
 import { PostgresBillingRepository } from "../billing/postgres-billing-repository.ts"
+import { translatorFor } from "../mail/mail.ts"
+import { readMailReader } from "../mail/reader.ts"
 import { PostgresNoteRepository } from "../notes/postgres-note-repository.ts"
 import { NOTES_ON, type NotesSetup } from "../notes/setup.ts"
 import { enqueueJob, type JobHandler } from "./jobs.ts"
@@ -11,16 +13,20 @@ import { uuidV7 } from "@spy4x/platform/universal/uuid"
 /** The job that gives a new account its starter data. Its aggregate id is the request's id. */
 export const STARTER_DATA_JOB = "onboarding.starter-data"
 
-/** The title of the note every new account starts with. */
-export const WELCOME_NOTE_TITLE = "Welcome"
-
-/** The body of the welcome note: what the app is and the three things to try first. */
-export const WELCOME_NOTE_BODY = [
-  `This is a note. Edit it, delete it or write your own: it is yours.`,
-  ``,
-  `Notes live in a group. Your first group is called Personal; rename it or make more from the group menu.`,
-  `Invite someone to a group and they see the same notes, live, with the role you give them.`,
-].join(`\n`)
+/**
+ * The note every new account starts with, in `language`: what the app is and the things to try
+ * first, naming `groupName`, the group it is written in.
+ */
+export function welcomeNote(
+  language: Language,
+  groupName: string,
+): { title: string; body: string } {
+  const t = translatorFor(language)
+  return {
+    title: t.t(`WelcomeNote.title`),
+    body: t.t(`WelcomeNote.body`, { group: groupName }),
+  }
+}
 
 /**
  * Records that a new account is owed its starter data and queues the job that gives it, both in the
@@ -43,7 +49,7 @@ export async function scheduleStarterData(
 export interface StarterDataPlan {
   /** `true` when the deployment takes payments, so the free plan's cap applies. */
   billingEnabled?: boolean
-  /** The billing setup's grace period, which `effectivePlanId` counts. */
+  /** The billing setup's grace period, which `groupPlans` counts. */
   graceDays?: number
   /**
    * More starter data for the account, written before the welcome note: the public demo's sample
@@ -61,18 +67,22 @@ export interface StarterDataPlan {
 
 /**
  * Writes `plan.sampleData`, if any, and creates the welcome note in the first group the person
- * owns, never a team they joined, then sets `done_at`. With the notes off it writes
+ * owns, never a team they joined, then sets `done_at`. The note names that group and is in the
+ * language {@link readMailReader} resolves when the job runs: the saved one, else the sign-up's,
+ * else the first device's, else English. With the notes off it writes
  * `plan.sampleData` and sets `done_at`, no note. The note's id is the request's id, so a job that
  * runs twice (a forced retry, a crash between the note and the marker) adds one note: the second
  * insert finds the first and does nothing. Once `done_at` is set the job does not look at the notes
  * again, so a note the person deleted stays deleted. A person who owns no active group, or whose
- * group is at its plan's note cap, gets nothing, and the request is closed.
+ * group is at its combined plan's note cap, gets nothing, and the request is closed.
  */
 export function starterDataJob(sql: postgres.Sql, plan: StarterDataPlan = {}): JobHandler {
   const billing = new PostgresBillingRepository(sql)
   return async (event) => {
-    const [request] = await sql<{ userId: number; doneAt: Date | null }[]>`
-      SELECT user_id AS "userId", done_at AS "doneAt"
+    const [request] = await sql<
+      { userId: number; doneAt: Date | null; language: string | null }[]
+    >`
+      SELECT user_id AS "userId", done_at AS "doneAt", language
       FROM starter_data_requests
       WHERE id = ${event.aggregateId}
     `
@@ -80,8 +90,8 @@ export function starterDataJob(sql: postgres.Sql, plan: StarterDataPlan = {}): J
     await plan.sampleData?.(request.userId)
     // With the notes off there is no welcome note, so no group is looked up.
     const [group] = (plan.notes ?? NOTES_ON).on
-      ? await sql<{ id: string }[]>`
-      SELECT groups.id
+      ? await sql<{ id: string; name: string }[]>`
+      SELECT groups.id, groups.name
       FROM group_members
       INNER JOIN groups ON groups.id = group_members.group_id AND groups.deleted_at IS NULL
       INNER JOIN users ON users.id = group_members.user_id AND users.deleted_at IS NULL
@@ -94,20 +104,20 @@ export function starterDataJob(sql: postgres.Sql, plan: StarterDataPlan = {}): J
     if (group) {
       try {
         // The cap the API's gate would apply: none while billing is off.
-        const allowance = plan.billingEnabled
-          ? entitlementsOf(
-            await groupPlanId(billing, group.id, new Date(), plan.graceDays ?? 0, plan.plans),
-            true,
+        let allowance: number | null = null
+        if (plan.billingEnabled) {
+          const { planId, ownerPlanId } = await groupPlans(
+            billing,
+            group.id,
+            new Date(),
+            plan.graceDays ?? 0,
             plan.plans,
-          ).limits.maxNotes
-          : null
+          )
+          allowance = entitlementsOf(planId, true, plan.plans, ownerPlanId).limits.maxNotes
+        }
+        const { language } = await readMailReader(sql, request.userId, request.language)
         await new PostgresNoteRepository(sql).create(
-          {
-            groupId: group.id,
-            id: event.aggregateId,
-            title: WELCOME_NOTE_TITLE,
-            body: WELCOME_NOTE_BODY,
-          },
+          { groupId: group.id, id: event.aggregateId, ...welcomeNote(language, group.name) },
           request.userId,
           allowance,
         )

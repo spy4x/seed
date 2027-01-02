@@ -1340,3 +1340,25 @@ describe("restoreWhileReachable", () => {
     expect(result.note.id).toBe("a")
   })
 })
+
+describe("reading the open notes again", () => {
+  it("rejects when the read fails", async () => {
+    let fail = false
+    const unused = () => Promise.reject(new Error("unused"))
+    const store = createNotesStore({
+      fetchPage: () =>
+        fail ? Promise.reject(new Error("down")) : Promise.resolve({ notes: [], nextCursor: null }),
+      get: unused,
+      create: unused,
+      update: unused,
+      delete: unused,
+      restore: unused,
+      move: unused,
+      newId: () => "id",
+    })
+    await store.open(groupId, null)
+    fail = true
+
+    await expect(store.refresh()).rejects.toThrow("down")
+  })
+})

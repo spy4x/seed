@@ -1,3 +1,4 @@
+import { seedGroup } from "./fixtures/commands.ts"
 import { seedNote } from "./fixtures/notes.ts"
 import { type APIRequestContext, type Page } from "@playwright/test"
 import { expect, test } from "./fixtures/stack.ts"
@@ -7,7 +8,8 @@ import { payForGroup, signUpWithCode } from "./fixtures/sign-up.ts"
 
 /**
  * The benchmark page on a small group: choose it, run every measure, and read the results
- * line. The dev server serves the SPA here, which is what opens the page.
+ * line. The page exists in a development build and on the public demo only, and CI serves the built
+ * SPA, so the app is told here that it is the demo.
  */
 
 const apiBase = "http://app.localhost"
@@ -24,11 +26,7 @@ async function cleanup(request: APIRequestContext, email: string): Promise<void>
 /** A group of the person's with `count` notes, made through the normal API. */
 async function smallGroup(page: Page, name: string, count: number): Promise<string> {
   const id = uuidV7()
-  const created = await page.request.post(`${apiBase}/api/groups`, {
-    headers,
-    data: { id, name },
-  })
-  expect(created.status(), await created.text()).toBe(201)
+  await seedGroup(page.request, headers, { id, name })
   await payForGroup(page.request, apiBase, id)
   for (let index = 1; index <= count; index++) {
     await seedNote(page.request, headers, {
@@ -47,7 +45,7 @@ async function pressOnPage(page: Page, key: string): Promise<void> {
   await page.keyboard.press(key)
 }
 
-// Keep the service worker from handling the module request before Playwright can abort it.
+// Keep the service worker from answering the two requests the test answers itself.
 test.use({ serviceWorkers: "block" })
 
 test("retries a failed benchmark load, runs every measure on a small group with r and gives one results line without the person in it, and r runs nothing with the single keys off", async ({ page, request }) => {
@@ -58,12 +56,17 @@ test("retries a failed benchmark load, runs every measure on a small group with 
       data: { email, password },
     })
     expect(signedUp.ok(), await signedUp.text()).toBe(true)
+    await page.route("**/config.json", async (route) => {
+      const response = await route.fetch()
+      await route.fulfill({ response, json: { ...await response.json(), demo: "true" } })
+    })
     await signIn(page, email, password)
     await expect(page.locator("[data-e2e=shell-ws-status]")).toHaveText("Online")
     const groupId = await smallGroup(page, "Bench small", 6)
 
     await page.route(
-      (url) => url.pathname.endsWith("/BenchmarkView.tsx"),
+      // The dev server's module, or the built SPA's hashed one.
+      (url) => /\/BenchmarkView(\.tsx|-[\w-]+\.js)$/.test(url.pathname),
       (route) => route.abort(),
       { times: 1 },
     )
@@ -81,7 +84,12 @@ test("retries a failed benchmark load, runs every measure on a small group with 
     )
     await page.locator("[data-e2e=benchmark-group]").selectOption(groupId)
     // `r` presses Run while the single keys are on, as the button's key hint says.
-    await expect(page.locator("[data-e2e=benchmark-run] [data-hotkey-hint]")).toHaveText("R")
+    const run = page.locator("[data-e2e=benchmark-run]")
+    const hint = page.locator("[data-e2e=benchmark-run] + [role=tooltip] [data-hotkey-hint]")
+    await expect(run).toHaveAttribute("aria-keyshortcuts", "R")
+    await run.hover()
+    await expect(hint).toBeVisible()
+    expect(await hint.textContent()).toBe("R")
     await pressOnPage(page, "r")
     await expect(page.locator("[data-e2e=benchmark-stop]")).toBeFocused()
 
@@ -108,12 +116,18 @@ test("retries a failed benchmark load, runs every measure on a small group with 
     await list.getByRole("switch", { name: "Single-key shortcuts" }).click()
     await page.keyboard.press("Escape")
     await expect(list).toBeHidden()
-    await expect(page.locator("[data-e2e=benchmark-run-again] [data-hotkey-hint]")).toHaveCount(0)
+    const again = page.locator("[data-e2e=benchmark-run-again]")
+    await again.hover()
+    const againHint = page.locator(
+      "[data-e2e=benchmark-run-again] + [role=tooltip] [data-hotkey-hint]",
+    )
+    expect(await againHint.count()).toBe(0)
+    expect(await again.getAttribute("aria-keyshortcuts")).toBeNull()
     await pressOnPage(page, "r")
     // A run would draw Stop in the same task as the key press; give it a frame to show.
     await page.evaluate(() => new Promise((done) => requestAnimationFrame(done)))
     await expect(page.locator("[data-e2e=benchmark-stop]")).toHaveCount(0)
-    await expect(page.locator("[data-e2e=benchmark-run-again]")).toBeVisible()
+    await expect(again).toBeVisible()
   } finally {
     await cleanup(request, email)
   }

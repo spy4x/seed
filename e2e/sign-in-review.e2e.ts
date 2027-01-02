@@ -1,5 +1,6 @@
 import type { APIRequestContext, Locator } from "@playwright/test"
 import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
+import { expectNotCovered } from "@jsr/spy4x__preact-playwright"
 import { expectTabStaysIn, gotoApp, openProfile, signIn } from "./fixtures/app.ts"
 import { mailedCode, signUpWithCode } from "./fixtures/sign-up.ts"
 import { expect, test } from "./fixtures/stack.ts"
@@ -8,6 +9,14 @@ const apiBase = "http://app.localhost"
 const headers = { origin: apiBase, "sec-fetch-site": "same-origin" }
 const password = "Passw0rd!"
 const newPassword = "N3w-Passw0rd"
+
+async function expectActions(first: Locator, second: Locator): Promise<void> {
+  for (const action of [first, second]) {
+    await expect(action).toBeInViewport({ ratio: 1 })
+    await expectNotCovered(action)
+    await action.click({ trial: true })
+  }
+}
 
 async function cleanup(request: APIRequestContext, email: string, soft = false): Promise<void> {
   const response = await request.post(`${apiBase}/api/test/cleanup-user`, {
@@ -26,12 +35,12 @@ test("after a reset a person reviews their other ways in and removes them all", 
     })
     expect(signUp.ok(), await signUp.text()).toBe(true)
 
-    // Two devices expose the link to review individual methods in Security.
+    // Leave four devices for the review after removing one in Security.
     const cdp = await page.context().newCDPSession(page)
     await cdp.send("WebAuthn.enable")
     await signIn(page, email, password)
     await openProfile(page, "security")
-    for (const count of [1, 2]) {
+    for (const count of [1, 2, 3, 4, 5]) {
       const { authenticatorId } = await cdp.send("WebAuthn.addVirtualAuthenticator", {
         options: {
           protocol: "ctap2",
@@ -48,6 +57,23 @@ test("after a reset a person reviews their other ways in and removes them all", 
       await expect(page.locator("[data-e2e=sign-in-method-passkey]")).toHaveCount(count)
       await cdp.send("WebAuthn.removeVirtualAuthenticator", { authenticatorId })
     }
+
+    const desktop = page.viewportSize()!
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.locator(`[data-e2e^=sign-in-method-remove-passkey-]`).first().click()
+    const unlink = page.locator(`[data-e2e=sign-in-method-unlink-confirm]`)
+    const proof = unlink.locator(`input[type=password]`)
+    const submit = unlink.locator(`[data-e2e=sign-in-method-unlink-submit]`)
+    await proof.fill(`wrong password`)
+    await submit.click()
+    const wrong = `Wrong password. Try again.`
+    await expect(proof).toHaveAccessibleDescription(wrong)
+    await expect(unlink.locator(`[aria-live=polite]`)).toContainText([wrong])
+    await expect(proof).toBeFocused()
+    await expectActions(unlink.getByRole(`button`, { name: `Cancel`, exact: true }), submit)
+    await proof.fill(password)
+    await submit.click()
+    await expect(page.locator(`[data-e2e=sign-in-method-passkey]`)).toHaveCount(4)
 
     const notice = page.locator("[data-e2e=sign-in-review-notice]")
     await expect(notice).toHaveCount(0)
@@ -78,6 +104,8 @@ test("after a reset a person reviews their other ways in and removes them all", 
     const intro = dialog.locator("[data-e2e=sign-in-review-intro]")
     for (let visit = 0; visit < 2; visit++) {
       await review.press("Enter")
+      // The form takes focus just after it draws: pressed sooner, Enter misses the link.
+      await expect(intro).toBeFocused()
       await dialog.locator("[data-e2e=sign-in-review-security]").press("Enter")
       await expect(dialog).toBeHidden()
       await expect(page).toHaveURL("/profile/security")
@@ -86,7 +114,7 @@ test("after a reset a person reviews their other ways in and removes them all", 
     await gotoApp(page, "/notes", review)
     await review.press("Enter")
     await expect(intro).toBeFocused()
-    await expect(dialog.locator("[data-e2e=sign-in-review-list] li")).toHaveCount(2)
+    await expect(dialog.locator("[data-e2e=sign-in-review-list] li")).toHaveCount(4)
     await expect(dialog.locator("[data-e2e=sign-in-review-list]")).toContainText("Passkey")
     await expectTabStaysIn(page, "[data-e2e=sign-in-review-dialog]")
 
@@ -96,6 +124,7 @@ test("after a reset a person reviews their other ways in and removes them all", 
     await expect(dialog).toBeHidden()
     await expect(review).toBeFocused()
     await review.press("Enter")
+    await expect(intro).toBeFocused()
     await expect(field).toHaveValue("")
 
     const keep = dialog.locator("[data-e2e=sign-in-review-keep]")
@@ -121,9 +150,11 @@ test("after a reset a person reviews their other ways in and removes them all", 
     await field.fill("not the password")
     await page.keyboard.press("Tab")
     await answer(keep)
-    await expect(dialog.getByRole("alert")).toBeVisible()
+    await expect(field).toHaveAccessibleDescription(/Wrong password\. Try again\./)
+    await expect(dialog.locator(`[aria-live=polite]`)).toContainText([wrong])
     await expect(field).toBeFocused()
     await expect(field).toHaveValue("not the password")
+    await expectActions(keep, remove)
 
     await field.fill(newPassword)
     await page.keyboard.press("Enter")
@@ -139,6 +170,7 @@ test("after a reset a person reviews their other ways in and removes them all", 
     await expect(notice).toHaveCount(0)
     await expect(page.locator("main h1")).toBeFocused()
 
+    await page.setViewportSize(desktop)
     await openProfile(page, "security")
     await expect(page.locator("[data-e2e=sign-in-method-add-passkey]")).toBeVisible()
     await expect(page.locator("[data-e2e=sign-in-method-passkey]")).toHaveCount(0)

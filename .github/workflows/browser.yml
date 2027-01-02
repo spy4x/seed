@@ -148,6 +148,7 @@ jobs:
             *) e2e/mpa/run.sh ;;
           esac
       - run: SPA_SERVER=nginx e2e/spa/run.sh
+      - run: deno task admin:build
 
   e2e-smoke:
     needs: changes
@@ -244,6 +245,7 @@ jobs:
       - run: *install
       - run: timeout 300 deno cache --frozen tests/integration || { sleep 10; timeout 300 deno cache --frozen tests/integration; } || { sleep 30; timeout 300 deno cache --frozen tests/integration; }
       - run: DENO_JOBS=4 deno task test:integration --parallel
+      - run: bash infra/scripts/blog-site-languages.sh
 
   runtimes:
     needs: changes

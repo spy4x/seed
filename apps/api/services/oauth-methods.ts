@@ -32,7 +32,7 @@ import {
   TELEGRAM_METHOD,
 } from "@domain/identity"
 import { PASSKEY_METHOD, passkeyIdentifier, type PasskeySummary } from "@server/auth/passkeys.ts"
-import type { AppDbBase } from "./db-base.ts"
+import type { AppDbBase } from "@server/db/db-base.ts"
 import type { AppAuthState } from "./sign-in.ts"
 import type { SignInParts } from "./sign-in-parts.ts"
 import { type AuditRowBuilder, recordMethodChange } from "./oauth-audit.ts"
@@ -277,6 +277,9 @@ export function createOAuthMethods(deps: OAuthMethodsDeps) {
       if (keys.length === 0) return ReviewOutcome.AlreadyEnded
       if (answer === "keep") {
         await tx.signInReview.end(user.id)
+        await tx.authAudit.insert(
+          deps.auditRow(c, user.id, AuthAuditEventType.SIGN_IN_METHODS_KEPT),
+        )
         return ReviewOutcome.Kept
       }
       const password = (await tx.authStore.listKeys(user.id))

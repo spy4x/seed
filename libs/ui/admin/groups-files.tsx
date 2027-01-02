@@ -21,10 +21,9 @@ import {
 } from "@domain/groups"
 import { ADMIN_PATHS } from "./frame.tsx"
 import { adminGroupPersonName } from "./groups-list.tsx"
-import { ScreenForm } from "../shell/progressive.tsx"
+import { ScreenForm, useAdminText } from "../shell/+lib.ts"
 import { useFormat } from "@spy4x/preact-ui/format"
 import type { Translator } from "@spy4x/platform/universal/i18n"
-import { useAdminText } from "../shell/i18n.ts"
 import type { AdminGroupScreenProps } from "./groups-detail.tsx"
 
 /** "37 of 100 files · 41 MB of 200 MB", or without "of" for a cap the plan does not set. */
@@ -96,7 +95,7 @@ const FILE_SEARCH_ID = `admin-group-files-q`
 export function Files(
   props: AdminGroupScreenProps & { detail: AdminGroupDetail; deleted: boolean },
 ): JSX.Element {
-  const { files, filesError, fileFilter, detail, deleted, dialog, pending } = props
+  const { files, filesError, filesRefused, fileFilter, detail, deleted, dialog, pending } = props
   const format = useFormat()
   const t = useAdminText()
   const count = useRef<HTMLParagraphElement>(null)
@@ -150,6 +149,14 @@ export function Files(
     const field = search.current?.querySelector<HTMLElement>(`#${FILE_SEARCH_ID}`)
     ;(field ?? empty.current)?.focus()
   }, [removingId, emptied])
+
+  if (filesRefused) {
+    return (
+      <Card data-e2e="admin-group-files-refused">
+        <EmptyState inset description={t.t(`AdminGroup.filesDemo`)} />
+      </Card>
+    )
+  }
 
   const body = (() => {
     if (!files) {

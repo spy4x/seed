@@ -4,7 +4,7 @@ language: de
 translationOf: seed-runs-on-deno-node-and-bun
 title: "Seed läuft jetzt auf Deno, Node und Bun"
 seoTitle: "SaaS-Boilerplate für Node.js, Bun und Deno: Seed läuft auf allen"
-description: "Die kostenlose SaaS-Boilerplate Seed läuft jetzt unverändert auf Deno, Node.js und Bun: Start auf deiner Runtime, Umstieg im Produkt, was noch Deno braucht."
+description: "Die kostenlose SaaS-Boilerplate Seed läuft unverändert auf Deno, Node.js und Bun: Start auf deiner Runtime, Umstieg im Produkt und was noch Deno braucht."
 tldr:
   - API, Worker, Migration und Website von Seed starten jetzt unverändert auf Deno, Node und Bun, und die CI prüft alle drei bei jedem Pull Request.
   - Eine Zeile in der Env-Datei, APP_RUNTIME=node oder bun, stellt die Server um. Ohne die Zeile bleibt Deno, ein Produkt ohne Änderung läuft also weiter.

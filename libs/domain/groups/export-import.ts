@@ -21,6 +21,33 @@ export const GROUP_EXPORT_FORMAT = "seed.group-export"
  */
 export const GROUP_EXPORT_VERSION = 1
 
+/** The earliest timestamp an export file may carry (`1970-01-01T00:00:00.000Z`). */
+export const GROUP_EXPORT_DATE_MIN = Date.UTC(1970, 0, 1)
+
+/** The latest timestamp an export file may carry (`2100-01-01T00:00:00.000Z`). */
+export const GROUP_EXPORT_DATE_MAX = Date.UTC(2100, 0, 1)
+
+/** Whether a date or ISO string is finite and within the export date bounds. */
+export function isExportDateInRange(value: Date | string): boolean {
+  const ms = typeof value === "string" ? Date.parse(value) : value.getTime()
+  return Number.isFinite(ms) && ms >= GROUP_EXPORT_DATE_MIN && ms <= GROUP_EXPORT_DATE_MAX
+}
+
+/**
+ * The first own key on `value` not in `allowed`, stopping on the first hit without allocating
+ * an `Object.keys` array. Returns `undefined` for non-objects, `null`, arrays, or valid objects.
+ */
+export function firstUnknownKey(
+  value: unknown,
+  allowed: ReadonlySet<string>,
+): string | undefined {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return undefined
+  for (const key in value) {
+    if (Object.hasOwn(value, key) && !allowed.has(key)) return key
+  }
+  return undefined
+}
+
 /**
  * The six colour names tags and groups had before any `#rrggbb` was allowed, with the hex
  * the migration `2026_11_27_0001_hex_colours.sql` gave each. A version 1 file written before then
@@ -43,7 +70,7 @@ export function legacyExportColor(value: unknown): unknown {
 }
 
 /**
- * The largest file an import takes, in bytes: the 5 MiB ceiling of the API's bounded body reader
+ * The largest file an import takes in one request, in bytes: the 5 MiB ceiling of the API's bounded body reader
  * (`DEFAULT_MAX_BYTES` of `@spy4x/net/bounded-body`), which no other route goes beyond.
  */
 export const GROUP_IMPORT_MAX_BYTES = 5 * 1024 * 1024
@@ -60,6 +87,31 @@ export const GROUP_IMPORT_PROBLEMS_MAX = 20
  * about 1.7 million empty ones.
  */
 export const GROUP_IMPORT_ENTRIES_MAX = 50_000
+
+/**
+ * A large import's file is sent in parts of this many bytes (the last one shorter): within the
+ * 1 MB body limit nginx has by default, and small enough for a slow link inside a proxy's 60 s.
+ */
+export const GROUP_IMPORT_PART_BYTES = 1024 * 1024
+
+/** The most bytes one value of a large file may take, such as one note. */
+export const GROUP_IMPORT_VALUE_MAX_BYTES = GROUP_IMPORT_MAX_BYTES
+
+/** The most entries one write of a large import takes, for an aggregate written in batches. */
+export const GROUP_IMPORT_BATCH_ENTRIES = 1_000
+
+/** The most source bytes one such write takes, unless a single entry is larger. */
+export const GROUP_IMPORT_BATCH_BYTES = 4 * 1024 * 1024
+
+/**
+ * Whether this installation imports files of any size. `setting` is `LARGE_IMPORTS`; unset or
+ * empty, it is on where there is no billing to sell storage and no public demo to fill the disk.
+ */
+export function largeImportsOn(
+  { setting, billingEnabled, demo }: { setting?: string; billingEnabled: boolean; demo: boolean },
+): boolean {
+  return setting ? setting === "true" : !billingEnabled && !demo
+}
 
 /** The audit and change events an export and an import write. */
 export const GROUP_FILE_EVENTS = {
@@ -371,4 +423,89 @@ export function plainEntryProblem(
     return `the ${label} must be ${error.expected.replaceAll(`"`, "")}`
   }
   return `the ${label} is not valid`
+}
+
+/** Asks the largest file this installation imports; `maxBytes` `null` means any size. */
+export class GroupImportLimitsQuery
+  implements Query<{ actor: Actor }, { maxBytes: number | null }> {
+  __resultType?: { maxBytes: number | null }
+  constructor(public data: { actor: Actor }) {}
+}
+
+/** An upload of a large file that was just started: send it in parts of `partBytes`. */
+export interface GroupImportUpload {
+  id: string
+  partBytes: number
+}
+
+/** Starts the upload of a file of `byteSize` bytes, replacing the person's earlier one. */
+export class GroupImportUploadStartCommand
+  implements Command<{ actor: Actor; byteSize: number }, GroupImportUpload> {
+  __resultType?: GroupImportUpload
+  constructor(public data: { actor: Actor; byteSize: number }) {}
+}
+
+export interface GroupImportUploadPartPayload {
+  actor: Actor
+  uploadId: string
+  /** From 0. */
+  part: number
+  bytes: Uint8Array
+}
+
+/** Stores or replaces one part of an upload until a successful preview freezes the file. */
+export class GroupImportUploadPartCommand implements Command<GroupImportUploadPartPayload, void> {
+  __resultType?: void
+  constructor(public data: GroupImportUploadPartPayload) {}
+}
+
+/** {@link GroupImportCheckQuery} for an uploaded file. */
+export class GroupImportUploadCheckQuery
+  implements Query<{ actor: Actor; uploadId: string }, GroupImportSummary> {
+  __resultType?: GroupImportSummary
+  constructor(public data: { actor: Actor; uploadId: string }) {}
+}
+
+export interface GroupImportUploadImportPayload {
+  actor: Actor
+  uploadId: string
+  /** The new group's name; `null` keeps the name in the file. */
+  name: string | null
+  requestId?: string
+}
+
+/**
+ * {@link GroupImportCommand} for an uploaded file. The upload keeps the result, so a retry answers
+ * it and creates nothing; this command takes no idempotency key.
+ */
+export class GroupImportUploadImportCommand
+  implements Command<GroupImportUploadImportPayload, GroupImportResult> {
+  __resultType?: GroupImportResult
+  constructor(public data: GroupImportUploadImportPayload) {}
+}
+
+/** Drops an upload and its parts; one that is gone, or someone else's, is left alone. */
+export class GroupImportUploadDeleteCommand
+  implements Command<{ actor: Actor; uploadId: string }, void> {
+  __resultType?: void
+  constructor(public data: { actor: Actor; uploadId: string }) {}
+}
+
+/** Keeps the uploaded files and imports them; `userId` owns every upload it touches. */
+export interface GroupUploadPorter {
+  start(userId: number, byteSize: number): Promise<GroupImportUpload>
+  putPart(userId: number, uploadId: string, part: number, bytes: Uint8Array): Promise<void>
+  check(
+    userId: number,
+    uploadId: string,
+    allowances: MoveAllAllowances,
+  ): Promise<GroupImportSummary>
+  /** The result of an upload already imported, else `null`. */
+  finished(userId: number, uploadId: string): Promise<GroupImportResult | null>
+  importUpload(
+    input: { uploadId: string; name: string | null; requestId?: string },
+    userId: number,
+    allowances: MoveAllAllowances,
+  ): Promise<GroupImportResult>
+  remove(userId: number, uploadId: string): Promise<void>
 }

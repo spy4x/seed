@@ -12,27 +12,34 @@ import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { checkedError } from "../../apps/api/_testing/api-error.ts"
 import { generousLimits, testSignInDevice } from "../../apps/api/_testing/auth-routes.ts"
 import { BOT_CHECK_OFF } from "../../apps/api/_testing/bot-check.ts"
+import { MailTransport } from "@server/mail/mail.ts"
 import type { APIContext } from "../../apps/api/_types.ts"
 import { createAuthRateLimits } from "../../apps/api/middlewares/auth-rate-limits.ts"
 import { createMutationGuards } from "../../apps/api/middlewares/mutation-guards.ts"
 import { createAuthRoute } from "../../apps/api/routes/auth.ts"
-import { AppDbBase } from "../../apps/api/services/db-base.ts"
+import { AppDbBase } from "@server/db/db-base.ts"
 import { createEmailCodeFailures } from "../../apps/api/services/email-code-failures.ts"
 import { unhandledErrorResponse } from "../../apps/api/services/error-response.ts"
 import { createPasswordFailures } from "../../apps/api/services/password-failures.ts"
 import { createSignIn } from "../../apps/api/services/sign-in.ts"
-import { createTotpFailures } from "../../apps/api/services/totp-failures.ts"
+import { createTotpFailures } from "@server/auth/totp-failures.ts"
+import { createTotpSecrets, sealStoredTotpSecrets } from "../../apps/api/services/totp-secret.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 import { waitUntilBlockedBy } from "./wait-until-blocked.ts"
 
 /**
- * Recovery codes: the single-use codes that stand in for a lost authenticator app. The real routes
- * and sign-in run against a real Postgres. Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME`
+ * Recovery codes: the single-use codes that stand in for a lost authenticator app, and the
+ * authenticator secret itself, which is stored sealed. The real routes and sign-in run against a
+ * real Postgres. Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME`
  * (`test:integration:throwaway`). It fails when they are missing rather than skipping.
  */
 
 const ORIGIN = "https://app.example.test"
 const PASSWORD = "Passw0rd!"
+const PEPPER = "integration-test-only-pepper-0123456789"
+const secrets = createTotpSecrets(PEPPER)
+/** What the API would hold after `AUTH_PEPPER` changed. */
+const otherSecrets = createTotpSecrets("another-integration-test-pepper-0123456789")
 /** A code of the right form that nobody was given. */
 const UNKNOWN_CODE = "AAAA-AAAA-AAAA-AAAA"
 
@@ -64,7 +71,7 @@ function buildApp(sql: postgres.Sql) {
   const logged: string[] = []
   const signIn = createSignIn({
     db: new AppDbBase({ sql }),
-    pepper: "integration-test-only-pepper-0123456789",
+    pepper: PEPPER,
     cookieSecret: "integration-test-only-cookie-secret-0123456789",
     secureCookie: false,
     sessionMinutes: 60,
@@ -85,6 +92,7 @@ function buildApp(sql: postgres.Sql) {
       signIn,
       emit: () => {},
       botCheck: BOT_CHECK_OFF,
+      mail: { transport: MailTransport.Console },
       mutationGuards: createMutationGuards(ORIGIN),
       rateLimits: createAuthRateLimits(generousLimits),
       totpFailures: createTotpFailures({ sql }),
@@ -448,5 +456,252 @@ Deno.test("a database failure answers 500 and spends no code, and no log or audi
     } finally {
       Object.assign(console, real)
     }
+  })
+})
+
+/** What `user_totp.secret` holds for the person. */
+async function storedSecret(sql: postgres.Sql, userId: number): Promise<string> {
+  const [row] = await sql<{ secret: string }[]>`
+    SELECT secret FROM user_totp WHERE user_id = ${userId}
+  `
+  return row.secret
+}
+
+async function storeSecret(sql: postgres.Sql, userId: number, secret: string): Promise<void> {
+  await sql`UPDATE user_totp SET secret = ${secret} WHERE user_id = ${userId}`
+}
+
+/** Runs `body` and returns the lines it printed at level `error`. */
+async function errorsOf(body: () => Promise<void>): Promise<string[]> {
+  const lines: string[] = []
+  const real = { log: console.log, error: console.error }
+  console.log = console.error = (...data) => void lines.push(data.map(String).join(" "))
+  try {
+    await body()
+  } finally {
+    Object.assign(console, real)
+  }
+  return lines.filter((line) => line.includes(`"level":"error"`))
+}
+
+Deno.test("turning two-factor on stores the secret sealed, and the codes of the app work", async () => {
+  await withSchema(async (sql) => {
+    const app = buildApp(sql)
+    const { id, email, secret } = await enrolled(app, "ada")
+
+    const stored = await storedSecret(sql, id)
+    expect(stored).toMatch(/^sealed:/)
+    expect(stored).not.toContain(secret)
+    expect(await secrets.open(id, stored)).toBe(secret)
+
+    await forgetLastStep(sql, id)
+    const otp = totpCode(secret)
+    const visitor = await pending(app, email)
+    expect((await visitor.post("/auth/totp/check", { otp })).status).toBe(200)
+    await expectRefused(await (await pending(app, email)).post("/auth/totp/check", { otp }))
+    expect(app.logged.join("\n")).not.toContain(secret)
+  })
+})
+
+Deno.test("an account enrolled before secrets were sealed signs in before and after the start that seals it", async () => {
+  await withSchema(async (sql) => {
+    const app = buildApp(sql)
+    const { id, email, secret } = await enrolled(app, "ada")
+    await storeSecret(sql, id, secret)
+    const signInTwice = async () => {
+      await forgetLastStep(sql, id)
+      const otp = totpCode(secret)
+      const visitor = await pending(app, email)
+      expect((await visitor.post("/auth/totp/check", { otp })).status).toBe(200)
+      await expectRefused(await (await pending(app, email)).post("/auth/totp/check", { otp }))
+    }
+
+    await signInTwice()
+    expect(await storedSecret(sql, id)).toBe(secret)
+    await sealStoredTotpSecrets(sql, PEPPER)
+    expect(await storedSecret(sql, id)).toMatch(/^sealed:/)
+    await signInTwice()
+  })
+})
+
+Deno.test("a set-up started before secrets were sealed finishes after the start that seals it", async () => {
+  await withSchema(async (sql) => {
+    const app = buildApp(sql)
+    const { id, visitor } = await enrolled(app, "ada")
+    expect((await visitor.post("/auth/totp/disconnect", { password: PASSWORD })).status).toBe(200)
+    const started = await visitor.post("/auth/totp/connect/start", { password: PASSWORD })
+    const { secret } = await started.json()
+    await storeSecret(sql, id, secret)
+
+    await sealStoredTotpSecrets(sql, PEPPER)
+
+    expect(await storedSecret(sql, id)).toMatch(/^sealed:/)
+    const finished = await visitor.post("/auth/totp/connect/finish", { otp: totpCode(secret) })
+    expect(finished.status).toBe(200)
+  })
+})
+
+Deno.test("a secret that cannot be opened refuses its codes, and other proofs still turn two-factor off", async (t) => {
+  await withSchema(async (sql) => {
+    const app = buildApp(sql)
+    const grace = await enrolled(app, "grace")
+    const cases: Record<string, (id: number, secret: string) => Promise<string>> = {
+      "sealed with another pepper": (id, secret) => otherSecrets.seal(id, secret),
+      "damaged": async (id, secret) => (await secrets.seal(id, secret)).slice(0, -8),
+      "copied from another user": () => storedSecret(sql, grace.id),
+    }
+    for (const [index, [name, store]] of Object.entries(cases).entries()) {
+      await t.step(name, async () => {
+        const { id, email, visitor, secret, codes } = await enrolled(app, `ada-${index}`)
+        const stored = await store(id, secret)
+        await storeSecret(sql, id, stored)
+        await forgetLastStep(sql, id)
+        // The code of the secret inside the stored value: the owner's, or Grace's for her copy.
+        const copied = name === "copied from another user"
+        const otp = totpCode(copied ? grace.secret : secret)
+        const next = await pending(app, email)
+
+        const errors = await errorsOf(async () => {
+          await expectRefused(await next.post("/auth/totp/check", { otp }))
+        })
+        expect(errors).toHaveLength(1)
+        expect(JSON.parse(errors[0]).userId).toBe(id)
+        expect(errors[0]).toContain("AUTH_PEPPER")
+        for (const hidden of [secret, grace.secret, stored]) {
+          expect(errors[0]).not.toContain(hidden)
+        }
+        for (
+          const [path, body] of [
+            ["/auth/account/delete", { password: PASSWORD, otp }],
+            ["/auth/totp/disconnect", { otp }],
+          ] as const
+        ) {
+          const refused = await visitor.post(path, body)
+          expect(refused.status).toBe(400)
+          expect(checkedError(await refused.json()).reason).toBe("CODE_INCORRECT")
+        }
+
+        expect((await next.recover(codes[0])).status).toBe(200)
+        expect((await next.post("/auth/totp/disconnect", { password: PASSWORD })).status).toBe(200)
+        // A set-up whose stored secret cannot be opened does not finish, and a new one does.
+        const started = await next.post("/auth/totp/connect/start", { password: PASSWORD })
+        const unfinished = (await started.json()).secret
+        await storeSecret(sql, id, await store(id, unfinished))
+        const finish = { otp: totpCode(copied ? grace.secret : unfinished) }
+        expect((await next.post("/auth/totp/connect/finish", finish)).status).toBe(400)
+        await enrol(next)
+      })
+    }
+  })
+})
+
+/** Accounts with a confirmed authenticator app, each storing what `stored` makes of its secret. */
+async function enrolledRows(
+  sql: postgres.Sql,
+  stored: ((userId: number, secret: string) => string | Promise<string>)[],
+): Promise<{ id: number; secret: string }[]> {
+  const rows = []
+  for (const [index, store] of stored.entries()) {
+    const secret = new OTPAuth.Secret({ size: 20 }).base32
+    const [{ id }] = await sql<{ id: number }[]>`INSERT INTO auth_users DEFAULT VALUES RETURNING id`
+    await sql`INSERT INTO users (id) VALUES (${id})`
+    // The later rows are the more recently updated ones.
+    await sql`
+      INSERT INTO user_totp (user_id, secret, confirmed_at, updated_at)
+      VALUES (${id}, ${await store(
+      id,
+      secret,
+    )}, now(), now() - interval '1 day' + ${index} * interval '1 second')
+    `
+    rows.push({ id, secret })
+  }
+  return rows
+}
+
+const plain = (_userId: number, secret: string) => secret
+
+/** What the start-up job must not change: every column of every row but the secret. */
+function otherColumns(sql: postgres.Sql) {
+  return sql`SELECT to_jsonb(user_totp) - 'secret' AS row FROM user_totp ORDER BY user_id`
+}
+
+Deno.test("the API's start seals every readable secret once, over more than one batch", async () => {
+  await withSchema(async (sql) => {
+    await sealStoredTotpSecrets(sql, PEPPER)
+    const rows = await enrolledRows(sql, [plain, plain, secrets.seal, plain, plain, plain])
+    const before = await otherColumns(sql)
+    const alreadySealed = await storedSecret(sql, rows[2].id)
+
+    await sealStoredTotpSecrets(sql, PEPPER, 2)
+
+    const sealed = await Promise.all(rows.map(({ id }) => storedSecret(sql, id)))
+    for (const [index, { id, secret }] of rows.entries()) {
+      expect(sealed[index]).toMatch(/^sealed:/)
+      expect(await secrets.open(id, sealed[index])).toBe(secret)
+    }
+    expect(sealed[2]).toBe(alreadySealed)
+    expect([...await otherColumns(sql)]).toEqual([...before])
+
+    await sealStoredTotpSecrets(sql, PEPPER, 2)
+    expect(await Promise.all(rows.map(({ id }) => storedSecret(sql, id)))).toEqual(sealed)
+  })
+})
+
+Deno.test("two API processes starting at once leave every secret sealed once", async () => {
+  await withSchema(async (sql) => {
+    const rows = await enrolledRows(sql, Array(20).fill(plain))
+
+    await Promise.all([1, 2].map(() => sealStoredTotpSecrets(sql, PEPPER, 3)))
+
+    for (const { id, secret } of rows) {
+      const stored = await storedSecret(sql, id)
+      expect(stored).toMatch(/^sealed:/)
+      expect(await secrets.open(id, stored)).toBe(secret)
+    }
+  })
+})
+
+Deno.test("a secret replaced while the API's start seals it stays the new one", async () => {
+  await withSchema(async (sql) => {
+    const [{ id }] = await enrolledRows(sql, [plain])
+    const newer = await secrets.seal(id, new OTPAuth.Secret({ size: 20 }).base32)
+
+    const { sealing } = await sql.begin(async (tx) => {
+      const [{ pid }] = await tx<{ pid: number }[]>`SELECT pg_backend_pid() AS pid`
+      await tx`UPDATE user_totp SET secret = ${newer} WHERE user_id = ${id}`
+      const sealing = sealStoredTotpSecrets(sql, PEPPER)
+      await waitUntilBlockedBy(sql, pid, sealing)
+      // In an object, or `begin` would wait for the job that waits for its commit.
+      return { sealing }
+    })
+    await sealing
+
+    expect(await storedSecret(sql, id)).toBe(newer)
+  })
+})
+
+Deno.test("the API's start with a changed AUTH_PEPPER says so and seals nothing", async () => {
+  await withSchema(async (sql) => {
+    const rows = await enrolledRows(sql, [plain, secrets.seal, otherSecrets.seal, plain])
+    const before = await Promise.all(rows.map(({ id }) => storedSecret(sql, id)))
+
+    const errors = await errorsOf(() => sealStoredTotpSecrets(sql, PEPPER))
+
+    expect(errors).toHaveLength(1)
+    expect(errors[0]).toContain("AUTH_PEPPER")
+    for (const value of [...before, ...rows.map(({ secret }) => secret)]) {
+      expect(errors[0]).not.toContain(value)
+    }
+    expect(await Promise.all(rows.map(({ id }) => storedSecret(sql, id)))).toEqual(before)
+  })
+})
+
+Deno.test("an older secret that cannot be opened does not stop the API's start from sealing", async () => {
+  await withSchema(async (sql) => {
+    const rows = await enrolledRows(sql, [otherSecrets.seal, plain, secrets.seal])
+
+    expect(await errorsOf(() => sealStoredTotpSecrets(sql, PEPPER))).toEqual([])
+
+    expect(await storedSecret(sql, rows[1].id)).toMatch(/^sealed:/)
   })
 })

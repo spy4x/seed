@@ -14,7 +14,7 @@ import { db, sql } from "../services/db.ts"
 import { memberRole } from "@server/groups/member-role.ts"
 import { eventBus } from "../services/eventBus.ts"
 import { log } from "../services/log.ts"
-import { requestTraced } from "../services/request-trace.ts"
+import { requestTraced } from "@server/http/request-trace.ts"
 
 /** The invitation limits, over Valkey like the auth limits. The routes mount two of them. */
 export const invitationRateLimits = createInvitationRateLimits({

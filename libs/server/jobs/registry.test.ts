@@ -6,6 +6,7 @@ import {
   BLOG_CROSSPOST_JOB,
   BLOG_INDEXNOW_JOB,
   BLOG_POST_JOBS,
+  BLOG_PUBLISH_DUE_JOB,
   BLOG_PUBLISH_JOB,
   BLOG_SHARE_READ_JOB,
   BLOG_SHARE_RESULTS_JOB,
@@ -17,6 +18,7 @@ import { GIFT_ENDING_MAIL_JOB, GIFT_ENDINGS_JOB } from "../billing/billing-gifts
 import { FOUNDING_RELEASES_JOB } from "../billing/founding-releases.ts"
 import { REFERRAL_REWARDS_JOB } from "../billing/referral-rewards.ts"
 import { SEAT_SYNC_JOB } from "../billing/seat-sync.ts"
+import { DISPUTE_ALERT_JOB } from "../billing/dispute-alerts.ts"
 import { HANDOVER_CANCEL_JOB } from "../billing/handover-cancel.ts"
 import { DUPLICATE_SUBSCRIPTION_JOB } from "../billing/duplicate-subscriptions.ts"
 import { OWNED_PLAN_CANCEL_JOB } from "../billing/owned-plans.ts"
@@ -32,10 +34,12 @@ import {
   DATA_EXPORT_EXPIRE_JOB,
   DATA_EXPORT_MAIL_JOB,
 } from "./data-export.ts"
+import { EMAIL_CHANGED_MAIL_JOB } from "./email-changed-mail.ts"
 import { EMAIL_CODE_MAIL_JOB } from "./email-code-mail.ts"
 import { FEEDBACK_REPLY_MAIL_JOB } from "./feedback-reply-mail.ts"
 import { OUTBOX_CLEANUP_JOB } from "./jobs.ts"
 import { PASSWORD_RESET_MAIL_JOB } from "./password-reset-mail.ts"
+import { SITE_INDEXNOW_JOB } from "./site-indexnow-job.ts"
 import { SIGN_IN_METHOD_MAIL_JOB } from "./sign-in-method-mail.ts"
 import { SIGN_UP_CODE_MAIL_JOB } from "./sign-up-code-mail.ts"
 import { SIGN_IN_CODE_MAIL_JOB } from "./sign-in-code-mail.ts"
@@ -59,7 +63,9 @@ const QUEUED_KINDS = [
   SEAT_SYNC_JOB,
   HANDOVER_CANCEL_JOB,
   DUPLICATE_SUBSCRIPTION_JOB,
+  DISPUTE_ALERT_JOB,
   PASSWORD_RESET_MAIL_JOB,
+  EMAIL_CHANGED_MAIL_JOB,
   EMAIL_CODE_MAIL_JOB,
   SIGN_UP_CODE_MAIL_JOB,
   SIGN_IN_CODE_MAIL_JOB,
@@ -90,8 +96,10 @@ const QUEUED_KINDS = [
   SUBSCRIBER_WELCOME_MAIL_JOB,
   SUBSCRIBER_SEND_ISSUE_JOB,
   BLOG_PUBLISH_JOB,
+  BLOG_PUBLISH_DUE_JOB,
   BLOG_INDEXNOW_JOB,
   CATALOG_INDEXNOW_JOB,
+  SITE_INDEXNOW_JOB,
   BLOG_CROSSPOST_JOB,
   BLOG_VIDEO_SEND_JOB,
   BLOG_SHARE_RESULTS_JOB,
@@ -120,7 +128,7 @@ describe(`job registry`, () => {
     }
   })
 
-  it(`repeats the nightly cleanup at 03:00 UTC and the gift endings at 03:30 UTC, and the referral rewards, the sharing results read and the weekly digest queue hourly`, () => {
+  it(`repeats the nightly cleanup at 03:00 UTC and the gift endings at 03:30 UTC, and the referral rewards, the sharing results read, the weekly digest queue, the due blog posts and the website's IndexNow check hourly`, () => {
     expect(repeatSchedules(JOBS)).toEqual({
       repeatEveryMs: {},
       repeatCron: {
@@ -128,7 +136,9 @@ describe(`job registry`, () => {
         [GIFT_ENDINGS_JOB]: `30 3 * * *`,
         [FOUNDING_RELEASES_JOB]: `*/5 * * * *`,
         [REFERRAL_REWARDS_JOB]: `41 * * * *`,
+        [BLOG_PUBLISH_DUE_JOB]: `29 * * * *`,
         [BLOG_SHARE_RESULTS_JOB]: `17 * * * *`,
+        [SITE_INDEXNOW_JOB]: `53 * * * *`,
         [WEEKLY_DIGEST_SCHEDULE_JOB]: `5 * * * *`,
       },
     })

@@ -1,4 +1,5 @@
 import { signal } from "@preact/signals"
+import { createListState, type ListState } from "@spy4x/preact-signals/guarded-read"
 import type { ToastStore } from "@spy4x/preact-signals/toast"
 import {
   type AdminUserDetail,
@@ -54,13 +55,7 @@ const ACTION_DONE: Record<AdminAction, (input: AdminActionInput) => string> = {
   "view-as": () => `AdminUser.doneViewAs`,
 }
 
-export interface UsersListState {
-  /** The filter of the page the list shows, or is loading. */
-  filter: AdminUserFilter | null
-  list: AdminUserListResponse | null
-  pending: boolean
-  error: string | null
-}
+export type UsersListState = ListState<AdminUserFilter, AdminUserListResponse>
 
 export interface UsersPersonState {
   userId: number | null
@@ -98,7 +93,15 @@ export function createUsersState(
   toasts: ToastStore,
   openTab: typeof openViewTab = openViewTab,
 ) {
-  const list = signal<UsersListState>({ filter: null, list: null, pending: false, error: null })
+  const listStore = createListState(async (filter: AdminUserFilter) => {
+    const query = adminUserFilterQuery(filter)
+    const result = await request<AdminUserListResponse>(
+      `/api/admin/users${query ? `?${query}` : ""}`,
+    )
+    if (!result.ok) throw new Error(result.error.message)
+    return result.data
+  })
+  const list = listStore.state
   const person = signal<UsersPersonState>({ userId: null, detail: null, error: null })
   const dialog = signal<UsersDialogState>(NO_DIALOG)
   const dataExports = signal<UsersDataExportsState>({ userId: null, exports: null, error: null })
@@ -123,17 +126,8 @@ export function createUsersState(
         : { userId, exports: null, error: result.error.message }
     },
 
-    async loadList(filter: AdminUserFilter): Promise<void> {
-      list.value = { ...list.value, filter, pending: true, error: null }
-      const query = adminUserFilterQuery(filter)
-      const result = await request<AdminUserListResponse>(
-        `/api/admin/users${query ? `?${query}` : ""}`,
-      )
-      // An answer for a filter the page has left is dropped.
-      if (list.value.filter !== filter) return
-      list.value = result.ok
-        ? { filter, list: result.data, pending: false, error: null }
-        : { ...list.value, pending: false, error: result.error.message }
+    loadList(filter: AdminUserFilter): Promise<void> {
+      return listStore.load(filter)
     },
 
     async loadPerson(userId: number): Promise<void> {

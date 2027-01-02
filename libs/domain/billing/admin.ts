@@ -5,7 +5,10 @@ import { BillingPeriod, type Plan, PLANS, priceOf } from "./plans.ts"
 import {
   accessEndsAt,
   BillingStatus,
+  cancellationEndsAt,
+  endsWithinPeriod,
   graceEndsAt,
+  isEnding,
   type StoredSubscription,
 } from "./subscription.ts"
 import type { AdminBillingGift } from "./gift.ts"
@@ -161,6 +164,8 @@ export interface AdminBillingCustomer {
   founding: boolean
   currentPeriodEnd: string | null
   cancelAtPeriodEnd: boolean
+  /** The date the subscription ends on by itself, or `null` when none is set. */
+  cancelAt: string | null
   trialEnd: string | null
   pastDueSince: string | null
   /** The provider once reported it active, which decides the group's plan, not whether it paid. */
@@ -235,7 +240,7 @@ export interface AdminBillingFigures {
   trials: number
   /** The trials among {@link trials} that end in the next 7 days. */
   trialsEndingSoon: number
-  /** Live subscriptions set to end at the end of their period. */
+  /** Live subscriptions set to end by themselves (`isEnding`). */
   ending: number
   /** When the last provider event arrived, or `null` when none has. */
   lastEventAt: string | null
@@ -456,6 +461,7 @@ function storedOf(customer: AdminBillingCustomer): StoredSubscription {
       ? null
       : new Date(customer.currentPeriodEnd),
     cancelAtPeriodEnd: customer.cancelAtPeriodEnd,
+    cancelAt: customer.cancelAt === null ? null : new Date(customer.cancelAt),
     pastDueSince: customer.pastDueSince === null ? null : new Date(customer.pastDueSince),
     trialEnd: customer.trialEnd === null ? null : new Date(customer.trialEnd),
     quantity: customer.quantity,
@@ -466,8 +472,8 @@ function storedOf(customer: AdminBillingCustomer): StoredSubscription {
 
 /**
  * When the subscription stops keeping its plan by itself, by the rule `effectivePlanId` applies:
- * the earliest of the grace end of a failed payment and the access end (a trial's end, or the period
- * end of a subscription cancelled at its end). `null` when it keeps renewing.
+ * the earliest of the grace end of a failed payment and the access end (a trial's end, or the end of
+ * a cancelled subscription). `null` when it keeps renewing.
  */
 function planEndsAt(subscription: StoredSubscription, graceDays: number): Date | null {
   const ends = [graceEndsAt(subscription, graceDays), accessEndsAt(subscription)]
@@ -490,7 +496,7 @@ export function planEndsIfCancelledAt(
 
 /**
  * A customer's status word and key date: "Past due, plan kept until Oct 23", "Trial, ends Oct 30",
- * "Active, renews Nov 12", "Active, ends Nov 12" for a cancellation waiting for the period's end.
+ * "Active, renews Nov 12", "Active, ends Nov 12" for a cancellation waiting for its date.
  */
 export function adminBillingStatus(
   customer: AdminBillingCustomer,
@@ -499,21 +505,21 @@ export function adminBillingStatus(
 ): AdminBillingStatusView {
   switch (customer.status) {
     case BillingStatus.Trialing: {
-      const end = customer.cancelAtPeriodEnd && customer.currentPeriodEnd !== null
-        ? customer.currentPeriodEnd
-        : customer.trialEnd
+      const end = customer.cancelAtPeriodEnd
+        ? cancellationEndsAt(customer)?.toISOString() ?? customer.trialEnd
+        : accessEndsAt(storedOf(customer))?.toISOString() ?? customer.trialEnd
       return {
         state: AdminBillingState.Trial,
         date: end === null ? null : { kind: `trial_ends`, at: end },
       }
     }
-    case BillingStatus.Active:
+    case BillingStatus.Active: {
+      const at = cancellationEndsAt(customer)?.toISOString() ?? customer.currentPeriodEnd
       return {
         state: AdminBillingState.Active,
-        date: customer.currentPeriodEnd === null
-          ? null
-          : { kind: customer.cancelAtPeriodEnd ? `ends` : `renews`, at: customer.currentPeriodEnd },
+        date: at === null ? null : { kind: isEnding(customer) ? `ends` : `renews`, at },
       }
+    }
     case BillingStatus.PastDue: {
       const end = planEndsAt(storedOf(customer), graceDays)
       if (end === null) return { state: AdminBillingState.PastDue, date: null }
@@ -546,7 +552,10 @@ export const ADMIN_BILLING_SUPERVISOR_ACTIONS: ReadonlySet<AdminBillingActionKin
 /** Why an action cannot run on a subscription in its current state, or `null` when it can. */
 export function adminBillingActionRefusal(
   action: AdminBillingActionKind,
-  customer: Pick<AdminBillingCustomer, "status" | "cancelAtPeriodEnd" | "handedOver">,
+  customer: Pick<
+    AdminBillingCustomer,
+    "status" | "cancelAtPeriodEnd" | "cancelAt" | "currentPeriodEnd" | "handedOver"
+  >,
 ): string | null {
   const cancelled = customer.status === BillingStatus.Canceled
   switch (action) {
@@ -564,7 +573,7 @@ export function adminBillingActionRefusal(
         : `Only a trial, an active or a past-due subscription can get time at no charge.`
     case "cancel_period_end":
       if (cancelled) return `This subscription is already cancelled.`
-      if (customer.cancelAtPeriodEnd) return `This subscription already ends at its period's end.`
+      if (endsWithinPeriod(customer)) return `This subscription already ends at its period's end.`
       return null
     case "cancel_now":
       return cancelled ? `This subscription is already cancelled.` : null
@@ -574,7 +583,10 @@ export function adminBillingActionRefusal(
         return `This subscription belongs to the group's previous owner, so it cannot be restarted. ` +
           `The new owner checks out with a plan of their own.`
       }
-      return customer.cancelAtPeriodEnd ? null : `No cancellation is waiting to be undone.`
+      if (customer.cancelAtPeriodEnd) return null
+      return customer.cancelAt !== null
+        ? `This subscription ends on a date set in Stripe. Remove the date in the Stripe dashboard.`
+        : `No cancellation is waiting to be undone.`
   }
 }
 

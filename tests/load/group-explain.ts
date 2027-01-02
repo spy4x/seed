@@ -12,6 +12,7 @@
  * @module
  */
 import type postgres from "postgres"
+import { CHANGES_PAGE_BYTES } from "../../libs/server/groups/group-changes.ts"
 import { SEARCH_CANDIDATES } from "../../libs/server/notes/note-search.ts"
 import { SEARCHES, type TierPlan } from "./group-plan.ts"
 
@@ -49,22 +50,24 @@ export async function explainGroup(sql: postgres.Sql, plan: TierPlan): Promise<s
   }
   // The query of `readGroupChanges`: each part stops at PAGE + 1 rows before the union.
   const part = (rows: ReturnType<typeof sql>) =>
-    sql`(SELECT sequence FROM (${rows}) AS part ORDER BY sequence LIMIT ${PAGE + 1})`
+    sql`(SELECT sequence, bytes FROM (${rows}) AS part ORDER BY sequence LIMIT ${PAGE + 1})`
   const sequences = (after: number) =>
     sql`
       ${
-      part(sql`SELECT change_sequence AS sequence FROM notes
+      part(sql`SELECT change_sequence AS sequence,
+          octet_length(to_json(title)::text) + octet_length(to_json(body)::text) AS bytes
+        FROM notes
         WHERE group_id = ${g} AND deleted_at IS NULL AND change_sequence > ${after}`)
     }
       UNION ALL
       ${
-      part(sql`SELECT change_sequence AS sequence FROM tags
+      part(sql`SELECT change_sequence AS sequence, 0 AS bytes FROM tags
         WHERE group_id = ${g} AND change_sequence > ${after}`)
     }
       ${
       after > 0
         ? sql`UNION ALL ${
-          part(sql`SELECT change_sequence AS sequence FROM group_change_tombstones
+          part(sql`SELECT change_sequence AS sequence, 0 AS bytes FROM group_change_tombstones
             WHERE group_id = ${g} AND change_sequence > ${after}`)
         }`
         : sql``
@@ -78,8 +81,14 @@ export async function explainGroup(sql: postgres.Sql, plan: TierPlan): Promise<s
   ) {
     await explain(
       `Changes pull, ${label} page boundary (after=${after})`,
-      sql`SELECT changes.sequence FROM (${sequences(after)}) AS changes
-        ORDER BY changes.sequence OFFSET ${PAGE} LIMIT 1`,
+      sql`SELECT totals.sequence
+        FROM (
+          SELECT sequence, count(*) OVER running AS changes, sum(bytes) OVER running AS bytes
+          FROM (${sequences(after)}) AS changes
+          WINDOW running AS (ORDER BY sequence)
+        ) AS totals
+        WHERE totals.changes > ${PAGE} OR totals.bytes > ${CHANGES_PAGE_BYTES}
+        ORDER BY totals.sequence LIMIT 1`,
     )
   }
   await explain(

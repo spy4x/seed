@@ -70,18 +70,26 @@ const bodies = (toasts: ReturnType<typeof createToastStore>) =>
   toasts.list.value.map((toast) => toast.body)
 
 it("asks for the list with its filter in the query, and drops an answer for a filter left behind", async () => {
-  const { request, calls } = fakeRequest((call) =>
-    call.includes(`/api/admin/jobs?`) ? ok({ jobs: [], total: 0 }) : undefined
-  )
+  let releaseOld: (value: AdminApiResult<unknown>) => void = () => {}
+  const calls: string[] = []
+  const request = ((path: string, init?: RequestInit): Promise<AdminApiResult<unknown>> => {
+    const call = `${init?.method ?? `GET`} ${path}`
+    calls.push(call)
+    return call === `GET /api/admin/jobs?state=failed`
+      ? new Promise((resolve) => (releaseOld = resolve))
+      : Promise.resolve(ok({ jobs: [], total: 2 }))
+  }) as AdminFetch
   const state = createJobsState(request, createToastStore())
   const old = { ...ADMIN_JOB_NO_FILTER, state: `failed` as const }
-  const pending = state.loadList(old)
   const next = { ...ADMIN_JOB_NO_FILTER, query: `reset` }
-  state.list.value = { ...state.list.value, filter: next }
-  await pending
+  const stale = state.loadList(old)
+  await state.loadList(next)
+  releaseOld(ok({ jobs: [], total: 99 }))
+  await stale
 
-  expect(calls).toEqual([`GET /api/admin/jobs?state=failed`])
-  expect(state.list.value.list).toBeNull()
+  expect(calls).toEqual([`GET /api/admin/jobs?state=failed`, `GET /api/admin/jobs?q=reset`])
+  expect(state.list.value.filter).toBe(next)
+  expect(state.list.value.list).toEqual({ jobs: [], total: 2 })
 })
 
 it("runs a failed job again and shows the run as the API answered it", async () => {

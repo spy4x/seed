@@ -114,17 +114,19 @@ Deno.test("planDeploy's file copy excludes env files, backups in infra/envs and 
   }
 })
 
+const REFRESH = /SEED_PACKAGE_REFRESH=[a-f0-9-]+ /
+
 Deno.test("planDeploy starts the app in the quoted path with the configured Deno", () => {
   const [, , , , , , start] = planDeploy(
     { SSH_TO_SERVER: "h", PATH_ON_SERVER: "/srv/my app", DENO_ON_SERVER: "/opt/deno/deno" },
     ENV_FILE,
   )
-  expect(start).toEqual({
+  expect({ ...start, args: start.args.map((arg) => arg.replace(REFRESH, ``)) }).toEqual({
     label: "Starting the app",
     command: "ssh",
     args: [
       "h",
-      `cd '/srv/my app' && PATH="$HOME/.deno/bin:$PATH" /opt/deno/deno task compose up -d`,
+      `cd '/srv/my app' && PATH="$HOME/.deno/bin:$PATH" /opt/deno/deno task compose up -d --deploy`,
     ],
   })
 })
@@ -136,8 +138,8 @@ Deno.test("planDeploy starts the app with the deployed commit as APP_COMMIT", ()
     ENV_FILE,
     commit,
   )
-  expect(start.args[1]).toBe(
-    `cd '/srv/app' && APP_COMMIT=${commit} PATH="$HOME/.deno/bin:$PATH" deno task compose up -d`,
+  expect(start.args[1].replace(REFRESH, ``)).toBe(
+    `cd '/srv/app' && APP_COMMIT=${commit} PATH="$HOME/.deno/bin:$PATH" deno task compose up -d --deploy`,
   )
 })
 
@@ -148,9 +150,9 @@ Deno.test("planDeploy starts the app without APP_COMMIT when there is no full co
       ENV_FILE,
       commit,
     )
-    expect({ commit, command: start.args[1] }).toEqual({
+    expect({ commit, command: start.args[1].replace(REFRESH, ``) }).toEqual({
       commit,
-      command: `cd '/srv/app' && PATH="$HOME/.deno/bin:$PATH" deno task compose up -d`,
+      command: `cd '/srv/app' && PATH="$HOME/.deno/bin:$PATH" deno task compose up -d --deploy`,
     })
   }
 })
@@ -161,7 +163,7 @@ Deno.test("planDeploy reads a leading ~/ in PATH_ON_SERVER as the home directory
     ENV_FILE,
   )
   expect(files.args.at(-1)).toBe("h:app.next")
-  expect(start.args[1]).toMatch(/^cd 'app' && .* deno task compose up -d$/)
+  expect(start.args[1]).toMatch(/^cd 'app' && .* deno task compose up -d --deploy$/)
 })
 
 Deno.test("planDeploy refuses an env file without SSH_TO_SERVER or PATH_ON_SERVER, or with it blank", () => {
@@ -716,7 +718,8 @@ async function inGitRepository(body: (dir: string) => Promise<void>): Promise<vo
   try {
     await git("init", "--quiet")
     await Deno.writeTextFile(`${dir}/tracked.txt`, "first\n")
-    await git("add", "tracked.txt")
+    await Deno.writeTextFile(`${dir}/deno.jsonc`, "{}")
+    await git("add", "tracked.txt", "deno.jsonc")
     await git("commit", "--quiet", "--no-gpg-sign", "-m", "first")
     await body(dir)
   } finally {

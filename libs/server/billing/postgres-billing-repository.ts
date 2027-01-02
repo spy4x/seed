@@ -2,6 +2,8 @@ import type postgres from "postgres"
 import {
   type BillingEvent,
   BillingEventType,
+  type Charge,
+  type DisputeEvent,
   type PurchaseEvent,
   type SubscriptionEvent,
   SubscriptionStatus,
@@ -12,8 +14,10 @@ import {
   type BillingApplyOutcome,
   BillingNoticeKind,
   type BillingRepository,
+  endsWithinPeriod,
   findPlan,
   type GroupPurchase,
+  isEnding,
   ownedCovers,
   ownedPlanId,
   parseGroupReference,
@@ -22,6 +26,7 @@ import {
   type Product,
   PRODUCTS,
   type StoredGift,
+  type StoredPersonalSubscription,
   type StoredSubscription,
 } from "@domain/billing"
 import type { GroupRole } from "@domain/groups"
@@ -31,12 +36,19 @@ import {
   recordGroupChange,
 } from "@server/groups/group-change-log.ts"
 import { PostgresInvitationRepository } from "@server/groups/postgres-invitation-repository.ts"
+import { enqueueJob } from "@server/jobs/jobs.ts"
 import { scheduleBillingNotice, trialNoticeAt } from "./billing-notices.ts"
+import { DISPUTE_ALERT_JOB } from "./dispute-alerts.ts"
 import { recordFoundingSubscription } from "./founding-places.ts"
 import { recordDuplicateSubscription } from "./duplicate-subscriptions.ts"
 import { purchasedProductsOf, queueOwnedPlanCancel, recordPurchaseRefund } from "./owned-plans.ts"
 import { readPurchasesOf } from "./purchases.ts"
-import { applyPersonalEvent, lockPersonNamed, lockPersonPaying } from "./personal-billing.ts"
+import {
+  applyPersonalEvent,
+  lockPersonNamed,
+  lockPersonPaying,
+  ownerSubscriptionOf,
+} from "./personal-billing.ts"
 import { queueSeatSync } from "./seat-sync.ts"
 import { recordReferral, referralCodeOf } from "./referrals.ts"
 import {
@@ -73,8 +85,47 @@ export class PostgresBillingRepository implements BillingRepository {
     private readonly products: readonly Product[] = PRODUCTS,
   ) {}
 
+  /**
+   * One immutable row per phase, even when Stripe delivers it under a second event id. A new row
+   * queues one operator alert in the same transaction, unless `alert` is false (demo data).
+   */
+  async applyDispute(event: DisputeEvent, { alert = true } = {}): Promise<void> {
+    const disputed = event.disputedAmount
+    await this.sql.begin(async (tx) => {
+      const [stored] = await tx<{ alertId: string | null }[]>`
+        INSERT INTO billing_dispute_events (
+          event_id, dispute_id, phase, occurred_at, charge_id, payment_intent_id, status,
+          evidence_due_by, alert_id, disputed_amount, disputed_currency, disputed_decimals
+        ) VALUES (
+          ${event.id}, ${event.disputeId}, ${event.phase}, ${event.occurredAt}, ${event.chargeId},
+          ${event.paymentIntentId}, ${event.status}, ${event.evidenceDueBy},
+          ${alert ? uuidV7() : null}, ${disputed?.amount ?? null}, ${disputed?.currency ?? null},
+          ${disputed?.decimals ?? null}
+        ) ON CONFLICT DO NOTHING
+        RETURNING alert_id
+      `
+      if (stored?.alertId) await enqueueJob(tx, DISPUTE_ALERT_JOB, stored.alertId, { inMs: 0 })
+    })
+  }
+
+  /**
+   * Fills in whose payment a stored dispute is about and when it was made, on each of its phases
+   * that lacks them. A phase already filled in keeps what it has.
+   */
+  async applyDisputeCharge(disputeId: string, charge: Omit<Charge, "id">): Promise<void> {
+    await this.sql`
+      UPDATE billing_dispute_events
+      SET customer_id = ${charge.customerId}, charged_at = ${charge.createdAt}
+      WHERE dispute_id = ${disputeId} AND charged_at IS NULL
+    `
+  }
+
   purchasedProductsOf(groupId: string): Promise<string[]> {
     return purchasedProductsOf(this.sql, groupId)
+  }
+
+  ownerSubscriptionOf(groupId: string): Promise<StoredPersonalSubscription | null> {
+    return ownerSubscriptionOf(this.sql, groupId)
   }
 
   /** A trial reminder locks the subscription until it has released a skipped job's slot. */
@@ -89,6 +140,7 @@ export class PostgresBillingRepository implements BillingRepository {
           status,
           current_period_end,
           cancel_at_period_end,
+          cancel_at,
           past_due_since,
           trial_end,
           quantity,
@@ -108,6 +160,7 @@ export class PostgresBillingRepository implements BillingRepository {
         status: row.status,
         currentPeriodEnd: row.currentPeriodEnd,
         cancelAtPeriodEnd: row.cancelAtPeriodEnd,
+        cancelAt: row.cancelAt,
         pastDueSince: row.pastDueSince,
         trialEnd: row.trialEnd,
         quantity: row.quantity,
@@ -240,8 +293,9 @@ export class PostgresBillingRepository implements BillingRepository {
 
   /**
    * Applies one verified webhook event in a single transaction: the event id is stored first, so a
-   * second delivery finds it and changes nothing; then the group's subscription is replaced only
-   * when the event is not older than the one it holds. The first subscription or a change to its
+   * second delivery finds it and changes nothing. An older event cannot roll back the same
+   * subscription. A different one can take over even if its payment predates the held one's
+   * cancellation or failed payment. The first subscription or a change to its
    * plan, status, billing period or cancellation flag records `group.plan.changed` in the outbox.
    * A failure rolls back the event id too, so the provider's retry is applied in full.
    *
@@ -324,14 +378,19 @@ export class PostgresBillingRepository implements BillingRepository {
         return await applyPersonalEvent(transaction, userId, event, unknownPrice)
       }
 
-      const [{ held, refused }] = await transaction<{ held: boolean; refused: boolean }[]>`
+      const [{ held, refused, replaced }] = await transaction<
+        { held: boolean; refused: boolean; replaced: boolean }[]
+      >`
         SELECT EXISTS (
           SELECT 1 FROM subscriptions
           WHERE group_id = ${group.id} AND provider_subscription_id = ${subscription.id}
         ) AS held, EXISTS (
           SELECT 1 FROM billing_duplicate_subscriptions
           WHERE provider_subscription_id = ${subscription.id}
-        ) AS refused
+        ) AS refused, EXISTS (
+          SELECT 1 FROM billing_replaced_subscriptions
+          WHERE group_id = ${group.id} AND provider_subscription_id = ${subscription.id}
+        ) AS replaced
       `
       if (!held && refused) {
         return PLAN_GRANTING_STATUSES.includes(subscription.status) ? "canceling" : "stale"
@@ -364,6 +423,8 @@ export class PostgresBillingRepository implements BillingRepository {
           PLAN_GRANTING_STATUSES.includes(subscription.status) &&
           handedOver?.providerSubscriptionId !== subscription.id
         ) {
+          // A payment for a canceled plan the group replaced predates the transfer or deletion.
+          if (replaced) return "stale"
           await recordDuplicateSubscription(
             transaction,
             { key: "group_id", id: group.id },
@@ -410,7 +471,11 @@ export class PostgresBillingRepository implements BillingRepository {
       // A subscription still renewing for a plan the group owns, such as one resumed in the portal.
       if (
         covered && subscription.status !== SubscriptionStatus.Canceled &&
-        !subscription.cancelAtPeriodEnd
+        !endsWithinPeriod({
+          cancelAtPeriodEnd: subscription.cancelAtPeriodEnd,
+          cancelAt: subscription.cancelAt ?? null,
+          currentPeriodEnd: subscription.currentPeriodEnd,
+        })
       ) {
         await queueOwnedPlanCancel(transaction, group.id)
       }
@@ -449,7 +514,8 @@ export class PostgresBillingRepository implements BillingRepository {
       // A deleted group still records it so a restore shows the plan the provider reported.
       const changed = before === undefined || before.planId !== planId ||
         before.status !== subscription.status || before.billingPeriod !== period ||
-        before.cancelAtPeriodEnd !== subscription.cancelAtPeriodEnd
+        before.cancelAtPeriodEnd !== subscription.cancelAtPeriodEnd ||
+        (before.cancelAt?.getTime() ?? null) !== (subscription.cancelAt?.getTime() ?? null)
       if (!changed) return applied
       await recordGroupChange(
         transaction,
@@ -470,7 +536,7 @@ export class PostgresBillingRepository implements BillingRepository {
 
 /**
  * Queues the owner's mails this change calls for: a payment that just failed, a cancellation just
- * made, and, for a new, moved or resumed trial, the notice {@link trialNoticeAt} before its end. Each
+ * made or revealed by payment recovery, and the notice before a new, moved or resumed trial. Each
  * job checks again when it runs that its notice still holds.
  */
 async function scheduleNotices(
@@ -480,19 +546,26 @@ async function scheduleNotices(
   before: HeldRow | undefined,
   after: SubscriptionEvent["subscription"],
 ): Promise<void> {
-  const live = after.status !== SubscriptionStatus.Canceled
-  if (
-    after.status === SubscriptionStatus.PastDue && before?.status !== SubscriptionStatus.PastDue
-  ) {
+  const same = before?.providerSubscriptionId === after.id
+  const pastDue = after.status === SubscriptionStatus.PastDue
+  if (pastDue && (!same || before.status !== SubscriptionStatus.PastDue)) {
     await scheduleBillingNotice(sql, BillingNoticeKind.PaymentFailed, groupId, occurredAt)
   }
-  if (live && after.cancelAtPeriodEnd && !before?.cancelAtPeriodEnd) {
+  const ending = isEnding({ ...after, cancelAt: after.cancelAt ?? null })
+  const beforeEnding = before !== undefined && isEnding(before)
+  // Payment failure takes priority. Queue the cancellation only once it can be mailed.
+  const recovered = before?.status === SubscriptionStatus.PastDue &&
+    (after.status === SubscriptionStatus.Active || after.status === SubscriptionStatus.Trialing)
+  if (
+    ending && !pastDue && after.status !== SubscriptionStatus.Canceled &&
+    (!same || !beforeEnding || recovered)
+  ) {
     await scheduleBillingNotice(sql, BillingNoticeKind.PlanEnding, groupId, occurredAt)
   }
   if (
     after.status === SubscriptionStatus.Trialing && after.trialEnd !== null &&
     (before?.trialEnd?.getTime() !== after.trialEnd.getTime() ||
-      (before.cancelAtPeriodEnd && !after.cancelAtPeriodEnd))
+      (beforeEnding && !ending))
   ) {
     await scheduleBillingNotice(
       sql,

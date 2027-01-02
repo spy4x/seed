@@ -7,10 +7,16 @@ import { Rich } from "@spy4x/preact-ui/i18n"
 import { TOUCH_TARGET } from "@spy4x/preact-ui/page-header"
 import { SettingGroup, SettingList, SettingRow } from "@spy4x/preact-ui/setting-row"
 import { APP_CREDENTIALS_MAX, type AppCredentials } from "@domain/api-tokens"
-import { nameWithClientId, UnbrokenClientIds } from "../shell/client-id.tsx"
-import { useAppText } from "../shell/i18n.ts"
-import { type Message, messageText } from "../shell/message.ts"
-import { type RemovalFailure, RemovalFailures, useNextRowFocus } from "../shell/row-removals.tsx"
+import {
+  type Message,
+  messageText,
+  nameWithClientId,
+  type RemovalFailure,
+  RemovalFailures,
+  UnbrokenClientIds,
+  useAppText,
+  useNextRowFocus,
+} from "../shell/+lib.ts"
 
 /** What the app hands the profile about the Client IDs a person created. */
 export interface AppCredentialsProps {

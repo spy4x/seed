@@ -1,6 +1,6 @@
 /// <reference lib="deno.ns" />
 import { expect } from "@std/expect"
-import { parseNotifyArgs, runNotify } from "./notify.ts"
+import { parseNotifyArgs, readOperatorNotifier, runNotify } from "./notify.ts"
 
 const URL_SETTING = `https://ntfy.example.com`
 const TOKEN = `tk_notifytoken123`
@@ -90,6 +90,40 @@ Deno.test(`exits 1 when ntfy refuses the notice`, async () => {
   expect(await runNotify(ARGS, run.deps)).toBe(1)
   expect(run.err[0]).toMatch(/^signals:notify: not delivered: http_error/)
   expect(run.printed()).not.toContain(TOKEN)
+})
+
+const NOTICE = { title: `Chargeback opened`, body: `Submit evidence` }
+
+Deno.test(`the worker's notifier is off while SIGNALS_NOTIFY is empty`, () => {
+  const run = harness({ ...NTFY, SIGNALS_NOTIFY: ` ` })
+  expect(readOperatorNotifier(run.deps.env, run.deps.fetch, run.deps.error)).toBeNull()
+  expect(run.err).toEqual([])
+})
+
+Deno.test(`the worker's notifier makes one attempt when ntfy is down`, async () => {
+  const run = harness(NTFY, 503)
+  const notifier = readOperatorNotifier(run.deps.env, run.deps.fetch, run.deps.error)
+  expect((await notifier!.send(NOTICE)).success).toBe(false)
+  expect(run.seen.length).toBe(1)
+})
+
+Deno.test(`a wrong setting warns the worker once and fails each send, never with its value`, async () => {
+  const wrong = `wrong-value`
+  for (
+    const [env, reason] of [
+      [{ SIGNALS_NOTIFY: wrong }, `SIGNALS_NOTIFY must name a channel: ntfy.`],
+      [{ ALERT_NTFY_URL: `` }, `ntfy needs ALERT_NTFY_URL.`],
+      [{ ALERT_NTFY_URL: wrong }, `ntfy refused its settings as they are written.`],
+      [{ ALERT_NTFY_TOKEN: `${wrong} ${TOKEN}` }, `ntfy refused its settings as they are written.`],
+    ] as const
+  ) {
+    const run = harness({ ...NTFY, ...env })
+    const notifier = readOperatorNotifier(run.deps.env, run.deps.fetch, run.deps.error)
+    const error = `check SIGNALS_NOTIFY and the ALERT_NTFY_* settings: ${reason}`
+    expect(await notifier!.send(NOTICE)).toEqual({ success: false, error })
+    expect(run.err).toEqual([`Chargeback alerts cannot be sent; ${error}`])
+    expect(run.seen).toEqual([])
+  }
 })
 
 Deno.test(`bad arguments exit 2 and send nothing`, async () => {

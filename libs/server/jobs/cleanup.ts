@@ -1,9 +1,11 @@
 import type postgres from "postgres"
 import { type JobStep, PostgresOutboxRepository } from "@spy4x/server/outbox"
 import type { BillingProvider } from "@spy4x/billing"
-import type { Plan } from "@domain/billing"
+import type { Plan, Product } from "@domain/billing"
 import { cleanUpAttachments } from "../attachments/cleanup.ts"
+import { queueMissedOwnedPlanCancels } from "../billing/owned-plans.ts"
 import { queueSeatDrift } from "../billing/seat-sync.ts"
+import { removeOldGroupImportUploads } from "../groups/purge-import-uploads.ts"
 import { purgeDeadInvitations } from "../groups/purge-dead-invitations.ts"
 import { purgeDeletedNotes } from "../notes/purge-deleted-notes.ts"
 import { purgeDeletedGroups } from "../groups/purge-deleted-groups.ts"
@@ -17,6 +19,7 @@ import { hardDeleteDueAccounts } from "../auth/account-deletion.ts"
 import { cleanUpGuests } from "../auth/guests.ts"
 import { removeStaleEmailCodeRequests } from "./email-code-mail.ts"
 import { removeExpiredAuthChallenges } from "./auth-challenges.ts"
+import { removeEndedSessions } from "./ended-sessions.ts"
 import { removeExpiredSignUps } from "./sign-up-code-mail.ts"
 import { removeStaleSignInCodeRequests } from "./sign-in-code-mail.ts"
 import { removeStalePasswordResetRequests } from "./password-reset-mail.ts"
@@ -38,6 +41,7 @@ export function cleanupSteps(
   log: (line: string) => void,
   files: ServerFiles | null = null,
   plans?: readonly Plan[],
+  products?: readonly Product[],
 ): JobStep[] {
   return [
     ["remove old processed outbox rows", async () => {
@@ -70,6 +74,10 @@ export function cleanupSteps(
       const imports = await deleteStaleImports(sql)
       if (imports > 0) log(`Removed ${imports} import(s) left unsaved for a day`)
     }],
+    ["remove old group import uploads", async () => {
+      const uploads = await removeOldGroupImportUploads(sql)
+      if (uploads > 0) log(`Removed ${uploads} group import upload(s) older than a day`)
+    }],
     ["remove expired sign-ups", async () => {
       const signUps = await removeExpiredSignUps(sql)
       if (signUps > 0) log(`Removed ${signUps} expired sign-up(s)`)
@@ -82,6 +90,10 @@ export function cleanupSteps(
     ["remove expired codes", async () => {
       const codes = await removeExpiredAuthChallenges(sql)
       if (codes > 0) log(`Removed ${codes} expired code(s)`)
+    }],
+    ["remove old ended sessions", async () => {
+      const sessions = await removeEndedSessions(sql)
+      if (sessions > 0) log(`Removed ${sessions} old ended session(s)`)
     }],
     ["remove unsent subscription requests", async () => {
       const staleSubs = await removeStaleSubscriptionRequests(sql)
@@ -102,7 +114,6 @@ export function cleanupSteps(
     }],
     // After the purges above, so the files of notes and groups they removed go tonight.
     ["clean up attachments", async () => {
-      if (!files) return
       const done = await cleanUpAttachments(sql, files)
       if (done.uploads + done.staging + done.deleted > 0) {
         log(
@@ -146,7 +157,7 @@ export function cleanupSteps(
       if (accounts.deleted > 0) log(`Deleted ${accounts.deleted} account(s) for good`)
       if (accounts.blocked > 0) {
         log(
-          `warn: Kept ${accounts.blocked} account(s) due for deletion: a shared or paid group`,
+          `warn: Kept ${accounts.blocked} account(s) due for deletion because of a shared group or a subscription`,
         )
       }
       if (accounts.failed > 0) {
@@ -161,6 +172,11 @@ export function cleanupSteps(
       if (!provider) return
       const drifted = await queueSeatDrift(sql, undefined, plans)
       if (drifted > 0) log(`Queued a seat sync for ${drifted} group(s)`)
+    }],
+    ["queue cancels of replaced subscriptions", async () => {
+      if (!provider) return
+      const missed = await queueMissedOwnedPlanCancels(sql, undefined, plans, products)
+      if (missed > 0) log(`Queued a cancel of a replaced subscription for ${missed} group(s)`)
     }],
   ]
 }

@@ -1,6 +1,12 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
-import { blogDraftErrors, blogWordCount, emptyBlogDraft } from "./blog-draft.ts"
+import {
+  blogDraftErrors,
+  type BlogOriginal,
+  blogWordCount,
+  emptyBlogDraft,
+  translationPatch,
+} from "./blog-draft.ts"
 
 describe(`blogDraftErrors`, () => {
   const errorsOf = (link: string) =>
@@ -56,5 +62,40 @@ describe(`blogWordCount`, () => {
 
   it(`calls the count words when characters and words tie`, () => {
     expect(blogWordCount(`one two 寿司`)).toEqual({ count: 4, unit: `words` })
+  })
+})
+
+describe(`translationPatch`, () => {
+  const urlOriginal: BlogOriginal = {
+    id: `01a184ae-0000-7000-8000-000000000001`,
+    title: `URL cover`,
+    language: `en`,
+    coverUrl: `https://images.example.com/cover.webp`,
+    coverAlt: `A seedling`,
+    coverFile: null,
+  }
+  const fileOriginal: BlogOriginal = {
+    id: `01a184ae-0000-7000-8000-000000000002`,
+    title: `File cover`,
+    language: `en`,
+    coverUrl: null,
+    coverAlt: `A hosted chart`,
+    coverFile: `hero.svg`,
+  }
+
+  it(`copies coverUrl and coverAlt when the original has a coverUrl`, () => {
+    expect(translationPatch(urlOriginal.id, [urlOriginal])).toEqual({
+      translationOf: urlOriginal.id,
+      coverUrl: urlOriginal.coverUrl,
+      coverAlt: urlOriginal.coverAlt,
+    })
+  })
+
+  it(`does not copy coverAlt when the original only has a file cover`, () => {
+    expect(translationPatch(fileOriginal.id, [fileOriginal])).toEqual({
+      translationOf: fileOriginal.id,
+      coverUrl: ``,
+      coverAlt: ``,
+    })
   })
 })

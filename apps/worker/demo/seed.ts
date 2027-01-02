@@ -10,7 +10,7 @@ import { type AuditEventInput, writeAuditEvent } from "@server/groups/audit.ts"
 import { PostgresInvitationRepository } from "@server/groups/postgres-invitation-repository.ts"
 import type { SubscribersSetup } from "@server/subscribers/subscribers.ts"
 import { asPool } from "../../../libs/server/db/as-pool.ts"
-import { AppDbBase } from "../../api/services/db-base.ts"
+import { AppDbBase } from "@server/db/db-base.ts"
 import type { ServerFiles } from "@server/files/files.ts"
 import { attachmentObjectKey } from "@domain/attachments"
 import { NOTES_ON, type NotesSetup } from "@server/notes/setup.ts"
@@ -22,7 +22,10 @@ import { seedSearchCounts } from "./search-counts.ts"
 import { sampleFile } from "./sample-files.ts"
 import { writeFeedback } from "./feedback.ts"
 import { prove, signUp, SignUpRefusedError as SeedRefusedError } from "../sign-up.ts"
+import { saveStrategyReports } from "@server/signals/strategy.ts"
+import { ONE_DAY_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constants"
 import {
+  DAY,
   fakeDemoData,
   type FakeGroup,
   type FakeMember,
@@ -93,7 +96,7 @@ export function populationMarker(dataSeed: number): string {
 
 /**
  * Creates the public demo's population, the fake data of {@link fakeDemoData}, with its history
- * counted back from `options.now`. Every person is created through the API's own sign-up, so their
+ * counted back from `options.now`. Every person is created through the shared password sign-up, so their
  * rows are what a real sign-up writes, then moved to the day they joined. With `adminPassword`
  * (development), the administrator is created first, or put right when it exists, and the seed
  * adds what an operator did and a finished backup. With `notes` off, nobody gets notes, tags or
@@ -147,6 +150,32 @@ async function populate(sql: postgres.Sql, options: DemoSeedOptions): Promise<bo
   )
   await writeApiCalls(sql, fakeApiCalls(options.dataSeed, data.groups.length), groupIds, now)
   const subscriptions = await writeBilling(sql, data, groupIds, at)
+  const paid = subscriptions.find((row, i) => row && data.subscriptions[i].paymentsAgo.length > 0)
+  if (paid) {
+    const id = uuidV7()
+    const disputeId = `du_fake_${id}`
+    const [invoice] = await sql<
+      { amount: string; currency: string; decimals: number; occurredAt: Date }[]
+    >`
+      SELECT amount, currency, decimals, occurred_at FROM billing_invoices
+      WHERE subscription_id = ${paid.subscriptionId} ORDER BY occurred_at DESC LIMIT 1
+    `
+    await db.billing.applyDispute({
+      id: `evt_fake_${id}`,
+      disputeId,
+      chargeId: `ch_fake_${id}`,
+      paymentIntentId: `pi_fake_${paid.subscriptionId}`,
+      phase: `created`,
+      status: `needs_response`,
+      occurredAt: at(0),
+      evidenceDueBy: at(-7 * DAY),
+      disputedAmount: { ...invoice, amount: Number(invoice.amount) },
+    }, { alert: false })
+    await db.billing.applyDisputeCharge(disputeId, {
+      customerId: paid.customerId,
+      createdAt: invoice.occurredAt,
+    })
+  }
   await writeReferrals(sql, data, groupIds, subscriptions, admin?.id ?? null, at)
   await writePurchases(sql, data, groupIds, at)
   if (options.subscribers) await writeNewsletter(sql, data, options.subscribers, at)
@@ -161,6 +190,10 @@ async function populate(sql: postgres.Sql, options: DemoSeedOptions): Promise<bo
   }
   await orderIdsByTime(sql, `audit_events`, firstAudit)
   await orderIdsByTime(sql, `auth_audits`, firstSignInAudit)
+  // Use only the demo's own dated events and build comparisons in chronological order.
+  for (let day = 13; day >= 0; day--) {
+    await saveStrategyReports(sql, new Date(now.getTime() - day * ONE_DAY_IN_MILLISECONDS), true)
+  }
   return true
 }
 
@@ -456,6 +489,15 @@ async function seedGroups(
         const key = attachmentObjectKey(fileId)
         const sample = sampleFile(file.kind, note.title)
         await files!.put(key, sample.bytes)
+        await sql`
+          INSERT INTO file_uploads (
+            id, record_kind, record_id, user_id, staging_key, name, content_type, size_bytes,
+            created_at, settled_at
+          ) VALUES (
+            ${fileId}, ${noteAttachmentKind.name}, ${id}, ${author}, ${key}, ${file.name},
+            ${sample.contentType}, ${sample.bytes.length}, ${when}, ${when}
+          )
+        `
         // No caps, so the other kinds' files need not be counted.
         await db.attachments([noteAttachmentKind], noteAttachmentKind.name).add(
           groupId,

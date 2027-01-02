@@ -1,6 +1,7 @@
 /// <reference lib="deno.ns" />
 import { type APIRequestContext, expect, type Page, test } from "@playwright/test"
 import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
+import { trackerRan } from "./tracker.ts"
 
 /** The app's origin, another host than the website's (`e2e/mpa/run.sh`). `/api` is served there. */
 const SPA = new URL(Deno.env.get("SPA_BASE_URL")!).origin
@@ -34,6 +35,7 @@ test.describe("with JavaScript", () => {
   test("a quick signup sends the confirmation and counts once", async ({ page, request }) => {
     const email = `quick-${uuidV7().slice(-8)}@example.com`
     await page.goto("/subscribe")
+    await trackerRan(page)
     const held = await page.evaluate((email) => {
       addEventListener("pagehide", () => {
         const tracker = globalThis as typeof globalThis & { __umamiEvents: { name: string }[] }
@@ -135,7 +137,7 @@ test("a visitor without JavaScript subscribes, confirms and unsubscribes through
 
   await page.goto("/subscribe")
   await page.locator("[data-e2e=subscribe-email]").fill(email)
-  // The page says so, keeps the address and offers the form again.
+  // A refused ticket: the page says nothing was sent, keeps the address and offers the form again.
   await submitRefused(page)
   await expect(page.getByText("This form wasn't ready, so nothing was sent.")).toBeVisible()
   await expect(page.locator("[data-e2e=subscribe-email]")).toBeFocused()

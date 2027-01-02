@@ -21,6 +21,7 @@ import { IdempotencyError } from "@spy4x/server/idempotency"
 import { FILES_OFF_MESSAGE, FilesOffError } from "@server/files/files.ts"
 import { buildAuthData } from "../_testing/fake-auth.ts"
 import { connect, harness } from "../_testing/realtime-harness.ts"
+import { operationClient } from "../cqrs/actor.ts"
 import { POLICY_CLOSE_CODE, toRequestError } from "./realtime.ts"
 
 /** The closes the service asked for. The registry adds its own clean close once the socket is gone. */
@@ -67,6 +68,20 @@ describe("realtime socket service", () => {
     await send(socket, create("r1"))
 
     expect(h.calls.map((call) => call.actor.viewAs)).toEqual([{ operatorId: 7 }])
+    h.realtime.shutdown()
+  })
+
+  it("remembers the upgrade's client address on every frame's actor", async () => {
+    const h = harness()
+    const auth = buildAuthData({ user: { id: 1 }, session: { id: 10 } })
+    h.sessions.set(10, auth)
+    const socket = new FakeSocket("wss://app.example.com/api/ws")
+    socket.openFromPeer()
+    h.realtime.attach(socket, auth, "203.0.113.42")
+
+    await send(socket, create("r1"))
+
+    expect(operationClient(h.calls[0].actor)).toBe("203.0.113.42")
     h.realtime.shutdown()
   })
 
@@ -485,7 +500,7 @@ describe("toRequestError", () => {
     expect(code(new GroupError("USER_NOT_ACTIVE", "x"))).toBe("unauthorized")
     expect(code(new AccessError("MFA_REQUIRED", "x"))).toBe("unauthorized")
     expect(code(new AccessError("VIEW_ONLY", "x"))).toBe("forbidden")
-    expect(code(new IdempotencyError("KEY_REUSED", "x"))).toBe("conflict")
+    expect(code(new IdempotencyError("KEY_REUSED", "x"))).toBe("bad_request")
     expect(code(new IdempotencyError("IN_PROGRESS", "x"))).toBe("conflict")
     expect(code(new IdempotencyError("INVALID_KEY", "x"))).toBe("bad_request")
     expect(toRequestError(new IdempotencyError("INVALID_COMMAND", "x"))).toBeNull()

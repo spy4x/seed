@@ -4,7 +4,7 @@ language: pt-BR
 translationOf: shipfast-vs-supastarter-vs-makerkit
 title: "ShipFast vs Supastarter vs MakerKit: comparativo e uma alternativa grátis"
 seoTitle: "ShipFast vs Supastarter vs MakerKit: preços, licenças e stack"
-description: "ShipFast, Supastarter e MakerKit lado a lado: preço, licença, stack, login, cobrança, equipes e hospedagem, cada dado com fonte. Quando cada um vence, e uma opção grátis."
+description: "ShipFast, Supastarter e MakerKit lado a lado: preço, licença, stack, cobrança, equipes e hospedagem, com fontes. Quando cada um vence, e uma opção grátis."
 tldr:
   - O ShipFast custa de US$ 199 a US$ 299, pagamento único, e serve para um produto em Next.js pago por pessoas físicas.
   - Supastarter (de US$ 249 a US$ 1.499) e MakerKit (US$ 349 ou US$ 649) foram feitos para equipes, com organizações, papéis e cobrança por assento.
@@ -48,6 +48,9 @@ corrijo.
 | Hospedagem       | Vercel citada como opção grátis              | Vercel e serverless, ou Docker                               | Vercel, Cloudflare, Docker, uma VPS ou Railway, conforme o kit            | Um servidor Linux, Docker Compose                                  |
 | Código-fonte     | Repositório privado                          | Repositório privado                                          | Repositório privado; o kit grátis Lite é público                          | Repositório público                                                |
 | Estrelas GitHub  | Repositório privado                          | Repositório privado                                          | Repositório privado (Lite: 469)                                           | 33                                                                 |
+
+O Lemon Squeezy não aceita mais novos cadastros e
+[encerra as atividades em 31 de março de 2027](https://www.lemonsqueezy.com/).
 
 Conferido em 18 de dezembro de 2026. "Não consta" quer dizer que o fornecedor não fala disso nas
 páginas dele, e não que seja impossível adicionar. As linhas de licença resumem a
@@ -129,7 +132,7 @@ O Seed é grátis, mas almoço grátis não existe. A conta vem assim:
 
 - Ele é novo e feito principalmente por uma pessoa, eu. 33 estrelas no GitHub é pouco perto dos
   milhares de compradores do ShipFast.
-- A cobrança é só pelo Stripe. Nada de Lemon Squeezy, Polar ou Paddle, e nada de planos por uso.
+- A cobrança é só pelo Stripe. Nada de Polar ou Paddle, e nada de planos por uso.
 - Precisa de um servidor seu. Nada de Vercel ou funções serverless.
 - É Hono e Preact, não Next.js. Se o seu time vive de Next.js, qualquer outra coluna da tabela vai
   parecer mais familiar.

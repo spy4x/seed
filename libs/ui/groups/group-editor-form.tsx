@@ -19,12 +19,17 @@ import {
   groupTimeZone,
 } from "@domain/groups"
 import type { GroupRow } from "./groups-screen.tsx"
-import { useAppText } from "../shell/i18n.ts"
-import { type Message, messageText } from "../shell/message.ts"
-import { type Navigate, SCREEN_PATHS, ScreenForm } from "../shell/progressive.tsx"
-import { useSelling } from "../billing/selling.ts"
-import { FORM_WIDTH } from "../notes/tag-editor-screen.tsx"
-import { TimeZonePicker } from "../shell/time-zone-picker.tsx"
+import {
+  type Message,
+  messageText,
+  type Navigate,
+  SCREEN_PATHS,
+  ScreenForm,
+  TimeZonePicker,
+  useAppText,
+} from "../shell/+lib.ts"
+import { useSelling } from "../billing/+lib.ts"
+import { FORM_WIDTH } from "../notes/+lib.ts"
 
 /** What the editor's fields hold. The emoji is the text typed, an empty string for none. */
 export interface GroupDraft {
@@ -201,6 +206,7 @@ export function GroupForm(
             >
               <Textarea
                 data-e2e="group-description"
+                dir="auto"
                 name="description"
                 rows={3}
                 placeholder={t.t(`GroupEditor.descriptionPlaceholder`)}
@@ -338,6 +344,7 @@ export function GroupDetailsText({ group, now }: { group: GroupRow; now?: Date }
       {group.description && (
         <p
           class="whitespace-pre-line break-words text-sm"
+          dir="auto"
           translate={false}
           data-e2e="group-general-description"
         >

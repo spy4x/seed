@@ -1,12 +1,12 @@
 # Continuous integration: runs on every pull request, every push to main, every release tag
 # `v<digit>*` (release.yml waits for it) and the nightly and hourly crons on main
 # (docs/woodpecker-ci-setup.md, "The nightly run").
-# A push to main runs only `install`, `audit`, `check`, `secrets`, the images (but `image-backup`
-# and `image-db`) and `android`: its pull request already ran the rest. The browser steps
+# A push to main runs only `install`, `audit`, `check` and `secrets`: its pull request already ran
+# the rest. The nine images and `android` are built by the nightly run and a tag. The browser steps
 # (`browser`, `lighthouse`, `e2e-smoke`) are in ci-browser.yml, a workflow of its own that runs at
 # the same time as this one, in its own checkout with its own services, on every event here but a
 # push to main (https://github.com/spy4x/ringmaster-prototype/issues/297). The scheduled browser
-# suites are in e2e-full.yml and e2e-switched.yml.
+# suites are in e2e-shards.yml and e2e-switched.yml.
 #
 # A pull request whose title starts with `[WIP]` runs wip.yml instead (`install`, `check` and
 # `secrets` only, #1058; in spy4x/seed `secrets` only), and neither this workflow nor ci-browser.yml. Woodpecker sets
@@ -29,20 +29,20 @@
 #
 # Woodpecker runs the steps in stages: a step starts only when every step of the stage before has
 # ended, not only the ones it depends on. A stage lasts as long as its slowest step, so the wall
-# time is the sum of the slowest step of each stage. `install` writes node_modules in the first
-# stage, beside `audit`, `secrets` and the images; `check`, the stack's steps (`integration`,
+# time is the sum of the slowest step of each stage. `fetch-linked`, `secrets`, `image-backup` and
+# `image-db` are the first stage. `install` writes node_modules in the second, beside `audit` and
+# the images that wait for no base; `check`, the stack's steps (`integration`,
 # `backup-restore`, `alert-rules`, `runtimes`, which a pull request runs only for the files it
-# reads) and `video` depend on it, so they form the second stage and none waits for another.
+# reads) and `video` depend on it, so they form the third stage and none waits for another.
 # `check` and `integration` also wait for `secrets`, which fetches the full history and the target
 # branch they diff against.
-# `backup-restore`, `alert-rules` and `runtimes` use nothing `install` writes: in the first
+# `backup-restore`, `alert-rules` and `runtimes` use nothing `install` writes: in an earlier
 # stage they would hold back `check` for as long as they run.
-# `image-base` is in the first stage too; `image-api`, `image-spa`, `image-mpa` and `image-admin`
-# start from the base it pushes to the `registry` service, so they form the second stage. A release
-# tag runs none of the images: release.yml builds the ones it publishes, and publishes no backup
-# image.
+# `image-base` is in the second stage too; `image-api`, `image-spa`, `image-mpa` and `image-admin`
+# start from the base it pushes to the `registry` service, so they form the third stage. A release
+# tag runs all nine, so release.yml publishes nothing while one of them does not build.
 # In spy4x/seed itself, a pull request's `check`, `integration` and `runtimes` run on GitHub instead
-# (.github/workflows/browser.yml, which reads the last two's `path` lists here). Tags, the nightly
+# (.github/workflows/browser.yml), the last two only for a high-risk change. Tags, the nightly
 # run and every product built on Seed run them here, and `check` runs on a push to `main` too.
 # `android` builds in a temporary copy alongside `check` so its installs never touch the checkout.
 # Steps of one stage share the checkout, so no two of them may write the same file, and none may
@@ -120,7 +120,7 @@ variables:
     - event: cron
     - event: tag
   # When `image-backup` and `image-db` run. A pull request that changes these folders builds both
-  # images. No source file from outside them enters either, so a push to `main` need not build them
+  # images. No source file from outside them enters either, so the nightly run need not build them
   # again.
   - &data_image_when
     - event: pull_request
@@ -134,8 +134,7 @@ variables:
   - &image_when
     - event: pull_request
       # What decides whether an image builds: the Dockerfiles, .dockerignore, the manifest, the
-      # lockfile and this file. A source change is built on `main` (see image-node). A release tag
-      # builds none: release.yml builds the images then.
+      # lockfile and this file. A source change is built by the nightly run (see image-node).
       path: &image_paths
         - Dockerfile.base
         - apps/api/dockerfile
@@ -153,8 +152,8 @@ variables:
         - .woodpecker/ci.yml
     - event: pull_request_metadata
       path: *image_paths
-    - event: push
-      branch: main
+    - &nightly { event: cron, cron: nightly }
+    - event: tag
 
 # No secret reaches these steps, so any agent may take them, including one on a machine shared with
 # other people, which takes only workflows with this label. A label no agent reports would leave the
@@ -164,12 +163,10 @@ labels:
   ${SELECT}: ${ROUTE}${CI_PIPELINE_EVENT}
 
 steps:
-  # The audit and Kaniko read the checkout alongside install. Only a linked PR needs this stage.
+  # The audit and Kaniko read the checkout alongside install. Main can be linked, so every run needs
+  # this stage; without linked.txt it does nothing.
   fetch-linked:
     image: denoland/deno:2.9.7@sha256:fa335acdf6b72106eda2cb6a8cb5f4187e7630e357467489db4b2e7352d5e432
-    when:
-      - event: [pull_request, pull_request_metadata]
-        path: [linked.txt]
     depends_on: []
     commands:
       - if [ -f linked.txt ]; then sh infra/scripts/linked.sh fetch; fi
@@ -182,7 +179,7 @@ steps:
     # failed install is retried twice, as in the Dockerfiles, so one dropped download does not fail
     # the run; every attempt keeps `--frozen` and stops after five minutes.
     image: denoland/deno:2.9.7@sha256:fa335acdf6b72106eda2cb6a8cb5f4187e7630e357467489db4b2e7352d5e432
-    depends_on: &after_links [{ name: fetch-linked, optional: true }]
+    depends_on: &after_links [fetch-linked]
     commands:
       - |
           if [ -f linked.txt ]; then
@@ -231,8 +228,8 @@ steps:
   secrets:
     # Scans the commits for secrets with gitleaks (#494), beside `install`. A pull request scans its
     # own commits, from where it left the target branch, so a key added in one commit and removed
-    # in a later one still fails it. Every other event scans the whole history of the commit
-    # (about 600 commits, seconds): that needs no previous commit, which a first push or a
+    # in a later one still fails it. Every other event scans the whole history of the commit.
+    # That needs no previous commit, which a first push or a
     # force-push lacks. `--redact` keeps the values out of the log; reviewed findings are in
     # .gitleaksignore. The image is on ghcr.io, out of Docker Hub's pull limit (#923), and ships
     # git.
@@ -306,6 +303,7 @@ steps:
       # The test files run four at a time. Each works in a schema, database or key prefix of its
       # own, so they never meet; one after another they took 15 to 18 minutes.
       - DENO_JOBS=4 deno task test:integration --parallel
+      - bash infra/scripts/blog-site-languages.sh
     depends_on: [install, secrets]
 
   backup-restore:
@@ -444,10 +442,11 @@ steps:
     # A pull request builds them only when it changes what decides whether an image builds: the
     # Dockerfiles, .dockerignore, the manifest, the lockfile and this file. Building them on
     # every source change cost about a minute of CPU each on a shared host, so a source change
-    # that breaks a bundle is caught by the push to `main` after the merge
-    # (https://github.com/spy4x/ringmaster-prototype/issues/296). A push to `main` always builds
-    # them; a tag builds none, because release.yml builds the images then (#2138), and the
-    # nightly run builds none, since the push it runs on built them.
+    # that breaks a bundle is caught by the nightly run
+    # (https://github.com/spy4x/ringmaster-prototype/issues/296). A push to `main` builds none:
+    # nine builds after every merge kept the reserved agents busy (#3944). The hourly run builds
+    # none either. A tag builds them before release.yml, which waits for this workflow, publishes
+    # the first image.
     image: woodpeckerci/plugin-kaniko:2.3.3@sha256:d6ecc0f37561503eeacd8f2189068c5a13c531f5629cf2ce2de0ac144824c9f4
     when: *image_when
     commands:
@@ -499,10 +498,15 @@ steps:
 
   image-api:
     # Builds apps/api/dockerfile from the base that `image-base` pushed, without pushing.
+    # It runs beside `check`, whose tests make and delete scratch folders under tests/. Kaniko lists
+    # every folder of its context, those .dockerignore leaves out too, and fails when one vanishes,
+    # so it builds from an archive without tests/. The archive is under /kaniko, which kaniko keeps
+    # out of the image.
     image: woodpeckerci/plugin-kaniko:2.3.3@sha256:d6ecc0f37561503eeacd8f2189068c5a13c531f5629cf2ce2de0ac144824c9f4
     when: *image_when
     commands:
-      - executor --context "$$PWD" --dockerfile apps/api/dockerfile --no-push
+      - &image_context tar -czf /kaniko/context.tar.gz --exclude ./tests --exclude ./node_modules --exclude ./.git .
+      - executor --context tar:///kaniko/context.tar.gz --dockerfile apps/api/dockerfile --no-push
         --build-arg BASE_IMAGE=registry:5000/base:ci --insecure-registry registry:5000
         --registry-mirror mirror.gcr.io
     depends_on: [image-base]
@@ -512,7 +516,8 @@ steps:
     image: woodpeckerci/plugin-kaniko:2.3.3@sha256:d6ecc0f37561503eeacd8f2189068c5a13c531f5629cf2ce2de0ac144824c9f4
     when: *image_when
     commands:
-      - executor --context "$$PWD" --dockerfile apps/spa/dockerfile.prod --skip-unused-stages
+      - *image_context
+      - executor --context tar:///kaniko/context.tar.gz --dockerfile apps/spa/dockerfile.prod --skip-unused-stages
         --no-push --build-arg BASE_IMAGE=registry:5000/base:ci --insecure-registry registry:5000
         --registry-mirror mirror.gcr.io
     depends_on: [image-base]
@@ -522,7 +527,8 @@ steps:
     image: woodpeckerci/plugin-kaniko:2.3.3@sha256:d6ecc0f37561503eeacd8f2189068c5a13c531f5629cf2ce2de0ac144824c9f4
     when: *image_when
     commands:
-      - executor --context "$$PWD" --dockerfile apps/mpa/dockerfile.prod --no-push
+      - *image_context
+      - executor --context tar:///kaniko/context.tar.gz --dockerfile apps/mpa/dockerfile.prod --no-push
         --build-arg BASE_IMAGE=registry:5000/base:ci --insecure-registry registry:5000
         --registry-mirror mirror.gcr.io
     depends_on: [image-base]
@@ -532,7 +538,8 @@ steps:
     image: woodpeckerci/plugin-kaniko:2.3.3@sha256:d6ecc0f37561503eeacd8f2189068c5a13c531f5629cf2ce2de0ac144824c9f4
     when: *image_when
     commands:
-      - executor --context "$$PWD" --dockerfile apps/admin/dockerfile.prod --no-push
+      - *image_context
+      - executor --context tar:///kaniko/context.tar.gz --dockerfile apps/admin/dockerfile.prod --no-push
         --build-arg BASE_IMAGE=registry:5000/base:ci --insecure-registry registry:5000
         --registry-mirror mirror.gcr.io
     depends_on: [image-base]
@@ -564,7 +571,8 @@ steps:
     # The step lives here, not in a workflow of its own, so the `[WIP]` rule and the
     # `pull_request_metadata` twins at the top hold for it without a copy, and a red build blocks
     # the merge through `ci/woodpecker/pr/ci`. A pull request builds it only when it changes the
-    # app, the task (deno.jsonc) or this file; a push to `main` always does. Unlike the task, the
+    # app, the task (deno.jsonc) or this file; the nightly run and a tag always do, and a push to
+    # `main` and the hourly run never. Unlike the task, the
     # install and the Gradle distribution download are tried three times, five minutes each, so one
     # dropped download does not fail the run; the build runs once, so a failed build is not retried.
     image: ghcr.io/cirruslabs/android-sdk:36@sha256:f9b3ea9ed2b5fc9522adae82c7b4622ab7aa54207ef532c8e615a347dca08f31
@@ -576,8 +584,8 @@ steps:
           - .woodpecker/ci.yml
       - event: pull_request_metadata
         path: *android_paths
-      - event: push
-        branch: main
+      - *nightly
+      - event: tag
     commands:
       - |
           set -eu
@@ -624,6 +632,19 @@ steps:
       - apt-get update -qq && apt-get install -y -qq --no-install-recommends ffmpeg fonts-dejavu-core
       - deno task video:test
     depends_on: [install]
+
+  translations:
+    # A release tag requires every translation to be current (i18n/TRANSLATING.md), unless an
+    # urgent security or data-loss release carries a `skip-translations: <reason>` tag line. Pull
+    # requests and main allow English-only edits so parallel agents do not collide on translated
+    # catalogs. Uses the browser image because reading tag annotations requires Git.
+    image: antonshubin/template-ci:3@sha256:c4d20a24d925f57ef3c28a407722321310e63ce98c64a116014375ab66016250
+    when:
+      - event: tag
+    depends_on: [install]
+    commands:
+      - timeout 300 deno cache --frozen i18n/pending.ts || { sleep 10; timeout 300 deno cache --frozen i18n/pending.ts; } || { sleep 30; timeout 300 deno cache --frozen i18n/pending.ts; }
+      - bash infra/scripts/release-translations.sh
 
 services:
   # The registry that `image-base` pushes the base image to and the app image steps after it pull it

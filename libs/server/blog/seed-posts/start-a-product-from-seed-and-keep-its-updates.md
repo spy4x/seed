@@ -2,7 +2,7 @@
 slug: start-a-product-from-seed-and-keep-its-updates
 language: en
 title: Start a product from Seed and keep getting its updates
-description: A GitHub template copy shares no history with Seed. Here is how a product records where it came from and takes Seed's later fixes and features as one reviewed patch.
+description: A GitHub template copy shares no history with Seed. How a product records its origin and takes Seed's later fixes and features as one reviewed patch.
 tldr:
   - Record the Seed commit you started from in .seed/commit, and the files you own in .seed/skip.
   - A sync is a git diff from that commit to Seed's main, applied with git apply --3way.
@@ -73,25 +73,24 @@ Each sync is one branch and one pull request in your product. Run the whole bloc
 ```sh
 (
   set -o pipefail
-  git fetch https://github.com/spy4x/seed +main:refs/seed/main || exit 1
-  base=$(cat .seed/commit) &&
-    [ "${#base}" = 40 ] && printf '%s\n' "$base" | grep -Eq '^[0-9a-f]{40}$' &&
-    [ "$(git cat-file -t "$base")" = commit ] &&
-    git merge-base --is-ancestor "$base" refs/seed/main || {
-      echo "Restore the full Seed commit last taken in .seed/commit before syncing." >&2
-      exit 1
-    }
+  tip=$(deno task seed:sync --tip) || exit 1
+  base=$(cat .seed/commit) || exit 1
+  [ "$tip" != "$base" ] || { echo "Seed has nothing newer that passed its tests yet." >&2; exit 1; }
+  git update-ref refs/seed/tip "$tip" || exit 1
   paths=$(printf '.\n'; sed '/^$/d; s/^/:!/' .seed/skip) || exit 1
   printf '%s\n' "$paths" | tr '\n' '\0' |
-    xargs -0 git diff --binary "$base" refs/seed/main -- | git apply --3way &&
-    git rev-parse refs/seed/main > .seed/commit
+    xargs -0 git diff --binary "$base" "$tip" -- | git apply --3way &&
+    echo "$tip" > .seed/commit
 )
 ```
 
-It fetches Seed's `main` into its own ref. It stops if the fetch fails, or if `.seed/commit` is not
-a full commit from Seed's history. Then it makes a diff from that commit, leaving out every path in
-`.seed/skip`, and applies it with a three-way merge, so a file you changed gets conflict markers
-instead of a refusal.
+The first line needs Python and a signed-in GitHub CLI. It fetches Seed's `main` into its own ref
+and prints the newest commit that passed Seed's full tests and has no `linked.txt`, a file that
+means Seed is using a library change before its release. It stops if the fetch fails, or if
+`.seed/commit` is not a full commit from Seed's history. If your copy of Seed is older and refuses
+`--tip`, use the block in its own `docs/products.md` once. Then the block makes a diff to that
+commit, leaving out every path in `.seed/skip`, and applies it with a three-way merge, so a file you
+changed gets conflict markers instead of a refusal.
 
 It records the new Seed commit only when the patch applies, and the next sync starts from there.
 
@@ -116,8 +115,8 @@ Keep your version of a file you changed on purpose: your own aggregates, screens
 copy. Take Seed's version of anything else.
 
 After you resolve and stage every conflict, record the synced commit yourself, because the script
-stopped before that: `git rev-parse refs/seed/main > .seed/commit`. Do not fetch Seed again until
-then, since the fetch would move `refs/seed/main` past what you applied. For other cases, see
+stopped before that: `git rev-parse refs/seed/tip > .seed/commit`. Do not run the script again until
+then, since it would move `refs/seed/tip` past what you applied. For other cases, see
 [when the patch does not apply](/docs/products#when-the-patch-does-not-apply).
 
 A patch refused with "does not exist in index" touches a file you deleted without saying so. Add

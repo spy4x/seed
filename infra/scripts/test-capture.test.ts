@@ -9,7 +9,8 @@ import { capture, stopMarked } from "./test-capture.ts"
 import { stoppedOf } from "./test-stopped.ts"
 
 /** `capture()` of a child that runs `code`. */
-const fake = (code: string, deadline?: number) => capture([`eval`, code], deadline)
+const fake = (code: string, deadline?: number, stop?: AbortSignal) =>
+  capture([`eval`, code], deadline, stop)
 
 /** The "Stopped:" text for a fake group that runs `code`. */
 const stopped = async (code: string) => stoppedOf(await fake(code), [`eval`], [`apps/a`])
@@ -188,4 +189,38 @@ Deno.test(`a group that prints megabytes and exits loses none of it`, async () =
   const run = await fake(`console.log("x".repeat(3_000_000)); console.error("end")`)
   expect(run.output.length).toBe(3_000_005)
   expect(run.output.endsWith(`x\nend\n`)).toBe(true)
+})
+
+Deno.test(`capture aborted by external stop signal stops child and grandchild ignoring SIGTERM`, async () => {
+  const stop = new AbortController()
+  const grandchild = spawns(`Deno.addSignalListener("SIGTERM", () => {}); ${LIVES_ON}`)
+  const timer = setTimeout(() => stop.abort(), 1_500)
+  try {
+    const run = await fake(spawns(grandchild + LIVES_ON) + LIVES_ON, 30_000, stop.signal)
+    const pids = pidsIn(run.output)
+    const left = await leftOf(pids)
+    expect(run).toMatchObject({ success: false, timedOut: false })
+    expect(pids).toHaveLength(3)
+    expect(left).toEqual([])
+  } finally {
+    clearTimeout(timer)
+  }
+})
+
+Deno.test(`capture with an already-aborted stop signal never spawns a child`, async () => {
+  const stop = new AbortController()
+  stop.abort()
+  const run = await fake(`console.log("pid " + Deno.pid)`, 30_000, stop.signal)
+  expect(pidsIn(run.output)).toEqual([])
+  expect(run).toMatchObject({ success: false, timedOut: false, code: -1, signal: null })
+})
+
+Deno.test(`capture deadline still reports timedOut when an external stop signal is not aborted`, async () => {
+  const stop = new AbortController()
+  const run = await fake(spawns(LIVES_ON) + LIVES_ON, 10_000, stop.signal)
+  const pids = pidsIn(run.output)
+  const left = await leftOf(pids)
+  expect(run).toMatchObject({ success: false, timedOut: true, signal: `SIGTERM` })
+  expect(pids).toHaveLength(2)
+  expect(left).toEqual([])
 })

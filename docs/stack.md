@@ -8,22 +8,23 @@ what is running and how it is deployed.
 
 ## Apps
 
-| App | Stack | Transport |
-| --- | ----- | --------- |
-| `apps/api` | Deno, Node or Bun (`APP_RUNTIME`, [apps.md](apps.md#runtime)), Hono | REST, `POST /api/call/<name>` for group calls, plus the optional `/api/ws` socket on a port of its own, `API_WS_PORT` (ADR 003) |
-| `apps/spa` | Preact, Vite, PWA | Group, note, profile and push calls over `POST /api/call/<name>` or the socket when open; REST for auth, bootstrap and the pull |
-| `apps/mpa` | Preact, `@spy4x/preact-server` built with Vite ([website-server.md](website-server.md)) | The public website; REST to the API for the newsletter, the blog, the catalog and the contact links |
-| `apps/worker` | Deno, Node or Bun (`APP_RUNTIME`) | No inbound transport; drains `outbox_events` |
+| App           | Stack                                                                                   | Transport                                                                                                                       |
+| ------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/api`    | Deno, Node or Bun (`APP_RUNTIME`, [apps.md](apps.md#runtime)), Hono                     | REST, `POST /api/call/<name>` for group calls, plus the optional `/api/ws` socket on a port of its own, `API_WS_PORT` (ADR 003) |
+| `apps/spa`    | Preact, Vite, PWA                                                                       | Group, note, profile and push calls over `POST /api/call/<name>` or the socket when open; REST for auth, bootstrap and the pull |
+| `apps/mpa`    | Preact, `@spy4x/preact-server` built with Vite ([website-server.md](website-server.md)) | The public website; REST to the API for the newsletter, the blog, the catalog and the contact links                             |
+| `apps/worker` | Deno, Node or Bun (`APP_RUNTIME`)                                                       | No inbound transport; drains `outbox_events`                                                                                    |
 
 ### Private release probes
 
 `deno task staged start` starts a candidate of the release in `infra/envs/.env` beside the running
-one and proves it ready. It sends the candidate no traffic, and `deno task deploy` does not run it.
+one and proves it ready. `start` sends the candidate no traffic; `switch` and `finish` move public
+reads to it and back. [Ordinary deploys](deploy-updates.md) do this automatically when safe.
 
 ```sh
 deno task staged start                  # build the release's images first
 deno task staged start --article <slug> # also require this published article
-deno task staged stop                   # remove the candidate
+deno task staged stop                   # remove the candidate and its routes
 ```
 
 It needs Docker, `ENV=prod`, `APP_RUNTIME=deno` and the live release running.
@@ -34,20 +35,98 @@ It needs Docker, `ENV=prod`, `APP_RUNTIME=deno` and the live release running.
   command line.
 - It has no Traefik label, published port or container name of the live release. It joins an
   internal network of its own; its API also joins the live project's network for the database and
-  the file store.
+  the file store. `switch` attaches its website and SPA, never its API, to the proxy's network.
 - Its API runs `apps/api/staged.ts`: health and public blog reads only, two database connections in
   sessions that are read-only by default, and no sessions, socket, migrations or background jobs.
   It connects to Postgres directly, not through PgBouncer.
+- Its API holds the live database and file store credentials: a statement can override the
+  read-only default, and the file store keys can write. The staged API only reads.
 - Ready means each container runs the built image on the planned networks, the API's health
   answers, the newest published article is served by the API and shown by the website, and the SPA's
   `/config.json` equals what the env file says.
 - A failure or a timeout removes the candidate and nothing else. A ready candidate stays running
-  until `deno task staged stop` or the next `start`.
+  until `deno task staged stop`, `finish` or the next `start`, which refuses while public reads go
+  to it.
+- Ctrl-C during `start` leaves the candidate. `deno task staged stop` or the next `start` removes
+  it.
 
 While it runs, the server holds a second API, website and SPA, with the live ones' memory limits.
 
+#### Recreating the live containers without 404s
+
+A recreated website or SPA container has no route for a few seconds, and caches keep the 404s.
+Build the new images, then:
+
+```sh
+deno task staged start          # a candidate of the new images, proven ready
+deno task staged switch         # public reads go to the candidate
+deno task compose up -d         # recreate the live containers
+deno task staged finish         # reads go back, the candidate is removed
+```
+
+- **What moves:** `GET` and `HEAD` to the website and the SPA, and the redirects to their hosts. The
+  routes are Traefik labels on one container of a third project, `<PROJECT>-switch`, copied from the
+  live routers one priority higher, so routes of their own for `/api`, `/ws`, files and OAuth still
+  win.
+- **What does not:** the API, every write, the sockets and the worker stay with the live release and
+  are briefly down while it is recreated, as before. The newsletter's sign-up and token pages stay
+  live too. Optional extras that need the API, such as the newsletter form and the founding offer,
+  are hidden meanwhile.
+- **Needs:** the proxy reachable as `traefik` on its network, and Traefik 3.4 or later, the first
+  whose Docker labels take `server.url`
+  ([changelog, #11374](https://github.com/traefik/traefik/pull/11374)). `CATALOG=true` is refused:
+  the candidate's API serves no catalog, so its pages would answer 404.
+- `switch` turns the routes on only after the candidate's website and SPA answer over the proxy's
+  network, then checks that the proxy shows them, and otherwise removes the routes again.
+- `finish` first checks that the website, the SPA and `/api/health` of the live release answer
+  through the proxy, and otherwise changes nothing.
+
+**Recovery.**
+
+- `compose up` failed: the candidate keeps serving public reads. Fix the release, run
+  `deno task compose up -d`, then `deno task staged finish`.
+- To go back instead, deploy the previous commit, then `deno task staged finish`.
+- The fix adds a migration: run `deno task deploy` again. The
+  [maintenance response](#maintenance-during-an-incompatible-migration) takes over from the
+  candidate, which is removed.
+- `deno task staged stop` ends it at once, at the cost of the public routes to the candidate: reads
+  then depend on the live containers.
+- A host reboot does not restart the candidate or the switch. Start the live release, then
+  `deno task staged finish` removes what is left.
+
 `deno task staged:rehearse` runs all of this against real Docker, in a throwaway project with its
 own Traefik, proxy network and storage, and removes what it created. It builds the images first.
+`deno task staged:rehearse switch` rehearses only the switch.
+
+#### Maintenance during an incompatible migration
+
+[Deploy](deploy-updates.md) automatically covers pending migrations on Docker with the Deno
+runtime, a public front and the proxy above. To perform the same operation manually on the server,
+keep the project, hosts and enabled fronts unchanged. `cover` also takes over from a candidate
+that is serving: once the temporary response answers, it removes the candidate and its switch.
+
+1. Hold both server locks throughout the operation. From the live app directory, run
+   `flock -n "$PWD.deploy.lock" flock -n "$PWD.step.lock" bash`. Continue in that shell only if
+   it opened. Build the images and run `deno task compose check-migrations`, including the
+   [backup check](deploy-updates.md#pending-migrations-need-a-backup).
+2. While the website and app still answer, run `deno task staged cover`. Wait for success before
+   stopping anything. On failure leave the live release running. Retry `cover` to confirm the
+   response or run `deno task staged uncover` to return to the healthy release.
+3. Run the upgrade with a single live stack. The separate `<PROJECT>-maintenance` project answers
+   public HTTPS reads (`GET` and `HEAD`) with 503, `Retry-After: 60` and `Cache-Control: no-store`.
+   It runs no worker or API and accepts no writes. It does not stop traffic to the live API or
+   drain workers. Stop incompatible writers before applying the migration.
+4. Run `deno task staged uncover`. It checks the enabled fronts and `/api/health` through the proxy
+   using `X-Release-Live: 1`, then removes the temporary route and checks ordinary reads. The
+   header bypasses maintenance, so never rely on it for access control. If readiness fails, the
+   response stays in place. Repair the release, run `deno task compose up -d` and retry `uncover`.
+   If the final public check fails, the temporary route is already gone. Check the proxy and
+   repeat `uncover` to verify recovery. Exit the shell to release both locks.
+
+`deno task staged:rehearse maintenance` runs the deploy's migration check and start in a throwaway
+project. It starts with reads switched to a candidate, stops both fronts, checks the temporary
+response through Traefik during a slow migration and verifies the articles, feeds, sitemap and
+draft on recovery.
 
 ## Services in compose
 
@@ -102,16 +181,16 @@ up ("Source maps" below). Every other part has up to three modes, picked in the 
 **bundled** (this project runs it), **external** (the project uses an instance elsewhere, such as a
 stack shared by several projects on the host) and **off** (nothing of it runs and nothing retries).
 
-| Part | Bundled | External | Off |
-| ---- | ------- | -------- | --- |
-| Monitoring ("Monitoring" below) | `monitoring` in `COMPOSE_PROFILES`; `VM_REMOTE_WRITE_URL=` and `VLOGS_URL=` empty | `telemetry` in `COMPOSE_PROFILES`, not `monitoring`; `VM_REMOTE_WRITE_URL=https://…/api/v1/write`, `VLOGS_URL=https://…` and their user names and passwords; for a stack on the same host, `MONITORING_NETWORK=…` and `VLOGS_SHIP=false` instead ("Shared stack on the same host" below) | neither `monitoring` nor `telemetry` |
-| Host metrics (node-exporter, cAdvisor) | `host-monitoring` next to `monitoring` or `telemetry` | leave `host-monitoring` out; the host's own exporters report it | leave `host-monitoring` out |
-| Error tracking ("Error tracking" below) | `errors` in `COMPOSE_PROFILES` and `ERRORS_DOMAIN=errors.example.com`, then `deno task errors:setup` once, which fills both DSNs; for readable SPA traces, the four `SOURCEMAPS_*` settings ("Source maps" below) | `ERROR_REPORT_DSN=https://…` and `SPA_ERROR_REPORT_DSN=https://…`, and the `SOURCEMAPS_*` settings | both DSNs and `SOURCEMAPS_URL` empty |
-| Files ([files.md](files.md)) | `files` in `COMPOSE_PROFILES`; `S3_ENDPOINT=`, `S3_PUBLIC_ENDPOINT=`, `S3_BUCKET=` empty | leave `files` out; the six `S3_*` settings name the store | leave `files` out; `FILES=false` |
-| Backup ([backups.md](backups.md)) | `backup` in `COMPOSE_PROFILES`; `BACKUP_RESTIC_REPOSITORY=…`, `BACKUP_RESTIC_PASSWORD=…` | none | leave `backup` out |
-| Traefik | `deno task proxy:start` (`compose.proxy.yml`); `deno task dev` starts it too | a Traefik already on the `proxy` network, named `traefik` or with that network alias ([Several projects](several-projects.md#the-proxy-network)) | none: the apps need a proxy |
-| Website ([apps.md](apps.md)) | `mpa` in `COMPOSE_PROFILES`; `MPA_DOMAIN=…` | none | leave `mpa` out |
-| Admin app ([apps.md](apps.md)) | `admin` in `COMPOSE_PROFILES`; `ADMIN_DOMAIN=…` | none | leave `admin` out |
+| Part                                    | Bundled                                                                                                                                                                                                           | External                                                                                                                                                                                                                                                                                 | Off                                  |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| Monitoring ("Monitoring" below)         | `monitoring` in `COMPOSE_PROFILES`; `VM_REMOTE_WRITE_URL=` and `VLOGS_URL=` empty                                                                                                                                 | `telemetry` in `COMPOSE_PROFILES`, not `monitoring`; `VM_REMOTE_WRITE_URL=https://…/api/v1/write`, `VLOGS_URL=https://…` and their user names and passwords; for a stack on the same host, `MONITORING_NETWORK=…` and `VLOGS_SHIP=false` instead ("Shared stack on the same host" below) | neither `monitoring` nor `telemetry` |
+| Host metrics (node-exporter, cAdvisor)  | `host-monitoring` next to `monitoring` or `telemetry`                                                                                                                                                             | leave `host-monitoring` out; the host's own exporters report it                                                                                                                                                                                                                          | leave `host-monitoring` out          |
+| Error tracking ("Error tracking" below) | `errors` in `COMPOSE_PROFILES` and `ERRORS_DOMAIN=errors.example.com`, then `deno task errors:setup` once, which fills both DSNs; for readable SPA traces, the four `SOURCEMAPS_*` settings ("Source maps" below) | `ERROR_REPORT_DSN=https://…` and `SPA_ERROR_REPORT_DSN=https://…`, and the `SOURCEMAPS_*` settings                                                                                                                                                                                       | both DSNs and `SOURCEMAPS_URL` empty |
+| Files ([files.md](files.md))            | `files` in `COMPOSE_PROFILES`; `S3_ENDPOINT=`, `S3_PUBLIC_ENDPOINT=`, `S3_BUCKET=` empty                                                                                                                          | leave `files` out; the six `S3_*` settings name the store                                                                                                                                                                                                                                | leave `files` out; `FILES=false`     |
+| Backup ([backups.md](backups.md))       | `backup` in `COMPOSE_PROFILES`; `BACKUP_RESTIC_REPOSITORY=…`, `BACKUP_RESTIC_PASSWORD=…`                                                                                                                          | none                                                                                                                                                                                                                                                                                     | leave `backup` out                   |
+| Traefik                                 | `deno task proxy:start` (`compose.proxy.yml`); `deno task dev` starts it too                                                                                                                                      | a Traefik already on the `proxy` network, named `traefik` or with that network alias ([Several projects](several-projects.md#the-proxy-network))                                                                                                                                         | none: the apps need a proxy          |
+| Website ([apps.md](apps.md))            | `mpa` in `COMPOSE_PROFILES`; `MPA_DOMAIN=…`                                                                                                                                                                       | none                                                                                                                                                                                                                                                                                     | leave `mpa` out                      |
+| Admin app ([apps.md](apps.md))          | `admin` in `COMPOSE_PROFILES`; `ADMIN_DOMAIN=…`                                                                                                                                                                   | none                                                                                                                                                                                                                                                                                     | leave `admin` out                    |
 
 With only the must-haves the env file says `COMPOSE_PROFILES=` and `FILES=false`, and nothing else
 changes; the lines of the parts left out may stay or go, since every one of them has a default.
@@ -132,18 +211,39 @@ the worker keep a pool of up to 10 connections, so a second API replica or a sec
 use them up. PgBouncer stands between: the apps connect to it, and it shares a fixed number of
 connections to Postgres among them, lending one for each transaction.
 
-| Client                           | Connects to | Pool                                      | Why                                                            |
-| -------------------------------- | ----------- | ----------------------------------------- | -------------------------------------------------------------- |
-| API queries (`sql`)              | PgBouncer   | 10 per API process                        | Ordinary queries and transactions                              |
-| Worker                           | PgBouncer   | 10                                        | Ordinary queries; its `pg_notify` runs inside a transaction    |
-| API `LISTEN` (`listenSql`)       | Postgres    | 1 per API process                         | A listener needs one session for as long as it runs            |
-| `migrate`                        | Postgres    | 1, while it runs                          | The runner's advisory lock belongs to one session              |
-| postgres-exporter, backup        | Postgres    | 1 each                                    | Monitoring and `pg_dump`, outside the apps                     |
-| PgBouncer to Postgres            | Postgres    | `PGBOUNCER_POOL_SIZE` (20)                | Shared by every API process and worker                         |
+| Client                     | Connects to | Pool                       | Why                                                         |
+| -------------------------- | ----------- | -------------------------- | ----------------------------------------------------------- |
+| API queries (`sql`)        | PgBouncer   | 10 per API process         | Ordinary queries and transactions                           |
+| Worker                     | PgBouncer   | 10                         | Ordinary queries; its `pg_notify` runs inside a transaction |
+| API `LISTEN` (`listenSql`) | Postgres    | 1 per API process          | A listener needs one session for as long as it runs         |
+| `migrate`                  | Postgres    | 1, while it runs           | The runner's advisory lock belongs to one session           |
+| postgres-exporter, backup  | Postgres    | 1 each                     | Monitoring and `pg_dump`, outside the apps                  |
+| PgBouncer to Postgres      | Postgres    | `PGBOUNCER_POOL_SIZE` (20) | Shared by every API process and worker                      |
 
 An API query or transaction that finds all 10 connections busy waits up to 10 seconds for one
 (`queue_timeout` in `apps/api/services/db-pool.ts`). After that the driver rejects it with
 `QUEUE_TIMEOUT` without sending it: the request answers 500 and the log holds the error.
+
+The API and the staged API also give each query 30 seconds (`query_timeout`). The time covers the
+wait for a connection and the run, including any wait for a lock. Inside a transaction the clock
+starts when each query is sent, and `BEGIN`, `COMMIT` and savepoints are limited too. A query
+queued behind another on the same connection gets a fresh 30 seconds when its turn comes. Nothing
+limits a whole request, or a transaction sitting idle between statements. Cursors, streams and the
+`LISTEN` connection have no query timeout, and neither do the worker, migrations and backups.
+
+When the time is up, the driver asks Postgres to cancel the query, and the request answers 500.
+The app says "Something went wrong on our side. Try again." and the log holds `QUERY_TIMEOUT`.
+If its cause is `57014`, Postgres canceled the query, so it and its transaction wrote nothing and
+the request is safe to repeat. If the server does not answer the cancel within 5 seconds
+(`cancel_timeout`), the driver closes the connection and the cause is `CANCEL_UNANSWERED`. The
+outcome of a write is then unknown, so check it before repeating. Check it too if the request had
+already committed an earlier write.
+
+Migration SQL can run as long as it needs, but each lock acquisition has a 2-second limit
+(`lock_timeout`). On a lock timeout the runner retries a transactional migration twice, waiting
+1 second between attempts. It never retries a `.no_transaction` migration because some changes
+may already have taken effect. If the deploy fails, check whether the backup (`pg_dump`) holds
+the lock. Wait for it to finish and check for partial changes before deploying again.
 
 PgBouncer accepts up to `PGBOUNCER_MAX_CLIENT_CONN` (200) connections from the apps. 20 to
 PgBouncer plus the direct ones leave a few of Postgres' 30 free for a `psql` session; raise
@@ -166,7 +266,8 @@ again on every call.
 The stack is VictoriaMetrics for metrics and VictoriaLogs for logs, the same as the owner's
 servers run, with Grafana on top. The API and the worker write their log to standard output, and
 Deno's built-in OpenTelemetry sends their runtime metrics to vmagent over OTLP (below). They know
-no mode, only vmagent's address.
+no mode, only vmagent's address. The worker may also know the operators' ntfy topic (`ALERT_NTFY_*`,
+[Alerts](#alerts)), for alerts it sends itself.
 
 Two parts ship them, in the bundled and the external mode:
 
@@ -183,6 +284,7 @@ Two parts ship them, in the bundled and the external mode:
   for unexpected WebSocket request failures (`status="socket_error"`). Successful socket calls
   and expected errors such as edit conflicts do not increment the counter.
   `billing_webhook_failures_total` also counts billing webhook failures by status (400 or 500).
+  `billing_unapplied_payments_total` counts payments that need attention by outcome alone.
   The website's answers are counted from its `website status=<code>` line as
   `website_requests_total`, one series per status class.
   `tests/monitoring-alerts.test.ts` holds the patterns to the lines the API's logger and the
@@ -237,23 +339,24 @@ VLOGS_PASSWORD=...
 
 The user names and passwords are HTTP basic auth; leave them empty for a server that asks for
 none. A password may hold any character. Only the shippers start, none of the five bundled
-containers; but Compose does not stop one that is already running when its profile is turned off,
-so a project that ran the bundled mode before removes them once, by name:
+containers. Deploying or running `deno task compose up -d` stops and removes running containers
+whose profile was removed while keeping their data in `.volumes/victoriametrics`,
+`.volumes/victorialogs` and `.volumes/grafana`. To stop them by hand:
 
 ```sh
-deno task compose rm --stop --force victoriametrics victorialogs vmalert alertmanager grafana
+deno task compose --profile '*' rm --stop --force victoriametrics victorialogs vmalert alertmanager grafana
 ```
 
-Their data stays in `.volumes/victoriametrics`, `.volumes/victorialogs` and `.volumes/grafana`. What
-vmagent cannot send waits on disk (`.volumes/vmagent`, up to 1 GiB) and is sent when the server is
-back. Grafana, the alert rules and the retention are then the other server's.
+What vmagent cannot send waits on disk (`.volumes/vmagent`, up to 1 GiB) and is sent when the server
+is back. Grafana, the alert rules and the retention are then the other server's.
 
 **Off**: leave both `monitoring` and `telemetry` out of `COMPOSE_PROFILES`. None of these
 containers starts, nothing is collected and nothing retries. Deno's export finds no vmagent and
 drops its metrics silently, so `OTEL_DENO=false` is optional here. The six addresses and passwords,
-`MONITORING_NETWORK` and `VLOGS_SHIP` are not read. A project that ran another mode before removes
-the running ones once, as above, adding `vmagent vector socket-proxy postgres-prometheus-exporter`
-to the list.
+`MONITORING_NETWORK` and `VLOGS_SHIP` are not read. Deploying or running
+`deno task compose up -d` stops and removes the running containers whose profile was removed while
+keeping `.volumes/*`. To stop them by hand, run the command above and add `vmagent vector
+socket-proxy postgres-prometheus-exporter` to the list.
 
 A project with `telemetry` but without the two addresses still runs: vmagent and Vector keep
 trying the bundled addresses, which do not exist, and nothing is stored.
@@ -314,12 +417,26 @@ shared host the host's vmalert does ("Shared stack on the same host" above):
 - **VectorDown** - vmagent reports a failed scrape of a project's Vector metrics endpoint.
   Check the Vector container and whether vmagent can reach `vector:9598`. This rule needs an
   `up` sample. It cannot detect a stopped vmagent or lost log deliveries.
+- **ApiDown** - Vector checks the project's internal `/api/health` every 30 seconds. A 200
+  response counts even when degraded. A missing success or one older than two minutes starts
+  a three-minute timer. If it expires while Vector is reachable, check the API and database.
+  [Monitor public HTTPS separately](deploy.md#get-outage-alerts) to catch a host outage.
 - **ApiErrors** - a project had at least 5 API failures in 5 minutes, counting HTTP 5xx
   responses and unexpected WebSocket request failures together.
 - **WebsiteErrors** - a project's website answered at least 5 requests with HTTP 5xx in 5
   minutes. Check the website's log.
 - **BillingWebhookFailures** - in 5 minutes, a project's `POST /api/webhooks/billing` returned
-  HTTP 500 at least once or HTTP 400 at least twice. Check payment deliveries and the API log.
+  HTTP 500 at least once (critical). Check payment deliveries and the API log.
+- **BillingSignatureFailures** - two or more HTTP 400 responses in 5 minutes are a warning.
+  Check the endpoint and signing secret if Stripe shows rejected deliveries.
+- **BillingPaymentUnapplied** - one payment needing intervention in 5 minutes is critical,
+  even though the webhook returned HTTP 200. Find the event in the API log and check Stripe.
+  For `unknown_price`, check the price mapping and reconcile the plan. For `refused`, cancel
+  the unhandled subscription and check whether a refund is due. For `bought_twice`, refund
+  the duplicate payment. Check for an existing refund first.
+  All three billing rules carry the last counter sample forward for up to a day at 30-second
+  intervals. After a longer gap the next sample can count from zero. A reset that returns
+  to the same value between scrapes is invisible.
 - **QueueStalled** - the oldest due job has waited over five minutes. The Postgres exporter
   reads the queue even when the worker stops. Check the worker logs and the System page.
 - **QueueUnreadable** - vmagent reports the Postgres target but the queue gauge has been
@@ -332,6 +449,9 @@ shared host the host's vmalert does ("Shared stack on the same host" above):
 - **HostDiskSpaceLow** - any disk of the host has under 10% free for 10 minutes. The bundled
   scrape list gets filesystem metrics from node-exporter with the `host-monitoring` profile.
   On a shared host, the project's vmagent skips node-exporter, so this rule gets no data.
+- **BackupCheckFailed** - the latest [weekly readback](backups.md#weekly-readback) failed.
+  Vector reports the check result separately from daily backups. The alert resolves when a
+  scheduled check passes or the last result falls outside the 14 days of retained metrics.
 - **BackupMissing** - no backup has completed for two days. Vector reads the backup service's
   "Backup done." line; a project without the `backup` profile has no such line and no alert. The
   rule reads the last 14 days, the bundled VictoriaMetrics' retention: 14 days after the last
@@ -354,6 +474,10 @@ external mode, give the same rules file to the other server's vmalert: every ser
 `project` label, so the file loads as is next to a host's own rules, which watch the host's own
 disks.
 
+With `SIGNALS_NOTIFY=ntfy`, the worker sends its
+[chargeback alerts](billing-operator.md#chargebacks) to the same topic itself, in either mode.
+They do not start with the project's name.
+
 There is no alert for failing event listeners yet: the API counts them
 (`event_listener_failures_total`) but exposes no endpoint to scrape.
 
@@ -372,13 +496,13 @@ at `tcp://socket-proxy:2375` (`docker_host` in `infra/configs/vector.yml`).
 **What the proxy allows.** `GET`, on exactly these paths, with or without a version prefix such
 as `/v1.44`:
 
-| Path                                                 | What it gives                                    |
-| ---------------------------------------------------- | ------------------------------------------------ |
-| `/_ping`, `/version`                                 | Whether Docker answers, and its version          |
-| `/containers/json`                                   | The list of containers                           |
-| `/containers/<id>/json`                              | One container's `docker inspect` output          |
-| `/containers/<id>/logs`                              | One container's log                              |
-| `/events`                                            | Containers starting and stopping, as they happen |
+| Path                    | What it gives                                    |
+| ----------------------- | ------------------------------------------------ |
+| `/_ping`, `/version`    | Whether Docker answers, and its version          |
+| `/containers/json`      | The list of containers                           |
+| `/containers/<id>/json` | One container's `docker inspect` output          |
+| `/containers/<id>/logs` | One container's log                              |
+| `/events`               | Containers starting and stopping, as they happen |
 
 **What it refuses.** Everything else. Every other method (`POST`, `PUT`, `DELETE`, `HEAD`) gets
 `405`: no container can be created, started, stopped, killed or removed, no command run in one
@@ -478,8 +602,8 @@ app only needs a DSN.
 envelope format, about 270 lines and no dependency, instead of the 30 KB `@sentry/browser`.
 
 - The SPA reports `error` and `unhandledrejection` events and the errors its `ErrorBoundary`
-  catches (`libs/platform/error-reporting.ts`). The MPA's client scripts (`apps/mpa/islands/`)
-  report no errors.
+  catches (`libs/platform/error-reporting.ts`). The MPA's client scripts (`apps/mpa/islands/` and
+  `libs/ui/blog/islands/`) report no errors.
 - The API's base middleware (`applyBaseMiddleware` from `@spy4x/server/request-log/base-middleware`)
   logs and reports every error answered with status 500 or more, with the request id, the method and
   the path. That includes an error a route's own `onError` answered; the answer is unchanged. It
@@ -498,10 +622,10 @@ envelope format, about 270 lines and no dependency, instead of the 30 KB `@sentr
 
 **Where GlitchTip runs.** Both layouts need only the two DSN variables.
 
-| Layout | Use when | Cost |
-| ------ | -------- | ---- |
-| External, one instance shared by several projects | You run more than one project on a host. The default. | One more thing to keep up, shared by all |
-| Bundled, the `errors` Compose profile of this project | One project runs alone on its host | One more container, about 200 MB of memory, and a database in this project's Postgres |
+| Layout                                                | Use when                                              | Cost                                                                                  |
+| ----------------------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| External, one instance shared by several projects     | You run more than one project on a host. The default. | One more thing to keep up, shared by all                                              |
+| Bundled, the `errors` Compose profile of this project | One project runs alone on its host                    | One more container, about 200 MB of memory, and a database in this project's Postgres |
 
 **The bundled profile.** Put `errors` in `COMPOSE_PROFILES`, set `ERRORS_DOMAIN` to the host
 GlitchTip answers on, start the stack, and once the `errors` container is healthy run
@@ -515,7 +639,7 @@ has an env file, set them by hand. The profile runs:
 - `errors`, GlitchTip 7 pinned by digest: one process serves the site, takes the events and runs the
   background jobs. It runs its own migrations on start, keeps its queue in Valkey database 1 (the
   app uses 0), and opens at most 4 Postgres connections. Sign-up, new organizations and uptime
-  checks are off: Gatus watches uptime.
+  checks are off. [Check uptime from another server](deploy.md#get-outage-alerts).
 
 `deno task errors:setup` signs nothing in and opens no port: it runs
 `infra/configs/glitchtip-setup.py` inside the `errors` container. That makes the superuser
@@ -558,12 +682,12 @@ once the deploy uploads the SPA's source maps. How it works:
 
 To turn it on, set four variables in `infra/envs/.env.prod`:
 
-| Variable | Bundled profile | External GlitchTip |
-| -------- | --------------- | ------------------ |
-| `SOURCEMAPS_URL` | `https://<ERRORS_DOMAIN>` | its address, such as `https://errors.example.com` |
-| `SOURCEMAPS_TOKEN` | a token made as below | the same, on that instance |
-| `SOURCEMAPS_ORG` | the slug of the organization `errors:setup` named after `PROJECT` | its organization's slug |
-| `SOURCEMAPS_PROJECT` | empty, which means `spa` | the SPA's project slug |
+| Variable             | Bundled profile                                                   | External GlitchTip                                |
+| -------------------- | ----------------------------------------------------------------- | ------------------------------------------------- |
+| `SOURCEMAPS_URL`     | `https://<ERRORS_DOMAIN>`                                         | its address, such as `https://errors.example.com` |
+| `SOURCEMAPS_TOKEN`   | a token made as below                                             | the same, on that instance                        |
+| `SOURCEMAPS_ORG`     | the slug of the organization `errors:setup` named after `PROJECT` | its organization's slug                           |
+| `SOURCEMAPS_PROJECT` | empty, which means `spa`                                          | the SPA's project slug                            |
 
 Make the token in GlitchTip: sign in, open your profile's Auth Tokens page, create a token with the
 `project:releases` scope only, and copy it. The slugs are in the address of the organization's and

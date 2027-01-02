@@ -1,3 +1,4 @@
+import { seedGroup } from "./fixtures/commands.ts"
 import { seedNote } from "./fixtures/notes.ts"
 import { type APIRequestContext, type Page } from "@playwright/test"
 import { expect, test } from "./fixtures/stack.ts"
@@ -39,7 +40,6 @@ async function signInOnline(page: Page, email: string): Promise<void> {
 
 test.describe("restoring deleted notes", () => {
   test("offline, a delete is queued and Undo takes it back from the queue, so it never reaches the server", async ({ browser, request }) => {
-    test.setTimeout(90_000)
     const owner = "e2e_notes_restore_offline_owner@example.com"
     await cleanup(request, owner)
     const context = await browser.newContext({ baseURL: test.info().project.use.baseURL })
@@ -48,11 +48,7 @@ test.describe("restoring deleted notes", () => {
       const page = await context.newPage()
       await signInOnline(page, owner)
       const groupId = uuidV7()
-      const created = await page.request.post(`${apiBase}/api/groups`, {
-        headers,
-        data: { id: groupId, name: "Restore offline team" },
-      })
-      expect(created.status(), await created.text()).toBe(201)
+      await seedGroup(page.request, headers, { id: groupId, name: "Restore offline team" })
       await payForGroup(page.request, apiBase, groupId)
       const noteId = uuidV7()
       await seedNote(page.request, headers, {

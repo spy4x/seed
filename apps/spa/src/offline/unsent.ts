@@ -66,6 +66,8 @@ export interface UnsentWait {
   view: ReadonlySignal<UnsentView>
   /** "Send, then sign out": sends the queue now. The runner keeps retrying with its backoff. */
   send(): void
+  /** Confirm deletion of a queue an older page left without a decision. */
+  discard?(): void
   /** Stops watching the runner. */
   dispose(): void
 }

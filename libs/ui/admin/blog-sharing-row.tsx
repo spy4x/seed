@@ -1,6 +1,7 @@
-import type { ComponentProps, JSX } from "preact"
+import { type ComponentProps, Fragment, type JSX } from "preact"
 import { useState } from "preact/hooks"
-import { IconChevronDown, IconSpinner } from "@spy4x/preact-icons"
+import { IconChevronDown, IconClock, IconSpinner } from "@spy4x/preact-icons"
+import { Isolated } from "@spy4x/preact-ui/bdi"
 import { Button } from "@spy4x/preact-ui/button"
 import { CopyButton } from "@spy4x/preact-ui/copy-button"
 import { Dropdown, DropdownItem } from "@spy4x/preact-ui/dropdown"
@@ -11,6 +12,7 @@ import { Input } from "@spy4x/preact-ui/input"
 import {
   type AdminBlogShareRow,
   type AdminBlogVisits,
+  BLOG_AUTO_POST_SIGN_IN_EXPIRED,
   BLOG_READ_KINDS,
   BLOG_RESULT_FIELDS,
   BLOG_SHARE_URL_MAX_LENGTH,
@@ -20,11 +22,15 @@ import {
   channelPostsAutomatically,
   linkedinSignInState,
 } from "@domain/blog"
-import { AutoPostProblem, LinkedinSignIn } from "./blog-channels.tsx"
+import {
+  AutoPostProblem,
+  channelLiteral,
+  LinkedinSignIn,
+  YOUTUBE_SIGN_IN_COMMAND,
+} from "./blog-channels.tsx"
 import type { BlogShareChange } from "./blog-sharing.tsx"
 import { RESULT_WORDS, type SharingDialog } from "./blog-sharing-dialogs.tsx"
-import { ScreenForm } from "../shell/progressive.tsx"
-import { useAdminText } from "../shell/i18n.ts"
+import { ScreenForm, useAdminText } from "../shell/+lib.ts"
 
 /** The clipboard port `CopyButton` takes. */
 export type CopyPort = ComponentProps<typeof CopyButton>[`copy`]
@@ -37,9 +43,40 @@ const STATUS_WORDS: Record<BlogShareState, string> = {
   covered: `AdminBlogSharing.covered`,
 }
 
-/** A value inside a sentence: code-like, isolated, never machine-translated. */
-function literal(text: string): JSX.Element {
-  return <code class="font-mono text-xs" translate={false}>{text}</code>
+const TRAFFIC_SOURCE_WORDS: Readonly<Record<string, string>> = {
+  ADVERTISING: `AdminBlogSharing.sourceAdvertising`,
+  ANNOTATION: `AdminBlogSharing.sourceAnnotation`,
+  CAMPAIGN_CARD: `AdminBlogSharing.sourceCampaignCard`,
+  END_SCREEN: `AdminBlogSharing.sourceEndScreen`,
+  EXT_URL: `AdminBlogSharing.sourceExtUrl`,
+  HASHTAGS: `AdminBlogSharing.sourceHashtags`,
+  NO_LINK_EMBEDDED: `AdminBlogSharing.sourceNoLinkEmbedded`,
+  NO_LINK_OTHER: `AdminBlogSharing.sourceNoLinkOther`,
+  NOTIFICATION: `AdminBlogSharing.sourceNotification`,
+  PLAYLIST: `AdminBlogSharing.sourcePlaylist`,
+  PROMOTED: `AdminBlogSharing.sourcePromoted`,
+  RELATED_VIDEO: `AdminBlogSharing.sourceRelatedVideo`,
+  SHORTS: `AdminBlogSharing.sourceShorts`,
+  SHORTS_CONTENT_LINKS: `AdminBlogSharing.sourceShortsContentLinks`,
+  SOUND_PAGE: `AdminBlogSharing.sourceSoundPage`,
+  SUBSCRIBER: `AdminBlogSharing.sourceSubscriber`,
+  YT_CHANNEL: `AdminBlogSharing.sourceYtChannel`,
+  YT_OTHER_PAGE: `AdminBlogSharing.sourceYtOtherPage`,
+  YT_PLAYLIST_PAGE: `AdminBlogSharing.sourceYtPlaylistPage`,
+  YT_SEARCH: `AdminBlogSharing.sourceYtSearch`,
+}
+
+function formatDuration(seconds: number): { text: string; iso: string } {
+  const total = Math.round(Math.max(0, seconds))
+  const hours = Math.floor(total / 3600)
+  const minutes = Math.floor((total % 3600) / 60)
+  const secs = total % 60
+  const pad = (value: number) => String(value).padStart(2, `0`)
+  const text = hours > 0 ? `${hours}:${pad(minutes)}:${pad(secs)}` : `${minutes}:${pad(secs)}`
+  const iso = `PT${hours > 0 ? `${hours}H` : ``}${minutes > 0 ? `${minutes}M` : ``}${
+    secs > 0 || (hours === 0 && minutes === 0) ? `${secs}S` : ``
+  }`
+  return { text, iso }
 }
 
 /** What a row needs to show its automatic post. */
@@ -281,7 +318,7 @@ export function ShareRow(
           row={row}
           label={t.t(state === `todo` ? `AdminBlogSharing.link` : `AdminBlogSharing.itRan`)}
           pending={pending === channel.id}
-          disabled={busy || row.posting}
+          disabled={busy || (row.posting && row.scheduledAt === null)}
           error={error}
           onPost={(url) => onChange({ channelIds: ids, status: `posted`, url })}
         />
@@ -309,6 +346,8 @@ function RowFacts({ row }: { row: AdminBlogShareRow }): JSX.Element | null {
   if (!share) return null
   const date = share.sharedAt ? format.date(share.sharedAt) : null
   if (state === `posted`) {
+    const showCopy = Boolean(share.url && share.url !== row.shortUrl)
+    const showShort = row.shortUrl !== null
     return (
       <p class="flex flex-wrap gap-x-2 text-sm text-muted">
         {date && (
@@ -321,17 +360,31 @@ function RowFacts({ row }: { row: AdminBlogShareRow }): JSX.Element | null {
             )}
           </span>
         )}
-        {share.url && (
+        {showCopy && (
           <>
-            <span aria-hidden="true">·</span>
+            {date && <span aria-hidden="true">·</span>}
             <a
               class="pc-link"
-              href={share.url}
+              href={share.url!}
               target="_blank"
               rel="noopener noreferrer"
               data-e2e="blog-share-copy-link"
             >
               {t.t(`AdminBlogSharing.openCopy`)}
+            </a>
+          </>
+        )}
+        {showShort && (
+          <>
+            {(date || showCopy) && <span aria-hidden="true">·</span>}
+            <a
+              class="pc-link"
+              href={row.shortUrl!}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-e2e="blog-share-short-link"
+            >
+              {t.t(`AdminBlogSharing.openShort`)}
             </a>
           </>
         )}
@@ -369,6 +422,7 @@ function AutomaticNote(
   { row, busy, auto }: { row: AdminBlogShareRow; busy: boolean; auto: AutoPostContext },
 ): JSX.Element {
   const t = useAdminText()
+  const format = useFormat()
   const { channel, share } = row
   const error = share?.error ?? null
   const linkedin = channel.kind === `linkedin` && (
@@ -376,6 +430,30 @@ function AutomaticNote(
   )
   const expired = channel.kind === `linkedin` &&
     linkedinSignInState(auto.linkedinExpiresAt, auto.now).state === `expired`
+  if (row.scheduledAt !== null) {
+    const scheduledAt = row.scheduledAt
+    return (
+      <div
+        role="status"
+        class="flex items-start gap-2 text-sm text-muted"
+        data-e2e="blog-share-scheduled"
+      >
+        <IconClock class="mt-1 size-4 shrink-0" aria-hidden="true" />
+        <span>
+          <Rich
+            parts={t.parts(`AdminBlogSharing.scheduledFor`)}
+            tags={{
+              date: () => (
+                <time dateTime={scheduledAt} title={format.exact(scheduledAt)}>
+                  {format.dateTime(scheduledAt)}
+                </time>
+              ),
+            }}
+          />
+        </span>
+      </div>
+    )
+  }
   if (row.posting) {
     return (
       <div
@@ -491,18 +569,84 @@ function LinkForm(
 function Results({ row, visits }: { row: AdminBlogShareRow; visits: AdminBlogVisits }) {
   const t = useAdminText()
   const format = useFormat()
+  const [showAllSources, setShowAllSources] = useState(false)
   const { result, channel } = row
   const readError = row.share?.readError ?? null
+  if (!row.reading && channel.kind === `youtube` && readError === BLOG_AUTO_POST_SIGN_IN_EXPIRED) {
+    return (
+      <div class="flex flex-col gap-1 text-sm" data-e2e="blog-share-numbers">
+        <p
+          class="text-xs text-warning wrap-anywhere"
+          data-e2e="blog-share-read-failed"
+          data-state="sign-in-expired"
+        >
+          <Rich
+            parts={t.parts(`AdminBlogSharing.youtubeSignInExpired`, {
+              command: YOUTUBE_SIGN_IN_COMMAND,
+            })}
+            tags={{ cmd: channelLiteral }}
+          />
+        </p>
+      </div>
+    )
+  }
   const fields = BLOG_RESULT_FIELDS[channel.kind]
   const number = (value: number | null) => value === null ? `–` : format.number(value)
+  const showVideoMetrics = channel.kind === `youtube` && result !== null && (
+    result.averageViewDurationSeconds !== null ||
+    result.minutesWatched !== null ||
+    result.subscribersGained !== null
+  )
+  const trafficSources = result?.trafficSources ?? null
+  const labelText = (code: string) =>
+    Object.hasOwn(TRAFFIC_SOURCE_WORDS, code) ? t.t(TRAFFIC_SOURCE_WORDS[code]) : code
+  const sortedSources = trafficSources !== null && trafficSources.length > 0
+    ? [...trafficSources].sort((a, b) =>
+      b.views - a.views || labelText(a.source).localeCompare(labelText(b.source))
+    )
+    : []
+  const visibleSources = showAllSources ? sortedSources : sortedSources.slice(0, 3)
+  const hiddenCount = sortedSources.length - 3
+  const sourcesId = `blog-share-sources-${channel.id}`
+  const sourcesListId = `blog-share-sources-list-${channel.id}`
+  const duration = result?.averageViewDurationSeconds === null ||
+      result?.averageViewDurationSeconds === undefined
+    ? null
+    : formatDuration(result.averageViewDurationSeconds)
   return (
     <div class="flex flex-col gap-1 text-sm" data-e2e="blog-share-numbers">
       <dl class="flex flex-wrap gap-x-4 gap-y-1">
         {fields.map((field) => (
-          <div key={field} class="flex gap-1">
-            <dt class="text-muted">{t.t(RESULT_WORDS[field])}</dt>
-            <dd class="tabular-nums">{number(result?.[field] ?? null)}</dd>
-          </div>
+          <Fragment key={field}>
+            <div class="flex gap-1">
+              <dt class="text-muted">{t.t(RESULT_WORDS[field])}</dt>
+              <dd class="tabular-nums">{number(result?.[field] ?? null)}</dd>
+            </div>
+            {showVideoMetrics && field === `views` && (
+              <>
+                <div class="flex gap-1">
+                  <dt class="text-muted">{t.t(`AdminBlogSharing.averageViewDuration`)}</dt>
+                  <dd>
+                    {duration === null
+                      ? `–`
+                      : (
+                        <time dir="ltr" dateTime={duration.iso} class="tabular-nums">
+                          {duration.text}
+                        </time>
+                      )}
+                  </dd>
+                </div>
+                <div class="flex gap-1">
+                  <dt class="text-muted">{t.t(`AdminBlogSharing.minutesWatched`)}</dt>
+                  <dd class="tabular-nums">{number(result?.minutesWatched ?? null)}</dd>
+                </div>
+                <div class="flex gap-1">
+                  <dt class="text-muted">{t.t(`AdminBlogSharing.subscribersGained`)}</dt>
+                  <dd class="tabular-nums">{number(result?.subscribersGained ?? null)}</dd>
+                </div>
+              </>
+            )}
+          </Fragment>
         ))}
         {channel.addUtm && (
           <div
@@ -516,6 +660,45 @@ function Results({ row, visits }: { row: AdminBlogShareRow; visits: AdminBlogVis
           </div>
         )}
       </dl>
+      {sortedSources.length > 0 && (
+        <div
+          class="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs"
+          data-e2e="blog-share-traffic-sources"
+        >
+          <span id={sourcesId} class="text-muted">{t.t(`AdminBlogSharing.trafficSources`)}</span>
+          <ul
+            id={sourcesListId}
+            aria-labelledby={sourcesId}
+            class="flex flex-wrap gap-x-3 gap-y-1"
+          >
+            {visibleSources.map((entry) => (
+              <li key={entry.source} class="flex gap-1">
+                {Object.hasOwn(TRAFFIC_SOURCE_WORDS, entry.source)
+                  ? <span class="text-muted">{t.t(TRAFFIC_SOURCE_WORDS[entry.source])}</span>
+                  : (
+                    <span dir="ltr" class="text-muted wrap-anywhere">
+                      <Isolated message={(code) => code} value={entry.source} />
+                    </span>
+                  )}
+                <span class="tabular-nums">{format.number(entry.views)}</span>
+              </li>
+            ))}
+          </ul>
+          {hiddenCount > 0 && (
+            <button
+              type="button"
+              aria-expanded={showAllSources}
+              aria-controls={sourcesListId}
+              class="inline-flex min-h-11 items-center rounded-control text-xs text-muted underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus sm:min-h-0"
+              onClick={() => setShowAllSources(!showAllSources)}
+            >
+              {showAllSources
+                ? t.t(`AdminBlogSharing.showFewerSources`)
+                : t.t(`AdminBlogSharing.showMoreSources`, { count: hiddenCount })}
+            </button>
+          )}
+        </div>
+      )}
       {row.reading
         ? (
           <p class="flex items-center gap-2 text-xs text-muted" data-e2e="blog-share-reading">
@@ -551,7 +734,7 @@ function Results({ row, visits }: { row: AdminBlogShareRow; visits: AdminBlogVis
         <p class="text-xs text-muted" data-e2e="blog-share-umami-off">
           <Rich
             parts={t.parts(`AdminBlogSharing.umamiOff`, { keys: visits.missing.join(`, `) })}
-            tags={{ keys: literal }}
+            tags={{ keys: channelLiteral }}
           />
         </p>
       )}

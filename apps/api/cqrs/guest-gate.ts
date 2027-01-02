@@ -4,9 +4,25 @@ import {
   BillingPurchaseCommand,
   PersonalBillingCheckoutCommand,
 } from "@domain/billing"
-import { GroupImportCommand, GroupInvitationCreateCommand } from "@domain/groups"
-import { type GuestLimitedAction, GuestRefusalError } from "@domain/identity"
-import { ImportCreateCommand } from "@domain/imports"
+import {
+  GroupImportCommand,
+  GroupImportUploadImportCommand,
+  GroupImportUploadPartCommand,
+  GroupImportUploadStartCommand,
+  GroupInvitationCreateCommand,
+} from "@domain/groups"
+import {
+  type GuestLimitedAction,
+  GuestRefusalError,
+  PictureConfirmCommand,
+  PictureSignCommand,
+} from "@domain/identity"
+import {
+  ImportCreateCommand,
+  ImportUploadCompleteCommand,
+  ImportUploadPartCommand,
+  ImportUploadStartCommand,
+} from "@domain/imports"
 import { PushRegisterCommand } from "./commands.ts"
 import { actorIdOf } from "./entitlement-gate.ts"
 
@@ -18,10 +34,18 @@ const GUEST_LIMITED_COMMANDS: ReadonlyMap<
   [PushRegisterCommand, "push"],
   [GroupInvitationCreateCommand, "invite"],
   [GroupImportCommand, "upload"],
+  [GroupImportUploadStartCommand, "upload"],
+  [GroupImportUploadPartCommand, "upload"],
+  [GroupImportUploadImportCommand, "upload"],
   [ImportCreateCommand, "upload"],
+  [ImportUploadStartCommand, "upload"],
+  [ImportUploadPartCommand, "upload"],
+  [ImportUploadCompleteCommand, "upload"],
   [BillingCheckoutCommand, "billing"],
   [BillingPurchaseCommand, "billing"],
   [PersonalBillingCheckoutCommand, "billing"],
+  [PictureSignCommand, "picture"],
+  [PictureConfirmCommand, "picture"],
 ])
 
 export interface GuestGateDependencies {
@@ -32,9 +56,10 @@ export interface GuestGateDependencies {
 }
 
 /**
- * The one place a guest is refused inviting, push, uploads and checkout, on every transport: each
- * limited command from a guest throws a {@link GuestRefusalError} before its handler runs. Every
- * other command, and one no user sent, passes untouched without asking the database.
+ * The one place a guest is refused inviting, push, profile pictures, uploads and checkout, on every
+ * transport: each limited command from a guest throws a {@link GuestRefusalError} before its
+ * handler runs. Every other command, and one no user sent, passes untouched without asking the
+ * database.
  */
 export function createGuestGate(dependencies: GuestGateDependencies): CqrsMiddleware {
   return async (message, next) => {

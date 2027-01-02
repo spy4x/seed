@@ -56,19 +56,48 @@ The website refuses to start without any of them. Set `MPA_DOMAIN` only together
 profile: the API and the worker build links to it, and without the website those links lead
 nowhere.
 
+To turn the website off, take `mpa` out of `COMPOSE_PROFILES`, empty `MPA_DOMAIN`, and deploy. The
+deploy stops and removes the `mpa` container. To stop it by hand, run:
+
+```sh
+deno task compose --profile '*' rm --stop --force mpa
+```
+
 Optional settings go with the website. `MPA_REDIRECT_RULE` sends other hosts, such as the
 `www` one, to `MPA_DOMAIN`
 ([Redirect other hosts](certificates.md#redirect-other-hosts-to-the-website)).
 `MPA_UMAMI_ORIGIN` and `MPA_UMAMI_WEBSITE_ID` turn on visitor statistics
 ([Analytics](analytics.md)). `DEMO_ORIGIN` sends every try link to a demo on its own host
 ([A demo on its own host](demo.md#a-demo-on-its-own-host)). `INDEXNOW_KEY`, which the worker reads
-too, tells search engines when a blog post or a catalog item changes ([IndexNow](blog.md#indexnow)).
-`DEVTO_API_KEY`, read by the worker, copies each live post to Dev.to once ([the Dev.to
-cross-post](blog.md#the-devto-cross-post)); the Mastodon, Bluesky, Hashnode and LinkedIn keys post
+too, tells search engines when a page of the website changes ([IndexNow](#indexnow)).
+`DEVTO_API_KEY`, read by the worker, copies each live post to Dev.to once
+([the Dev.to cross-post](blog.md#the-devto-cross-post));
+the Mastodon, Bluesky, Hashnode and LinkedIn keys post
 it there ([automatic posts](blog.md#automatic-posts)). [Settings](settings.md) lists them all.
 
 The API accepts a form only from `DOMAIN`'s origin. The website first refuses any post that does
 not come from its own pages, then sends the post on to the API with `DOMAIN`'s origin.
+
+### IndexNow
+
+With `INDEXNOW_KEY` and `MPA_DOMAIN` set, Seed tells [IndexNow](https://www.indexnow.org/), and so
+Bing and the engines that share it, about the website's new and changed pages. A
+[blog post](blog.md#indexnow) and a [catalog item](catalog.md#indexnow) each have their own job.
+Every other page, such as the home, pricing, compare and docs pages, is covered by the
+`site.indexnow` job (`libs/server/jobs/site-indexnow-job.ts`):
+
+- **When.** Once an hour the worker reads `sitemap.xml` and compares it with the addresses and
+  `lastmod` dates it already told IndexNow (`site_indexnow_pages`). It sends the pages that are new
+  or whose date changed, in one call, so a deploy is announced within the hour. The first run only
+  remembers the pages.
+- **The date is what counts.** A page defined in code carries the day its content last changed
+  (`updated` in `apps/mpa/pages.ts`). A change that leaves the date alone is not sent, nor is a
+  second change on the same day.
+- **Fail-open.** A refused ping or an unreadable sitemap is logged as a warning, and the next run
+  tries again. A deploy never waits for it. A page that is taken down is not sent.
+- **Turn it off.** Empty `INDEXNOW_KEY`: the job then reads and sends nothing.
+
+Operators see its runs in the admin's [Jobs module](jobs.md#in-the-admin).
 
 ### Reporting a security problem
 
@@ -92,9 +121,11 @@ methods, sessions, groups and audit trail.
 
 From there the operator blocks or unblocks the person, or ends all their sessions. A block refuses
 every way in (password, Google, GitHub and API tokens), ends the person's sessions and closes their
-open pages. People who lose their phone can use a saved recovery code in the main app
-([sign-in-providers.md](sign-in-providers.md)). Operators cannot see these codes. If the person
-has none, "Turn off two-factor" removes their authenticator and ends their sessions.
+open pages, but cancels no subscription
+([Block an owner who pays](billing-operator.md#block-an-owner-who-pays)). People who lose their
+phone can use a saved recovery code in the main app
+([sign-in-providers.md](sign-in-providers.md)). Operators cannot see these codes. If the person has
+none, "Turn off two-factor" removes their authenticator and ends their sessions.
 "View as this person" opens the app as them, read-only
 ([operator-access.md](operator-access.md#open-a-read-only-view)). Each action is confirmed in a
 dialog, asks for no password, and writes an audit event naming the operator. Nobody acts on
@@ -125,6 +156,15 @@ gets its certificate. In development, with the profile on, the app is at `http:/
 the `ADMIN_DOMAIN` of `infra/envs/.env.example`. The OAuth paths (`/authorize`, `/token`, `/revoke`
 and the two discovery files, `libs/platform/oauth-paths.ts`) go to the API on both hosts, and it
 answers 404 to them on `ADMIN_DOMAIN`.
+
+A deploy refuses `admin` in `COMPOSE_PROFILES` without `ADMIN_DOMAIN`, and warns when
+`ADMIN_DOMAIN` is set without `admin`. To turn the admin app off, take `admin` out of
+`COMPOSE_PROFILES`, empty `ADMIN_DOMAIN`, and deploy. The deploy stops and removes the `admin`
+container. To stop it by hand, run:
+
+```sh
+deno task compose --profile '*' rm --stop --force admin
+```
 
 ## Without the SPA
 

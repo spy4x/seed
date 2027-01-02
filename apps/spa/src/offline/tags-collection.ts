@@ -1,3 +1,4 @@
+import { ConnectionLostError } from "@spy4x/realtime"
 import {
   classifyByCode,
   type Collection,
@@ -5,10 +6,11 @@ import {
 } from "@spy4x/realtime/collections"
 import type { OutboxStore } from "@spy4x/realtime/outbox"
 import { DEFAULT_TAG_COLOR } from "@domain/tags"
-import type { TagItem, TagsDependencies } from "../state/tags.ts"
+import type { TagItem, TagList, TagsDependencies } from "../state/tags.ts"
 import { type TagEntry, type TagPayload, type TagsCache, tagsQueueDatabase } from "./tags-cache.ts"
 import { aggregateCollection, aggregateOps } from "./aggregate-collection.ts"
-import { type DeviceCopy, pullOrKeep } from "./device-copy.ts"
+import { type DeviceCopy, keepCopyOnFailure, pullOrKeep } from "./device-copy.ts"
+import { whileBusy } from "../state/while-busy.ts"
 
 /**
  * The tags adapter: what is the tags' own about being offline-writable (ADR 003, level 3), as
@@ -71,12 +73,14 @@ export function tagsCollection(
 
 /** What the tags dependencies need of the running layer. */
 export interface TagsLayer {
-  /** The pull that brings a group's copy up to date, and the drop for a group refused. */
-  copy: Pick<DeviceCopy, "pull" | "drop">
+  /** The pull that brings a group's copy up to date, the drop for a refusal, and its cursor. */
+  copy: Pick<DeviceCopy, "pull" | "drop" | "cursor">
   /** The device's copy of the tags. */
   tagsCache: TagsCache
   /** The queue of tag writes and its overlay. */
   tags: TagsCollection
+  /** Above 0, the device keeps only the newest notes, so online reads ask the server for counts. */
+  window?: number
 }
 
 function byName(a: TagItem, b: TagItem): number {
@@ -111,13 +115,53 @@ export function offlineTags(
     order: byName,
   })
 
+  async function fetchWindowedList(
+    groupId: string,
+    allowCached = true,
+    refreshId: object = {},
+  ): Promise<TagList> {
+    const layer = current()
+    if (!layer) return { tags: await online.fetchList(groupId) }
+    if ((layer.window ?? 0) <= 0) {
+      const { lists } = await pullOrKeep(layer, groupId, allowCached, refreshId)
+      return { tags: await ops.list(layer, groupId, lists?.tags) }
+    }
+    const offline = globalThis.navigator?.onLine === false
+    if (offline && !allowCached) {
+      throw new ConnectionLostError("the browser is offline")
+    }
+    const { pulled, lists } = offline
+      ? { pulled: false, lists: undefined }
+      : await pullOrKeep(layer, groupId, allowCached, refreshId)
+    if (pulled) {
+      let serverTags: TagItem[]
+      try {
+        serverTags = await whileBusy(() => online.fetchList(groupId))
+        if (globalThis.navigator?.onLine === false) {
+          throw new ConnectionLostError("the browser is offline")
+        }
+      } catch (error) {
+        await keepCopyOnFailure(layer, groupId, error, allowCached)
+        return {
+          tags: await ops.list(layer, groupId, lists?.tags),
+          windowState: "saved",
+        }
+      }
+      return {
+        tags: await ops.list(layer, groupId, serverTags),
+        windowState: "online",
+      }
+    }
+    const tags = await ops.list(layer, groupId, lists?.tags)
+    const hasCopy = await layer.copy.cursor(groupId) !== undefined
+    return { tags, windowState: hasCopy ? "saved" : undefined }
+  }
+
   return {
     ...online,
-    async fetchList(groupId, allowCached = true) {
-      const layer = current()
-      if (!layer) return await online.fetchList(groupId)
-      await pullOrKeep(layer, groupId, allowCached)
-      return await ops.list(layer, groupId)
+    fetchWindowedList,
+    async fetchList(groupId, allowCached = true, refreshId = {}) {
+      return (await fetchWindowedList(groupId, allowCached, refreshId)).tags
     },
     async create(input) {
       const layer = current()

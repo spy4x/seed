@@ -18,10 +18,8 @@ import { IconEllipsisVertical } from "@spy4x/preact-icons"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import type { PlanRefusal } from "@domain/billing"
 import { canWrite, type GroupRole } from "@domain/groups"
-import { useAppText } from "../shell/i18n.ts"
-import type { Message } from "../shell/message.ts"
+import { type Message, type Navigate, NOTE_PATHS, ScreenForm, useAppText } from "../shell/+lib.ts"
 import { defaultDirection, NOTE_SORTS, type NoteFilters, type NoteSort } from "./notes-filter.ts"
-import { type Navigate, NOTE_PATHS, ScreenForm } from "../shell/progressive.tsx"
 import { NoteTags, type TagRow } from "./tag-parts.tsx"
 import type { ListPlace } from "./notes-list.tsx"
 
@@ -186,9 +184,12 @@ export function NotesFilterBar(
     })
   }
   // The person's own notes are "Created by me" alone (`withOneAuthor`): the menu lists the others.
-  const others = authors
-    .filter((author) => !author.isYou)
-    .sort((a, b) => a.name.localeCompare(b.name))
+  const others = authors.filter((author) => !author.isYou)
+  // Keep a bookmarked author removable while members load or after they leave.
+  if (filters.author !== null && !others.some((author) => author.id === filters.author)) {
+    others.push({ id: filters.author, name: t.t(`NotePeople.unnamed`) })
+  }
+  others.sort((a, b) => a.name.localeCompare(b.name))
   if (others.length > 0) {
     menus.push({
       id: "author",

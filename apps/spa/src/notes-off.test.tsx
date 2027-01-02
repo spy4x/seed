@@ -393,8 +393,8 @@ describe("the data export with the notes off", () => {
         notes,
       }, () => {}).find((option) => option.id === `action-download-data`)?.detail
 
-    expect(detail()).toBe(`A ZIP of your profile, groups and notes`)
-    expect(detail(false)).toBe(`A ZIP of your profile and groups`)
+    expect(detail()).toBe(`A ZIP of your account data, including profile, groups and notes`)
+    expect(detail(false)).toBe(`A ZIP of your account data, including profile and groups`)
   })
 })
 
@@ -403,9 +403,11 @@ describe("the billing screen with the notes off", () => {
     const free: GroupBilling = {
       enabled: true,
       planId: FREE_PLAN_ID,
+      ownerPlanId: null,
       status: null,
       currentPeriodEnd: null,
       cancelAtPeriodEnd: false,
+      cancelAt: null,
       trialEnd: null,
       notice: null,
       owned: false,

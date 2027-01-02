@@ -8,7 +8,7 @@ import { NotificationKind } from "@domain/notifications"
 import { createNotification } from "@server/notifications/create-notification.ts"
 import { telegramNotificationJob } from "@server/jobs/telegram-notification.ts"
 import { createOutboxProcessor } from "@server/jobs/wiring.ts"
-import { AppDbBase } from "../../apps/api/services/db-base.ts"
+import { AppDbBase } from "@server/db/db-base.ts"
 import { AdminActionKind, AdminActOutcome, createAdmin } from "../../apps/api/services/admin.ts"
 import type { AppAuthState } from "../../apps/api/services/sign-in.ts"
 import {
@@ -344,6 +344,15 @@ Deno.test(`telegram: wrong codes made from a person's user id leave their live c
     expect(await linkWith(links, live, TG)).toBe(`linked`)
     await links.unlink(TG)
     expect(await linkWith(links, (await accounts.issueCode(ada))!.code, TG)).toBe(`linked`)
+  })
+})
+
+Deno.test(`telegram: a code or a Link press naming a user id no account can have is refused`, async () => {
+  await withSchema(async (sql) => {
+    const { links } = services(sql, { now: T0 })
+    const id = 2_147_483_648
+    expect(await links.prepare(`${id}_${`b`.repeat(16)}_${`c`.repeat(24)}`, TG)).toBeNull()
+    expect(await links.link(`${id}_${`b`.repeat(16)}`, TG)).toBe(`stale`)
   })
 })
 

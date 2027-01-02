@@ -2,12 +2,8 @@ import type postgres from "postgres"
 import type { AuthStore } from "@spy4x/server/auth"
 import type { EmailSender } from "@spy4x/email/sender"
 import type { EmailTrace } from "@spy4x/email/message"
-import {
-  issueSignUpCode,
-  SIGN_UP_TTL_MINUTES,
-  signUpLabel,
-  signUpRequests,
-} from "../auth/sign-up-requests.ts"
+import { issueSignUpCode, signUpLabel, signUpRequests } from "../auth/sign-up-requests.ts"
+import { minutesLeft } from "../auth/mailed-codes.ts"
 import { emailCodeMail, type MailBrand } from "../mail/mail.ts"
 import { requestReader } from "../mail/reader.ts"
 import { enqueueJob, type JobHandler } from "./jobs.ts"
@@ -38,7 +34,10 @@ export interface SignUpCodeMailDeps {
   /** `null` when mail is off: the request is dropped and nothing is sent. */
   sender: EmailSender | null
   brand: MailBrand
-  /** Told when a send fails; the job is then retried. Gets no address or code. */
+  /**
+   * Told when a send fails (the job is then retried) and when a sign-up expired before its mail.
+   * Gets no address or code.
+   */
   log: (line: string) => void
 }
 
@@ -46,8 +45,9 @@ export interface SignUpCodeMailDeps {
  * Handles one request: while its sign-up still waits, issues a code and mails it, then deletes the
  * request. The same mail for every address, whether or not an account uses it: only the code,
  * once entered, tells the person who holds the mailbox. The code is made here, next to the send,
- * so it is never stored. A sign-up that has ended (entered, given up or expired) sends nothing, and
- * its requests went with it. A failed send throws, so the job is retried with a fresh code.
+ * so it is never stored. The mail says how many minutes the sign-up still has. A sign-up that was
+ * entered or given up sends nothing, and its requests went with it. An expired one sends nothing
+ * and logs a warning. A failed send throws, so the job is retried with a fresh code.
  */
 export function signUpCodeMailJob(deps: SignUpCodeMailDeps): JobHandler {
   const { sql } = deps
@@ -56,7 +56,8 @@ export function signUpCodeMailJob(deps: SignUpCodeMailDeps): JobHandler {
       SELECT sign_up_id AS "signUpId" FROM sign_up_code_requests WHERE id = ${event.aggregateId}
     `
     if (!request) return
-    const signUp = await signUpRequests(sql).find(request.signUpId)
+    const now = new Date()
+    const signUp = await signUpRequests(sql).find(request.signUpId, now)
     const sender = deps.sender
     if (sender && signUp) {
       const code = await issueSignUpCode(deps.store, signUp)
@@ -64,7 +65,7 @@ export function signUpCodeMailJob(deps: SignUpCodeMailDeps): JobHandler {
         emailCodeMail(deps.brand, {
           to: signUp.email,
           code,
-          validMinutes: SIGN_UP_TTL_MINUTES,
+          validMinutes: minutesLeft(signUp.expiresAt, now),
           // The same label as the page that waits for this code, so the reader can match them.
           label: await signUpLabel(signUp.id),
           // No account is known yet: the mail speaks the language of the page that asked.
@@ -75,6 +76,9 @@ export function signUpCodeMailJob(deps: SignUpCodeMailDeps): JobHandler {
         deps.log("error: a sign-up code was not sent and will be retried")
         throw new Error("sign-up code not sent")
       }
+    } else if (sender) {
+      // This request would be gone with its sign-up, so the sign-up is there and has expired.
+      deps.log("warning: a sign-up code was not sent: its request expired first")
     }
     await sql`DELETE FROM sign_up_code_requests WHERE id = ${event.aggregateId}`
   }

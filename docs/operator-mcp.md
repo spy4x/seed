@@ -13,8 +13,8 @@ production database.
 3. Pick a name, a role up to your own, read or write access, and a lifetime.
 4. Type your password, then copy the secret. It starts with `tpo_` and is shown once.
 
-A read token runs every tool except `retry_job` and `send_password_reset`. A write token runs both
-unless it belongs to the public demo account. See
+A read token runs every tool except `retry_job`, `send_password_reset` and `link_strategy_issue`.
+A write token can use all three unless it belongs to the public demo account. See
 [Operator tokens](operator-access.md#operator-tokens) for what stops a token.
 
 ## Connect
@@ -33,16 +33,18 @@ The token stays in your shell history, so clear that line. Run `claude mcp list`
 
 ## The tools
 
-| Tool           | Arguments, optional unless marked required  | Answers                                                                   |
-| -------------- | ------------------------------------------- | ------------------------------------------------------------------------- |
-| `list_jobs`    | `state`, `query` (job name or kind), `page` | runs with state, attempts, times and error class, and the count per state |
-| `find_users`   | `query` (name or address), `role`, `page`   | people with role, block, guest and last-seen dates                        |
-| `get_system`   | none                                        | overall health, build version, migration count, latest migration          |
-| `find_groups`  | `query` (id, name or owner), `page`         | groups with owner ids, member and note counts                             |
-| `recent_audit` | `userId` (required, from `find_users`)      | at most 50: `event`, `at`, `personId`, `actorId`, `identifier`            |
-| `get_stats`    | none                                        | counts of people, blocked accounts, groups and notes                      |
-| `retry_job`    | `id` (required, from `list_jobs`)           | `{ retried: true, id }`, or why not                                       |
-| `send_password_reset` | `userId` (required, from `find_users`) | `{ queued: true }`, or why not |
+| Tool                   | Arguments, optional unless marked required                                    | Answers                                                                                  |
+| ---------------------- | ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `list_jobs`            | `state`, `query` (job name or kind), `page`                                   | runs with state, attempts, times and error class, and the count per state                |
+| `find_users`           | `query` (name or address), `role`, `page`                                     | people with role, block, guest and last-seen dates                                       |
+| `get_system`           | none                                                                          | overall health, build version, migration count, latest migration                         |
+| `find_groups`          | `query` (id, name or owner), `page`                                           | groups with owner ids, member and note counts                                            |
+| `recent_audit`         | `userId` (required, from `find_users`)                                        | at most 50: `event`, `at`, `personId`, `actorId`, `identifier`                           |
+| `get_stats`            | none                                                                          | counts of people, blocked accounts, groups and notes                                     |
+| `get_strategy_reports` | none                                                                          | completed UTC daily and weekly reports with their comparisons, actions and issue numbers |
+| `link_strategy_issue`  | `cadence` (daily or weekly), `start` (YYYY-MM-DD), `issue` (positive integer) | `linked` is false if the report is missing or already has three other issues             |
+| `retry_job`            | `id` (required, from `list_jobs`)                                             | `{ retried: true, id }`, or why not                                                      |
+| `send_password_reset`  | `userId` (required, from `find_users`)                                        | `{ queued: true }`, or why not                                                           |
 
 `recent_audit` answers the newest entries first, about the person or by them.
 
@@ -56,6 +58,8 @@ The token stays in your shell history, so clear that line. Run `claude mcp list`
 - **Refused tokens.** A missing, unknown, revoked or expired token gets 401 `TOKEN_INVALID`. So
   does one whose maker is blocked or demoted. Refusals count against the caller's address, and
   each token has its own request budget.
+
+Link only a verified issue in the product repository. Repeating a link is safe.
 
 `send_password_reset` queues mail only to the account's password address and never returns the
 link. The account must belong to someone else with a role below the token's. Users and Forgot
@@ -78,7 +82,8 @@ password share the same address limit. When it is reached, wait `retryAfterMs` m
 6. Do not take `done` as sent. Sign-in, sign-up and password reset codes last 10 minutes. When the
    mail server is down longer, the job ends as `done` without sending. More than one in `attempts`
    means a send failed. With the mail settings missing, it is `done` at once. The worker's log says
-   which of these happened.
+   which of these happened: a mail whose request expired leaves the warning "a sign-in code was not
+   sent: its request expired first", or the same for "a sign-up code" or "a password reset mail".
 7. After fixing the mail, have the person ask for a new code. Retrying a sign-in code, sign-up code
    or password reset code sends nothing once the code has expired. An operator's reset notice
    contains no code and can be retried for 24 hours. A failed "Email address code"

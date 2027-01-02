@@ -42,21 +42,22 @@ Run it from the repository's root, on Linux (the mounted Deno is a Linux binary)
 as Fedora; elsewhere it changes nothing. The first build downloads Gradle and the libraries, about
 two minutes.
 
-CI builds the same APK in its `android` step ([CI setup](woodpecker-ci-setup.md)) on every push to
-`main`, and on a pull request that changes `apps/android`, `deno.jsonc` or `.woodpecker/ci.yml`.
+CI builds the same APK in its `android` step ([CI setup](woodpecker-ci-setup.md)) every night, on
+a release tag, and on a pull request that changes `apps/android`, `deno.jsonc` or
+`.woodpecker/ci.yml`.
 CI signs nothing and keeps no APK.
 
 ## Make it the product's app
 
-| What                                      | Where                                                                                          |
-| ----------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| The address it opens                      | `server.url` in `apps/android/capacitor.config.json`: `https://` and the product's `DOMAIN`    |
-| The host of its sign-in link              | `android:host` of the `/app-sign-in` intent filter in `apps/android/android/app/src/main/AndroidManifest.xml`: the host of `server.url` |
-| The app id, which Play knows the app by   | `appId` in `capacitor.config.json` and `applicationId` in `apps/android/android/app/build.gradle` |
-| The name under the icon                   | `appName` in `capacitor.config.json`, `app_name` and `title_activity_main` in `apps/android/android/app/src/main/res/values/strings.xml` |
-| The version                               | `versionCode` and `versionName` in `app/build.gradle`; every upload needs a higher `versionCode` |
-| The icon                                  | `apps/android/android/app/src/main/res/mipmap-*/` (below)                                      |
-| The splash screen                         | `apps/android/android/app/src/main/res/drawable*/splash.png`                                   |
+| What                                    | Where                                                                                                                                    |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| The address it opens                    | `server.url` in `apps/android/capacitor.config.json`: `https://` and the product's `DOMAIN`                                              |
+| The host of its sign-in link            | `android:host` of the `/app-sign-in` intent filter in `apps/android/android/app/src/main/AndroidManifest.xml`: the host of `server.url`  |
+| The app id, which Play knows the app by | `appId` in `capacitor.config.json` and `applicationId` in `apps/android/android/app/build.gradle`                                        |
+| The name under the icon                 | `appName` in `capacitor.config.json`, `app_name` and `title_activity_main` in `apps/android/android/app/src/main/res/values/strings.xml` |
+| The version                             | `versionCode` and `versionName` in `app/build.gradle`; every upload needs a higher `versionCode`                                         |
+| The icon                                | `apps/android/android/app/src/main/res/mipmap-*/` (below)                                                                                |
+| The splash screen                       | `apps/android/android/app/src/main/res/drawable*/splash.png`                                                                             |
 
 Choose the app id once, in reverse-domain form (`com.example.app`): Play never lets an app change
 it after the first upload. The `namespace` in `build.gradle` and the Java package of
@@ -106,8 +107,9 @@ Google Play requires its own billing for a digital subscription bought in an app
 ([Payments policy](https://support.google.com/googleplay/android-developer/answer/9858738)). So
 the Android app sells nothing: `android.appendUserAgent` in `capacitor.config.json` adds
 `SeedApp-Android` to the webview's user agent, and the SPA (`apps/spa/src/native-app.ts`) hides
-selling exactly as [the iOS app's section](ios.md#the-app-sells-nothing) lists. Keep the marker as
-it is: the SPA looks for that string. `tests/native-apps.test.ts` checks the setting.
+selling exactly as [the iOS app's section](ios.md#the-app-sells-nothing) lists. With the marker the
+SPA also shows no install card and no "Add this device" for push. Keep the marker as it is: the SPA
+looks for that string. `tests/native-apps.test.ts` checks the setting.
 
 ## Passkeys
 

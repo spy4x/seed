@@ -7,16 +7,22 @@ import {
   IMPORT_REVIEW_ROWS_MAX,
   ImportCancelCommand,
   ImportCheckQuery,
+  type ImportCheckResult,
   ImportCommitCommand,
   ImportCreateCommand,
   ImportError,
   ImportGetQuery,
   ImportListQuery,
+  type ImportMapping,
   ImportMayCreateQuery,
   ImportOptionsCommand,
   ImportStatus,
   type ImportSummary,
   ImportUndoCommand,
+  ImportUploadCompleteCommand,
+  ImportUploadDeleteCommand,
+  ImportUploadPartCommand,
+  ImportUploadStartCommand,
 } from "@domain/imports"
 import {
   assertChoices,
@@ -27,6 +33,7 @@ import {
   type ImportKind,
   kindOf,
 } from "@server/imports/import-kind.ts"
+import { checkRowStream, type ReviewableRow } from "@server/imports/import-stream.ts"
 import {
   assertMayAct,
   noOptions,
@@ -49,7 +56,14 @@ export interface ImportHandlerDependencies {
     | "requestRead"
     | "undo"
     | "cancel"
+    | "completeUpload"
+    | "uploadColumns"
+    | "readUpload"
   >
+  /** The files people send in parts, until an import claims one. */
+  uploads: Pick<PostgresImportRepository["uploads"], "start" | "putPart" | "remove">
+  /** Whether files of any size are imported (`largeImportsOn` of `@domain/groups`). */
+  largeImports(): boolean
   kinds: readonly ImportKind[]
   /**
    * Caps the stored-file reads of checks and saves: one check and one save per import at a time,
@@ -92,6 +106,24 @@ function enterRead(
   )
 }
 
+/** Refuses unsupported options or a wrong file ending before reading or storing the upload. */
+function assertUploadInput(
+  kind: ImportKind,
+  fileName?: string,
+  options?: Record<string, string>,
+): void {
+  if (options !== undefined && !kind.readOptions) throw noOptions(kind)
+  if (fileName !== undefined) {
+    const name = fileName.toLowerCase()
+    if (!kind.accept.some((ending) => name.endsWith(ending))) {
+      throw new ImportError(
+        "IMPORT_REFUSED",
+        `${kind.label} import takes ${kind.accept.join(`, `)} files`,
+      )
+    }
+  }
+}
+
 /**
  * Stores an upload: the kind must exist, take the file's ending and size, and the actor must be a
  * member whose role may create its records (checked again inside the write). Options for a kind
@@ -102,14 +134,7 @@ export function createImportCreateHandler(
 ): CommandHandler<ImportCreateCommand> {
   return async ({ data }) => {
     const kind = kindOf(kinds, data.kind)
-    if (data.options !== undefined && !kind.readOptions) throw noOptions(kind)
-    const name = data.fileName.toLowerCase()
-    if (!kind.accept.some((ending) => name.endsWith(ending))) {
-      throw new ImportError(
-        "IMPORT_REFUSED",
-        `${kind.label} import takes ${kind.accept.join(`, `)} files`,
-      )
-    }
+    assertUploadInput(kind, data.fileName, data.options)
     if (data.file.bytes.byteLength === 0) {
       throw new ImportError("IMPORT_REFUSED", `The file is empty`)
     }
@@ -142,11 +167,82 @@ export function createImportCreateHandler(
 export function createImportMayCreateHandler(
   { roleOf, kinds, imports }: Pick<ImportHandlerDependencies, "roleOf" | "kinds" | "imports">,
 ): QueryHandler<ImportMayCreateQuery> {
-  return async ({ data: { actor: { userId }, groupId, kind: id } }) => {
+  return async ({ data: { actor: { userId }, groupId, kind: id, fileName, options } }) => {
     const kind = kindOf(kinds, id)
     const role = assertMayAct(await roleOf(groupId, userId), kind, userId, userId)
+    assertUploadInput(kind, fileName, options)
     await imports.assertRoom(kind, groupId, role)
   }
+}
+
+/**
+ * The kind of a file sent in parts. Refused unless this installation takes files of any size and
+ * the kind reads one without holding it in memory; the setting counts at every step, so an upload
+ * begun before it was turned off stops too.
+ */
+function partsKindOf(
+  { kinds, largeImports }: ImportHandlerDependencies,
+  data: { kind: string; fileName: string; options?: Record<string, string> },
+): ImportKind {
+  const kind = kindOf(kinds, data.kind)
+  if (!largeImports() || !kind.readStream) {
+    throw new ImportError(
+      "FILE_TOO_LARGE",
+      `${kind.label} are imported from one file of at most ${Math.floor(kind.maxBytes / 1024)} KiB`,
+    )
+  }
+  assertUploadInput(kind, data.fileName, data.options)
+  return kind
+}
+
+/** Starts a file sent in parts, after the checks an upload in one request passes before its file. */
+export function createImportUploadStartHandler(
+  dependencies: ImportHandlerDependencies,
+): CommandHandler<ImportUploadStartCommand> {
+  const mayCreate = createImportMayCreateHandler(dependencies)
+  return async ({ data }) => {
+    partsKindOf(dependencies, data)
+    await mayCreate(new ImportMayCreateQuery(data))
+    return await dependencies.uploads.start(data.actor.userId, data.byteSize)
+  }
+}
+
+/** Stores a part of the actor's own upload; whether it may become an import is asked at the end. */
+export function createImportUploadPartHandler(
+  { uploads, largeImports }: ImportHandlerDependencies,
+): CommandHandler<ImportUploadPartCommand> {
+  return async ({ data }) => {
+    if (!largeImports()) {
+      throw new ImportError("FILE_TOO_LARGE", `Files are no longer taken in parts here`)
+    }
+    await uploads.putPart(data.actor.userId, data.uploadId, data.part, data.bytes)
+  }
+}
+
+/** Makes the import of a whole upload. The repository asks the role, plan and room again. */
+export function createImportUploadCompleteHandler(
+  dependencies: ImportHandlerDependencies,
+): CommandHandler<ImportUploadCompleteCommand> {
+  return async ({ data }) => {
+    const kind = partsKindOf(dependencies, data)
+    return await dependencies.imports.completeUpload(
+      {
+        id: data.uploadId,
+        groupId: data.groupId,
+        kind: kind.id,
+        fileName: data.fileName,
+        options: data.options,
+      },
+      data.actor.userId,
+      kind,
+    )
+  }
+}
+
+export function createImportUploadDeleteHandler(
+  { uploads }: ImportHandlerDependencies,
+): CommandHandler<ImportUploadDeleteCommand> {
+  return async ({ data }) => await uploads.remove(data.actor.userId, data.uploadId)
 }
 
 /** One import, to its starter and the group's admins; anyone else is told it does not exist. */
@@ -192,21 +288,13 @@ export function createImportCheckHandler(
         `Only a read import that is not saved can be checked`,
       )
     }
-    // The file's rows stay in memory until the answer is built, so the slot is held until then.
+    // The file's rows, or a batch of them, stay in memory until the answer is built, so the slot is held until then.
     const release = enterRead(dependencies.readLimit, `check`, found.id)
     try {
-      const read = await dependencies.imports.read(kind, found)
-      if (!read.ok) throw new ImportError("IMPORT_REFUSED", read.error)
-      assertMapping(kind, data.mapping, columnCount(read.value))
-      const { values, valueRows, result } = checkRows(
-        kind,
-        read.value.rows,
-        data.mapping,
-        found.options,
-      )
+      const { shown, result } = await checkFile(dependencies, kind, found, data.mapping)
       if (!kind.review) return result
-      const shown = values.slice(0, IMPORT_REVIEW_ROWS_MAX)
-      const reviews = shown.length === 0 ? [] : await dependencies.imports.review(kind, shown, {
+      const values = shown.map(({ value }) => value)
+      const reviews = shown.length === 0 ? [] : await dependencies.imports.review(kind, values, {
         importId: found.id,
         groupId: data.groupId,
         actorId: data.actor.userId,
@@ -216,8 +304,8 @@ export function createImportCheckHandler(
       return {
         ...result,
         reviews: reviews.map(({ skip, suggestions, overridable }, index) => ({
-          row: valueRows[index],
-          cells: [...read.value.rows[valueRows[index] - 1]],
+          row: shown[index].row,
+          cells: [...shown[index].cells],
           skip,
           suggestions,
           overridable: overridable === true,
@@ -227,6 +315,35 @@ export function createImportCheckHandler(
       release()
     }
   }
+}
+
+/** Checks every row of the import's file, and answers the valid ones its review is asked about. */
+async function checkFile(
+  { imports }: ImportHandlerDependencies,
+  kind: ImportKind,
+  found: ImportSummary,
+  mapping: ImportMapping,
+): Promise<{ shown: ReviewableRow[]; result: ImportCheckResult }> {
+  const columns = await imports.uploadColumns(found.id)
+  if (columns !== null) {
+    assertMapping(kind, mapping, columns)
+    return await imports.readUpload(
+      kind,
+      found,
+      ({ rows }) => checkRowStream(kind, rows, mapping, found.options),
+    )
+  }
+  const read = await imports.read(kind, found)
+  if (!read.ok) throw new ImportError("IMPORT_REFUSED", read.error)
+  const { rows } = read.value
+  assertMapping(kind, mapping, columnCount(read.value))
+  const { values, valueRows, result } = checkRows(kind, rows, mapping, found.options)
+  const shown = values.slice(0, IMPORT_REVIEW_ROWS_MAX).map((value, index) => ({
+    value,
+    row: valueRows[index],
+    cells: rows[valueRows[index] - 1],
+  }))
+  return { shown, result }
 }
 
 /**
@@ -242,12 +359,16 @@ export function createImportCommitHandler(
     const found = await visible(dependencies, data.groupId, data.importId, data.actor.userId)
     if (found.status === ImportStatus.READY) {
       const kind = kindOf(dependencies.kinds, found.kind)
-      const release = enterRead(dependencies.readLimit, `commit`, found.id)
-      try {
-        const read = await dependencies.imports.read(kind, found)
-        if (read.ok) assertMapping(kind, data.mapping, columnCount(read.value))
-      } finally {
-        release()
+      const columns = await dependencies.imports.uploadColumns(found.id)
+      if (columns !== null) assertMapping(kind, data.mapping, columns)
+      else {
+        const release = enterRead(dependencies.readLimit, `commit`, found.id)
+        try {
+          const read = await dependencies.imports.read(kind, found)
+          if (read.ok) assertMapping(kind, data.mapping, columnCount(read.value))
+        } finally {
+          release()
+        }
       }
       if (data.choices) assertChoices(kind, data.choices, found.rowCount ?? 0)
       if (data.keep) assertKeep(data.keep, found.rowCount ?? 0)

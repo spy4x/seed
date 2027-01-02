@@ -23,11 +23,18 @@ labels:
 variables:
   - &kaniko
     image: woodpeckerci/plugin-kaniko:2.3.3@sha256:d6ecc0f37561503eeacd8f2189068c5a13c531f5629cf2ce2de0ac144824c9f4
-    depends_on: []
+    depends_on: [fetch-linked]
   - &deno
     image: denoland/deno:2.9.7@sha256:fa335acdf6b72106eda2cb6a8cb5f4187e7630e357467489db4b2e7352d5e432
 
 steps:
+  # As `fetch-linked` in ci.yml.
+  fetch-linked:
+    <<: *deno
+    depends_on: []
+    commands:
+      - if [ -f linked.txt ]; then sh infra/scripts/linked.sh fetch; fi
+
   build-base:
     <<: *kaniko
     commands:
@@ -100,6 +107,6 @@ steps:
   audit:
     # As `audit` in ci.yml, whose comment says why it is retried.
     <<: *deno
-    depends_on: []
+    depends_on: [fetch-linked]
     commands:
       - deno audit || { sleep 10; deno audit; } || { sleep 30; deno audit; }

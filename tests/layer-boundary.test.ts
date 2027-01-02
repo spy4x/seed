@@ -37,8 +37,6 @@ interface Exception {
 
 const DOMAIN_USES_SHARED_LIBRARY =
   `the domain reuses the shared library's error codes and wire types; moving them needs a ts-libs change`
-const SHARED_DATABASE_WIRING =
-  `the worker shares the API's database wiring; apps/api/services moves out in seed#2143`
 const CHECKS_APPS_AGREE = `the test's job is to check that two apps agree`
 
 const EXCEPTIONS: Exception[] = [
@@ -67,14 +65,7 @@ const EXCEPTIONS: Exception[] = [
     specifier: `../../api/routes/blog.ts`,
     reason: `the Lighthouse helper serves the real blog route, so the budget measures what ships`,
   },
-  { file: `apps/worker/+main.ts`, specifier: `../api/services/config-env.ts` },
-  { file: `apps/worker/demo/history.ts`, specifier: `../../api/services/admin.ts` },
-  { file: `apps/worker/demo/run.ts`, specifier: `../../api/services/db-base.ts` },
-  { file: `apps/worker/demo/seed.ts`, specifier: `../../api/services/db-base.ts` },
-  { file: `apps/worker/operator-create.ts`, specifier: `../api/services/db-base.ts` },
-  { file: `apps/worker/sign-up.ts`, specifier: `../api/services/db-base.ts` },
-  { file: `apps/worker/sign-up.ts`, specifier: `../api/services/sign-in.ts` },
-].map((e) => ({ reason: SHARED_DATABASE_WIRING, ...e }))
+]
 
 /** The local import aliases of `deno.jsonc`, each with the repository path it points into. */
 const ALIASES = Object.entries(

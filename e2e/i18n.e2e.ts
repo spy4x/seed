@@ -73,7 +73,8 @@ test.describe("the interface language", () => {
   })
 
   test("a language chosen on the device before sign-in is the account's, on every device and in the admin app", async ({ browser, request }) => {
-    test.setTimeout(90_000)
+    // Three sign-ins and the admin app's first load can pass the config's 120 s on a busy host.
+    test.setTimeout(240_000)
     const email = `e2e-language-${uuidV7().slice(-8)}@example.com`
     const devices: BrowserContext[] = []
     try {

@@ -12,7 +12,7 @@ import type { RowCache } from "@spy4x/server/db"
 import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
-import { AppDbBase } from "../../apps/api/services/db-base.ts"
+import { AppDbBase } from "@server/db/db-base.ts"
 import { enabledOAuthProviders } from "../../apps/api/services/oauth-providers.ts"
 import { createSignIn } from "../../apps/api/services/sign-in.ts"
 import {
@@ -26,6 +26,7 @@ import { createMutationGuards } from "../../apps/api/middlewares/mutation-guards
 import type { APIContext } from "../../apps/api/_types.ts"
 import { issuePasswordReset } from "../../libs/server/auth/password-reset.ts"
 import { memoryAppHandOff } from "./app-hand-off.ts"
+import { inTurn } from "./in-turn.ts"
 import { memoryFlowKv } from "./memory-flow-kv.ts"
 import { notified, subscribeNewest } from "./push-rows.ts"
 import { SoftPasskey } from "./soft-authenticator.ts"
@@ -281,38 +282,9 @@ const unlinkedRows = async (sql: postgres.Sql, userId: number): Promise<string[]
     WHERE user_id = ${userId} AND event_type = ${AuthAuditEventType.SIGN_IN_METHOD_UNLINKED}`)
     .map((row) => row.identifier).sort()
 
-/**
- * Starts `first` and then `second` while another connection holds the row of `userId`, so both have
- * passed their password check and wait for the row before either changes anything, and lets the row
- * go: Postgres hands it to them in the order they came.
- */
-async function inTurn<First, Second>(
-  sql: postgres.Sql,
-  userId: number,
-  first: () => Promise<First>,
-  second: () => Promise<Second>,
-): Promise<[First, Second]> {
-  const waiting = async (expected: number) => {
-    const deadline = Date.now() + 30_000
-    while (Date.now() < deadline) {
-      const [{ count }] = await sql`
-        SELECT count(*)::int AS count FROM pg_stat_activity
-        WHERE datname = current_database() AND cardinality(pg_blocking_pids(pid)) > 0`
-      if (count === expected) return
-      await new Promise((resolve) => setTimeout(resolve, 50))
-    }
-    throw new Error(`${expected} requests never waited for the user's row`)
-  }
-  let both!: Promise<[First, Second]>
-  await sql.begin(async (tx) => {
-    await tx`SELECT 1 FROM users WHERE id = ${userId} FOR UPDATE`
-    const started = first()
-    await waiting(1)
-    both = Promise.all([started, second()])
-    await waiting(2)
-  })
-  return await both
-}
+const keptRows = (sql: postgres.Sql, userId: number) =>
+  sql`SELECT identifier FROM auth_audits
+      WHERE user_id = ${userId} AND event_type = ${AuthAuditEventType.SIGN_IN_METHODS_KEPT}`
 
 const PASSKEY_ROW = `passkey name=Firefox on Linux`
 
@@ -495,6 +467,7 @@ Deno.test(`both answers are refused without the right password, and change nothi
       expect(await wrong.json()).toMatchObject({ error: { message: `Invalid password` } })
     }
     expect((await answer(signedIn, `later`)).status).toBe(400)
+    expect(await keptRows(sql, id)).toHaveLength(0)
     expect(await keyMethods(sql, id)).toEqual([`password`, `passkey`])
     expect((await reviewOf(signedIn))!.methods).toHaveLength(1)
     expect(app.signedOut).toEqual([])
@@ -528,7 +501,14 @@ Deno.test(`keeping all ends the review and leaves every way in`, async () => {
     await reset(app)
     const signedIn = await passkeySignIn(app, passkey)
 
-    const kept = await answer(signedIn, `keep`)
+    const mail = () => sql`SELECT id FROM sign_in_method_changes WHERE user_id = ${id}`
+    const before = await mail()
+    const keep = () => answer(signedIn, `keep`)
+    const [kept, retry] = await inTurn(sql, id, keep, keep)
+    expect(await retry.json()).toEqual({ signedOut: false, alreadyEnded: true })
+    const rows = await keptRows(sql, id)
+    expect(rows).toHaveLength(1)
+    expect(rows[0].identifier).toBeNull()
     expect(kept.status).toBe(200)
     expect(await kept.json()).toEqual({ signedOut: false })
     expect(await reviewOf(signedIn)).toBeNull()
@@ -541,7 +521,24 @@ Deno.test(`keeping all ends the review and leaves every way in`, async () => {
 
     expect(await keyMethods(sql, id)).toEqual([`password`, `passkey`])
     expect(await unlinkedRows(sql, id)).toEqual([])
+    expect(await keptRows(sql, id)).toHaveLength(1)
+    expect(await mail()).toEqual(before)
     expect(app.signedOut).toEqual([])
+  })
+})
+
+Deno.test(`keeping all leaves the review open when the audit write fails`, async () => {
+  await withDatabase(async (sql) => {
+    const app = buildApp(sql)
+    const { id } = await account(app)
+    await linkProvider(app, id, `google`, `ada@gmail.example`)
+    await reset(app)
+    const signedIn = await passwordSignIn(app, NEW_PASSWORD)
+    await sql`ALTER TABLE auth_audits ADD CHECK (false) NOT VALID`
+
+    expect((await answer(signedIn, `keep`)).status).toBe(500)
+    expect(await keptRows(sql, id)).toHaveLength(0)
+    expect((await reviewOf(signedIn))!.methods).toHaveLength(1)
   })
 })
 
@@ -587,6 +584,7 @@ Deno.test(`removing all ends their sessions and notifications, and keeps the pas
       expect(await again.json()).toEqual({ signedOut: false, alreadyEnded: true })
     }
     expect(await unlinkedRows(sql, id)).toHaveLength(2)
+    expect(await keptRows(sql, id)).toHaveLength(0)
     expect(app.signedOut).toEqual([id])
   })
 })
@@ -675,6 +673,7 @@ Deno.test(`an answer that a new reset overtakes changes nothing, so the person i
       const signedIn = await passwordSignIn(app, NEW_PASSWORD)
       const [, answered] = await inTurn(sql, id, () => reset(app), () => answer(signedIn, choice))
       expect(answered.status).toBe(409)
+      expect(await keptRows(sql, id)).toHaveLength(0)
       const again = await passwordSignIn(app, NEW_PASSWORD)
       expect((await reviewOf(again))!.methods).toHaveLength(1)
     }

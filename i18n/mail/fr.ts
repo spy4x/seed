@@ -103,6 +103,11 @@ export default {
     "{provider} a été dissocié de votre compte sur {host} le {when}. Vous ne pouvez plus l’utiliser pour vous connecter.",
   "SignInMethodMail.unlinkedNotYou":
     "Si ce n’était pas vous, connectez-vous, changez votre mot de passe et associez à nouveau {provider}.",
+  "EmailChangedMail.subject": "Votre adresse e-mail de connexion a été modifiée",
+  "EmailChangedMail.changed":
+    "L’adresse e-mail de connexion de votre compte sur {host} a été modifiée le {when}.",
+  "EmailChangedMail.notYou":
+    "Si ce n’était pas vous, connectez-vous avec une autre méthode pour la remettre et changez votre mot de passe, ou contactez l’équipe de {host}.",
   "ApiTokenMail.subject": "Un nouveau jeton d’API a été créé",
   "ApiTokenMail.created":
     "Un jeton d’API nommé « {name} » a été créé pour votre compte sur {host}.",

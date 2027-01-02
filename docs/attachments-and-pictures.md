@@ -13,13 +13,13 @@ attachment kind. Seed ships one, the note; a product adds its own
 ([Add attachments to a record kind](#add-attachments-to-a-record-kind)). For a note, every member
 of the group reads the files, and an editor or above adds and removes them, as for the note itself.
 
-| Part       | Where                                                                           |
-| ---------- | ------------------------------------------------------------------------------- |
-| Domain     | `libs/domain/attachments`                                                       |
-| Kinds      | `libs/server/attachments` (`registry.ts` lists them)                            |
-| Handlers   | `apps/api/features/attachments/attachments.ts`                                  |
-| Note kind  | `libs/server/notes/attachment-kind.ts`, table `note_attachments`                |
-| Operations | `attachment.sign`, `.confirm`, `.cancel`, `.remove`, `.list`, `.download`       |
+| Part       | Where                                                                     |
+| ---------- | ------------------------------------------------------------------------- |
+| Domain     | `libs/domain/attachments`                                                 |
+| Kinds      | `libs/server/attachments` (`registry.ts` lists them)                      |
+| Handlers   | `apps/api/features/attachments/attachments.ts`                            |
+| Note kind  | `libs/server/notes/attachment-kind.ts`, table `note_attachments`          |
+| Operations | `attachment.sign`, `.confirm`, `.cancel`, `.remove`, `.list`, `.download` |
 
 A kind's operations start with its own prefix. The note's is `attachment`, and its payload names
 the record `noteId`.
@@ -49,8 +49,9 @@ another record. It then stops counting as waiting at once.
   (`ATTACHMENT_PENDING_MINUTES`), until it is confirmed or cancelled. An abandoned upload never
   locks anyone out.
 - **Upload budget.** At most 50 uploads and 50 MiB an hour per person, whatever the plan
-  ([files.md](files.md#upload-budget)). Signs sent at once wait for each other, so each counts the
-  ones before it.
+  ([files.md](files.md#upload-budget)). All guests from one client address share one hourly budget
+  with the same limits, and each guest account has a 20 MiB total cap across confirmed attachments
+  and unsettled uploads. Signs sent at once wait for each other, so each counts the ones before it.
 - **Plan limits.** The group's plan (`PLANS` in `libs/domain/billing`) sets two limits per group,
   counting the files of every kind. They are `maxAttachments` and `storageBytes`. Both are checked
   when a file is signed or confirmed, and when notes carrying files move into the group (`note.move`
@@ -219,8 +220,8 @@ on at `/testimonials/pictures/<id>`.
 
 The admin app may not load the store's host (its `img-src` is `'self'`). So its avatars use
 `/api/admin/users/pictures/<id>`, which answers the bytes themselves with `nosniff`. The state
-column, its channel, the audit codes and the routes are in [Files and identity
-reference](files-reference.md).
+column, its channel, the audit codes and the routes are in
+[Files and identity reference](files-reference.md).
 
 ### While it is prepared
 

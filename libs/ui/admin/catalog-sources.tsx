@@ -25,9 +25,8 @@ import {
   type CatalogFormErrors,
   CatalogReadError,
 } from "./catalog.tsx"
-import { useAdminText } from "../shell/i18n.ts"
-import { ListCard, ListEmpty, MENU_TRIGGER_CLASSES } from "../notes/notes-screen.tsx"
-import { type Navigate, ScreenForm } from "../shell/progressive.tsx"
+import { type Navigate, ScreenForm, useAdminText } from "../shell/+lib.ts"
+import { ListCard, ListEmpty, MENU_TRIGGER_CLASSES } from "../notes/+lib.ts"
 import { Isolated } from "@spy4x/preact-ui/bdi"
 
 /** The catalog key of what the sources page says while items get no links: no website address. */
@@ -143,11 +142,7 @@ export function AdminCatalogSourcesScreen(props: AdminCatalogSourcesScreenProps)
                       <bdi translate={false}>{source.name}</bdi>
                     </Link>
                     <span class="text-sm text-muted wrap-anywhere">
-                      {/* A query parameter, no language changes it. The rule knows only translate="no", which Preact cannot set. */}
-                      <bdi translate={false}>
-                        {/* deno-lint-ignore ui-text/no-literal */}
-                        {`utm_source=${source.slug}`}
-                      </bdi>
+                      <bdi translate={false}>{`utm_source=${source.slug}`}</bdi>
                       {` · ${t.t(`AdminCatalogSources.links`, { count: source.linkCount })}`}
                     </span>
                   </div>

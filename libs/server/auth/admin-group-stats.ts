@@ -29,7 +29,7 @@ function mondayOf(now: Date): Date {
 /**
  * The rows of `audit_events` (`e`) matching `events` that make a group active: a person's act (an
  * actor, not an operator's act from the admin area, not an operator's read of a file) in a group
- * whose owner is not a guest. `events` names an indexed column: `created_at` or `group_id`.
+ * whose owner is not a guest. `events` filters by time, group or actor.
  */
 function groupActivity(sql: postgres.Sql | postgres.TransactionSql, events: postgres.Fragment) {
   return sql`
@@ -46,6 +46,20 @@ function groupActivity(sql: postgres.Sql | postgres.TransactionSql, events: post
 }
 
 /**
+ * Before the actor is cleared, save the ends of windows [end - 168 hours, end) that contain
+ * one of their acts. Merge their acts first, so only overlap with a different deleted actor
+ * counts as two. The deletion already holds the surviving groups' locks.
+ */
+export function deletedActorActivity(tx: postgres.TransactionSql, userId: number) {
+  return tx`
+    SELECT group_id, range_agg(tstzrange(created_at, created_at + interval '168 hours', '(]'))
+      AS windows
+    FROM (${groupActivity(tx, tx`e.actor_user_id = ${userId}`)}) activity
+    GROUP BY group_id
+  `
+}
+
+/**
  * One row per group (`g`) matching `groups` and week it counts in: its sign-up week `week_of` with
  * `week` 0, and with each of {@link ADMIN_COHORT_WEEKS} it was active in, by the audit rows matching
  * `events`. A guest's group gives none.
@@ -57,18 +71,24 @@ function cohortWeeks(
 ) {
   return sql`
     WITH cohort AS (
-      SELECT g.id, date_trunc('week', g.created_at AT TIME ZONE 'UTC') AT TIME ZONE 'UTC' AS start
+      SELECT g.id, g.deleted_actor_active,
+        date_trunc('week', g.created_at AT TIME ZONE 'UTC') AT TIME ZONE 'UTC' AS start
       FROM groups g JOIN users o ON o.id = g.owner_user_id
       WHERE ${groups} AND o.guest_since IS NULL
     )
     SELECT id, (start AT TIME ZONE 'UTC')::date AS week_of, 0 AS week FROM cohort
-    UNION ALL
-    SELECT DISTINCT c.id, (c.start AT TIME ZONE 'UTC')::date, n.week
+    UNION
+    SELECT c.id, (c.start AT TIME ZONE 'UTC')::date, n.week
     FROM cohort c
     CROSS JOIN unnest(${ADMIN_COHORT_WEEKS as unknown as number[]}::int[]) AS n(week)
     JOIN (${groupActivity(sql, events)}) a ON a.group_id = c.id
-      AND a.created_at >= c.start + n.week * interval '1 week'
-      AND a.created_at < c.start + (n.week + 1) * interval '1 week'
+      AND a.created_at >= c.start + n.week * interval '168 hours'
+      AND a.created_at < c.start + (n.week + 1) * interval '168 hours'
+    UNION
+    SELECT c.id, (c.start AT TIME ZONE 'UTC')::date, n.week
+    FROM cohort c
+    CROSS JOIN unnest(${ADMIN_COHORT_WEEKS as unknown as number[]}::int[]) AS n(week)
+    WHERE c.deleted_actor_active @> (c.start + (n.week + 1) * interval '168 hours')
   `
 }
 
@@ -126,7 +146,8 @@ export async function keepDepartedGroupWeeks(
  * 7 days before, as `activeThisWeek` does. The cohorts are the {@link ADMIN_COHORT_COUNT} UTC
  * weeks that end with `now`'s; week `n` of a cohort that starts on Monday `S` is
  * `[S + 7n days, S + 7(n + 1) days)`, and `null` until it has ended. The oldest window starts
- * about eleven weeks back, so the audit rows read are those of that span only.
+ * about eleven weeks back, so the audit rows read are those of that span only. The new paying and
+ * cancelled groups include those whose subscription another one has replaced since.
  */
 export async function groupStats(sql: postgres.Sql, now: Date): Promise<AdminGroupStats> {
   const weekAgo = new Date(now.getTime() - ONE_WEEK)
@@ -141,15 +162,27 @@ export async function groupStats(sql: postgres.Sql, now: Date): Promise<AdminGro
   const firstWeekOne = new Date(first.getTime() + ONE_WEEK)
   const since = firstWeekOne < twoWeeksAgo ? firstWeekOne : twoWeeksAgo
 
+  const recent = groupActivity(sql, sql`e.created_at >= ${twoWeeksAgo} AND e.created_at < ${now}`)
   const [windows] = await sql<
     { active: number; activeBefore: number; together: number; togetherBefore: number }[]
   >`
-    WITH per_group AS (
-      SELECT
+    WITH people AS (
+      SELECT group_id,
         COUNT(DISTINCT actor_user_id) FILTER (WHERE created_at >= ${weekAgo}) AS now_people,
         COUNT(DISTINCT actor_user_id)
           FILTER (WHERE created_at >= ${twoWeeksAgo} AND created_at < ${weekAgo}) AS before_people
-      FROM (${groupActivity(sql, sql`e.created_at >= ${twoWeeksAgo}`)}) activity
+      FROM (${recent}) activity
+      GROUP BY group_id
+      UNION ALL
+      SELECT g.id,
+        (deleted_actor_active @> ${now}::timestamptz)::int
+          + (deleted_actors_together @> ${now}::timestamptz)::int,
+        (deleted_actor_active @> ${weekAgo}::timestamptz)::int
+          + (deleted_actors_together @> ${weekAgo}::timestamptz)::int
+      FROM groups g JOIN users o ON o.id = g.owner_user_id
+      WHERE o.guest_since IS NULL AND g.deleted_actor_active <> '{}'
+    ), per_group AS (
+      SELECT SUM(now_people) AS now_people, SUM(before_people) AS before_people FROM people
       GROUP BY group_id
     )
     SELECT
@@ -176,15 +209,23 @@ export async function groupStats(sql: postgres.Sql, now: Date): Promise<AdminGro
       COUNT(*) FILTER (
         WHERE s.status IN (${BillingStatus.Active}, ${BillingStatus.PastDue})
       )::int AS paying,
-      COUNT(*) FILTER (WHERE s.active_since >= ${weekAgo})::int AS new_paying,
-      COUNT(*) FILTER (
+      COUNT(DISTINCT s.group_id) FILTER (WHERE s.active_since >= ${weekAgo})::int AS new_paying,
+      COUNT(DISTINCT s.group_id) FILTER (
         WHERE s.active_since >= ${twoWeeksAgo} AND s.active_since < ${weekAgo}
       )::int AS new_paying_before,
-      COUNT(*) FILTER (WHERE s.canceled_at >= ${weekAgo})::int AS cancelled,
-      COUNT(*) FILTER (
+      COUNT(DISTINCT s.group_id) FILTER (WHERE s.canceled_at >= ${weekAgo})::int AS cancelled,
+      COUNT(DISTINCT s.group_id) FILTER (
         WHERE s.canceled_at >= ${twoWeeksAgo} AND s.canceled_at < ${weekAgo}
       )::int AS cancelled_before
-    FROM subscriptions s
+    FROM (
+      SELECT group_id, provider_subscription_id, status, ever_active, active_since, canceled_at
+      FROM subscriptions
+      UNION ALL
+      SELECT group_id, provider_subscription_id, ${BillingStatus.Canceled}, ever_active,
+        active_since, canceled_at
+      FROM billing_replaced_subscriptions
+      WHERE canceled_at >= ${twoWeeksAgo}
+    ) s
     JOIN groups g ON g.id = s.group_id
     JOIN users o ON o.id = g.owner_user_id
     ${joinReceipts(sql)}

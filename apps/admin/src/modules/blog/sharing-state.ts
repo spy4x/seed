@@ -6,6 +6,8 @@ import {
   type AdminBlogChannelsResponse,
   type AdminBlogShareRow,
   type AdminBlogSharingResponse,
+  BLOG_COPY_DELAY_MAX_DAYS,
+  BLOG_FULL_COPY_KINDS,
   type BlogChannel,
   type BlogShareResultsRequest,
   blogSharingCounts,
@@ -24,9 +26,9 @@ import { adminText } from "../../i18n.ts"
 
 const API = `/api/admin/blog`
 
-/** The channel form: which channel it has open (`null` for a new one) and what its fields hold. */
+/** The channel form: which channel it has open (`undefined` before opening, `null` for a new one) and what its fields hold. */
 export interface ChannelFormState {
-  id: string | null
+  id: string | null | undefined
   value: BlogChannelFormValue
   errors: BlogChannelFormErrors
   saving: boolean
@@ -68,8 +70,8 @@ const DONE_KEYS: Record<BlogShareChange[`status`], string> = {
 function fieldOf(result: AdminApiResult<unknown>): keyof BlogChannelFormErrors {
   if (result.ok) return `form`
   const [field] = Object.keys(result.error.fields ?? {})
-  return field === `name` || field === `address` || field === `utmSource` ||
-      field === `languages`
+  return field === `name` || field === `copyDelayDays` || field === `address` ||
+      field === `utmSource` || field === `languages`
     ? field
     : `form`
 }
@@ -108,7 +110,7 @@ export function createSharingState(
   const busy = signal(false)
   const archived = signal(false)
   const form = signal<ChannelFormState>({
-    id: null,
+    id: undefined,
     value: blankChannelForm(),
     errors: {},
     saving: false,
@@ -160,14 +162,23 @@ export function createSharingState(
       form.value = { id, value: savedForm(id), errors: {}, saving: false }
     },
 
+    /** Clears the open channel so the next mount holds its skeleton until `openChannel` runs. */
+    closeChannel(): void {
+      form.value = { id: undefined, value: blankChannelForm(), errors: {}, saving: false }
+    },
+
     /** Takes the fields as typed; an edited field's error goes until the next save. */
     editChannel(value: BlogChannelFormValue): void {
       const open = form.value
       const errors = { ...open.errors }
-      for (const field of [`name`, `address`, `utmSource`] as const) {
+      for (const field of [`name`, `copyDelayDays`, `address`, `utmSource`] as const) {
         if (value[field] !== open.value[field]) delete errors[field]
       }
-      if (value.kind !== open.value.kind) delete errors.address
+      if (value.kind !== open.value.kind) {
+        delete errors.address
+        delete errors.copyDelayDays
+      }
+      if (value.autoPost !== open.value.autoPost) delete errors.copyDelayDays
       if (value.languages.join() !== open.value.languages.join()) delete errors.languages
       form.value = { ...open, value, errors }
     },
@@ -175,21 +186,38 @@ export function createSharingState(
     /** Whether the form holds something not saved, for the guard that asks before leaving. */
     unsavedChannel(): boolean {
       const { id, value, saving } = form.value
-      if (saving) return false
+      if (id === undefined || saving) return false
       const saved = savedForm(id)
       return value.name !== saved.name || value.kind !== saved.kind ||
         value.address !== saved.address || value.utmSource !== saved.utmSource ||
         value.addUtm !== saved.addUtm || value.which !== saved.which ||
-        value.autoPost !== saved.autoPost ||
+        value.autoPost !== saved.autoPost || value.copyDelayDays !== saved.copyDelayDays ||
         value.languages.join() !== saved.languages.join()
     },
 
     /** Adds or saves the channel. Answers whether it went through. */
     async saveChannel(): Promise<boolean> {
       const open = form.value
-      if (open.saving) return false
+      if (open.saving || open.id === undefined) return false
       const channel = open.id === null ? null : find(open.id)
       const { value } = open
+      let copyDelayDays: number | undefined
+      if (BLOG_FULL_COPY_KINDS.has(value.kind) && value.autoPost) {
+        const trimmed = value.copyDelayDays.trim()
+        if (!/^\d+$/.test(trimmed) || Number(trimmed) > BLOG_COPY_DELAY_MAX_DAYS) {
+          form.value = {
+            ...open,
+            errors: {
+              copyDelayDays: refusalText({
+                message: `Enter a whole number from 0 to 365.`,
+                fields: { copyDelayDays: { code: `channelCopyDelay` } },
+              }),
+            },
+          }
+          return false
+        }
+        copyDelayDays = Number(trimmed)
+      }
       const body = {
         name: value.name,
         kind: value.kind,
@@ -197,6 +225,7 @@ export function createSharingState(
         utmSource: value.utmSource,
         addUtm: value.addUtm,
         autoPost: value.autoPost,
+        ...(copyDelayDays === undefined ? {} : { copyDelayDays }),
         languages: value.languages,
         startsAt: value.which === `all` ? null : channel?.startsAt ?? ports.now(),
       }
@@ -205,8 +234,8 @@ export function createSharingState(
       } catch (refusal) {
         if (!(refusal instanceof BlogSharingError)) throw refusal
         const field = refusal.field
-        const key = field === `name` || field === `address` || field === `utmSource` ||
-            field === `languages`
+        const key = field === `name` || field === `copyDelayDays` || field === `address` ||
+            field === `utmSource` || field === `languages`
           ? field
           : `form`
         const message = refusalText({ message: refusal.message, fields: refusal.fields })
@@ -405,7 +434,9 @@ export function createSharingState(
      * reads again.
      */
     posting(): boolean {
-      return sharing.value.data?.rows.some((row) => row.posting || row.reading) ?? false
+      return sharing.value.data?.rows.some((row) =>
+        (row.posting && row.scheduledAt === null) || row.reading
+      ) ?? false
     },
 
     /** Saves the numbers typed for one channel's copy. */

@@ -26,10 +26,15 @@ import {
   type ImportSummary,
 } from "@domain/imports"
 import type { PlanRefusal } from "@domain/billing"
-import { useAppText } from "../shell/i18n.ts"
-import { type Message, messageText } from "../shell/message.ts"
+import {
+  IMPORT_PATHS,
+  type Message,
+  messageText,
+  type Navigate,
+  ScreenForm,
+  useAppText,
+} from "../shell/+lib.ts"
 import type { ImportKindView, ImportKindWords, ImportOptions } from "./import-kinds.ts"
-import { IMPORT_PATHS, type Navigate, ScreenForm } from "../shell/progressive.tsx"
 import {
   CancelImport,
   IMPORT_MAPPER_ID,
@@ -127,6 +132,7 @@ export function ImportNewScreen(props: ImportNewScreenProps): JSX.Element {
       <Stack class="max-w-xl">
         {props.forbidden ? <Viewer {...props} words={words} /> : (
           <ImportPlanSwitch
+            picker={new URLSearchParams({ ...options?.initial, kind: kind.limits.id }).toString()}
             groupId={props.groupId ?? ``}
             groupName={props.groupName}
             plan={offline ? null : props.plan ?? null}

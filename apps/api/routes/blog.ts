@@ -1,6 +1,7 @@
 import { Hono, type MiddlewareHandler } from "hono"
 import type postgres from "postgres"
 import type { Logger } from "@spy4x/platform/universal/logger"
+import { hasUnstorableTextCharacters } from "@spy4x/platform/universal/text"
 import {
   BLOG_TOPIC_MAX_LENGTH,
   blogSlugProblem,
@@ -18,6 +19,7 @@ import {
   listPublicTopics,
   readMovedPost,
   readPublicPost,
+  readPublicPostVideoThumbnail,
 } from "@server/blog/public-blog.ts"
 import { type BlogImageFile, readBlogImageFile } from "@server/blog/blog-images.ts"
 import { isUuid } from "@spy4x/platform/universal/uuid"
@@ -39,6 +41,8 @@ export interface PublicBlogReads {
   image(id: string, file: string): Promise<BlogImageFile | null>
   /** The approved comments of the live post at `slug`, oldest first; `null` when it is not live. */
   comments(slug: string): Promise<PublicBlogComment[] | null>
+  /** The thumbnail image of the published video on the live post at `slug`, or `null`. */
+  videoThumbnail(slug: string): Promise<{ bytes: Uint8Array; contentType: string } | null>
 }
 
 /**
@@ -73,7 +77,10 @@ export function createPublicBlogRoute(reads: PublicBlogReads, limit?: Middleware
   return app
     .get(`/posts`, async (c) => {
       const topic = c.req.query(`topic`)?.trim() || null
-      if (topic !== null && Array.from(topic).length > BLOG_TOPIC_MAX_LENGTH) {
+      if (
+        topic !== null &&
+        (hasUnstorableTextCharacters(topic) || Array.from(topic).length > BLOG_TOPIC_MAX_LENGTH)
+      ) {
         return c.json({ posts: [] })
       }
       return c.json({ posts: await reads.list(topic) })
@@ -94,6 +101,19 @@ export function createPublicBlogRoute(reads: PublicBlogReads, limit?: Middleware
       const comments = blogSlugProblem(slug) === null ? await reads.comments(slug) : null
       if (!comments) return errorResponse(c, `not_found`, { message: BLOG_POST_NOT_FOUND })
       return c.json({ comments })
+    })
+    .get(`/posts/:slug/video-thumbnail`, async (c) => {
+      const slug = c.req.param(`slug`)
+      const thumb = blogSlugProblem(slug) === null ? await reads.videoThumbnail(slug) : null
+      if (!thumb) return errorResponse(c, `not_found`, { message: BLOG_POST_NOT_FOUND })
+      return new Response(thumb.bytes as Uint8Array<ArrayBuffer>, {
+        headers: {
+          "content-type": thumb.contentType,
+          "x-content-type-options": `nosniff`,
+          "content-security-policy": `sandbox; default-src 'none'`,
+          "cache-control": `public, max-age=3600`,
+        },
+      })
     })
     .get(`/topics`, async (c) => c.json({ topics: await reads.topics() }))
     .get(`/feed`, async (c) => {
@@ -130,10 +150,11 @@ export function createPublicBlogReads(
   return {
     comments: (slug) => comments.listApproved(slug),
     list: (topic) => listPublicPosts(sql, topic),
-    get: (slug) => readPublicPost(sql, slug, log),
+    get: (slug) => readPublicPost(sql, slug, log, readFile),
     moved: (slug) => readMovedPost(sql, slug),
     topics: () => listPublicTopics(sql),
     feed,
     image: (id, file) => readBlogImageFile(sql, readFile, id, file),
+    videoThumbnail: (slug) => readPublicPostVideoThumbnail(sql, readFile, slug),
   }
 }

@@ -65,7 +65,7 @@ function fakeStore(target: { email: string | null } = { email: null }) {
       calls.createdPlans.push(plan)
       return Promise.resolve({ invitation, groupName: "Team" })
     },
-    listPending: () => Promise.resolve([]),
+    listPending: () => Promise.resolve({ invitations: [], nextPageKey: null }),
     revoke: () => Promise.resolve(true),
     preview: () => Promise.reject(new Error("unused")),
     listForUser: () => Promise.resolve([]),

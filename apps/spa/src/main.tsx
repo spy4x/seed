@@ -4,17 +4,20 @@ if (readBuildEnvVar(import.meta.env, "ENV", { prefix: "VITE_", optional: true })
   import("preact/debug").then(() => console.log("Preact DevTools bridge loaded"))
 }
 import { render } from "preact"
+import "./app.css"
 import { App } from "./app.tsx"
 import { ErrorBoundary } from "@spy4x/preact-ui/error-boundary"
 import { reportCaughtError, startErrorReporting } from "@platform/error-reporting.ts"
 import { configureAnalytics } from "./analytics.ts"
-import { billingOn, loadRuntimeConfig } from "./runtime-config.ts"
+import { billingOn, DEFAULT_RUNTIME_CONFIG, loadRuntimeConfig } from "./runtime-config.ts"
 import { install } from "./install.ts"
 import { configureModules } from "./modules.ts"
 import { themeStore } from "./state/theme.ts"
 import { startBotCheck } from "./state/bot-check.ts"
+import { readSentCode } from "./state/sign-in-code.ts"
 import {
   billingMode,
+  configUnavailable,
   demoMode,
   demoSignUpUrl,
   devBuild,
@@ -29,6 +32,9 @@ import { kept, languages } from "./i18n.ts"
 import { firstLanguage, pickLanguage } from "@platform/i18n.ts"
 import { LANGUAGES } from "@domain/identity"
 
+// Resume expiry even when the tab reloads on another page.
+readSentCode()
+
 // Follows the system light/dark setting until the person picks one in the account menu.
 // `index.html` paints the stored choice before this runs.
 themeStore.attach()
@@ -42,6 +48,7 @@ const config = await loadRuntimeConfig()
 
 // Which optional modules run: the socket and the device copy, both on unless the file says no.
 configureModules(config)
+configUnavailable.value = config === DEFAULT_RUNTIME_CONFIG
 demoMode.value = config.demo === true
 demoSignUpUrl.value = config.demoSignUpUrl ?? null
 devBuild.value = import.meta.env.DEV === true

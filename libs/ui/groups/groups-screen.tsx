@@ -1,5 +1,5 @@
 import type { ComponentChildren, JSX } from "preact"
-import { useEffect, useRef } from "preact/hooks"
+import { useEffect, useLayoutEffect, useRef } from "preact/hooks"
 import { IconChevronDown, IconChevronRight, IconPlus } from "@spy4x/preact-icons"
 import { Button } from "@spy4x/preact-ui/button"
 import { Card } from "@spy4x/preact-ui/card"
@@ -12,13 +12,11 @@ import { Link } from "@spy4x/preact-ui/link"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import { GROUP_RESTORE_DAYS, type GroupColor, GroupRole } from "@domain/groups"
 import { GroupRowMark } from "./group-appearance.tsx"
-import { ListLoading } from "../notes/notes-screen.tsx"
+import { ListLoading } from "../notes/+lib.ts"
 import { PageAction, PageHeader } from "@spy4x/preact-ui/page-header"
-import { GROUP_PATHS, type Navigate } from "../shell/progressive.tsx"
+import { GROUP_PATHS, type Message, messageText, type Navigate, useAppText } from "../shell/+lib.ts"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { ONE_DAY_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constants"
-import { useAppText } from "../shell/i18n.ts"
-import { type Message, messageText } from "../shell/message.ts"
 
 /** The page that creates a group: the same editor as a group's own page, with empty fields. */
 export const NEW_GROUP_PATH = GROUP_PATHS.new
@@ -144,6 +142,17 @@ export function GroupsScreen(
   // A failed read with nothing to show is not "no groups": the page says so and offers a retry,
   // and "New group" waits until the list is known.
   const readFailed = groups.length === 0 && loadError !== null
+  const retry = useRef<HTMLButtonElement>(null)
+  const retryFocused = useRef(false)
+  const newGroup = useRef<HTMLAnchorElement>(null)
+  useLayoutEffect(() => {
+    // Rows can arrive before loading ends. An empty result can pass through the skeleton first.
+    if (!retryFocused.current || (loading && groups.length === 0)) return
+    retryFocused.current = false
+    const target = groupList.current?.querySelector<HTMLElement>(`[data-e2e=group-open]`) ??
+      newGroup.current
+    if (target && target.ownerDocument.activeElement === target.ownerDocument.body) target.focus()
+  }, [readFailed, groups.length, loading])
 
   return (
     <Stack gap="xl">
@@ -178,7 +187,16 @@ export function GroupsScreen(
               class="min-h-11 sm:min-h-9"
               busy={loading}
               busyLabel={t.t(`Groups.loading`)}
-              onClick={onRetry}
+              ref={retry}
+              onClick={(event) => {
+                const button = event.currentTarget
+                retryFocused.current = button.ownerDocument.activeElement === button
+                onRetry?.()
+              }}
+              onBlur={() => {
+                // Preact clears the ref before removal, which can itself fire blur.
+                if (retry.current) retryFocused.current = false
+              }}
               data-e2e="groups-retry"
             >
               {t.t(`Groups.retry`)}
@@ -196,7 +214,12 @@ export function GroupsScreen(
               title={t.t(`Groups.empty`)}
               description={error ?? t.t(`Groups.emptyHint`)}
               action={
-                <Button href={NEW_GROUP_PATH} navigate={navigate} data-e2e="group-new-empty">
+                <Button
+                  ref={newGroup}
+                  href={NEW_GROUP_PATH}
+                  navigate={navigate}
+                  data-e2e="group-new-empty"
+                >
                   {t.t(`Groups.new`)}
                 </Button>
               }

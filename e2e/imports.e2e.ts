@@ -1,3 +1,4 @@
+import { seedGroup } from "./fixtures/commands.ts"
 import { Buffer } from "node:buffer"
 import { type APIRequestContext, type BrowserContext, type Page } from "@playwright/test"
 import { expect, test } from "./fixtures/stack.ts"
@@ -23,9 +24,6 @@ const OPERATOR = 2
 // Tall enough that every row is on screen: the notes list draws only the rows in view.
 test.use({ viewport: { width: 1280, height: 1600 } })
 
-// Two apps, a read job and a commit job: past the config's 60 s on a busy dev server.
-test.describe.configure({ timeout: 120_000 })
-
 async function cleanup(request: APIRequestContext, email: string): Promise<void> {
   const response = await request.post(`${apiBase}/api/test/cleanup-user`, {
     data: { login: email },
@@ -46,11 +44,7 @@ async function editorWithGroup(page: Page, request: APIRequestContext, email: st
   expect(signedUp.ok(), await signedUp.text()).toBe(true)
   await signIn(page, email, password)
   const groupId = uuidV7()
-  const created = await page.request.post(`${apiBase}/api/groups`, {
-    headers,
-    data: { id: groupId, name: groupName },
-  })
-  expect(created.status(), await created.text()).toBe(201)
+  await seedGroup(page.request, headers, { id: groupId, name: groupName })
   await payForGroup(page.request, apiBase, groupId)
   return { groupName, groupId }
 }

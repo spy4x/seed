@@ -9,10 +9,8 @@ import { Notice } from "@spy4x/preact-ui/notice"
 import { RadioChips } from "@spy4x/preact-ui/radio-chips"
 import { API_TOKENS_MAX, ApiTokenAccess } from "@domain/api-tokens"
 import { AuthCard } from "./auth-screen.tsx"
-import { PRODUCT_NAME } from "../shell/brand.ts"
-import { PublicFrame } from "../shell/frame.tsx"
-import { useAppText } from "../shell/i18n.ts"
-import { GROUP_PATHS, profilePath, SCREEN_PATHS } from "../shell/progressive.tsx"
+import { PublicFrame } from "../shell/+app.ts"
+import { GROUP_PATHS, PRODUCT_NAME, profilePath, SCREEN_PATHS, useAppText } from "../shell/+lib.ts"
 
 /** The names of the approval form's fields, which its route reads. */
 export const APPROVAL_FIELDS = {

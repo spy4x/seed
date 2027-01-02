@@ -12,7 +12,7 @@ import { act } from "preact/test-utils"
 import { FormatContext } from "@spy4x/preact-ui/format"
 import { createFormatters } from "@spy4x/time/format"
 import { seedAutomaticLocale } from "@platform/automatic-locale.ts"
-import { ReferralStatus } from "@domain/billing"
+import { cancellationEndsAt, ReferralStatus } from "@domain/billing"
 import {
   ADMIN_GROUP_NO_FILTER,
   ADMIN_GROUP_SEARCH_MAX_LENGTH,
@@ -611,6 +611,7 @@ function groupProps(calls: unknown[][], props: Partial<AdminGroupScreenProps> = 
     error: null,
     files,
     filesError: null,
+    filesRefused: false,
     fileFilter: { query: ``, page: 1 },
     onFileFilter: (filter) => void calls.push([`filter`, filter]),
     onRetryFiles: () => void calls.push([`retry`]),
@@ -756,6 +757,7 @@ describe(`one group in the admin app`, () => {
         status: 2,
         currentPeriodEnd: `2026-11-04T00:00:00.000Z`,
         cancelAtPeriodEnd: false,
+        cancelAt: null,
       },
     }
     await mount(<AdminGroupScreen {...groupProps([], { detail: paying })} />)
@@ -773,7 +775,9 @@ describe(`one group in the admin app`, () => {
         .find((each) => /^(Renews|Ends|Subscription ends)$/.test(each.textContent ?? ``))
       expect(term?.textContent ?? null).toBe(groupLabel)
       if (groupLabel) {
-        const end = billing.currentPeriodEnd
+        const end = groupLabel === `Renews`
+          ? billing.currentPeriodEnd
+          : cancellationEndsAt(billing) ?? billing.currentPeriodEnd
         const value = end ? FORMAT.date(end) : `No subscription`
         expect(term?.nextElementSibling?.textContent).toBe(value)
       }
@@ -1102,6 +1106,32 @@ describe(`one group in the admin app`, () => {
     expect(has(`[role=search]`)).toBe(true)
     await press(`[data-e2e=admin-group-files-error]`, `Try again`)
     expect(calls).toEqual([[`retry`]])
+  })
+
+  it(`says files are hidden in the public demo, with nothing to retry or search`, async () => {
+    for (const count of [detail.counts.files, 0]) {
+      await mount(
+        <AdminGroupScreen
+          {...groupProps([], {
+            tab: `files`,
+            detail: { ...detail, counts: { ...detail.counts, files: count } },
+            files: null,
+            filesError: null,
+            filesRefused: true,
+          })}
+        />,
+      )
+      const refused = find(`[data-e2e=admin-group-files-refused]`)
+      expect(refused.querySelector(`[role=status]`)?.textContent)
+        .toBe(`Files are hidden in the public demo.`)
+      expect(has(`[role=status] [role=status]`)).toBe(false)
+      expect(has(`[data-e2e=admin-group-files-error]`)).toBe(false)
+      expect(has(`[role=search]`)).toBe(false)
+      expect(has(`[aria-label='Loading the files']`)).toBe(false)
+      expect(has(`[data-e2e=admin-group-files-count]`)).toBe(false)
+      expect(has(`[data-e2e=admin-group-files-usage]`)).toBe(false)
+      expect(document.body.textContent).not.toContain(`No files yet.`)
+    }
   })
 
   it(`shows why a download failed above the list`, async () => {

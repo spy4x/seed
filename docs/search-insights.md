@@ -4,9 +4,10 @@ This page says what Seed keeps about what people search for in the app's palette
 throws away, and how to turn it off. It lets an operator see the top searches, the ones that find
 nothing and whether people pick the first result.
 
-**Built so far:** the server side (the table, the route, the switch and the retention). The
-palette that sends the events is [#2064](https://github.com/spy4x/seed/issues/2064), and the admin
-page that shows the counts is [#2065](https://github.com/spy4x/seed/issues/2065).
+**Built so far:** the server side (the table, the route, the switch and the retention), the
+palette sender in the SPA ([#2064](https://github.com/spy4x/seed/issues/2064)), and the admin
+**Search insights** page (`/search`, `GET /api/admin/search-insights?days=7|30|90`,
+[#2065](https://github.com/spy4x/seed/issues/2065)).
 
 ## What is stored
 
@@ -37,8 +38,10 @@ characters, answers 400.
 ## Turn it off
 
 A product that holds private data sets `SEARCH_INSIGHTS=false` in the env file
-([Settings](settings.md)). The route is then not mounted and answers 404. Anything else, unset
-included, keeps it on.
+([Settings](settings.md)). `POST /api/search-events` is then not mounted and answers 404, while
+`GET /api/admin/search-insights` stays mounted and answers `{ state: "off" }`, and compose passes
+`SPA_SEARCH_INSIGHTS` so the SPA stops sending events too. Anything else, unset included, keeps it
+on.
 
 ## Retention
 

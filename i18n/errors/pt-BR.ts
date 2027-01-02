@@ -148,6 +148,8 @@ export default {
   "Reason.ID_ALREADY_EXISTS": "Isto já existe. Recarregue a página e tente de novo.",
   "Reason.IMPORT_BUSY": "Ainda estamos cuidando desta importação. Tente de novo daqui a pouco.",
   "Reason.IMPORT_REFUSED": "Não conseguimos importar este arquivo. Nada foi alterado.",
+  "Reason.IMPORT_UPLOAD_FINISHED": "Este arquivo já foi importado. Procure o grupo na sua lista.",
+  "Reason.IMPORT_UPLOAD_INCOMPLETE": "O arquivo não chegou inteiro. Escolha-o de novo.",
   "Reason.INTERNAL_ERROR": "Algo deu errado do nosso lado. Tente de novo.",
   "Reason.INVALID_CURSOR": "A lista mudou. Recarregue a página.",
   "Reason.INVALID_REQUEST": "Algo aqui não é válido. Confira e tente de novo.",
@@ -162,6 +164,8 @@ export default {
   "Reason.ITEM_NOT_FOUND": "Este item não existe mais.",
   "Reason.FREE_GROUP_LIMIT_REACHED":
     "Você já tem todos os grupos que o plano Gratuito permite. Mude um deles para um plano pago ou exclua um para criar outro.",
+  "Reason.FREE_IMPORT_LIMIT_REACHED":
+    "Você já importou todos os grupos que o plano Gratuito permite. Um grupo excluído ainda conta por 30 dias. Escolha um plano pago para um deles ou tente de novo mais tarde.",
   "Reason.LAST_GROUP": "Você precisa ter pelo menos um grupo. Crie outro antes.",
   "Reason.LAST_OWNER": "Um grupo precisa de um dono. Passe a posse para outro membro antes.",
   "Reason.LINK_NOT_FOUND": "Este link não existe mais.",
@@ -225,6 +229,8 @@ export default {
   "Reason.SHARE_NOT_FOUND": "Esta divulgação não existe mais.",
   "Reason.SIGN_UP_CLOSED":
     "Neste servidor, só é possível criar conta com um convite. Peça um convite a um membro.",
+  "Reason.SIGN_UP_CODES_UNAVAILABLE":
+    "No momento, não conseguimos enviar códigos de cadastro por e-mail. Tente de novo mais tarde.",
   "Reason.SLUG_LOCKED":
     "O endereço fica travado depois que o post é publicado. Use Alterar URL para mudá-lo.",
   "Reason.SLUG_TAKEN": "Este endereço já está em uso. Escolha outro.",

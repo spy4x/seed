@@ -113,7 +113,7 @@ const settle = () =>
  */
 async function openGroup(
   moduleIds: ReadonlySet<string> | null,
-  { opened, groupFails = false, gift, calls, demoAdmin, answer = detail }: {
+  { opened, groupFails = false, gift, calls, files, demoAdmin, answer = detail }: {
     /** The group's answer, {@link detail} unless a test needs other figures. */
     answer?: AdminGroupDetail
     demoAdmin?: AdminContext["demoAdmin"]
@@ -121,6 +121,8 @@ async function openGroup(
     groupFails?: boolean
     /** The answer to the gift's read; left out, it fails like any other path. */
     calls?: () => AdminApiResult<unknown>
+    /** The answer to the files' read; left out, it fails like any other path. */
+    files?: () => AdminApiResult<unknown> | Promise<AdminApiResult<unknown>>
     gift?: AdminApiResult<unknown>
   } = {},
 ) {
@@ -128,6 +130,7 @@ async function openGroup(
   const request = ((path: string) => {
     paths.push(path)
     if (calls && path.includes(`/widgets/api.calls?`)) return Promise.resolve(calls())
+    if (files && path.includes(`/files`)) return Promise.resolve(files())
     if (gift && path === `/api/admin/billing/${GROUP_ID}/gift`) return Promise.resolve(gift)
     return Promise.resolve(
       path === `/api/admin/groups/${GROUP_ID}` && !groupFails
@@ -328,6 +331,7 @@ describe(`one group's page in the admin app`, () => {
       status: BillingStatus.Active,
       currentPeriodEnd: `2026-11-20T10:00:00.000Z`,
       cancelAtPeriodEnd: true,
+      cancelAt: null,
     }
     await openGroup(new Set([`groups`, `billing`]), {
       answer: { ...detail, group: { ...detail.group, planId: `pro`, planOwned: true }, billing },
@@ -390,5 +394,93 @@ describe(`one group's page in the admin app`, () => {
       document.body.innerHTML = ``
       root = null
     }
+  })
+
+  it(`hides files without asking for them in the public demo`, async () => {
+    for (const count of [3, 0]) {
+      const { paths } = await openGroup(new Set([`groups`, `notes`, `attachments`, `files`]), {
+        demoAdmin: signal(true),
+        answer: { ...detail, counts: { ...detail.counts, files: count } },
+      })
+
+      expect(asked(paths, `/files`)).toHaveLength(0)
+      expect(document.querySelector(`[role=search]`)).toBe(null)
+      expect(document.querySelector(`[aria-label="Loading the files"]`)).toBe(null)
+      expect(document.querySelector(`[data-e2e=admin-group-files-count]`)).toBe(null)
+      expect(document.querySelector(`[aria-label="Pages of files"]`)).toBe(null)
+      expect(document.querySelector(`[data-e2e=admin-group-files-usage]`)).toBe(null)
+      expect(document.querySelector(`[data-e2e=admin-group-file-notice]`)).toBe(null)
+      const refused = document.querySelector(`[data-e2e=admin-group-files-refused]`)
+      expect(refused).not.toBe(null)
+      const status = refused?.querySelector(`[role=status]`)
+      expect(status?.textContent).toBe(`Files are hidden in the public demo.`)
+      expect(document.querySelector(`[role=status] [role=status]`)).toBe(null)
+      expect(document.body.textContent).not.toContain(`No files yet.`)
+      await act(() => render(null, root!))
+      document.body.innerHTML = ``
+      root = null
+    }
+  })
+
+  it(`shows the demo files message when the API refuses them with DEMO_REFUSED`, async () => {
+    const generic = `The public demo's admin account can't do this.`
+    await openGroup(new Set([`groups`, `notes`, `attachments`, `files`]), {
+      answer: { ...detail, counts: { ...detail.counts, files: 3 } },
+      files: () => ({
+        ok: false,
+        status: 403,
+        error: { status: 403, message: generic, reason: `DEMO_REFUSED` },
+      }),
+    })
+
+    const refused = document.querySelector(`[data-e2e=admin-group-files-refused]`)
+    expect(refused).not.toBe(null)
+    expect(refused?.querySelector(`[role=status]`)?.textContent)
+      .toBe(`Files are hidden in the public demo.`)
+    expect(document.querySelector(`[role=status] [role=status]`)).toBe(null)
+    expect(document.body.textContent).not.toContain(generic)
+    expect(document.querySelector(`[role=search]`)).toBe(null)
+    expect(document.querySelector(`[data-e2e=admin-group-files-error]`)).toBe(null)
+  })
+
+  it(`replaces pending files with the demo message once demoAdmin turns true`, async () => {
+    const demoAdmin = signal<boolean | undefined>(undefined)
+    await openGroup(new Set([`groups`, `notes`, `attachments`, `files`]), {
+      demoAdmin,
+      answer: { ...detail, counts: { ...detail.counts, files: 3 } },
+      files: () => new Promise(() => {}),
+    })
+
+    expect(document.querySelector(`[aria-label="Loading the files"]`) !== null).toBe(true)
+    expect(document.querySelector(`[role=search]`) !== null).toBe(true)
+
+    await act(() => {
+      demoAdmin.value = true
+    })
+
+    expect(document.querySelector(`[aria-label="Loading the files"]`) !== null).toBe(false)
+    expect(document.querySelector(`[role=search]`) !== null).toBe(false)
+    expect(
+      document.querySelector(`[data-e2e=admin-group-files-refused] [role=status]`)?.textContent,
+    )
+      .toBe(`Files are hidden in the public demo.`)
+  })
+
+  it(`does not fetch files a second time when demoAdmin turns false`, async () => {
+    const demoAdmin = signal<boolean | undefined>(undefined)
+    const { paths } = await openGroup(new Set([`groups`, `notes`, `attachments`, `files`]), {
+      demoAdmin,
+      answer: { ...detail, counts: { ...detail.counts, files: 3 } },
+      files: () => new Promise(() => {}),
+    })
+
+    expect(asked(paths, `/files`)).toHaveLength(1)
+
+    await act(() => {
+      demoAdmin.value = false
+    })
+    await settle()
+
+    expect(asked(paths, `/files`)).toHaveLength(1)
   })
 })

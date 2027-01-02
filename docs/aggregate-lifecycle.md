@@ -83,10 +83,13 @@ status), so a saved import's Undo works in the target.
 
 1. Write a `MovableAggregate` (`libs/server/groups/movable.ts`). It has a `kind`
    and `moveAll(sql, context)`. It moves the live rows inside the mover's transaction and returns
-   how many moved. Stamp the rows with `context.changeSequence`.
+   how many moved. Stamp the rows with `context.changeSequence`. An aggregate that can be large
+   splits them, as `moveNoteRows` does: each `LARGE_ROWS_PER_SEQUENCE` rows take the next sequence,
+   and `passRowSequences` moves the target group's counter past the last, so the changes pull can
+   page them.
 2. Reuse the repository's own move; never copy its SQL. `libs/server/notes/note-movable.ts` calls
    `moveNoteRows`, as `PostgresNoteRepository.move` does.
-3. Add it to `MOVABLE_AGGREGATES` in `apps/api/services/db-base.ts`. The list's order is the order
+3. Add it to `MOVABLE_AGGREGATES` in `libs/server/db/db-base.ts`. The list's order is the order
    of the moves.
 4. Add a case to `tests/integration/group-move-all.integration.test.ts`: the rows moved, and a
    failure after yours leaves nothing moved.
@@ -114,7 +117,7 @@ it is for a person to open.
    unknown fields (`"+": "reject"`).
 2. **Server.** Write a `PortableAggregate` (`libs/server/groups/portable.ts`) beside the
    repository, as `libs/server/notes/note-portable.ts` does. Its parts are in the table below.
-3. Add it to `PORTABLE_AGGREGATES` in `apps/api/services/db-base.ts`. The order is the order of
+3. Add it to `PORTABLE_AGGREGATES` in `libs/server/db/db-base.ts`. The order is the order of
    the writes, so tags come before the notes that point at them. With the notes off
    (`NOTES=false`), `portableAggregatesOf` leaves the notes out and keeps the tags: an export holds
    no notes, and an import skips a file's notes unread. Its check lists the tags only under `parts`;
@@ -128,38 +131,51 @@ it is for a person to open.
    leaves Seed's unedited.
 6. **Spreadsheet.** Give it a `csv` part with the columns of `CsvColumn`
    (`@spy4x/platform/universal/csv`), each a field of the entry. A column's `header` is an `app`
-   catalog key such as `NoteSpreadsheet.title`. Add the key to `i18n/app/*.ts` in every language
-   (`i18n/TRANSLATING.md`). A column has a `format` for a field that is not text: a date as its
-   ISO 8601 text, a list joined into one cell. The writer
+   catalog key such as `NoteSpreadsheet.title`. Add the key to `i18n/app/notes/en.ts`
+   ([Translating](../i18n/TRANSLATING.md)). A column has a `format` for a field that is not text: a
+   date as its ISO 8601 text, a list joined into one cell. The writer
    adds the byte order mark and guards every text cell against spreadsheet formulas; never write a
    second guard. Without a `csv` part the aggregate is listed in the ZIP's `README.txt` as not
    available as a spreadsheet. When the entry is not enough for a person to read, give the `csv`
    part its own `read(sql, groupId, { t })` that yields pages of its own row type: names instead of
    ids, values worked out at export time (a balance today, a converted amount), a fixed value in
    the person's language with `t`. Its columns then read that row, and the type requires the `read`.
-7. **Names on the import page.** Add to `i18n/errors/*.ts` in every language
-   (`i18n/TRANSLATING.md`): `ImportKind.<kind>` for the count (a plural message with `{count}`),
+7. **Names on the import page.** Add to `i18n/errors/en.ts`
+   ([Translating](../i18n/TRANSLATING.md)): `ImportKind.<kind>` for the count (a plural message
+   with `{count}`),
    and for a refusal `ImportPlace.<kind>` for the list and `ImportPlace.<kind>Entry` for one entry
    (`{index}`).
 
-| Part                           | What it does                                                               |
-| ------------------------------ | -------------------------------------------------------------------------- |
-| `kind`                         | The key in the file. Never rename it: files people keep name it            |
-| `one`, `other`                 | English nouns for the import page when the catalog lacks the kind          |
-| `limit`                        | The plan cap it counts against, if any                                     |
-| `parse`, `check`               | One entry, and what is wrong across entries, such as a duplicate name      |
-| `read(sql, groupId)`           | The group's live rows, in keyset pages (after the last id), never OFFSET   |
-| `write(tx, entries, context)`  | Writes the rows with new ids, and returns the new id of each file id      |
-| `csv`                          | Its spreadsheet's columns, and its own row reader when the entry falls short |
+| Part                          | What it does                                                                 |
+| ----------------------------- | ---------------------------------------------------------------------------- |
+| `kind`                        | The key in the file. Never rename it: files people keep name it              |
+| `one`, `other`                | English nouns for the import page when the catalog lacks the kind            |
+| `limit`                       | The plan cap it counts against, if any                                       |
+| `parse`, `check`              | One entry, and what is wrong across entries, such as a duplicate name        |
+| `inBatches`                   | `write` may get the list in several calls, so a large upload is not held     |
+| `read(sql, groupId)`          | The group's live rows, in keyset pages (after the last id), never OFFSET     |
+| `write(tx, entries, context)` | Writes the rows with new ids, and returns the new id of each file id         |
+| `csv`                         | Its spreadsheet's columns, and its own row reader when the entry falls short |
 
-`write` gives every row a new `uuidV7()` id and stamps it with `context.changeSequence`. It maps
-what a row points at with `context.newIdOf(kind, fileId)`.
+A self-hosted installation imports files of any size (`LARGE_IMPORTS`,
+[Plans](billing-plans.md)). Set `inBatches: true` when `write` needs no other entry of the list: it
+is then called with at most 1,000 entries and about 4 MiB of the file at a time, and the list has no
+limit on its length. Without it, or with a `check`, the list is held whole and takes at most 50,000
+entries.
+
+For required references, use `check(entries, has)` and report the zero-based index of each row
+whose `has(kind, fileId)` is false. Both dry runs look up parsed ids in active lists, even later
+lists and lists read in batches. A missing or switched-off list supplies no ids.
+
+`write` gives every row a new `uuidV7()` id and stamps it with `context.changeSequence`. An
+aggregate that can be large splits its rows over the sequences from that one on, as
+`note-portable.ts` does. It maps what a row points at with `context.newIdOf(kind, fileId)`.
 
 `read` pages by keyset, never OFFSET, and each page is its own short query, so a download the
 person stopped or that stalls keeps no pool connection. The file is therefore not one snapshot of
 the group: each row appears at most once, as its page read it, and a row deleted before its page
-is read is missing. An id that points at a row the file lacks, such as a tag made during the
-download, is ignored on import. `tests/integration/group-files.integration.test.ts` pins this.
+is read is missing. A note's tags are optional, so import ignores a missing tag, such as one
+made during the download. `tests/integration/group-files.integration.test.ts` pins this.
 
 ## Put it in the person's data export
 

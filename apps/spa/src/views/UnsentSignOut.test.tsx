@@ -116,12 +116,14 @@ describe("UnsentSignOut", () => {
   })
 
   it("signs out at once on Sign out anyway, and stays on Cancel", async () => {
-    const calls = await mount(fakeWait().wait)
+    const { wait } = fakeWait()
+    const calls = await mount(wait)
+    wait.discard = () => calls.push("discard")
 
     await act(() => button("unsent-sign-out-anyway")!.click())
     await act(() => button("unsent-cancel")!.click())
 
-    expect(calls).toEqual(["sign out", "cancel"])
+    expect(calls).toEqual(["discard", "sign out", "cancel"])
   })
 
   it("says Waiting… on the busy button while the device is offline", async () => {

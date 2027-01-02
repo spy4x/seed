@@ -46,8 +46,8 @@ when more than 1 % of its sockets do not open, or the server closes one.
 ## One large group
 
 `deno task load:group <tier>` writes one group straight into Postgres, with rows shaped as the app
-writes them. The tiers run from 1,000 to 1,000,000 notes; [One large
-group](large-group.md#the-tiers) lists them.
+writes them. The tiers run from 1,000 to 1,000,000 notes;
+[One large group](large-group.md#the-tiers) lists them.
 
 Locally, with the rate limits lifted as above:
 
@@ -61,9 +61,13 @@ deno task load:group --remove
 ```
 
 `load group` runs one reader: a full read, a page, searches, a write, the pull after it and the
-member list. `load group-reads` runs 1, 2, 4, 8, 16 and 32 readers at once, 30 seconds each.
+member list. `load group-reads` runs 1, 2, 4, 8, 16 and 32 readers at once, 30 seconds each. Pass
+`--window <n>` (`0` for every note, or `1` to `100000`) to `deno task load group <tier>` or
+`group-reads <tier>` to pull only the newest `n` notes.
 
 | Option               | What it does                                                                                           |
+| -------------------- | ------------------------------------------------------------------------------------------------------ |
+| `--window <n>`       | For `deno task load group` and `group-reads` only: pass `window=<n>` (`1` to `100000`; `0` is all).    |
 | -------------------- | ------------------------------------------------------------------------------------------------------ |
 | `--member <email>`   | Adds an existing account to the group as an editor, with the tier's notifications. Repeat it for more. |
 | `--remove [tier]...` | Deletes the named tiers, or all four, then vacuums the tables. Real members stay.                      |

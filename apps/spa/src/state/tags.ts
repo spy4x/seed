@@ -5,8 +5,9 @@ import type { Message } from "@ui/shell/message.ts"
 import { apiAsUser } from "./realtime-call.ts"
 import { sentVersion } from "./sent-version.ts"
 import { describeMessage, refusedField } from "../i18n.ts"
-import { ReadRefused } from "@spy4x/realtime/read-cache"
+import { isProxyAnswer, isRefusal, isUnreachable, ReadRefused } from "@spy4x/realtime/read-cache"
 import { callCommand, callQuery, currentLayer, offlineTags, socketAvailable } from "../modules.ts"
+import { isBusy } from "./while-busy.ts"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 
 /** A tag as the API sends it: dates are ISO strings, the sequence a decimal string. */
@@ -28,10 +29,19 @@ export interface TagItem {
   noteCount?: number
 }
 
+/** The tags list together with whether its counts came from the server or a saved window. */
+export interface TagList {
+  tags: TagItem[]
+  /** Set when the device keeps only a window of notes: `online` for server counts, `saved` for local. */
+  windowState?: "saved" | "online"
+}
+
 /** What the tags store needs from the outside. Injected so tests need no network. */
 export interface TagsDependencies {
   /** Reads a group's tags, over REST: the same read at start-up and after a push. */
-  fetchList(groupId: string, allowCached?: boolean): Promise<TagItem[]>
+  fetchList(groupId: string, allowCached?: boolean, refreshId?: object): Promise<TagItem[]>
+  /** Reads a group's tags along with whether counts reflect the whole group or only saved notes. */
+  fetchWindowedList?(groupId: string, allowCached?: boolean, refreshId?: object): Promise<TagList>
   create(input: { groupId: string; id: string; name: string; color: TagColor }): Promise<
     { tag: TagItem }
   >
@@ -105,8 +115,11 @@ function toForm(tag: TagItem): TagForm {
 export function createTagsStore(dependencies: TagsDependencies) {
   const groupId = signal<string | null>(null)
   const tags = signal<readonly TagItem[]>([])
+  const windowState = signal<TagList["windowState"]>(undefined)
   const loading = signal(false)
   const listError = signal<Message | null>(null)
+  /** The list error set by a failed `open()`, so a later `refresh()` clears it without hiding a delete refusal. */
+  let loadError: Message | null = null
   const form = signal<TagForm | null>(null)
   const formErrors = signal<TagFormErrors>(NO_ERRORS)
   const saving = signal(false)
@@ -124,15 +137,46 @@ export function createTagsStore(dependencies: TagsDependencies) {
     return current.name !== current.base.name || current.color !== current.base.color
   })
   let inFlight: Promise<void> | null = null
-  let queued: Promise<void> | null = null
+  let queued: { read: Promise<void>; refreshId?: object } | null = null
+  let readGeneration = 0
 
-  function start(allowCached = false): Promise<void> {
+  function start(allowCached = false, refreshId?: object): Promise<void> {
     const forGroup = groupId.value
     if (!forGroup) return Promise.resolve()
     loading.value = true
-    const read = dependencies.fetchList(forGroup, allowCached).then((all) => {
-      // The person may have opened another group while this read ran.
-      if (groupId.value === forGroup) tags.value = all
+    const mine = ++readGeneration
+    const request = dependencies.fetchWindowedList
+      ? dependencies.fetchWindowedList(forGroup, allowCached, refreshId)
+      : dependencies.fetchList(forGroup, allowCached, refreshId).then((all): TagList => ({
+        tags: all,
+      }))
+    const read = request.then((result) => {
+      // The person may have opened another group or started a newer read meanwhile.
+      if (mine === readGeneration && groupId.value === forGroup) {
+        tags.value = result.tags
+        windowState.value = result.windowState
+        if (listError.value === loadError) {
+          listError.value = null
+          loadError = null
+        }
+      }
+    }, async (error) => {
+      if (mine === readGeneration && groupId.value === forGroup) {
+        if (isRefusal(error)) {
+          windowState.value = undefined
+          tags.value = []
+        } else if (
+          windowState.value === "online" &&
+          (isUnreachable(error) || isProxyAnswer(error) || isBusy(error))
+        ) {
+          const local = await dependencies.readLocal?.(forGroup)
+          if (mine === readGeneration && groupId.value === forGroup) {
+            if (local) tags.value = local
+            windowState.value = "saved"
+          }
+        }
+      }
+      throw error
     }).finally(() => {
       // A read of a group closed meanwhile leaves the open group's read alone.
       if (inFlight !== read) return
@@ -144,17 +188,27 @@ export function createTagsStore(dependencies: TagsDependencies) {
   }
 
   /** Reads the open group's tags again; exactly one more read is queued behind a running one. */
-  function refresh(): Promise<void> {
-    if (!inFlight) return start()
-    if (queued) return queued
+  function refresh(refreshId?: object): Promise<void> {
+    // A silent socket must not hold the saved copy behind a server read.
+    if (inFlight && windowState.value && globalThis.navigator?.onLine === false) {
+      return start(false, refreshId)
+    }
+    if (!inFlight) return start(false, refreshId)
+    if (queued) {
+      // The sibling list may already have pulled for the older hint.
+      queued.refreshId = refreshId
+      return queued.read
+    }
     const forGroup = groupId.value
     // A group switch meanwhile empties the queue; this read then belongs to a closed group and
     // leaves the new group's queue and reads alone.
     const own: Promise<void> = inFlight.catch(() => {}).then(() => {
-      if (queued === own) queued = null
-      if (groupId.value === forGroup) return start()
+      if (queued?.read !== own) return
+      const latest = queued.refreshId
+      queued = null
+      if (groupId.value === forGroup) return start(false, latest)
     })
-    queued = own
+    queued = { read: own, refreshId }
     return own
   }
 
@@ -177,7 +231,10 @@ export function createTagsStore(dependencies: TagsDependencies) {
       await start(true)
     } catch (cause) {
       // A failed read of a group closed meanwhile is not the open group's failure.
-      if (groupId.value === nextGroupId) listError.value = describeMessage(cause, TAG_MESSAGES.load)
+      if (groupId.value === nextGroupId) {
+        loadError = describeMessage(cause, TAG_MESSAGES.load)
+        listError.value = loadError
+      }
     }
   }
 
@@ -350,11 +407,14 @@ export function createTagsStore(dependencies: TagsDependencies) {
   /** A group switch keeps the typed create fields. Signing out forgets the whole draft. */
   function switchGroup(nextGroupId: string | null): void {
     session++
+    readGeneration++
     pendingCreate = null
     groupId.value = nextGroupId
     tags.value = []
+    windowState.value = undefined
     loading.value = false
     listError.value = null
+    loadError = null
     if (nextGroupId === null || form.value?.id !== null) form.value = null
     formErrors.value = NO_ERRORS
     saving.value = false
@@ -366,6 +426,7 @@ export function createTagsStore(dependencies: TagsDependencies) {
   return {
     groupId,
     tags,
+    windowState,
     byId,
     loading,
     listError,

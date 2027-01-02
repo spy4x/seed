@@ -9,6 +9,11 @@ import time
 
 MIGRATIONS = "libs/server/db/migrations/"
 SEED = "https://github.com/spy4x/seed"
+SEED_API = "repos/spy4x/seed"
+# The Woodpecker half of Seed's full tests. hourly.yml on GitHub Actions is the other half.
+# `e2e-full` stands for every part of e2e-shards. Products run older copies of this file, so a
+# name here must keep reporting on Seed.
+FULL_RUN = ("ci", "ci-browser", "e2e-full", "e2e-switched")
 BRANCH = "automation/seed-sync"
 MARKER = "<!-- agent -->\n<!-- seed-sync -->\n"
 
@@ -83,10 +88,17 @@ def pins(versions, folder):
 
 def lockfile(ours, folder):
     """Only manifests and the product lock enter this directory. No lifecycle scripts or tokens."""
+    manifests = ("deno.json", "deno.jsonc", "package.json")
+    if git("ls-tree", ours, "--", "linked.txt"):
+        for path in Path("vendor").rglob("*"):
+            if path.name in manifests and path.is_file():
+                dest = folder / path
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                dest.write_bytes(path.read_bytes())
     files = git("ls-files", "-z", "deno.json*", "*/deno.json*", "package.json", "*/package.json")
     for raw in files.split(b"\0")[:-1]:
         path = raw.decode()
-        if Path(path).name in ("deno.json", "deno.jsonc", "package.json"):
+        if Path(path).name in manifests:
             dest = folder / path
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_bytes(git("show", ":" + path))
@@ -99,12 +111,49 @@ def lockfile(ours, folder):
         return lock.read_bytes()
 
 
-def plan(ours, base, tip, skip, rules=True):
-    """Return a publishable tree or the paths needing a human. No branch or checkout changes."""
+def check_base(base, tip):
     if (not re.fullmatch("[a-f0-9]{40}", base) or
             subprocess.call(["git", "merge-base", "--is-ancestor", base, tip]) != 0 or
             sha("cat-file", "-t", base) != "commit"):
         raise SystemExit("Restore .seed/commit to the last full commit taken from Seed main.")
+
+
+def woodpecker_passed(api, commit):
+    """All four scheduled workflows passed in one pipeline. GitHub lists the newest status first."""
+    pipelines = {}
+    for status in api(f"{SEED_API}/commits/{commit}/statuses?per_page=100"):
+        url = (status["target_url"] or "").rsplit("/", 1)[0]
+        pipelines.setdefault(url, {}).setdefault(status["context"], status["state"])
+    return any(all(states.get("ci/woodpecker/cron/" + name) == "success" for name in FULL_RUN)
+               for states in pipelines.values())
+
+
+def newest_ready(api, base):
+    """Seed's newest commit since base that passed the full tests without a linked library, or base.
+
+    Also returns the tip of Seed's main. Evidence that is missing or unfinished counts as no pass.
+    """
+    git("fetch", "-q", "--no-tags", SEED, "+main:refs/seed/main")
+    main = sha("rev-parse", "refs/seed/main")
+    check_base(base, main)
+    commits = [c for c in sha("rev-list", "--first-parent", f"{base}..{main}").splitlines()
+               if not git("ls-tree", "--full-tree", c, "--", "linked.txt")]
+    if not commits:
+        return base, main
+    runs = api(f"{SEED_API}/actions/workflows/hourly.yml/runs"
+               "?event=workflow_dispatch&branch=main&status=success&per_page=100")
+    passed = {run["head_sha"] for run in runs["workflow_runs"]}
+    return next((c for c in commits if c in passed and woodpecker_passed(api, c)), base), main
+
+
+def print_tip(api):
+    """For the manual sync in docs/products.md. Reads the checkout, which may not be on GitHub."""
+    print(newest_ready(api, Path(".seed/commit").read_text().strip())[0])
+
+
+def plan(ours, base, tip, skip, rules=True):
+    """Return a publishable tree or the paths needing a human. No branch or checkout changes."""
+    check_base(base, tip)
     if base == tip:
         return sha("rev-parse", ours+"^{tree}"), []
     previous = os.environ.get("GIT_INDEX_FILE")
@@ -151,7 +200,7 @@ def combine(ours, base, tip, skip, rules, folder):
                 deleted.append(path)
                 pending.remove(path)
             elif len(sides) == 3:
-                if re.fullmatch("i18n/[^/]+/[^/]+[.]lock", path):
+                if re.fullmatch("i18n/[^/]+/([^/]+/)?[^/]+[.]lock", path):
                     resolve = stamps
                 elif Path(path).name in ("deno.json", "deno.jsonc"):
                     resolve = lambda versions: pins(versions, folder)
@@ -219,7 +268,8 @@ def report(api, repo, actor, base, tip, paths):
         body += "    " + name + "\n"
     body += "\n</details>"
     if not previous:
-        issue = api(url, "POST", title=title, body=body)
+        # Only on creation: an update would replace the labels people set since.
+        issue = api(url, "POST", title=title, body=body, labels=["p1-tooling"])
     elif previous["body"] != body:
         issue = api(f"{url}/{previous['number']}", "PATCH", title=title, body=body)
     else:
@@ -320,10 +370,12 @@ def run(api, wait=True, preview=False):
         raise SystemExit("Record .seed/commit and .seed/skip first. See docs/products.md.")
     base = file_at(ours, ".seed/commit").decode().strip()
     skip = file_at(ours, ".seed/skip").decode().splitlines()
-    git("fetch", "-q", "--no-tags", SEED, "+main:refs/seed/main")
-    tip = sha("rev-parse", "refs/seed/main")
+    tip, main = newest_ready(api, base)
     tree, paths = plan(ours, base, tip, skip)
     print(f"Seed {base}..{tip}: {len(paths)} paths need review.")
+    if tip != main:
+        print("Newer Seed commits wait: their full tests have not passed, "
+              "or they use a linked library that is not released yet.")
     if preview:
         for path in paths:
             print(json.dumps(path))
@@ -338,10 +390,13 @@ def run(api, wait=True, preview=False):
 
 if __name__ == "__main__":
     import sys
-    if sys.argv[1:] not in ([], ["--preview"]):
-        raise SystemExit("Usage: deno task seed:sync [--preview]")
+    if sys.argv[1:] not in ([], ["--preview"], ["--tip"]):
+        raise SystemExit("Usage: deno task seed:sync [--preview | --tip]")
     os.environ.update(GIT_AUTHOR_NAME="Seed sync", GIT_AUTHOR_EMAIL="seed-sync@users.noreply.github.com",
                       GIT_COMMITTER_NAME="Seed sync", GIT_COMMITTER_EMAIL="seed-sync@users.noreply.github.com",
                       GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="credential.https://github.com.helper",
                       GIT_CONFIG_VALUE_0="!gh auth git-credential")
-    run(github, preview="--preview" in sys.argv)
+    if "--tip" in sys.argv:
+        print_tip(github)
+    else:
+        run(github, preview="--preview" in sys.argv)

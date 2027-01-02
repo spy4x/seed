@@ -29,7 +29,7 @@ Open SaaS は無料の SaaS テンプレートの中でも特に充実してい�
 [Open SaaS](https://github.com/wasp-lang/open-saas) は Wasp フレームワークのチームが作る無料テンプレートです。README には、無料とは思えないほど多くの機能が並んでいます。
 
 - メール認証付きのメール登録。Google、GitHub、Discord は[認証設定](https://github.com/wasp-lang/open-saas/blob/main/template/app/src/auth/auth.wasp.ts)で有効にできます。
-- Stripe、Polar、Lemon Squeezy での決済。コードには Paddle の連携もあります。
+- Stripe、Polar、Lemon Squeezy での決済。コードには Paddle の連携もあります。ただし Lemon Squeezy は新規登録の受付を終了しており、[2027 年 3 月 31 日にサービスを終了します](https://www.lemonsqueezy.com/)。
 - shadcn/ui の管理ダッシュボード、AWS S3 へのファイルアップロード、SendGrid・Mailgun・SMTP でのメール送信。
 - Plausible または Google Analytics、OpenAI のデモアプリ、Astro のドキュメントサイトとブログ、Playwright の E2E テスト。
 - AI コーディングエージェント向けのルール、スキル、Claude Code プラグイン。
@@ -52,15 +52,15 @@ Wasp はフルスタックフレームワークです。ページ、ルート、
 
 ## 代替を並べて比較
 
-| 機能           | Open SaaS                        | Seed                             | Makerkit                         | Supastarter                     |
-| -------------- | -------------------------------- | -------------------------------- | -------------------------------- | ------------------------------- |
-| 価格           | 無料                             | 無料                             | 買い切り 299 ドルまたは 599 ドル | 買い切り 349〜1,499 ドル        |
-| ライセンス     | MIT                              | MIT                              | 有料。Lite キットは MIT          | 有料                            |
-| 技術スタック   | Wasp（React、Node.js、Prisma）   | Hono、Preact、Postgres           | Next.js 16、TanStack Start ほか  | Next.js、Nuxt、TanStack Start   |
-| チームとロール | なし                             | あり（閲覧者からオーナーまで）   | あり（招待と権限付き）           | あり（招待とロール付き）        |
-| 決済           | Stripe、Polar、Lemon Squeezy     | Stripe、メンバー単位の課金       | 未確認                           | Stripe、Lemon Squeezy ほか 3 社 |
-| 管理画面       | 管理ダッシュボード               | 専用ホストの管理アプリ、監査ログ | Lite キットにはなし              | 未確認                          |
-| ホスティング   | Fly.io か Railway にコマンド一つ | 自分のサーバーで Docker Compose  | 未確認                           | Vercel、サーバーレス、Docker    |
+| 機能           | Open SaaS                        | Seed                             | Makerkit                         | Supastarter                   |
+| -------------- | -------------------------------- | -------------------------------- | -------------------------------- | ----------------------------- |
+| 価格           | 無料                             | 無料                             | 買い切り 299 ドルまたは 599 ドル | 買い切り 349〜1,499 ドル      |
+| ライセンス     | MIT                              | MIT                              | 有料。Lite キットは MIT          | 有料                          |
+| 技術スタック   | Wasp（React、Node.js、Prisma）   | Hono、Preact、Postgres           | Next.js 16、TanStack Start ほか  | Next.js、Nuxt、TanStack Start |
+| チームとロール | なし                             | あり（閲覧者からオーナーまで）   | あり（招待と権限付き）           | あり（招待とロール付き）      |
+| 決済           | Stripe、Polar、Lemon Squeezy     | Stripe、メンバー単位の課金       | 未確認                           | Stripe、Polar ほか 2 社       |
+| 管理画面       | 管理ダッシュボード               | 専用ホストの管理アプリ、監査ログ | Lite キットにはなし              | 未確認                        |
+| ホスティング   | Fly.io か Railway にコマンド一つ | 自分のサーバーで Docker Compose  | 未確認                           | Vercel、サーバーレス、Docker  |
 
 出典：[Open SaaS の README](https://github.com/wasp-lang/open-saas)、[Makerkit の価格](https://makerkit.dev/pricing)、[Supastarter](https://supastarter.dev/)、[Seed の README](https://github.com/spy4x/seed)。Makerkit の価格は割引後のもので、定価は 349 ドルと 649 ドルです。「未確認」は、私が読んだページに記載が見つからなかったという意味です。
 
@@ -93,7 +93,7 @@ Stripe の課金はメンバー単位なので、請求額はメンバー数に�
 
 - 個人に売るプロダクトで、決済・管理ダッシュボード・ファイルアップロードを今日、無料で使いたい。
 - Wasp の考え方が好き。仕様ファイル一つで、配線のコードがずっと少なくて済みます。
-- Polar、Lemon Squeezy、Paddle を使いたい。Seed の決済は Stripe だけです。Stripe の審査に通れば、Stripe 自身が販売者（Merchant of Record）になり、税の申告まで引き受けます（[Managed Payments](https://github.com/spy4x/seed/blob/main/docs/billing.md#managed-payments)）。
+- Polar か Paddle を使いたい。Seed の決済は Stripe だけです。Stripe の審査に通れば、Stripe 自身が販売者（Merchant of Record）になり、税の申告まで引き受けます（[Managed Payments](https://github.com/spy4x/seed/blob/main/docs/billing.md#managed-payments)）。
 - サーバーの面倒を見ずに、Fly.io や Railway にコマンド一つでデプロイしたい。
 - 大きなコミュニティが欲しい。Wasp には [Discord](https://discord.gg/rzdnErX) があり、Open SaaS の GitHub スターは約 16,250 で、Seed よりはるかに多いです。
 

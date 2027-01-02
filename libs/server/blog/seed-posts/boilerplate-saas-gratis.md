@@ -4,7 +4,7 @@ language: es
 translationOf: free-saas-boilerplate
 title: ¿Existe un boilerplate SaaS gratis y de código abierto? Siete opciones comparadas
 seoTitle: "Boilerplate SaaS gratis: 7 starters de código abierto"
-description: Sí. Seed, Open SaaS, Next.js SaaS Starter, ixartz, Apptension, BoxyHQ y Makerkit Lite son gratis y abiertos. Qué trae cada uno y qué hacer si Stripe no llega a tu país.
+description: Sí. Seed, Open SaaS, Next.js SaaS Starter, ixartz, Apptension, BoxyHQ y Makerkit Lite son gratis y abiertos. Qué trae cada uno y qué hacer sin Stripe.
 tldr:
   - Sí, hay varios boilerplates SaaS gratis y de código abierto, con login, pagos y panel incluidos.
   - Las ediciones gratis de los kits de pago suelen dejar fuera justo los pagos o los equipos.
@@ -41,6 +41,8 @@ lo digo.
 | [BoxyHQ SaaS Starter Kit][boxy]    | Apache-2.0 | Next.js, Prisma, Postgres    | Equipos con roles                    | Suscripciones Stripe por equipo | Botones de Vercel, Heroku y DigitalOcean          |
 | [Makerkit Lite][mk]                | MIT        | Next.js, Supabase            | No en Lite                           | No en Lite                      | Cualquier host con Next.js                        |
 
+Lemon Squeezy ya no admite registros nuevos y [cierra el 31 de marzo de 2027][lemon].
+
 «No mencionados» quiere decir que la página del proyecto no lo nombra. Puede que esté en algún
 rincón del código, pero no lo vas a ver anunciado.
 
@@ -50,9 +52,9 @@ Casi todos los kits de la tabla cobran con Stripe, y Stripe [está disponible][s
 España y México, pero no en Argentina, Colombia, Chile ni Perú (comprobado el 3 de noviembre de
 2026). Si tu empresa está en uno de esos países, te quedan otros caminos.
 
-El más corto es Open SaaS, que además de Stripe trae Polar y Lemon Squeezy. Ambos son «merchant of
-record» ([Polar][polar], [Lemon Squeezy][lemon]): venden en tu nombre y se encargan de los
-impuestos. Antes de decidir, mira en sus páginas si aceptan vendedores de tu país.
+El más corto es Open SaaS, que además de Stripe trae [Polar][polar], un «merchant of record»:
+vende en tu nombre y se encarga de los impuestos. Antes de decidir, mira en su página si acepta
+vendedores de tu país.
 
 También puedes abrir una empresa en un país con Stripe, por ejemplo en Estados Unidos o España.
 Entonces Seed y los demás funcionan tal cual.
@@ -114,4 +116,4 @@ la [comparación con kits de pago](/es/compare) y arranca desde el [repositorio]
 [mk]: https://github.com/makerkit/nextjs-saas-starter-kit-lite
 [stripe-global]: https://stripe.com/global
 [polar]: https://polar.sh
-[lemon]: https://www.lemonsqueezy.com
+[lemon]: https://www.lemonsqueezy.com/

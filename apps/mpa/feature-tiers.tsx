@@ -150,7 +150,9 @@ export function tiers(
             t.t(`FeatureBilling.fact2`),
             t.t(`FeatureBilling.fact3`),
             t.t(`FeatureBilling.fact4`),
-            ...(referrals ? [t.t(`FeatureBilling.referral`)] : []),
+            t.t(`FeatureBilling.fact5`),
+            t.t(`FeatureBilling.fact6`),
+            ...(referrals ? [t.t(`FeatureBilling.referralCredit`)] : []),
             ...(showPlans
               ? [
                 <span key="catalog">
@@ -399,9 +401,7 @@ export function tiers(
             t.t(`FeatureAdmin.fact2`, { count: ADMIN_TOUR_MODULES.length }),
             t.t(`FeatureAdmin.fact3`),
             t.t(`FeatureAdmin.fact4`),
-          ],
-          notYet: [
-            { label: t.t(`FeatureAdmin.notYet1`) },
+            t.t(`FeatureAdmin.fact5`),
           ],
           code: { label: t.t(`FeatureAdmin.code`), href: source(`apps/admin/`) },
           visual: <AdminVideoStill />,

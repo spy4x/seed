@@ -20,15 +20,17 @@ import {
   lockActorRole,
   recordGroupChange,
 } from "@server/groups/group-change-log.ts"
-import { writeAuditEvent } from "@server/groups/audit.ts"
+import { auditText, writeAuditEvent } from "@server/groups/audit.ts"
 import {
   cancelUpload,
   queueFileDeletion,
   reserveUpload,
   settleUpload,
+  unclaimUpload,
   type UploadPurpose,
   type UploadRefusal,
 } from "@server/files/upload-ledger.ts"
+import type { GuestClientUploadBudget } from "@server/files/guest-upload-budget.ts"
 import { attachmentFiles, type AttachmentKind } from "./kind.ts"
 import { asPool } from "../db/as-pool.ts"
 
@@ -128,6 +130,8 @@ export class PostgresAttachmentRepository implements AttachmentRepository {
     private readonly kind: AttachmentKind,
     /** Every kind the product serves, this one included: the group's caps count them all. */
     private readonly kinds: readonly AttachmentKind[],
+    /** Shared hourly budget across all guests of one client address. */
+    private readonly guestClientBudget?: GuestClientUploadBudget,
   ) {
     this.sql = asPool(sql)
   }
@@ -185,11 +189,21 @@ export class PostgresAttachmentRepository implements AttachmentRepository {
   async createUpload(
     upload: PendingAttachmentUpload,
     budget: AttachmentUploadBudget,
+    options?: { client?: string },
   ): Promise<void> {
-    const refusal = await reserveUpload(this.sql, {
-      ...upload,
-      recordKind: this.kind.name,
-    }, budget)
+    const refusal = await reserveUpload(
+      this.sql,
+      {
+        ...upload,
+        recordKind: this.kind.name,
+      },
+      budget,
+      {
+        attachmentTables: this.kinds.map((kind) => kind.table),
+        client: options?.client,
+        guestClientBudget: this.guestClientBudget,
+      },
+    )
     if (refusal) throw uploadRefusalError(refusal)
   }
 
@@ -202,6 +216,10 @@ export class PostgresAttachmentRepository implements AttachmentRepository {
     if (!upload) return null
     const { recordKind: _, recordId, ...rest } = upload
     return { ...rest, recordId: recordId! }
+  }
+
+  async unclaimUpload(groupId: string, id: string, userId: number): Promise<void> {
+    await unclaimUpload(this.sql, id, userId, this.purpose(groupId))
   }
 
   /** This kind's uploads to a record of `groupId`, as the ledger filters them. */
@@ -226,7 +244,7 @@ export class PostgresAttachmentRepository implements AttachmentRepository {
       const [uploadRow] = await tx<{ cancelledAt: Date | null }[]>`
         SELECT cancelled_at FROM file_uploads WHERE id = ${upload.id} FOR UPDATE
       `
-      if (uploadRow?.cancelledAt) {
+      if (!uploadRow || uploadRow.cancelledAt) {
         throw new AttachmentError("UPLOAD_NOT_FOUND", "Upload not found")
       }
       const record = (
@@ -275,7 +293,7 @@ export class PostgresAttachmentRepository implements AttachmentRepository {
         groupId,
         entityType: kind.name as AuditEntityType,
         entityId: upload.recordId,
-        details: { name: upload.name.slice(0, 100), title: record.title.slice(0, 100) },
+        details: { name: auditText(upload.name), title: auditText(record.title) },
       })
       return toAttachment(row)
     })
@@ -340,8 +358,8 @@ export async function removeAttachmentRow(
     entityType: kind.name as AuditEntityType,
     entityId: row.recordId,
     details: {
-      name: row.name.slice(0, 100),
-      title: row.title.slice(0, 100),
+      name: auditText(row.name),
+      title: auditText(row.title),
       ...(operator ? { [OPERATOR_DETAIL]: 1 } : {}),
     },
   })

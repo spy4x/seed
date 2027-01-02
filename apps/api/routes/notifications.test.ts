@@ -62,8 +62,12 @@ function repository(): NotificationRepository {
       if (row && row.readAt === null) row.readAt = new Date()
       return Promise.resolve(row !== undefined)
     },
-    markAllRead(userId) {
-      for (const row of rows) if (row.userId === userId) row.readAt ??= new Date()
+    markAllRead(userId, upToId) {
+      for (const row of rows) {
+        if (row.userId === userId && (!upToId || BigInt(row.id) <= BigInt(upToId))) {
+          row.readAt ??= new Date()
+        }
+      }
       return Promise.resolve()
     },
   }
@@ -95,8 +99,20 @@ function buildApp(signedInAs: number | null = 7) {
   return app
 }
 
-const post = (app: Hono<APIContext>, path: string, headers: Record<string, string> = SAME_ORIGIN) =>
-  app.request(`/notifications${path}`, { method: "POST", headers })
+const post = (
+  app: Hono<APIContext>,
+  path: string,
+  headers: Record<string, string> = SAME_ORIGIN,
+  body?: string,
+) => app.request(`/notifications${path}`, { method: "POST", headers, body })
+
+const postJson = (app: Hono<APIContext>, path: string, body: unknown) =>
+  post(
+    app,
+    path,
+    { ...SAME_ORIGIN, "content-type": "application/json" },
+    typeof body === "string" ? body : JSON.stringify(body),
+  )
 
 describe("GET /notifications", () => {
   it("lists the person's own notifications newest first with the unread count", async () => {
@@ -218,6 +234,80 @@ describe("POST /notifications/read-all", () => {
     // Read back through the same inbox: the session's person had their rows marked, no one else.
     expect(await (await app.request("/notifications/unread-count")).json()).toEqual({
       unreadCount: 0,
+    })
+  })
+
+  it("marks only notifications up to upToId when a newer unread notification exists", async () => {
+    const app = buildApp()
+
+    const response = await postJson(app, "/read-all", { upToId: "2" })
+
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ unreadCount: 1 })
+    const list = await (await app.request("/notifications")).json()
+    const readById = Object.fromEntries(
+      list.notifications.map((n: Notification) => [n.id, n.readAt !== null]),
+    )
+    expect(readById).toEqual({ "3": false, "2": true, "1": true })
+  })
+
+  it("marks all of the person's unread notifications when the JSON body is empty object", async () => {
+    const app = buildApp()
+
+    const response = await postJson(app, "/read-all", {})
+
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ unreadCount: 0 })
+  })
+
+  it("treats a bodyless POST with Content-Length: 0 as marking all read", async () => {
+    const app = buildApp()
+    const request = new Request("http://local/notifications/read-all", {
+      method: "POST",
+      headers: { ...SAME_ORIGIN, "content-length": "0" },
+      body: new ReadableStream({
+        start(controller) {
+          controller.close()
+        },
+      }),
+    })
+
+    const response = await app.request(request)
+
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ unreadCount: 0 })
+  })
+
+  it("refuses invalid upToId values without marking any notification", async () => {
+    for (
+      const bad of ["0", "-1", "abc", "9223372036854775808", 123, null, ""]
+    ) {
+      const app = buildApp()
+      const response = await postJson(app, "/read-all", { upToId: bad })
+
+      expect(response.status).toBe(400)
+      expect((await apiError(response)).reason).toBe("INVALID_REQUEST")
+      expect(await (await app.request("/notifications/unread-count")).json()).toEqual({
+        unreadCount: 3,
+      })
+    }
+  })
+
+  it("refuses malformed JSON, non-object JSON, and wrong Content-Type", async () => {
+    const app = buildApp()
+    const cases = [
+      postJson(app, "/read-all", "{bad"),
+      postJson(app, "/read-all", []),
+      postJson(app, "/read-all", "2"),
+      post(app, "/read-all", { ...SAME_ORIGIN, "content-type": "text/plain" }, "{}"),
+    ]
+
+    for (const response of await Promise.all(cases)) {
+      expect(response.status).toBe(400)
+      expect((await apiError(response)).reason).toBe("INVALID_REQUEST")
+    }
+    expect(await (await app.request("/notifications/unread-count")).json()).toEqual({
+      unreadCount: 3,
     })
   })
 

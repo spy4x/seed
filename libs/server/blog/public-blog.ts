@@ -5,9 +5,15 @@ import {
   type BlogProblem,
   type BlogTopic,
   type BlogTranslation,
+  cutDurationSeconds,
+  parseWebVttTranscript,
+  PostVideoKind,
+  PostVideoSendStatus,
+  PostVideoStatus,
   type PublicBlogFeedItem,
   type PublicBlogPost,
   type PublicBlogPostSummary,
+  type PublicBlogPostVideo,
 } from "@domain/blog"
 import { type Language, SITE_LANGUAGES } from "@domain/identity"
 import { createLogger, type Logger } from "@spy4x/platform/universal/logger"
@@ -97,6 +103,50 @@ export async function listPublicPosts(
   return rows.map((row) => ({ ...toSummary(row), translations: row.translations }))
 }
 
+interface VideoRow {
+  youtubeId: string
+  title: string | null
+  description: string | null
+  captionsKey: string | null
+  thumbnailKey: string | null
+  publishAt: Date | null
+  sentAt: Date
+  review: unknown
+}
+
+/**
+ * The join and predicate selecting a live long video uploaded to YouTube for the current cut.
+ * Reused by {@link readPublicPost} and {@link readPublicPostVideoThumbnail}.
+ */
+function publishedVideoJoin(sql: postgres.Sql) {
+  return sql`
+    FROM post_videos v
+    JOIN post_video_sends s ON s.video_id = v.id
+      AND s.cut_version = v.cut_version
+      AND s.status = ${PostVideoSendStatus.SENT}
+      AND s.external_video_id ~ '^[A-Za-z0-9_-]{11}$'
+    JOIN blog_channels c ON c.id = s.channel_id
+      AND c.kind = 'youtube'
+    WHERE v.kind = ${PostVideoKind.VIDEO}
+      AND v.status IN (${PostVideoStatus.APPROVED}, ${PostVideoStatus.PUBLISHED})
+      AND COALESCE(v.publish_at, s.updated_at) <= now()
+  `
+}
+
+function sniffVideoThumbnailType(bytes: Uint8Array): `image/png` | `image/jpeg` | null {
+  if (
+    bytes.length >= 8 &&
+    bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47 &&
+    bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a
+  ) {
+    return `image/png`
+  }
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    return `image/jpeg`
+  }
+  return null
+}
+
 /**
  * The live post at `slug`, rendered, with its live language versions, and up to
  * {@link BLOG_READ_NEXT_COUNT} others in its language to read next: the newest on its topic first,
@@ -106,6 +156,7 @@ export async function readPublicPost(
   sql: postgres.Sql,
   slug: string,
   log: Logger = createLogger({ fields: { service: `blog` } }),
+  readFile?: (key: string) => Promise<Uint8Array | null>,
 ): Promise<{ post: PublicBlogPost; readNext: PublicBlogPostSummary[] } | null> {
   const [row] = await sql<PostRow[]>`
     SELECT id, translation_of, slug, language, title, seo_title, description, tldr, topic,
@@ -117,18 +168,49 @@ export async function readPublicPost(
   if (!row) return null
   // The post and its translations share one original: the post itself, or the one it translates.
   const original = row.translationOf ?? row.id
-  const translations = await sql<BlogTranslation[]>`
-    SELECT language, slug FROM blog_posts
-    WHERE ${live(sql)} AND id <> ${row.id} AND (id = ${original} OR translation_of = ${original})
-    ORDER BY language
-  `
-  const next = await sql<SummaryRow[]>`
-    SELECT ${summaryColumns(sql)}
-    FROM blog_posts
-    WHERE ${live(sql)} AND slug <> ${slug} AND language = ${row.language}
-    ORDER BY (topic = ${row.topic}) IS TRUE DESC, published_at DESC, id DESC
-    LIMIT ${BLOG_READ_NEXT_COUNT}
-  `
+  const [translations, next, videoRows] = await Promise.all([
+    sql<BlogTranslation[]>`
+      SELECT language, slug FROM blog_posts
+      WHERE ${live(sql)} AND id <> ${row.id} AND (id = ${original} OR translation_of = ${original})
+      ORDER BY language
+    `,
+    sql<SummaryRow[]>`
+      SELECT ${summaryColumns(sql)}
+      FROM blog_posts
+      WHERE ${live(sql)} AND slug <> ${slug} AND language = ${row.language}
+      ORDER BY (topic = ${row.topic}) IS TRUE DESC, published_at DESC, id DESC
+      LIMIT ${BLOG_READ_NEXT_COUNT}
+    `,
+    sql<VideoRow[]>`
+      SELECT s.external_video_id AS youtube_id, v.title, v.description,
+        v.captions_key, v.thumbnail_key, v.publish_at, s.updated_at AS sent_at, v.review
+      ${publishedVideoJoin(sql)}
+        AND v.post_id = ${row.id}
+      ORDER BY s.updated_at DESC, s.id DESC
+      LIMIT 1
+    `,
+  ])
+  const v = videoRows[0]
+  let video: PublicBlogPostVideo | null = null
+  if (v) {
+    let parsedVtt: { transcript: string | null; durationSeconds: number | null } = {
+      transcript: null,
+      durationSeconds: null,
+    }
+    if (v.captionsKey && readFile) {
+      const bytes = await readFile(v.captionsKey)
+      if (bytes) parsedVtt = parseWebVttTranscript(new TextDecoder().decode(bytes))
+    }
+    video = {
+      youtubeId: v.youtubeId,
+      title: v.title ?? row.title,
+      description: v.description ?? row.description,
+      uploadDate: (v.publishAt ?? v.sentAt).toISOString(),
+      durationSeconds: cutDurationSeconds(v.review) ?? parsedVtt.durationSeconds,
+      hasThumbnail: v.thumbnailKey !== null,
+      transcript: parsedVtt.transcript,
+    }
+  }
   const body = renderBlogBody(row.bodyMd)
   warnUnusableTags(slug, body.problems, log)
   return {
@@ -143,9 +225,33 @@ export async function readPublicPost(
       authorName: row.authorName,
       authorUrl: row.authorUrl,
       translations: translations.map(({ language, slug }) => ({ language, slug })),
+      video,
     },
     readNext: next.map(toSummary),
   }
+}
+
+/**
+ * The thumbnail bytes and detected image type (`image/png` or `image/jpeg`) for the published
+ * long video of the live post at `slug`, or `null` when unavailable.
+ */
+export async function readPublicPostVideoThumbnail(
+  sql: postgres.Sql,
+  readFile: (key: string) => Promise<Uint8Array | null>,
+  slug: string,
+): Promise<{ bytes: Uint8Array; contentType: `image/png` | `image/jpeg` } | null> {
+  const [row] = await sql<{ thumbnailKey: string | null }[]>`
+    SELECT v.thumbnail_key
+    ${publishedVideoJoin(sql)}
+      AND v.post_id = (SELECT id FROM blog_posts WHERE slug = ${slug} AND ${live(sql)})
+    ORDER BY s.updated_at DESC, s.id DESC
+    LIMIT 1
+  `
+  if (!row?.thumbnailKey) return null
+  const bytes = await readFile(row.thumbnailKey)
+  if (!bytes) return null
+  const contentType = sniffVideoThumbnailType(bytes)
+  return contentType ? { bytes, contentType } : null
 }
 
 /**

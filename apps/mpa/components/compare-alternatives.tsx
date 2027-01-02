@@ -50,7 +50,7 @@ export function CompareAlternatives({ items, checkedOn }: CompareAlternativesPro
           <article
             id={item.id}
             aria-labelledby={`${item.id}-title`}
-            class="flex w-full scroll-mt-16 flex-col gap-4 rounded-card border border-subtle bg-canvas p-6"
+            class="flex w-full flex-col gap-4 rounded-card border border-subtle bg-canvas p-6"
             data-e2e="compare-alternative"
           >
             <h3 id={`${item.id}-title`} class="text-lg font-semibold">{item.name}</h3>

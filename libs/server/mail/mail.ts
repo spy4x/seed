@@ -597,6 +597,31 @@ export function signInMethodChangedMail(
   ])
 }
 
+/** What the mail about a changed sign-in address names. */
+export interface EmailChangedMailInput {
+  to: string
+  at: Date
+  reader: MailReader
+}
+
+/**
+ * The mail sent to the previous proven address when the sign-in email changes, so a change made
+ * by someone else in an open session does not go unnoticed.
+ */
+export function emailChangedMail(
+  brand: MailBrand,
+  { to, at, reader }: EmailChangedMailInput,
+): EmailMessage {
+  const w = writerFor(reader)
+  const values = { host: hostOf(brand), when: w.moment(at) }
+  return compose(brand, w.t, to, w.t.t(`EmailChangedMail.subject`, values), [
+    { key: `EmailChangedMail.changed`, values },
+    { key: `EmailChangedMail.notYou`, values },
+    // The profile is the web app's first page.
+    { link: new URL(`/`, brand.webAppUrl).href, label: w.t.t(`Mail.openProfile`) },
+  ])
+}
+
 /** What the mail about a new API token names. Never the token itself. */
 export interface ApiTokenCreatedMailInput {
   to: string
@@ -645,8 +670,8 @@ export interface BillingNoticeMailInput {
   planId: string | null
   /** When the trial or the cancelled plan ends; unused for a failed payment. */
   at: Date
-  /** The group's Billing tab or the person's profile. */
-  link: string
+  /** The group's Billing tab or the person's profile. Null when a handover prevents renewal. */
+  link: string | null
   /**
    * For a failed payment: until when the plan is kept while the payment is retried. `null` when it
    * is not kept and the free plan already applies: a trial whose first charge failed, or a
@@ -705,9 +730,12 @@ export function billingNoticeMail(
     ],
   }[kind]
   const kept = planKeptUntil ? utc.date(planKeptUntil, `long`) : ``
-  return compose(brand, w.t, to, w.t.t(subject, values), [
-    { key: what, values },
-    { key: next, values: { ...values, date: kept || values.date } },
-    { link, label: w.t.t(personal ? `Mail.openProfile` : `Mail.openGroup`) },
-  ])
+  const blocks: Block[] = [{ key: what, values }]
+  if (link !== null) {
+    blocks.push(
+      { key: next, values: { ...values, date: kept || values.date } },
+      { link, label: w.t.t(personal ? `Mail.openProfile` : `Mail.openGroup`) },
+    )
+  }
+  return compose(brand, w.t, to, w.t.t(subject, values), blocks)
 }

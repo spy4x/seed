@@ -14,9 +14,8 @@ import { SettingGroup, SettingList, SettingRow } from "@spy4x/preact-ui/setting-
 import { GUEST_DELETE_WORD, type GuestLimitedAction } from "@domain/identity"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import { ACCOUNT_DELETE_BUTTON_ID } from "./account-delete.tsx"
-import { GUEST_PATHS } from "../auth/guest-screens.tsx"
-import { useAppText } from "../shell/i18n.ts"
-import { type Navigate, ScreenForm } from "../shell/progressive.tsx"
+import { GUEST_PATHS } from "../auth/+lib.ts"
+import { type Navigate, ScreenForm, useAppText } from "../shell/+lib.ts"
 
 /** The Profile's parts for a guest account: what it is, its missing ways in, deleting it. */
 
@@ -212,6 +211,7 @@ export const GUEST_REFUSALS: Record<GuestLimitedAction | "other", { title: strin
     billing: { title: `GuestProfile.billingTitle`, text: `GuestProfile.billingText` },
     telegram: { title: `GuestProfile.telegramTitle`, text: `GuestProfile.telegramText` },
     comment: { title: `GuestProfile.commentTitle`, text: `GuestProfile.commentText` },
+    picture: { title: `GuestProfile.pictureTitle`, text: `GuestProfile.pictureText` },
     other: { title: `GuestProfile.otherTitle`, text: `GuestProfile.otherText` },
   }
 

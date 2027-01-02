@@ -46,7 +46,8 @@ I'd ask before publishing the source of my app. The licence doesn't address that
 
 For a Next.js app, you get Google sign-in and magic links through NextAuth. Pick MongoDB or
 Supabase for data, Stripe or Lemon Squeezy for payments and Mailgun or Resend for email.
-There's a blog and help with SEO.
+Lemon Squeezy no longer takes new sign-ups and
+[shuts down on 31 March 2027](https://www.lemonsqueezy.com/). There's a blog and help with SEO.
 
 I couldn't find groups, organizations or roles on the page. I didn't see a second sign-in
 factor, passkeys, an admin panel or translations either. On a B2B app I could easily spend my
@@ -105,8 +106,8 @@ sending the invitation adds no seat. Once she accepts, the company pays for one 
 even for read-only access.
 
 Everyone gets a group at sign-up, and roles go up to owner. If I wanted a paid kit with
-organizations, I'd compare Makerkit with Supastarter, which supports five payment providers
-including Stripe and Lemon Squeezy.
+organizations, I'd compare Makerkit with Supastarter, which supports four payment providers:
+Stripe, Polar, Creem and Dodo Payments.
 
 For sign-in, Seed offers passwords, passkeys, email codes, Google and GitHub. You can add an
 authenticator app as a second factor.
@@ -128,9 +129,11 @@ If I already knew Next.js and React and wanted to sell to individuals this weeke
 use ShipFast for the landing page, payments and blog. Its Discord gives you somewhere to ask for
 help, and you can buy the course with the kit.
 
-I'd also take ShipFast for Lemon Squeezy or a deployment to Vercel or serverless functions.
-Seed needs a server you control and bills through Stripe alone. Adding a merchant of record
-is [an idea](https://github.com/spy4x/seed/issues/584). I haven't scheduled it.
+I'd also take ShipFast for a deployment to Vercel or serverless functions.
+Seed needs a server you control and bills through Stripe alone. Stripe can be your merchant of
+record there: with
+[Managed Payments](https://github.com/spy4x/seed/blob/main/docs/billing.md#managed-payments),
+it sells on your behalf and files the sales tax, once it approves your account.
 
 Seed is young and I'm its only maintainer. You do have a choice of runtime. The API, worker,
 migration and website run unchanged on Deno, Node.js and Bun.

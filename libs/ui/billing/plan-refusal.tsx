@@ -1,11 +1,10 @@
 import type { JSX } from "preact"
-import { useEffect, useRef } from "preact/hooks"
+import { useEffect, useId, useLayoutEffect, useRef } from "preact/hooks"
 import { Button } from "@spy4x/preact-ui/button"
 import { Notice } from "@spy4x/preact-ui/notice"
 import { isolate } from "@spy4x/preact-ui/bdi"
 import type { FeatureKey, LimitKey, PlanRefusal } from "@domain/billing"
-import { GROUP_PATHS, type Navigate } from "../shell/progressive.tsx"
-import { useAppText } from "../shell/i18n.ts"
+import { GROUP_PATHS, type Navigate, useAppText } from "../shell/+lib.ts"
 import { useSelling } from "./selling.ts"
 
 /**
@@ -108,7 +107,7 @@ export interface PlanRefusalNoticeProps {
    * `kept` says until when the file waits, after the text. Where the screens may not sell, only the
    * title and `kept` are said.
    */
-  file?: { tooMany?: boolean; kept?: string }
+  file?: { tooMany?: boolean; kept?: string; picker?: string }
   /** The device has no network, so the Billing tab cannot be opened: its button is left out. */
   offline?: boolean
   navigate?: Navigate
@@ -125,9 +124,25 @@ export function PlanRefusalNotice(
   { groupId, refusal, groupName, advance = false, file, offline, navigate }: PlanRefusalNoticeProps,
 ): JSX.Element {
   const box = useRef<HTMLDivElement>(null)
+  const noticeId = useId()
+  // After a refused import save, focus alone announces the reason after the saving status.
+  const refusedSave = !advance && file !== undefined && file.picker === undefined
   useEffect(() => {
-    if (!advance) box.current?.focus()
-  }, [refusal, advance])
+    if (!advance && !refusedSave) box.current?.focus()
+  }, [refusal, advance, refusedSave])
+  useLayoutEffect(() => {
+    if (!refusedSave) return
+    // Orca interrupts immediate focus with the mapper's initial selection. Let it settle,
+    // but never take focus back if the person has already moved on.
+    const node = box.current!
+    const timer = setTimeout(() => node.focus(), 750)
+    const cancel = () => clearTimeout(timer)
+    node.ownerDocument.addEventListener("focusin", cancel, { once: true })
+    return () => {
+      cancel()
+      node.ownerDocument.removeEventListener("focusin", cancel)
+    }
+  }, [refusal, refusedSave])
   const t = useAppText()
   // A cap of 0 means the plan allows none of it. Only the owner can choose another plan.
   const none = refusal.limit === 0 ? NONE_KEYS[refusal.entitlement] : undefined
@@ -144,17 +159,22 @@ export function PlanRefusalNotice(
   return (
     <div
       ref={box}
+      role={refusedSave ? "region" : undefined}
+      aria-labelledby={refusedSave ? noticeId : undefined}
       tabIndex={-1}
       class="rounded-lg focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus"
       data-e2e="plan-refusal"
       data-entitlement={refusal.entitlement}
     >
       <Notice
+        id={refusedSave ? noticeId : undefined}
+        live={!refusedSave}
         tone="warning"
         title={title}
         action={selling && refusal.canUpgrade && !offline && (
           <Button
-            href={GROUP_PATHS.billing(groupId)}
+            href={GROUP_PATHS.billing(groupId) +
+              (file?.picker ? `?${new URLSearchParams({ picker: file.picker })}` : "")}
             navigate={navigate}
             size="sm"
             class="max-sm:min-h-11"

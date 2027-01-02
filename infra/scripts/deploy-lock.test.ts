@@ -37,11 +37,14 @@ async function taskPermissions(home: string): Promise<string[]> {
     tasks: { deploy: { command: string } }
   }
   const flags = config.tasks.deploy.command.match(/deno run (.*) \.\/infra\/scripts\/deploy\.ts/)!
-  return flags[1].split(" ").map((flag) => flag.replaceAll(`"`, "").replace("$HOME", home))
+  return flags[1].split(" ").map((flag) => flag.replaceAll(`"`, "").replaceAll("$HOME", home))
 }
 
 /** A clean git checkout to deploy, fake `ssh` and `rsync` that log their runs, and a home. */
 interface Sandbox {
+  repo: string
+  home: string
+  git: (...args: string[]) => Promise<void>
   server: string
   retarget: (variable: string) => Promise<void>
   log: () => Promise<string[]>
@@ -79,7 +82,15 @@ async function inSandbox(body: (sandbox: Sandbox) => Promise<void>): Promise<voi
     await Deno.mkdir(server)
     await Deno.mkdir(join(dir, "other"))
     await Deno.writeTextFile(logFile, "")
-    await Deno.writeTextFile(join(repo, ".gitignore"), "infra/envs/.env.prod\n")
+    await Deno.writeTextFile(
+      join(repo, ".gitignore"),
+      "infra/envs/.env.prod\nchangelog.json\nignored\n",
+    )
+    await Deno.mkdir(join(repo, "apps/mpa"), { recursive: true })
+    await Deno.writeTextFile(join(repo, "apps/mpa/source"), "tested")
+    await Deno.writeTextFile(join(repo, "AGENTS.seed.md"), "")
+    await Deno.writeTextFile(join(repo, "deno.jsonc"), "{}")
+    await Deno.writeTextFile(join(repo, "apps/mpa/changelog.json"), "generated")
     await Deno.writeTextFile(join(repo, "infra/envs/.env.example"), "ENV=dev\n")
     for (const [name, path] of [["prod", "~/app"], ["other", "Joe's app; touch unexpected"]]) {
       await Deno.writeTextFile(
@@ -109,6 +120,25 @@ exit \${FAIL:-0}
     const fake = `#!/bin/sh
 [ -z "$IN_FAKE" ] || exit 99
 export IN_FAKE=1 TOOL=\${0##*/}
+if [ "$TOOL" = rsync ] && [ -n "$EDIT_ENV" ]; then
+  for arg do prev=$last; last=$arg; done
+  if [ "$last" = deploy@home.example.net:app.next ]; then
+    echo "DEMO_MODE=$EDIT_ENV" > "${repo}/infra/envs/.env.prod"
+  else
+    cp -p "$prev" "${server}/received" || exit 96
+    printf %s "$prev" > "${server}/path"
+    [ "$RUN" != failure ] || exit 7
+  fi
+fi
+if [ "$TOOL" = rsync ] && [ "$SNAPSHOT" = yes ]; then
+  for arg do prev=$last; last=$arg; done
+  if [ "$last" = deploy@home.example.net:app.next ]; then
+    echo edited > "${repo}/apps/mpa/source"
+    test "$(cat "$prev/apps/mpa/source")" = tested &&
+      test "$(cat "$prev/apps/mpa/changelog.json")" = generated &&
+      test ! -e "$prev/apps/mpa/ignored" || exit 95
+  fi
+fi
 cd "${server}" || exit 1
 case "$TOOL" in
   ssh)
@@ -147,6 +177,9 @@ exec step
     const log = async () => (await Deno.readTextFile(logFile)).split("\n").filter(Boolean)
     try {
       await body({
+        repo,
+        home,
+        git,
         server,
         retarget: async (variable) => {
           const file = join(repo, "infra/envs/.env.prod")
@@ -341,6 +374,114 @@ async function startHolding(sandbox: Sandbox): Promise<Running> {
   return first
 }
 
+/** Install the workstation selector in the fake home. Only the real HEAD can pass. */
+async function demo({ repo, home }: Sandbox) {
+  await Deno.writeTextFile(join(repo, "infra/envs/.env.prod"), "DEMO_MODE=true\n", { append: true })
+  await Deno.mkdir(join(home, ".local/lib"), { recursive: true })
+  const selector = join(home, ".local/lib/seed-hourly.sh")
+  await Deno.writeTextFile(
+    selector,
+    `#!/bin/sh
+set -eu
+test "$1" = --verify && test "$2" = "$(git rev-parse HEAD)" || exit 92
+echo called >> "$HOME/calls"
+case "$RUN" in
+  failed) echo "$2"; exit 1;;
+  empty) exit 0;;
+  malformed) echo "$2 extra";;
+  wrong) echo 0000000000000000000000000000000000000000;;
+  edited) echo edit >> apps/mpa/source; echo "$2";;
+  moved) git -c user.name=t -c user.email=t@example.com commit --allow-empty -qm next; echo "$2";;
+  *) echo "$2";;
+esac
+`,
+    { mode: 0o755 },
+  )
+  return selector
+}
+
+for (const run of ["ordinary", "demo", "failure"]) {
+  Deno.test(`env snapshot survives a mid-copy edit and is removed after ${run} transfer`, async () => {
+    await inSandbox(async (sandbox) => {
+      if (run === "demo") await demo(sandbox)
+      const file = join(sandbox.repo, "infra/envs/.env.prod")
+      const original = await Deno.readFile(file)
+      const edit = run === "demo" ? "false" : "true"
+      const deploy = sandbox.deploy(run, { env: { EDIT_ENV: edit } })
+      expect(await deploy.done, deploy.output()).toBe(run === "failure" ? 7 : 0)
+      expect(await Deno.readTextFile(file)).toBe(`DEMO_MODE=${edit}\n`)
+      const received = join(sandbox.server, "received")
+      expect(await Deno.readFile(received)).toEqual(original)
+      expect((await Deno.stat(received)).mode! & 0o777).toBe(0o600)
+      const path = await Deno.readTextFile(join(sandbox.server, "path"))
+      expect(path.startsWith(sandbox.home + "/.local/state/seed-deploy/")).toBe(true)
+      await expect(Deno.stat(path)).rejects.toThrow(Deno.errors.NotFound)
+    })
+  })
+}
+
+Deno.test("a product's own demo deploys without the Seed scheduler", async () => {
+  await inSandbox(async (sandbox) => {
+    await Deno.remove(await demo(sandbox))
+    await sandbox.git("rm", "AGENTS.seed.md")
+    await sandbox.git(
+      "-c",
+      "user.name=t",
+      "-c",
+      "user.email=t@example.com",
+      "commit",
+      "-qm",
+      "product",
+    )
+    expect(await sandbox.deploy("product").done).toBe(0)
+  })
+})
+
+for (
+  const reason of [
+    "missing",
+    "failed",
+    "empty",
+    "malformed",
+    "wrong",
+    "edited",
+    "moved",
+    "staged",
+    "untracked",
+    "unborn",
+  ]
+) {
+  Deno.test(`demo refuses ${reason} before SSH even with --allow-dirty`, async () => {
+    await inSandbox(async (sandbox) => {
+      const selector = await demo(sandbox)
+      if (reason === "missing") await Deno.remove(selector)
+      if (reason === "unborn") await sandbox.git("symbolic-ref", "HEAD", "refs/heads/empty")
+      if (reason === "untracked" || reason === "staged") await sandbox.dirty()
+      if (reason === "staged") await sandbox.git("add", "untracked")
+      const run = sandbox.deploy(reason, { args: ["--allow-dirty"] })
+      expect(await run.done).toBe(1)
+      if (reason === "unborn") expect(run.output()).toContain("HEAD")
+      expect(await sandbox.log()).toEqual([])
+      await expect(Deno.stat(join(sandbox.server, "holder"))).rejects.toThrow(Deno.errors.NotFound)
+    })
+  })
+}
+
+Deno.test("demo rechecks every retry and copies only the tested source and changelog", async () => {
+  await inSandbox(async (sandbox) => {
+    await demo(sandbox)
+    await Deno.writeTextFile(join(sandbox.repo, "apps/mpa/ignored"), "local")
+    for (const run of ["first", "retry"]) {
+      const deploy = sandbox.deploy(run, { env: { SNAPSHOT: "yes" } })
+      const code = await deploy.done
+      expect(code, deploy.output()).toBe(0)
+      expect(await Deno.readTextFile(join(sandbox.repo, "apps/mpa/source"))).toBe("edited\n")
+      await sandbox.git("restore", "apps/mpa/source")
+    }
+    expect(await Deno.readTextFile(join(sandbox.home, "calls"))).toBe("called\n".repeat(4))
+  })
+})
+
 /** The first deploy holds the lock in its first step, and the second has printed that it waits. */
 async function startTwo(sandbox: Sandbox): Promise<[Running, Running]> {
   const first = await startHolding(sandbox)
@@ -415,10 +556,36 @@ Deno.test("a checkout dirtied during the server wait is refused before staging",
   })
 })
 
-for (const variable of ["SSH_TO_SERVER", "PATH_ON_SERVER"]) {
+for (const args of [[], ["--allow-dirty"]]) {
+  Deno.test(`a linked library refuses a deploy with ${args.join() || "no flag"}`, async () => {
+    await inSandbox(async (sandbox) => {
+      await Deno.writeTextFile(join(sandbox.repo, "linked.txt"), `ts-libs ${"a".repeat(40)}\n`)
+      const refused = sandbox.deploy("refused", { args })
+      expect(await refused.done, refused.output()).toBe(1)
+      expect(refused.output()).toContain("run deno task unlink")
+      expect(await sandbox.log()).toEqual([])
+    })
+  })
+}
+
+Deno.test("a checkout linked during the server wait is refused before staging", async () => {
+  await inSandbox(async (sandbox) => {
+    const first = await startHolding(sandbox)
+    const next = await startRemote(sandbox)
+    await Deno.writeTextFile(join(sandbox.repo, "deno.jsonc"), `{ "links": ["./vendor/ts-libs"] }`)
+    await sandbox.git("-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qam", "l")
+    await sandbox.release()
+    expect([await first.done, await next.done]).toEqual([0, 1])
+    expect(next.output()).toContain("run deno task unlink")
+    expect((await sandbox.log()).some((line) => line.includes("next"))).toBe(false)
+  })
+})
+
+for (const variable of ["SSH_TO_SERVER", "PATH_ON_SERVER", "DEMO_MODE"]) {
   Deno.test(`a change to ${variable} during the server wait stops the deploy`, async () => {
     await inSandbox(async (sandbox) => {
       const first = await startHolding(sandbox)
+      if (variable === "DEMO_MODE") await demo({ ...sandbox, home: join(sandbox.home, "../other") })
       const next = await startRemote(sandbox)
       await sandbox.retarget(variable)
       await sandbox.release()

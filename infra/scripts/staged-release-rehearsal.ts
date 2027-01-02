@@ -1,15 +1,17 @@
 /// <reference lib="deno.ns" />
 /**
  * Rehearses staging a candidate against real Docker: a throwaway live release with its own project
- * name, proxy network, Traefik and storage, and no host port, then `startCandidate` and
- * `stopCandidate` beside it (docs/stack.md, "Private release probes"). Everything it creates is
- * removed by name at the end, also when a step fails; pulled images and the build cache stay.
+ * name, proxy network, Traefik and storage, and no host port, then the traffic switch across a new
+ * release, and `startCandidate` and `stopCandidate` beside it (docs/stack.md, "Private release
+ * probes"). Pass `switch` or `maintenance` to rehearse just that scenario. Everything is removed
+ * by name at the end, also when a step fails; pulled images and the build cache stay.
  *
  * @module
  */
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { planCompose } from "./compose-plan.ts"
 import { readEnvFile } from "./env-file.ts"
+import { type Answer, rehearseMaintenance } from "./staged-maintenance-rehearsal.ts"
 import {
   type Model,
   type StagedHost,
@@ -17,6 +19,7 @@ import {
   startCandidate,
   stopCandidate,
 } from "./staged-release.ts"
+import { finishSwitch, stopSwitch, switchReads } from "./staged-switch.ts"
 import { writeVapidKeys } from "./vapid-keys-create.ts"
 
 const PROJECT = `seed-rehearsal-${uuidV7().slice(-6)}`
@@ -24,11 +27,16 @@ const CANDIDATE = `${PROJECT}-candidate`
 const PROXY = `${PROJECT}-proxy`
 const APP = `app.rehearsal.test`
 const SITE = `www.rehearsal.test`
+const ALIAS = `old.rehearsal.test`
 const TITLE = `Rehearsal <article> & "quotes"`
 const ARTICLE = `rehearsal-article`
 const DRAFT = `rehearsal-draft`
+const TRANSLATION = `rehearsal-articulo`
+const SWITCH = `${PROJECT}-switch`
+const LOADER = `${PROJECT}-loader`
 const BUILT = [`db`, `migrate`, `api`, `worker`, `mpa`, `spa`]
 const LIVE = [...BUILT, `pgbouncer`, `kv`, `garage`, `rehearsal-traefik`]
+const LIVE_APPS = [`api`, `worker`, `mpa`, `spa`]
 const MINUTE = 60_000
 const started = Date.now()
 
@@ -54,6 +62,7 @@ const settings: Record<string, string> = {
   COMPOSE_PROFILES: `mpa,files`,
   DOMAIN: APP,
   MPA_DOMAIN: SITE,
+  MPA_REDIRECT_RULE: `Host(\`${ALIAS}\`)`,
   DB_PASS: secret(),
   KV_PASSWORD: secret(),
   AUTH_COOKIE_SECRET: secret(),
@@ -105,6 +114,8 @@ await Deno.writeTextFile(
     volumes: !override${vapid}
   mpa:${onProxy}
   spa:${onProxy}
+  sourcemaps:
+    profiles: [unused]
   rehearsal-traefik:
     container_name: ${PROJECT}-traefik
     image: docker.io/library/traefik:3.7.13
@@ -113,7 +124,7 @@ await Deno.writeTextFile(
       - '--providers.docker.exposedbydefault=false'
       - '--providers.docker.network=${PROXY}'
       # The candidate's project too, so that a router of it would show up.
-      - '--providers.docker.constraints=LabelRegex(\`com.docker.compose.project\`, \`^${PROJECT}(-candidate)?$$\`)'
+      - '--providers.docker.constraints=LabelRegex(\`com.docker.compose.project\`, \`^${PROJECT}(-candidate|-switch|-maintenance)?$$\`)'
       - '--entrypoints.web.address=:80'
       - '--entrypoints.websecure.address=:443'
       # No port is published: only containers of this rehearsal's proxy network reach it.
@@ -124,7 +135,7 @@ await Deno.writeTextFile(
       - label=disable
     networks:
       proxy:
-        aliases: [traefik, ${APP}, ${SITE}]
+        aliases: [traefik, ${APP}, ${SITE}, ${ALIAS}]
 volumes:
   db:
   kv:
@@ -141,7 +152,9 @@ const engine = stagedHost(env)
 /** Adds the rehearsal's override to a command `planCompose` made. */
 function withOverride(args: string[]): string[] {
   const at = args.indexOf(`--env-file`)
-  return at < 0 ? args : [...args.slice(0, at), `-f`, override, ...args.slice(at)]
+  return at < 0
+    ? args
+    : [...args.slice(0, at), `-f`, override, `--env-file`, envFile, ...args.slice(at + 2)]
 }
 
 async function docker(args: string[], timeoutMs = 2 * MINUTE, input?: string): Promise<string> {
@@ -174,17 +187,14 @@ const run = (container: string, script: string, args: string[] = []) =>
     script,
   )
 
-interface Answer {
-  status: number
-  body: string
-}
-
 const FETCH = `const out = []
 for (const arg of Deno.args) {
   const [method, url] = arg.split(" ")
   try {
     const r = await fetch(url, { method, redirect: "manual", signal: AbortSignal.timeout(20000) })
-    out.push({ status: r.status, body: await r.text() })
+    out.push({ status: r.status, body: await r.text(), switched: r.headers.has("x-release-switch"),
+      retry: r.headers.get("retry-after"), cache: r.headers.get("cache-control"),
+      location: r.headers.get("location") })
   } catch (error) {
     out.push({ status: 0, body: String(error) })
   }
@@ -238,27 +248,282 @@ async function candidateGone(after: string) {
   check(!networks.split(`\n`).includes(`${CANDIDATE}_candidate`), `${after}: its network is gone`)
 }
 
-/** `startCandidate` against real Docker; `change` edits the model or the arguments of `up`. */
+/** The real engine with the override; `change` edits the model or the arguments of `up`. */
+const rehearsalHost = (change?: (model: Model, args: string[]) => void): StagedHost => ({
+  log,
+  ask: (name, args, timeoutMs, input) => {
+    args = withOverride(args)
+    if (change && args.includes(`up`) && input) {
+      const model = JSON.parse(input) as Model
+      args = [...args]
+      change(model, args)
+      input = JSON.stringify(model)
+    }
+    return engine.ask(name, args, timeoutMs, input)
+  },
+})
+
+/** `startCandidate` against real Docker. */
 async function start(change?: (model: Model, args: string[]) => void, article?: string) {
-  const host: StagedHost = {
-    log,
-    ask: (name, args, timeoutMs, input) => {
-      if (args.includes(`config`)) args = withOverride(args)
-      if (change && args.includes(`up`) && input) {
-        const model = JSON.parse(input) as Model
-        args = [...args]
-        change(model, args)
-        input = JSON.stringify(model)
-      }
-      return engine.ask(name, args, timeoutMs, input)
-    },
-  }
+  const host = rehearsalHost(change)
   const from = Date.now()
   const publicEnvAllow = await Deno.readTextFile(`./apps/spa/public-env.allow`)
   const result = await startCandidate({ env, envFile, article, publicEnvAllow }, host)
   const seconds = Math.round((Date.now() - from) / 1000)
   log(`startCandidate: success=${result.success} in ${seconds}s: ${result.output || result.error}`)
   return { ...result, seconds }
+}
+
+/**
+ * Runs in the loader until its container goes: asks every public read over and over, and keeps the
+ * distinct failures and who answered the website's `/` in `/tmp/state.json`.
+ */
+const loaderScript = () => `
+const SITE = "https://${SITE}", APP = "https://${APP}"
+const config = ${JSON.stringify(liveConfig)}
+const feed = (slug) => (body) => body.includes("/blog/" + slug)
+const reads = [
+  [SITE + "/", 200],
+  [SITE + "/privacy", 200],
+  [SITE + "/blog/${ARTICLE}", 200],
+  [SITE + "/es/blog/${TRANSLATION}", 200],
+  [SITE + "/rss.xml", 200, feed("${ARTICLE}")],
+  [SITE + "/es/rss.xml", 200, feed("${TRANSLATION}")],
+  [SITE + "/sitemap.xml", 200, (b) => feed("${ARTICLE}")(b) && feed("${TRANSLATION}")(b)],
+  [SITE + "/blog/${DRAFT}", 404],
+  [APP + "/config.json", 200, (body) => body.trim() === config.trim()],
+  ["http://${SITE}/", 301],
+]
+const state = { rounds: 0, failures: {}, answered: [] }
+// The homepage reads testimonials from the same budget as the blog (300 reads a minute).
+// Allow at most 100 rounds a minute and rotate the blog reads every third round.
+const limited = reads.filter(([url]) => /\\/(blog\\/|rss\\.xml|sitemap\\.xml)/.test(url))
+const free = reads.filter((read) => !limited.includes(read))
+while (true) {
+  const turn = state.rounds % 3 ? [] : [limited[(state.rounds / 3) % limited.length]]
+  await Promise.all([...free, ...turn].map(async ([url, status, good]) => {
+    let why
+    try {
+      const r = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(20000) })
+      const body = await r.text()
+      const redirected = status === 301 && [301, 302, 308].includes(r.status)
+      if (!redirected && r.status !== status) why = "status " + r.status
+      else if (good && !good(body)) why = "wrong body"
+      if (url === SITE + "/") {
+        const who = r.headers.get("x-release-switch") ?? "live"
+        if (state.answered.at(-1) !== who) state.answered.push(who)
+      }
+    } catch (error) {
+      why = String(error)
+    }
+    if (why) {
+      const key = url + " " + why
+      const at = new Date().toISOString()
+      state.failures[key] ??= { first: at, count: 0 }
+      state.failures[key].count++
+      state.failures[key].last = at
+    }
+  }))
+  state.rounds++
+  await Deno.writeTextFile("/tmp/state.next", JSON.stringify(state))
+  await Deno.rename("/tmp/state.next", "/tmp/state.json")
+  await new Promise((resolve) => setTimeout(resolve, 600))
+}`
+
+interface Loaded {
+  rounds: number
+  failures: Record<string, unknown>
+  answered: string[]
+}
+
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+const loaded = async (): Promise<Loaded> =>
+  JSON.parse(await docker([`exec`, LOADER, `cat`, `/tmp/state.json`]))
+
+/** Rounds in which the loader makes each of its six limited reads once. */
+const FULL_TURN = 18
+
+/** Waits until every read has run again, then fails on any failed read of the run and returns the state. */
+async function noFailures(after: string): Promise<Loaded> {
+  const from = (await loaded()).rounds
+  let state = await loaded()
+  for (let i = 0; i < 60 && state.rounds < from + FULL_TURN; i++) {
+    await pause(1000)
+    state = await loaded()
+  }
+  check(state.rounds >= from + FULL_TURN, `${after}: the loader runs (${state.rounds} rounds)`)
+  check(
+    Object.keys(state.failures).length === 0,
+    `${after}: no failed read ${JSON.stringify(state.failures)}; answered ${state.answered}`,
+  )
+  return state
+}
+
+const imageId = (image: string) => docker([`image`, `inspect`, `--format`, `{{.Id}}`, image])
+const liveImage = (service: string) => `${PROJECT}-${service}:latest`
+const replaced: string[] = []
+
+/** Keep a project tag for cleanup. Removing by ID could delete unrelated tags. */
+async function keepImage(image: string) {
+  const tag = `${PROJECT}:replaced-${replaced.length}`
+  await docker([`tag`, image, tag])
+  replaced.push(tag)
+}
+
+/** Builds `dockerfile` over a service's image and gives the result its tag. */
+async function derive(service: string, dockerfile: string): Promise<void> {
+  const image = liveImage(service)
+  await keepImage(image)
+  await docker([`build`, `-q`, `-t`, image, `-`], 10 * MINUTE, `FROM ${image}\n${dockerfile}\n`)
+}
+
+const inspectLive = async (format: string, service: string) =>
+  await docker([`inspect`, `--format`, format, `${PROJECT}-${service}`])
+
+const upLive = (waitSeconds = 900) =>
+  compose(
+    [`up`, `-d`, `--no-build`, `--wait`, `--wait-timeout`, `${waitSeconds}`, ...LIVE],
+    16 * MINUTE,
+  )
+
+async function switched(host = rehearsalHost()) {
+  const result = await switchReads({ env, envFile }, host)
+  log(`switch: success=${result.success}: ${result.output || result.error}`)
+  return result
+}
+
+async function finished() {
+  const result = await finishSwitch({ env, envFile }, rehearsalHost())
+  log(`finish: success=${result.success}: ${result.output || result.error}`)
+  return result
+}
+
+/** A new release goes live behind the switch, then a broken one, then a switch that fails. */
+async function switchPhase(): Promise<void> {
+  log(`Switch 1: the loader`)
+  await docker([`exec`, `-i`, LOADER, `sh`, `-c`, `cat > /tmp/loader.js`], MINUTE, loaderScript())
+  const flags = `--allow-net --allow-read=/tmp --allow-write=/tmp`
+  await docker([
+    ...[`exec`, `-d`, LOADER, `sh`, `-c`],
+    `deno run ${flags} --unsafely-ignore-certificate-errors /tmp/loader.js > /tmp/loader.log 2>&1`,
+  ])
+  // Its first round: the file appears after it.
+  await docker(
+    [`exec`, LOADER, `timeout`, `90`, `sh`, `-c`, `until [ -f /tmp/state.json ]; do sleep 1; done`],
+  ).catch(async (error) => {
+    log(await docker([`exec`, LOADER, `cat`, `/tmp/loader.log`]))
+    throw error
+  })
+  await noFailures(`before the switch`)
+
+  log(`Switch 2: a new release`)
+  const entry = JSON.parse(await inspectLive(`{{json .Config.Entrypoint}}`, `api`)) ?? []
+  const command = JSON.parse(await inspectLive(`{{json .Config.Cmd}}`, `api`))
+  const slow = [`sh`, `-c`, `sleep 20 && exec "$0" "$@"`, ...entry]
+  await derive(`api`, `ENTRYPOINT ${JSON.stringify(slow)}\nCMD ${JSON.stringify(command)}`)
+  for (const service of [`worker`, `mpa`]) await derive(service, `LABEL release=2`)
+  await derive(
+    `spa`,
+    `USER root\nRUN echo release-2 > /usr/share/nginx/html/release.txt\nUSER 101`,
+  )
+  const candidate = await start(undefined, ARTICLE)
+  check(candidate.success, `the candidate of the new release is ready`)
+  check((await switched()).success, `reads go to the candidate`)
+  check((await noFailures(`switched`)).answered.at(-1) === `candidate`, `the candidate answers /`)
+  const routes = await docker([
+    `ps`,
+    `-q`,
+    `--filter`,
+    `label=com.docker.compose.project=${SWITCH}`,
+  ])
+  check((await switched()).success, `a second switch succeeds`)
+  check(
+    await docker([`ps`, `-q`, `--filter`, `label=com.docker.compose.project=${SWITCH}`]) === routes,
+    `and recreates nothing`,
+  )
+  const [post] = await request(LOADER, `POST https://${SITE}/subscribe`)
+  check(post.status === 403, `the live site refuses the POST with 403 (got ${post.status})`)
+  check(!post.switched, `the POST has no switch marker`)
+
+  const ids = () => Promise.all(LIVE_APPS.map((service) => inspectLive(`{{.Id}}`, service)))
+  const before = await ids()
+  let done = false
+  const rollout = upLive().finally(() => done = true)
+  let samples = 0
+  let workers = 0
+  while (!done) {
+    const found = await docker([
+      ...[`ps`, `-q`, `--filter`, `label=com.docker.compose.service=worker`],
+      ...[`--filter`, `name=${PROJECT}`],
+    ])
+    workers = Math.max(workers, found.split(/\s+/).filter(Boolean).length)
+    samples++
+    await pause(1000)
+  }
+  await rollout
+  check(workers <= 1 && samples > 1, `at most one worker in ${samples} samples`)
+  const addresses = (await docker([
+    ...[`inspect`, `--format`, `{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}`],
+    `${CANDIDATE}-candidate-api-1`,
+  ])).split(/\s+/).filter(Boolean)
+  const sessions = await sql(
+    `SELECT DISTINCT application_name FROM pg_stat_activity
+     WHERE host(client_addr) IN (${addresses.map((a) => `'${a}'`).join()})`,
+  )
+  check(sessions === `app-staged`, `the candidate's Postgres sessions are app-staged: ${sessions}`)
+  const after = await ids()
+  check(after.every((id, i) => id !== before[i]), `the live containers were recreated`)
+  for (const service of LIVE_APPS) {
+    check(
+      await inspectLive(`{{.Image}}`, service) === await imageId(liveImage(service)),
+      `live ${service} runs the new image`,
+    )
+  }
+  check((await noFailures(`after the rollout`)).answered.at(-1) === `candidate`, `still switched`)
+  check((await finished()).success, `finish moves reads back`)
+  await pause(3000)
+  check((await noFailures(`after finish`)).answered.at(-1) === `live`, `the live release answers`)
+  const [release] = await request(LOADER, `GET https://${APP}/release.txt`)
+  check(release.body.trim() === `release-2`, `release.txt is served through the proxy`)
+  await candidateGone(`after finish`)
+
+  log(`Switch 3: a replacement whose API exits at once`)
+  check((await start(undefined, ARTICLE)).success, `its candidate is ready`)
+  check((await switched()).success, `reads go to the candidate`)
+  const good = await imageId(liveImage(`api`))
+  await derive(`api`, `ENTRYPOINT ["false"]`)
+  let failed = false
+  await upLive(90).catch(() => failed = true)
+  check(failed, `up fails`)
+  await noFailures(`with the live API down`)
+  check(!(await finished()).success, `finish refuses`)
+  check((await noFailures(`after the refusal`)).answered.at(-1) === `candidate`, `still switched`)
+  await keepImage(liveImage(`api`))
+  await docker([`tag`, good, liveImage(`api`)])
+  await upLive()
+  check((await finished()).success, `with the good image, up and finish succeed`)
+  await pause(3000)
+  check((await noFailures(`recovered`)).answered.at(-1) === `live`, `the live release answers`)
+
+  log(`Switch 4: a healthy candidate the proxy's network does not reach`)
+  check((await start(undefined, ARTICLE)).success, `its candidate is ready`)
+  const liveBefore = await containersOf(PROJECT)
+  const host = rehearsalHost()
+  const broken = await switched({
+    ...host,
+    ask: (name, args, ...rest) =>
+      args[1] === `connect`
+        ? Promise.resolve({ code: 0, stdout: ``, stderr: `` })
+        : host.ask(name, args, ...rest),
+  })
+  check(!broken.success, `the switch fails`)
+  check(await containersOf(PROJECT) === liveBefore, `the live containers are the same`)
+  check(await containersOf(SWITCH) === ``, `no switch container is left`)
+  check((await noFailures(`failed switch`)).answered.at(-1) === `live`, `reads stayed live`)
+  const stopped = await stopSwitch({ env, envFile }, rehearsalHost())
+  check(stopped.success, `stop removes the candidate`)
+  await candidateGone(`after stop`)
+  await docker([`rm`, `-f`, LOADER])
 }
 
 let cleaning: Promise<void> | undefined
@@ -273,14 +538,22 @@ function cleanup(): Promise<void> {
         Deno.exitCode = 1
       }
     }
-    await attempt(`candidate`, () => stopCandidate(env, engine))
+    await attempt(`loader`, () => docker([`rm`, `-f`, LOADER]))
+    await attempt(
+      `maintenance`,
+      () => docker([`compose`, `-p`, `${PROJECT}-maintenance`, `down`, `--remove-orphans`]),
+    )
+    await attempt(`switch`, () => stopSwitch({ env, envFile }, rehearsalHost()))
     await attempt(`live`, () => compose([`down`, `-v`, `--remove-orphans`], 10 * MINUTE))
     await attempt(`proxy network`, () => docker([`network`, `rm`, PROXY]))
     const images = [
       `${PROJECT}/deno-base:${env.DENO_VERSION}`,
-      ...BUILT.map((service) => `${PROJECT}-${service}:latest`),
+      ...BUILT.map(liveImage),
+      ...replaced,
     ]
-    for (const image of images) await attempt(image, () => docker([`image`, `rm`, image]))
+    for (const image of images) {
+      await attempt(image, () => docker([`image`, `rm`, `-f`, image]))
+    }
     await attempt(`temp folder`, () => Deno.remove(folder, { recursive: true }))
     const kinds = [
       [`ps`, `-a`, `--format`, `{{.Names}}`],
@@ -304,28 +577,9 @@ for (const signal of [`SIGINT`, `SIGTERM`] as const) {
   })
 }
 
-try {
-  log(`Rehearsal ${PROJECT}`)
-  await docker([`network`, `create`, PROXY])
-  await compose([`build`, `deno-base`], 45 * MINUTE)
-  log(`built the base image`)
-  await compose([`build`, ...BUILT], 45 * MINUTE)
-  log(`built ${BUILT.join(`, `)}`)
-
-  log(`Step 1: the live release`)
-  await compose([`up`, `-d`, `--no-build`, `--wait`, `--wait-timeout`, `900`, ...LIVE], 16 * MINUTE)
-  await sql(
-    `INSERT INTO blog_posts (id, slug, title, description, status, publish_at, published_at, language)
-     VALUES (uuidv7(), '${ARTICLE}', '${TITLE}', 'd', 'published', now(), now(), 'en'),
-            (uuidv7(), '${DRAFT}', 'Draft', 'd', 'draft', NULL, NULL, 'en')`,
-  )
-  let routes = await liveRoutes()
-  for (let i = 0; i < 30 && !liveIsGood(routes); i++) {
-    await new Promise((resolve) => setTimeout(resolve, 5000))
-    routes = await liveRoutes()
-  }
-  check(liveIsGood(routes), `live home, article, SPA and config.json answer 200, the draft 404`)
-  liveConfig = routes[3].body
+/** Steps 2 to 5 and the retries: a candidate with no traffic beside the live release. */
+async function otherSteps(): Promise<void> {
+  // The switch replaced the live containers.
   liveContainers = await containersOf(PROJECT)
 
   // Rows that would show a migration or a startup sweep, had the candidate run one. The live
@@ -473,6 +727,64 @@ await sql.end()`,
   }
   check(await staleRows() === `0`, `the live worker's startup sweep deletes it`)
   log(`REHEARSAL PASSED`)
+}
+
+try {
+  log(`Rehearsal ${PROJECT}`)
+  await docker([`network`, `create`, PROXY])
+  await compose([`build`, `deno-base`], 45 * MINUTE)
+  log(`built the base image`)
+  await compose([`build`, ...BUILT], 45 * MINUTE)
+  log(`built ${BUILT.join(`, `)}`)
+
+  log(`Step 1: the live release`)
+  await compose([`up`, `-d`, `--no-build`, `--wait`, `--wait-timeout`, `900`, ...LIVE], 16 * MINUTE)
+  await sql(
+    `INSERT INTO blog_posts (id, slug, title, description, status, publish_at, published_at, language)
+     VALUES (uuidv7(), '${ARTICLE}', '${TITLE}', 'd', 'published', now(), now(), 'en'),
+            (uuidv7(), '${DRAFT}', 'Draft', 'd', 'draft', NULL, NULL, 'en')`,
+  )
+  await sql(
+    `INSERT INTO blog_posts
+       (id, slug, title, description, status, publish_at, published_at, language, translation_of)
+     SELECT uuidv7(), '${TRANSLATION}', 'Ensayo', 'd', 'published', now(), now(), 'es', id
+     FROM blog_posts WHERE slug = '${ARTICLE}'`,
+  )
+  let routes = await liveRoutes()
+  for (let i = 0; i < 30 && !liveIsGood(routes); i++) {
+    await new Promise((resolve) => setTimeout(resolve, 5000))
+    routes = await liveRoutes()
+  }
+  check(liveIsGood(routes), `live home, article, SPA and config.json answer 200, the draft 404`)
+  liveConfig = routes[3].body
+  liveContainers = await containersOf(PROJECT)
+
+  await docker([
+    ...[`run`, `-d`, `--name`, LOADER, `--network`, PROXY, `--entrypoint`, `sleep`],
+    ...[`${PROJECT}/deno-base:${env.DENO_VERSION}`, `infinity`],
+  ])
+  if (Deno.args[0] === `maintenance`) {
+    await rehearseMaintenance(
+      { env, envFile },
+      rehearsalHost(),
+      (args) => docker(withOverride(args), 16 * MINUTE),
+      derive,
+      sql,
+      (...reads) => request(LOADER, ...reads),
+      check,
+      ALIAS,
+      ARTICLE,
+      TRANSLATION,
+      DRAFT,
+      liveConfig,
+      async () => check((await start()).success && (await switched()).success, `reads switch`),
+    )
+    log(`REHEARSAL PASSED (maintenance)`)
+  } else {
+    await switchPhase()
+    if (Deno.args[0] === `switch`) log(`REHEARSAL PASSED (switch only)`)
+    else await otherSteps()
+  }
 } catch (error) {
   log(error instanceof Error ? error.message : String(error))
   try {

@@ -160,6 +160,7 @@ function props(calls: unknown[][], extra: Partial<AdminGroupScreenProps> = {}) {
     error: null,
     files: null,
     filesError: null,
+    filesRefused: false,
     fileFilter: { query: ``, page: 1 },
     onFileFilter: () => {},
     onRetryFiles: () => {},
@@ -261,6 +262,7 @@ describe(`the gift on the admin group page`, () => {
         planId: `pro`,
         status: BillingStatus.Canceled,
         cancelAtPeriodEnd: false,
+        cancelAt: null,
         currentPeriodEnd: null,
       },
     }
@@ -278,7 +280,13 @@ describe(`the gift on the admin group page`, () => {
     for (const status of [BillingStatus.Active, BillingStatus.Trialing, BillingStatus.PastDue]) {
       const paying = {
         ...detail,
-        billing: { planId: `pro`, status, cancelAtPeriodEnd: true, currentPeriodEnd: null },
+        billing: {
+          planId: `pro`,
+          status,
+          cancelAtPeriodEnd: true,
+          cancelAt: null,
+          currentPeriodEnd: null,
+        },
       }
       await mount(<AdminGroupScreen {...props([], { detail: paying })} />)
       expect(has(GIVE)).toBe(false)

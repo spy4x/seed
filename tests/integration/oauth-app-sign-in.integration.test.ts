@@ -9,7 +9,7 @@ import { randomBase64Url } from "@spy4x/platform/tokens"
 import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
-import { AppDbBase } from "../../apps/api/services/db-base.ts"
+import { AppDbBase } from "@server/db/db-base.ts"
 import { createSignIn } from "../../apps/api/services/sign-in.ts"
 import { enabledOAuthProviders } from "../../apps/api/services/oauth-providers.ts"
 import { APP_SIGN_IN_EXPIRED, createOAuthRoute } from "../../apps/api/routes/auth-oauth.ts"
@@ -157,12 +157,12 @@ function browser({ app }: App) {
     post: (path: string, body: unknown = {}) => send("POST", path, body),
     /**
      * Runs a Google flow as the app starts it, `query` added to the start page, and comes back as
-     * the person `code` names, or with `state` when given. Returns the callback's answer.
+     * the person `code` names. Returns the callback's answer.
      */
-    async through(query: string, code = "ada", state?: string): Promise<Response> {
+    async through(query: string, code = "ada"): Promise<Response> {
       const at = (await send("GET", `/auth/google/start?${query}`)).headers.get("location")
       if (!at) throw new Error(`the Google flow did not start`)
-      state ??= new URL(at).searchParams.get("state")!
+      const state = new URL(at).searchParams.get("state")
       return await send("GET", `/auth/google/callback?code=${code}&state=${state}`)
     },
   }
@@ -188,11 +188,11 @@ async function pkce(): Promise<{ verifier: string; challenge: string }> {
  */
 async function appFlow(
   tab: Browser,
-  options: { next?: string; state?: string } = {},
+  options: { next?: string; code?: string } = {},
 ): Promise<{ code: string; verifier: string }> {
   const { verifier, challenge } = await pkce()
   const query = new URLSearchParams({ app: challenge, ...(options.next && { next: options.next }) })
-  const link = new URL(target(await tab.through(`${query}`, "ada", options.state)), ORIGIN)
+  const link = new URL(target(await tab.through(`${query}`, options.code)), ORIGIN)
   expect(link.pathname).toBe("/app-sign-in")
   return { code: link.searchParams.get("code")!, verifier }
 }
@@ -291,7 +291,7 @@ Deno.test("an app flow that fails hands the app the sign-in page's notice and no
     const app = buildApp(sql)
     const webview = browser(app)
 
-    const { code, verifier } = await appFlow(browser(app), { state: "not-the-flows-state" })
+    const { code, verifier } = await appFlow(browser(app), { code: "nobody" })
 
     const redeemed = await webview.post("/auth/app-sign-in", { code, verifier })
     expect(redeemed.headers.getSetCookie()).toEqual([])

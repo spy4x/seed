@@ -12,7 +12,12 @@ import { FormatContext } from "@spy4x/preact-ui/format"
 import { createFormatters } from "@spy4x/time/format"
 import { GroupBillingPanel, type GroupBillingPanelProps } from "./billing-screen.tsx"
 import { SellingContext } from "./selling.ts"
-import { TEST_PLANS, TEST_PRO_PLAN } from "../../domain/billing/test-plans.ts"
+import {
+  TEST_FREE_PLAN,
+  TEST_PLANS,
+  TEST_PRO_PLAN,
+  testLimits,
+} from "../../domain/billing/test-plans.ts"
 import {
   asMember,
   ENDING_OWNER,
@@ -33,6 +38,15 @@ const FOUNDING_PLAN: Plan = {
   trialDays: 0,
   founding: { places: 100, amount: 300, yearlyAmount: 3000 },
 }
+
+/** A catalog whose free plan allows nothing, so a new owner's card asks them to start the paid one. */
+const PAID_FROM_SIGN_UP: Plan[] = [
+  {
+    ...TEST_FREE_PLAN,
+    entitlements: { ...TEST_FREE_PLAN.entitlements, limits: testLimits(0, { maxMembers: 1 }) },
+  },
+  FOUNDING_PLAN,
+]
 
 const OFFERED: GroupBilling = { ...FREE_OWNER, foundingOffer: { places: 100, remaining: 63 } }
 
@@ -110,7 +124,7 @@ describe("the founding offer", () => {
   it("offers a free group's owner the founding price, the struck regular one and the places left", async () => {
     await mount(panel(OFFERED))
 
-    expect(text(`[data-e2e="billing-price"]`)).toContain(`$3 a month, regular price $4`)
+    expect(text(`[data-e2e="billing-price"]`)).toContain(`$3 a month regular price $4`)
     expect(find(`[data-e2e="billing-price"] s`).textContent).toBe(`$4`)
     expect(text(`[data-e2e="billing-yearly-offer"]`)).toContain(`$30`)
     expect(text(`[data-e2e="billing-yearly-offer"]`)).toContain(`$6 less`)
@@ -128,8 +142,74 @@ describe("the founding offer", () => {
   it("offers the yearly founding price when yearly is chosen", async () => {
     await mount(panel(OFFERED, { period: BillingPeriod.Yearly }))
 
-    expect(text(`[data-e2e="billing-price"]`)).toContain(`$30 a year, regular price $40`)
+    expect(text(`[data-e2e="billing-price"]`)).toContain(`$30 a year regular price $40`)
     expect(text(`[data-e2e="billing-renewal"]`)).toContain(`$30`)
+  })
+
+  it("names the paid plan beside the offer, under the heading that names the current one", async () => {
+    await mount(panel(OFFERED))
+    expect(text(`h3`)).toContain(`Free plan`)
+    expect(text(`[data-e2e="billing-offer-plan"]`)).toBe(`Household plan`)
+
+    await mount(panel(OFFERED, { stale: true }))
+    expect(text(`[data-e2e="billing-offer-plan"]`)).toBe(`Household plan`)
+
+    await mount(panel(FREE_OWNER))
+    expect(has(`[data-e2e="billing-offer-plan"]`)).toBe(false)
+  })
+
+  it("names the paid plan once when the card's heading already does", async () => {
+    await mount(panel(OFFERED, { plans: PAID_FROM_SIGN_UP }))
+
+    expect(text(`h3`)).toContain(`Start with Household`)
+    expect(has(`[data-e2e="billing-offer-plan"]`)).toBe(false)
+  })
+
+  it("labels the struck price where everyone can see it", async () => {
+    await mount(panel(OFFERED))
+
+    const label = find(`[data-e2e="billing-price"] s`).parentElement!
+    expect(label.textContent).toBe(`regular price $4`)
+    expect(label.querySelector(`.sr-only`)).toBeNull()
+  })
+
+  it("says what is taken today and at each renewal, for the chosen period and every seat", async () => {
+    await mount(panel(OFFERED))
+    expect(text(`[data-e2e="billing-renewal"]`)).toBe(
+      `$3 today, then $3 every month until you cancel.`,
+    )
+    await mount(panel(OFFERED, { period: BillingPeriod.Yearly }))
+    expect(text(`[data-e2e="billing-renewal"]`)).toBe(
+      `$30 today, then $30 every year until you cancel.`,
+    )
+    const plan = { ...FOUNDING_PLAN, perSeat: true }
+    await mount(panel(OFFERED, { plan }))
+    expect(text(`[data-e2e="billing-renewal"]`)).toBe(
+      `$6 today, then $6 every month until you cancel.`,
+    )
+    await mount(panel(OFFERED, { plan, memberCount: null }))
+    expect(has(`[data-e2e="billing-renewal"]`)).toBe(false)
+  })
+
+  it("says nothing is taken today when a trial comes first", async () => {
+    const plan = { ...FOUNDING_PLAN, trialDays: 14 }
+    await mount(panel(OFFERED, { plan }))
+    expect(text(`[data-e2e="billing-renewal"]`)).toBe(
+      `Free for 14 days, then $3 every month until you cancel.`,
+    )
+    await mount(panel(OFFERED, { plan, period: BillingPeriod.Yearly }))
+    expect(text(`[data-e2e="billing-renewal"]`)).toBe(
+      `Free for 14 days, then $30 every year until you cancel.`,
+    )
+  })
+
+  it("warns before checkout that leaving or changing the period loses the price for good", async () => {
+    for (const period of [BillingPeriod.Monthly, BillingPeriod.Yearly]) {
+      await mount(panel(OFFERED, { period }))
+      expect(text(`[data-e2e="billing-founding"]`)).toContain(
+        `If you cancel and your plan ends, or you change the billing period, you lose this price for good.`,
+      )
+    }
   })
 
   it("tells the checkout that the founding price was on screen", async () => {
@@ -218,7 +298,7 @@ describe("a founding member", () => {
   it("reads their own price, the struck regular one and that it is kept", async () => {
     await mount(panel(MEMBER))
 
-    expect(text(`[data-e2e="billing-seats"]`)).toContain(`$3 a month, regular price $4`)
+    expect(text(`[data-e2e="billing-seats"]`)).toContain(`$3 a month regular price $4`)
     expect(text(`[data-e2e="billing-seats"]`)).toContain(
       `Founding price, kept while you stay on monthly billing.`,
     )
@@ -239,11 +319,11 @@ describe("a founding member", () => {
 
   it("reads the price lost by a switch from yearly, and keeps the price in a trial", async () => {
     await mount(panel({ ...MEMBER, period: BillingPeriod.Yearly }))
-    expect(text(`[data-e2e="billing-seats"]`)).toContain(`$30 a year, regular price $40`)
+    expect(text(`[data-e2e="billing-seats"]`)).toContain(`$30 a year regular price $40`)
     expect(text(`[data-e2e="billing-row-period"]`)).toContain(`Monthly costs $4 a month.`)
 
     await mount(panel({ ...TRIAL_OWNER, seatPrice: null, founding: true }))
-    expect(text(`[data-e2e="billing-founding-member"]`)).toContain(`$3 a month, regular price $4`)
+    expect(text(`[data-e2e="billing-founding-member"]`)).toContain(`$3 a month regular price $4`)
     expect(describedBy(`[data-e2e="billing-portal-cancel"]`)).toContain(`you pay the regular price`)
   })
 

@@ -20,14 +20,12 @@ import {
 } from "@domain/identity"
 import { GroupRole } from "@domain/groups"
 import type { AccountDeleteProps } from "./account-delete.tsx"
-import { AuthScreen } from "../auth/auth-screen.tsx"
+import { AuthScreen, type ProviderProof, TwoFactorProof } from "../auth/+lib.ts"
 import { EmailBanner, type EmailChangeProps, showsEmailBanner } from "./email-screen.tsx"
 import { AccountSection } from "./profile-account.tsx"
-import type { ProviderProof } from "../auth/provider-proof.tsx"
+import { FormatContext } from "@spy4x/preact-ui/format"
 import { createFormatters } from "@spy4x/time/format"
-import { AppFrame, PublicFrame } from "../shell/frame.tsx"
-import { railFocusRing } from "@spy4x/preact-system/rail"
-import { ProfileScreen, type ProfileScreenProps } from "./profile-screen.tsx"
+import { AppFrame, PublicFrame } from "../shell/+app.ts"
 import {
   GROUP_PATHS,
   NOTE_PATHS,
@@ -35,11 +33,13 @@ import {
   PROFILE_SECTIONS,
   profilePath,
   SCREEN_PATHS,
+  SHORTCUT_GROUPS,
+  type ShortcutRow,
   TAG_PATHS,
-} from "../shell/progressive.tsx"
-import { SHORTCUT_GROUPS, type ShortcutRow } from "../shell/shortcuts.tsx"
-import { TwoFactorProof } from "../auth/two-factor.ts"
-import { SellingContext } from "../billing/selling.ts"
+} from "../shell/+lib.ts"
+import { railFocusRing } from "@spy4x/preact-system/rail"
+import { ProfileScreen, type ProfileScreenProps } from "./profile-screen.tsx"
+import { SellingContext } from "../billing/+lib.ts"
 
 const window = new Window({ url: "http://app.localhost/" })
 const own = {
@@ -1560,6 +1560,73 @@ describe("ProfileScreen", () => {
     expect(disable.calls).toEqual([[TwoFactorProof.Password]])
   })
 
+  const passkey = { ...google, id: 3, kind: "passkey" } as const
+  const withPasskey = {
+    ...profileDefaults,
+    user: twoFactorOn,
+    methods: { ...googleOnly, methods: [google, passkey] },
+  }
+  const choice = "[data-e2e=totp-disable-passkey]"
+
+  it("offers recent passkey proof only without a password and with a registered passkey", async () => {
+    await mount(<ProfileScreen {...withPasskey} methods={undefined} />)
+    await click("[data-e2e=totp-disable]")
+    expect(document.querySelectorAll(choice)).toHaveLength(0)
+    const password = { ...google, id: 1, kind: "password" } as const
+    await rerender(
+      <ProfileScreen {...withPasskey} methods={{ ...googleOnly, methods: [password, passkey] }} />,
+    )
+    expect(document.querySelectorAll(choice)).toHaveLength(0)
+    expect(find<HTMLInputElement>("[data-e2e=totp-disable-proof]").type).toBe("password")
+    await rerender(<ProfileScreen {...withPasskey} methods={googleOnly} />)
+    expect(document.querySelectorAll(choice)).toHaveLength(0)
+    await rerender(<ProfileScreen {...withPasskey} />)
+    expect(find<HTMLInputElement>(choice).checked).toBe(false)
+    expect(find<HTMLInputElement>("[data-e2e=totp-disable-proof]").required).toBe(true)
+  })
+
+  it("uses a recent passkey only on explicit submit and keeps retry guidance after refusal", async () => {
+    const disable = spy<[TwoFactorProof]>()
+    const reset = spy<[]>()
+    const props = { ...withPasskey, onDisableTotp: disable.fn, onCancelDisableTotp: reset.fn }
+    await mount(<ProfileScreen {...props} />)
+    await click("[data-e2e=totp-disable]")
+    find(choice).focus()
+    await click(choice)
+    expect(focused()).toBe("totp-disable-passkey")
+    expect(reset.calls).toHaveLength(1)
+    expect(document.querySelectorAll("[data-e2e=totp-disable-proof]")).toHaveLength(0)
+    expect(disable.calls).toEqual([])
+    await submit("[data-e2e=totp-disable-submit]")
+    expect(disable.calls).toEqual([[TwoFactorProof.Passkey]])
+    await rerender(<ProfileScreen {...props} pending={{ ...props.pending, totp: true }} />)
+    await submit("[data-e2e=totp-disable-submit]")
+    expect(disable.calls).toHaveLength(1)
+    await rerender(<ProfileScreen {...props} errors={{ ...props.errors, totp: "Expired" }} />)
+    const dialog = find("[data-e2e=totp-disable-confirm]")
+    expect(isOpen("totp-disable-confirm")).toBe(true)
+    expect(dialog.textContent).toContain("Expired")
+    expect(dialog.textContent).toContain("sign in again with your passkey")
+    expect(dialog.textContent).toContain("within five minutes")
+    await click(choice)
+    expect(reset.calls).toHaveLength(2)
+    await submit("[data-e2e=totp-disable-proof]")
+    expect(disable.calls[1]).toEqual([TwoFactorProof.Code])
+  })
+
+  it("returns to the code after cancelling a passkey confirmation", async () => {
+    await mount(<ProfileScreen {...withPasskey} />)
+    find("[data-e2e=totp-disable]").focus()
+    await click("[data-e2e=totp-disable]")
+    await click(choice)
+    await clickInDialog("totp-disable-confirm", "Cancel")
+    expect(isOpen("totp-disable-confirm")).toBe(false)
+    expect(focused()).toBe("totp-disable")
+    await click("[data-e2e=totp-disable]")
+    expect(find<HTMLInputElement>(choice).checked).toBe(false)
+    expect(find<HTMLInputElement>("[data-e2e=totp-disable-proof]").name).toBe("otp")
+  })
+
   it("asks an account with no password for a code from the authenticator app instead", async () => {
     const disable = spy<[TwoFactorProof]>()
     await mount(
@@ -1709,6 +1776,36 @@ describe("ProfileScreen", () => {
       expect(marked()).toEqual([`push-device-${phone.deviceId}`])
       expect(row(phone.deviceId).textContent).toContain("This device")
       expect(offersAdd()).toBe(false)
+      expect(document.body.textContent).not.toContain(UNSUPPORTED)
+    })
+
+    const UNSUPPORTED = "This browser or app can't receive push notifications."
+
+    it("says why it offers no Add this device on an empty list without push", async () => {
+      await mount(<ProfileScreen {...props} pushDevices={[]} onRegisterPush={undefined} />)
+
+      expect(offersAdd()).toBe(false)
+      expect(document.body.textContent).toContain(UNSUPPORTED)
+      expect(document.body.textContent).not.toContain("Add this browser")
+    })
+
+    it("says why under the devices without push, and still removes one", async () => {
+      const remove = spy<[string]>()
+      await mount(
+        <ProfileScreen {...props} onRegisterPush={undefined} onRemovePush={remove.fn} />,
+      )
+
+      expect(offersAdd()).toBe(false)
+      expect(document.body.textContent).toContain(UNSUPPORTED)
+      await submit(`[data-e2e=push-remove-${phone.deviceId}]`)
+      expect(remove.calls).toEqual([[phone.deviceId]])
+    })
+
+    it("does not say push is unsupported where Add this device is offered", async () => {
+      await mount(<ProfileScreen {...props} />)
+
+      expect(offersAdd()).toBe(true)
+      expect(document.body.textContent).not.toContain(UNSUPPORTED)
     })
 
     it("marks this browser's device but offers Add this device when it lost its subscription", async () => {
@@ -1891,10 +1988,8 @@ describe("deleting the account from the profile", () => {
   for (
     const [endsAt, hint] of [
       [
-        "2026-11-20T12:00:00.000Z",
-        `Your plan is cancelled but runs until ${
-          createFormatters().date("2026-11-20T12:00:00.000Z", "long")
-        }. Wait for it to end.`,
+        `2026-12-25T00:05:00Z`,
+        `Your plan is cancelled but runs until 25. Dezember 2026. Wait for it to end.`,
       ],
       [null, "Your plan is cancelled. Wait for the paid period to end."],
     ] as const
@@ -1903,7 +1998,16 @@ describe("deleting the account from the profile", () => {
       const blockers = [
         { groupId: null, name: null, reason: AccountDeletionBlockReason.PlanEnding, endsAt },
       ]
-      await mount(withDeletion({ blockers }))
+      const format = createFormatters({
+        locale: `de-DE`,
+        timeZone: `America/Los_Angeles`,
+        hourCycle: null,
+      })
+      await mount(
+        <FormatContext.Provider value={format}>
+          {withDeletion({ blockers })}
+        </FormatContext.Provider>,
+      )
       await openDeletion()
 
       const dialog = find("[data-e2e=account-delete-dialog]")
@@ -1916,6 +2020,17 @@ describe("deleting the account from the profile", () => {
       expect(dialog.querySelector("form")).toBeNull()
     })
   }
+
+  it(`asks to wait for the period to end when a group plan has no end date`, async () => {
+    const blockers = [
+      { groupId: `g-1`, name: `Club`, reason: AccountDeletionBlockReason.PlanEnding, endsAt: null },
+    ]
+    await mount(withDeletion({ blockers }))
+    await openDeletion()
+    expect(find(`[data-e2e=account-delete-blockers] li`).textContent).toBe(
+      `ClubIts plan is cancelled but runs until the end of the period. Wait for it to end.`,
+    )
+  })
 
   const personal = {
     groupId: null,
@@ -1962,10 +2077,15 @@ describe("deleting the account from the profile", () => {
         groupId: "g-3",
         name: "Club",
         reason: AccountDeletionBlockReason.PlanEnding,
-        endsAt: "2026-11-20T12:00:00.000Z",
+        endsAt: `2026-12-25T23:55:00Z`,
       },
     ]
-    await mount(withDeletion({ blockers }, { navigate: navigate.fn }))
+    const format = createFormatters({ locale: `en-US`, timeZone: `Asia/Tokyo`, hourCycle: null })
+    await mount(
+      <FormatContext.Provider value={format}>
+        {withDeletion({ blockers }, { navigate: navigate.fn })}
+      </FormatContext.Provider>,
+    )
     await openDeletion()
 
     const items = [...document.querySelectorAll("[data-e2e=account-delete-blockers] li")]
@@ -1977,9 +2097,7 @@ describe("deleting the account from the profile", () => {
     expect(items.map((item) => item.textContent)).toEqual([
       "FamilyOther people still use it. Hand it over or remove them.",
       "ShopIt still has a paid plan. Cancel the plan first.",
-      `ClubIts plan is cancelled but runs until ${
-        createFormatters().date("2026-11-20T12:00:00.000Z", "long")
-      }. Wait for it to end.`,
+      `ClubIts plan is cancelled but runs until December 25, 2026. Wait for it to end.`,
     ])
     // A tap target of 44 px on a phone.
     expect(items.map((item) => item.querySelector("a")!.classList.contains("min-h-11")))

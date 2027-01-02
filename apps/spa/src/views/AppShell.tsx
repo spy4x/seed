@@ -37,7 +37,7 @@ import { leaveGuard } from "../state/leave.ts"
 import { guardNavigate } from "@platform/leave.ts"
 import { notesOnDeviceVersion, notesStore, readNotesOnDevice } from "../state/notes.ts"
 import { notificationsStore } from "../state/notifications.ts"
-import { createNoteSearch } from "../state/search.ts"
+import { createNoteSearch, sendSearchEvent } from "../state/search.ts"
 import { selectionStore } from "../state/selection.ts"
 import { newNoteStore } from "../state/new-note.ts"
 import { feedbackStore } from "../state/feedback.ts"
@@ -60,6 +60,7 @@ import {
   canCall,
   filesOn,
   notesOn,
+  searchInsightsOn,
   type UnsentWait,
   watchUnsentChanges,
 } from "../modules.ts"
@@ -415,6 +416,10 @@ export function AppShell(
       ...actionPages(notes),
     }, rows),
     onSelect: (choice) => void open(choice),
+    // Support view is read-only (403 on POST) and operator searches must not pollute user counts.
+    onSearched: searchInsightsOn() && !supportView
+      ? (event) => void sendSearchEvent(event)
+      : undefined,
     theme: themeStore.preference.value,
     shortcuts: rows,
     activityGroupId,
@@ -422,6 +427,7 @@ export function AppShell(
     canInstall: install.mode.value === "prompt" && !supportView,
     slashKey: singleKeys.on.value,
     guest,
+    demo: demoMode.value,
     twoFactor: user.mfa === UserMFAStatus.CONFIGURED,
     benchmark: benchmarkOpen(),
     notes,

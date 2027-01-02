@@ -9,6 +9,11 @@
 import { type } from "arktype"
 import { BaseModelSchema } from "@spy4x/platform/model"
 
+/**
+ * The `event_type` of an `auth_audits` row. Seed's numbers stay below 1000; 1000 and up (to 32767)
+ * are for products built on Seed (docs/products.md, "Your own account events"). A migration that
+ * adds a number keeps `OR event_type >= 1000` in the check.
+ */
 export enum AuthAuditEventType {
   SIGNED_UP = 1,
   SIGNED_IN = 2,
@@ -203,6 +208,14 @@ export enum AuthAuditEventType {
    * its own {@link APP_REVOKED} row.
    */
   APP_CREDENTIALS_DELETED = 54,
+  /** The person kept every sign-in method reviewed after a password reset. */
+  SIGN_IN_METHODS_KEPT = 57,
+  /**
+   * The person changed the address they sign in with. `identifier` is
+   * `from=<masked old> to=<masked new>`, or `to=<masked new>` when the account had no prior
+   * address (`status.email === null`).
+   */
+  EMAIL_CHANGED = 58,
 }
 
 export const authAuditBaseSchema = type({
@@ -254,6 +267,8 @@ export const authAuditBaseSchema = type({
     AuthAuditEventType.APP_REVOKED,
     AuthAuditEventType.APP_CREDENTIALS_CREATED,
     AuthAuditEventType.APP_CREDENTIALS_DELETED,
+    AuthAuditEventType.SIGN_IN_METHODS_KEPT,
+    AuthAuditEventType.EMAIL_CHANGED,
   ),
   identifier: "string <= 320 | null = null",
   ip: "string <= 45 | null = null",

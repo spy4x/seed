@@ -3,7 +3,8 @@ import { expect } from "@std/expect"
 import { Hono, type MiddlewareHandler } from "hono"
 import postgres from "postgres"
 import { BOT_CHECK_OFF } from "../../apps/api/_testing/bot-check.ts"
-import { AppDbBase } from "../../apps/api/services/db-base.ts"
+import { MailTransport } from "@server/mail/mail.ts"
+import { AppDbBase } from "@server/db/db-base.ts"
 import { createSignIn } from "../../apps/api/services/sign-in.ts"
 import {
   createPasswordFailures,
@@ -24,7 +25,7 @@ import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { checkedError } from "../../apps/api/_testing/api-error.ts"
 import { wireGroupTransferHandler } from "../../apps/api/cqrs/command-handlers/group-transfer-wiring.ts"
-import { PasswordLockedError } from "../../apps/api/services/password-locked.ts"
+import { PasswordLockedError } from "@server/auth/password-locked.ts"
 import { SecondFactorStatus } from "@spy4x/server/sign-in"
 import { GroupError, GroupRole, GroupTransferCommand } from "@domain/groups"
 import { UserMFAStatus } from "@domain/identity"
@@ -124,6 +125,7 @@ async function buildApp(sql: postgres.Sql) {
       signIn,
       emit: () => {},
       botCheck: BOT_CHECK_OFF,
+      mail: { transport: MailTransport.Console },
       mutationGuards: createMutationGuards(WEB_APP_URL),
       rateLimits: openAuthLimits,
       totpFailures: openLockout,

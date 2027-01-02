@@ -1,3 +1,4 @@
+import { callCommand, seedGroup } from "./fixtures/commands.ts"
 import { callNote, seedNote } from "./fixtures/notes.ts"
 import {
   type APIRequestContext,
@@ -51,8 +52,7 @@ async function signUp(request: APIRequestContext, email: string): Promise<void> 
 
 async function createGroup(api: APIRequestContext, name: string): Promise<string> {
   const groupId = uuidV7()
-  const group = await api.post(`${apiBase}/api/groups`, { headers, data: { id: groupId, name } })
-  expect(group.status(), await group.text()).toBe(201)
+  await seedGroup(api, headers, { id: groupId, name })
   await payForGroup(api, apiBase, groupId)
   return groupId
 }
@@ -64,7 +64,7 @@ async function createNote(api: APIRequestContext, groupId: string, title: string
 }
 
 async function selectGroup(api: APIRequestContext, groupId: string): Promise<void> {
-  const selected = await api.put(`${apiBase}/api/groups/selected`, { headers, data: { groupId } })
+  const selected = await callCommand(api, headers, `group.select`, { groupId })
   expect(selected.ok(), await selected.text()).toBe(true)
 }
 
@@ -155,7 +155,6 @@ async function openOffline(page: Page, path: string): Promise<void> {
 
 test.describe("the app with the local-data module switched off", () => {
   test("a person signs up, signs in again, makes a group and a note and reads every screen, and the page creates no IndexedDB database", async ({ browser, request }) => {
-    test.setTimeout(90_000)
     const email = "e2e_local_data_off@example.com"
     await cleanup(request, email)
     const { context, page } = await configured(browser, { offline: false })
@@ -239,10 +238,8 @@ test.describe("the app with no network, after one visit online", () => {
       const userId: number = members.members.find((m: { email?: string }) =>
         m.email === user
       ).userId
-      const changed = await otherApi.patch(`${apiBase}/api/groups/${theirs}/members/${userId}`, {
-        headers,
-        data: { role: VIEWER },
-      })
+      const data = { groupId: theirs, userId, role: VIEWER }
+      const changed = await callCommand(otherApi, headers, `group.setRole`, data)
       expect(changed.status(), await changed.text()).toBe(200)
 
       // The one visit online, under the service worker, to every list screen.
@@ -348,8 +345,6 @@ test.describe("the app with no network, after one visit online", () => {
 })
 
 test.describe("what a device keeps", () => {
-  test.describe.configure({ timeout: 60_000 })
-
   /** A signed-in page of a person who owns one group with one note. */
   async function deviceWithNote(context: BrowserContext, request: APIRequestContext, user: string) {
     await signUp(request, user)

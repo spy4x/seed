@@ -58,7 +58,7 @@ const REDACTIONS: [RegExp, (match: string, ...groups: string[]) => string][] = [
     (_, scheme) => `${scheme}${mark(RedactedKind.UrlCredentials)}@`,
   ],
   [
-    /\b(Authorization["']?\s*[:=]\s*["']?)Basic\s+[\w.~+/=-]+/gi,
+    /\b(Authorization\\?["']?(?:\s*,\s*\\?["']?value\\?["']?)?\s*[:=]\s*(?:\[\s*)?\\?["']?)Basic\s+[\w.~+/=-]+/gi,
     (_, header) => `${header}Basic ${mark(RedactedKind.Basic)}`,
   ],
   [/\beyJ[\w-]+\.[\w-]+\.[\w-]*/g, () => mark(RedactedKind.Jwt)],
@@ -74,8 +74,9 @@ const REDACTIONS: [RegExp, (match: string, ...groups: string[]) => string][] = [
     (match, name, separator, value) =>
       value.startsWith(`<REDACTED:`) ? match : `${name}${separator}${mark(RedactedKind.Secret)}`,
   ],
+  [/tp[lou]_[\w-]{22}/g, () => mark(RedactedKind.Secret)],
   [
-    /\b(?:tp[lou]_[\w-]{22}|gh[pousr]_[A-Za-z\d]{20,}|github_pat_\w{20,}|sk_(?:live|test)_[A-Za-z\d]{8,}|xox[bp]-[\w-]{8,})/g,
+    /\b(?:gh[pousr]_[A-Za-z\d]{20,}|github_pat_\w{20,}|sk_(?:live|test)_[A-Za-z\d]{8,}|xox[bp]-[\w-]{8,})/g,
     () => mark(RedactedKind.Secret),
   ],
   [/[\w.%+-]+@[a-z\d.-]+\.[a-z]{2,}/gi, () => mark(RedactedKind.Email)],

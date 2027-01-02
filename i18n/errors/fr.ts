@@ -155,6 +155,10 @@ export default {
   "Reason.IMPORT_BUSY":
     "Cette importation est encore en cours de traitement. Réessayez dans un instant.",
   "Reason.IMPORT_REFUSED": "Impossible d’importer ce fichier. Rien n’a été modifié.",
+  "Reason.IMPORT_UPLOAD_FINISHED":
+    "Ce fichier a déjà été importé. Cherchez le groupe dans votre liste.",
+  "Reason.IMPORT_UPLOAD_INCOMPLETE":
+    "Le fichier n’est pas arrivé en entier. Choisissez-le à nouveau.",
   "Reason.INTERNAL_ERROR": "Un problème est survenu de notre côté. Réessayez.",
   "Reason.INVALID_CURSOR": "La liste a changé. Rechargez la page.",
   "Reason.INVALID_REQUEST": "Quelque chose n’est pas valide. Vérifiez et réessayez.",
@@ -171,6 +175,8 @@ export default {
   "Reason.ITEM_NOT_FOUND": "Cet article n’existe plus.",
   "Reason.FREE_GROUP_LIMIT_REACHED":
     "Vous avez déjà autant de groupes que le permet le forfait Gratuit. Passez l’un d’eux à un forfait payant ou supprimez-en un pour en créer un autre.",
+  "Reason.FREE_IMPORT_LIMIT_REACHED":
+    "Vous avez déjà importé autant de groupes que le permet le forfait Gratuit. Un groupe supprimé compte encore pendant 30 jours. Choisissez un forfait payant pour l’un d’eux ou réessayez plus tard.",
   "Reason.LAST_GROUP": "Vous devez avoir au moins un groupe. Créez-en d’abord un autre.",
   "Reason.LAST_OWNER":
     "Un groupe doit avoir un propriétaire. Transférez d’abord la propriété à un autre membre.",
@@ -243,6 +249,8 @@ export default {
   "Reason.SHARE_NOT_FOUND": "Ce partage n’existe plus.",
   "Reason.SIGN_UP_CLOSED":
     "Sur ce serveur, on ne peut créer un compte que sur invitation. Demandez une invitation à un membre.",
+  "Reason.SIGN_UP_CODES_UNAVAILABLE":
+    "Nous ne pouvons pas envoyer de codes d’inscription par e-mail pour le moment. Réessayez plus tard.",
   "Reason.SLUG_LOCKED":
     "L’adresse est verrouillée une fois l’article publié. Utilisez « Changer l’URL » pour la changer.",
   "Reason.SLUG_TAKEN": "Cette adresse est déjà prise. Choisissez-en une autre.",

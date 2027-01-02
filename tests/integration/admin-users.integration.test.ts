@@ -2,6 +2,8 @@
 import { expect } from "@std/expect"
 import { type Context, Hono } from "hono"
 import postgres from "postgres"
+import { BillingStatus, PRO_PLAN_ID } from "@domain/billing"
+import { GroupRole } from "@domain/groups"
 import {
   AuthAuditEventType,
   GuestEventKind,
@@ -12,7 +14,7 @@ import {
 import { readAdminUserParts } from "@server/auth/admin-users.ts"
 import { ADMIN_NO_FILTER, type AdminUserFilter } from "@domain/identity"
 import { apiTokenRows } from "@server/api-tokens/api-tokens.ts"
-import { AppDbBase } from "../../apps/api/services/db-base.ts"
+import { AppDbBase } from "@server/db/db-base.ts"
 import { createSignIn, type SignIn } from "../../apps/api/services/sign-in.ts"
 import { AdminActionKind, AdminActOutcome, createAdmin } from "../../apps/api/services/admin.ts"
 import type { APIContext } from "../../apps/api/_types.ts"
@@ -396,6 +398,54 @@ Deno.test("the role script finds a person by the address they sign in with", asy
       .toEqual({ id, previous: UserRole.VIEWER })
     expect((await db.admin.find(id))?.role).toBe(UserRole.OPERATOR)
     expect(await db.admin.setRoleByAddress("nobody@example.com", UserRole.ADMIN, "test")).toBe(null)
+  })
+})
+
+Deno.test(`person detail flags only owned groups that can bill again`, async () => {
+  await withSchema(async (sql) => {
+    const person = await insertAccount(sql, `ada@example.com`)
+    const other = await insertAccount(sql, `peer@example.com`)
+    const { OWNER, ADMIN, EDITOR, VIEWER } = GroupRole
+    const { Active, Trialing, PastDue, Canceled, Incomplete, Paused } = BillingStatus
+    const [home] = await sql<{ id: string }[]>`
+      SELECT id FROM groups WHERE owner_user_id = ${person.id}
+    `
+    const cases = [
+      [`Active`, OWNER, Active, true],
+      [`Admin`, ADMIN, Active, false],
+      [`Canceled`, OWNER, Canceled, false],
+      [`Deleted`, OWNER, Active, false],
+      [`Editor`, EDITOR, Active, false],
+      [`Ending`, OWNER, Active, false],
+      [`Gift`, OWNER, null, false],
+      [`Home`, OWNER, null, false],
+      [`Incomplete`, OWNER, Incomplete, false],
+      [`Past due`, OWNER, PastDue, true],
+      [`Paused`, OWNER, Paused, false],
+      [`Trial`, OWNER, Trialing, true],
+      [`Viewer`, VIEWER, Active, false],
+    ] as const
+    const expected = []
+    for (const [name, role, status, billingContinues] of cases) {
+      const id = name === `Home` ? home.id : uuidV7()
+      if (name !== `Deleted`) expected.push({ id, name, role, billingContinues })
+      if (name === `Home`) continue
+      const owner = role === OWNER ? person.id : other.id
+      await sql`INSERT INTO groups (id, name, owner_user_id, deleted_at)
+        VALUES (${id}, ${name}, ${owner}, ${name === `Deleted` ? new Date() : null})`
+      await sql`INSERT INTO group_members (group_id, user_id, role, added_by_user_id)
+        VALUES (${id}, ${person.id}, ${role}, ${owner})`
+      if (status === null) {
+        await sql`INSERT INTO billing_gifts (id, group_id, plan_id, reason, given_by, given_at)
+          VALUES (${uuidV7()}, ${id}, ${PRO_PLAN_ID}, 'gift', ${other.id}, now())`
+      } else {
+        await sql`INSERT INTO subscriptions (group_id, provider_subscription_id, status,
+          cancel_at_period_end, provider_event_at, provider_event_rank, past_due_since)
+          VALUES (${id}, ${id}, ${status}, ${name === `Ending`}, now(), 1,
+            ${status === PastDue ? new Date() : null})`
+      }
+    }
+    expect((await readAdminUserParts(sql, person.id)).groups).toEqual(expected)
   })
 })
 

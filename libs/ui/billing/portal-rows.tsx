@@ -4,8 +4,14 @@ import { IconArrowUpRight } from "@spy4x/preact-icons"
 import { Button } from "@spy4x/preact-ui/button"
 import { useFormat } from "@spy4x/preact-ui/format"
 import { SettingList, SettingRow } from "@spy4x/preact-ui/setting-row"
-import { BillingPeriod, type GroupBilling, type Plan, priceOf } from "@domain/billing"
-import { useAppText } from "../shell/i18n.ts"
+import {
+  BillingPeriod,
+  endsWithinPeriod,
+  type GroupBilling,
+  type Plan,
+  priceOf,
+} from "@domain/billing"
+import { useAppText } from "../shell/+lib.ts"
 import { day, price } from "./money.ts"
 
 /**
@@ -61,7 +67,7 @@ export function PortalRows(
   )
   return (
     <SettingList>
-      {billing.subscribed && !(billing.owned && billing.cancelAtPeriodEnd) && (
+      {billing.subscribed && !(billing.owned && endsWithinPeriod(billing)) && (
         <SettingRow
           label={t.t(`GroupBillingPanel.paymentMethod`)}
           value={t.t(`GroupBillingPanel.paymentMethodText`)}
@@ -113,11 +119,13 @@ export function PortalRows(
       />
       {renews && (
         <SettingRow
-          label={t.t(`GroupBillingPanel.cancelTitle`, { plan: pro })}
+          label={billing.owned
+            ? t.t(`OwnedPlan.cancelTitle`)
+            : t.t(`GroupBillingPanel.cancelTitle`, { plan: pro })}
           value={
             <>
               {billing.owned
-                ? t.t(`OwnedPlan.cancel`, { plan: pro })
+                ? t.t(`OwnedPlan.cancelKeepsPlan`, { plan: pro })
                 : trial && trialEnd
                 ? t.t(`GroupBillingPanel.cancelFree`, { date: day(format, trialEnd) })
                 : t.t(`GroupBillingPanel.cancelKeep`, { plan: pro })}
@@ -129,7 +137,7 @@ export function PortalRows(
             </>
           }
           action={portal(
-            t.t(`GroupBillingPanel.cancelPlan`),
+            billing.owned ? t.t(`OwnedPlan.cancelButton`) : t.t(`GroupBillingPanel.cancelPlan`),
             "billing-portal-cancel",
             founding ? "billing-cancel-warning" : undefined,
           )}

@@ -71,6 +71,7 @@ function setup(role = GroupRole.EDITOR) {
     kinds: [noteImportKind],
     readLimit,
     imports: {
+      uploadColumns: () => Promise.resolve(null),
       get: (_groupId: string, id: string) => Promise.resolve(imports.get(id) ?? null),
       read: (_kind: unknown, found: ImportSummary) => {
         const settle = Promise.withResolvers<Result<ImportRead, string>>()

@@ -18,7 +18,7 @@ import { attachmentFiles, type AttachmentKind } from "@server/attachments/kind.t
 import { attachmentKinds } from "@server/attachments/registry.ts"
 import { NOTES_ON } from "@server/notes/setup.ts"
 import { likeContains } from "@spy4x/server/db"
-import { writeAuditEvent } from "./audit.ts"
+import { auditText, writeAuditEvent } from "./audit.ts"
 import {
   AdminGroupActOutcome,
   type AdminGroupOperator,
@@ -136,7 +136,7 @@ export async function findAdminGroupFile(
  */
 export async function recordFileAccessAsOperator(
   sql: postgres.Sql,
-  operator: AdminGroupOperator,
+  operator: Pick<AdminGroupOperator, "id">,
   groupId: string,
   file: Pick<AdminGroupStoredFile, "id" | "name" | "kind" | "recordId">,
   access: "open" | "download",
@@ -149,7 +149,7 @@ export async function recordFileAccessAsOperator(
     requestId: requestId ?? undefined,
     entityType: file.kind as AuditEntityType,
     entityId: file.recordId,
-    details: { fileId: file.id, name: file.name.slice(0, 100), [OPERATOR_DETAIL]: 1 },
+    details: { fileId: file.id, name: auditText(file.name), [OPERATOR_DETAIL]: 1 },
   }, { ignoreRepeat: true })
 }
 

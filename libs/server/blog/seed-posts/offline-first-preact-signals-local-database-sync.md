@@ -3,7 +3,7 @@ slug: offline-first-preact-signals-local-database-sync
 language: en
 title: "Offline-first with Preact signals: how Seed's local database syncs"
 seoTitle: "Offline-first Preact app: how the local database syncs"
-description: "How Seed's Preact app works offline: signals for the screen, IndexedDB for a copy of every list and a queue of writes, and a pull by change number that keeps both in step."
+description: "How Seed's Preact app works offline: signals for the screen, IndexedDB for a copy of every list and a queue of writes, and a pull that keeps both in step."
 tldr:
   - Seed's app shows every list from IndexedDB first, then asks the server only for what changed since the last change number it holds.
   - Notes and tags can be written offline. Each write waits in a queue with its own idempotency key and goes out in order when the network is back.

@@ -4,7 +4,7 @@ language: de
 translationOf: account-deletion-and-data-export-gdpr
 title: "Konto löschen und Daten exportieren im SaaS, richtig gemacht"
 seoTitle: "Konto löschen und Datenexport nach DSGVO im SaaS umsetzen"
-description: "Wie Nutzer ihr SaaS-Konto löschen und ihre Daten nach DSGVO herunterladen, ohne dass ein Team seine gemeinsame Arbeit verliert oder eine Karte weiter belastet wird."
+description: "Wie Nutzer ihr SaaS-Konto löschen und ihre Daten nach DSGVO herunterladen, ohne dass ein Team seine Arbeit verliert oder eine Karte weiter belastet wird."
 tldr:
   - Fragen Sie das Passwort ab, melden Sie die Person überall ab und löschen Sie endgültig erst nach 7 Tagen. Eine Anmeldung in dieser Zeit stellt das Konto wieder her.
   - Lehnen Sie die Löschung ab, solange die Person eine Gruppe besitzt, die andere nutzen, oder einen Tarif, der noch abbucht, und nennen Sie jede dieser Gruppen.
@@ -184,8 +184,6 @@ Rest zum Backup erklärt der [Beitrag über Backup und Wiederherstellung](/de/bl
 
 ## Was kann Seed noch nicht?
 
-- **Dem Export fehlen ein paar Kleinigkeiten.** Die Spaltenzuordnung, Optionen, Auswahlen und
-  übersprungenen Zeilen jedes Imports ([#1046](https://github.com/spy4x/seed/issues/1046)).
 - **Kein Gruppenexport mit einem API-Token.** Ein Skript kann eine Gruppe noch nicht für sein
   eigenes Backup herunterladen ([#1426](https://github.com/spy4x/seed/issues/1426)).
 - **Ein Operator kann kein fremdes Konto löschen.** Das Admin-Panel löscht nur Gäste. Wer keinen

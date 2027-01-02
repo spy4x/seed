@@ -25,6 +25,10 @@ import {
   createImportMayCreateHandler,
   createImportOptionsHandler,
   createImportUndoHandler,
+  createImportUploadCompleteHandler,
+  createImportUploadDeleteHandler,
+  createImportUploadPartHandler,
+  createImportUploadStartHandler,
   type ImportHandlerDependencies,
   importReadLimit,
 } from "../../apps/api/features/imports/handlers.ts"
@@ -39,13 +43,17 @@ export function handlers(
   sql: postgres.Sql,
   kinds: readonly ImportKind[] = KINDS,
   plan: ImportPlanSetup = NO_BILLING,
+  largeImports = true,
 ) {
+  const imports = new PostgresImportRepository(sql, kinds, plan)
   const dependencies: ImportHandlerDependencies = {
     roleOf: async (groupId, userId) =>
       (await sql<{ role: GroupRole }[]>`
         SELECT role FROM group_members WHERE group_id = ${groupId} AND user_id = ${userId}
       `)[0]?.role ?? null,
-    imports: new PostgresImportRepository(sql, kinds, plan),
+    imports,
+    uploads: imports.uploads,
+    largeImports: () => largeImports,
     kinds,
     readLimit: importReadLimit(),
   }
@@ -59,6 +67,10 @@ export function handlers(
     options: createImportOptionsHandler(dependencies),
     undo: createImportUndoHandler(dependencies),
     cancel: createImportCancelHandler(dependencies),
+    startUpload: createImportUploadStartHandler(dependencies),
+    putPart: createImportUploadPartHandler(dependencies),
+    completeUpload: createImportUploadCompleteHandler(dependencies),
+    deleteUpload: createImportUploadDeleteHandler(dependencies),
   }
 }
 

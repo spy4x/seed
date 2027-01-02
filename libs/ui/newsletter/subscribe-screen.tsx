@@ -8,9 +8,14 @@ import { useFocusOnError } from "@spy4x/preact-ui/use-focus-on-error"
 import type { SubscriptionConfirmState, UnsubscribeState } from "@domain/subscribers"
 import { honeypotField } from "@spy4x/preact-ui/honeypot"
 import { HONEYPOT_FIELD_NAME } from "@spy4x/platform/universal/honeypot"
-import { AuthCard } from "../auth/auth-screen.tsx"
-import { honeypotOf } from "../shell/honeypot.tsx"
-import { FORM_ACTIONS, type Navigate, SCREEN_PATHS, ScreenForm } from "../shell/progressive.tsx"
+import {
+  AuthCard,
+  FORM_ACTIONS,
+  honeypotOf,
+  type Navigate,
+  SCREEN_PATHS,
+  ScreenForm,
+} from "../shell/+lib.ts"
 import { useSiteText } from "./site-text.ts"
 
 /**
@@ -105,7 +110,7 @@ export interface SubscribeFormProps {
   sent: boolean
   error: string | null
   pending: boolean
-  /** Called with the honeypot field's value, which the request carries (`../shell/honeypot.tsx`). */
+  /** Called with the honeypot field's value, which the request carries (`../shell/+lib.ts`). */
   onSubmit?: (honeypot: string) => void
   localize?: LocalizePath
   /** The page's language, posted as a hidden field: the mails are written in it. */

@@ -1,9 +1,8 @@
-import type { ComponentChildren, JSX, RefObject } from "preact"
+import type { JSX, RefObject } from "preact"
 import { useEffect, useRef } from "preact/hooks"
 import { Avatar } from "@spy4x/preact-ui/avatar"
 import { Badge } from "@spy4x/preact-ui/badge"
 import { Button } from "@spy4x/preact-ui/button"
-import { Card } from "@spy4x/preact-ui/card"
 import { ConfirmDialog } from "@spy4x/preact-ui/confirm-dialog"
 import { DataTable, type DataTableColumn } from "@spy4x/preact-ui/data-table"
 import { DropdownItem } from "@spy4x/preact-ui/dropdown"
@@ -27,11 +26,10 @@ import {
 } from "@domain/api-tokens"
 import { ADMIN_PATHS } from "./frame.tsx"
 import { adminUserName } from "./users-screen.tsx"
-import type { Navigate } from "../shell/progressive.tsx"
+import { type Navigate, useAdminText } from "../shell/+lib.ts"
 import { OnDay, When } from "@spy4x/preact-ui/format"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import type { Translator } from "@spy4x/platform/universal/i18n"
-import { useAdminText } from "../shell/i18n.ts"
 
 /** The page's address in the admin app. */
 export const ADMIN_API_TOKENS_PATH = "/api-tokens"
@@ -603,28 +601,3 @@ export function OwnerCell(
     </div>
   )
 }
-
-/** A list in the person page's bordered style, or a card with one quiet line when it is empty. */
-export function PanelRows(
-  { empty, dataE2E, children }: { empty: string; dataE2E: string; children: ComponentChildren[] },
-): JSX.Element {
-  if (children.length === 0) {
-    return (
-      // The list's card with one quiet line in its body's place: no dashed box inside the page.
-      <Card data-e2e={dataE2E}>
-        <EmptyState inset description={empty} />
-      </Card>
-    )
-  }
-  return (
-    <ul
-      class="divide-y divide-subtle overflow-hidden rounded-lg border border-subtle bg-surface"
-      data-e2e={dataE2E}
-    >
-      {children}
-    </ul>
-  )
-}
-
-/** One row of {@link PanelRows}. */
-export const PANEL_ROW = "flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3"
