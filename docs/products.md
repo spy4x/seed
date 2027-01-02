@@ -107,7 +107,7 @@ Choose what happens to `.github/workflows/browser.yml`:
   `GITHUB_BROWSER_REPO` (`tests/woodpecker-when.ts`), and require the `browser` check in branch
   protection. The workflow runs its slow jobs only for a
   [high-risk change](woodpecker-ci-setup.md#pull-request-steps-on-github), because Seed tests `main`
-  every hour. A product can run the same
+  after merges, on an hourly timer. A product can run the same
   [hourly scheduler](woodpecker-ci-setup.md#products-built-on-seed) with its own environment file.
   Without an hourly run, `needsFull` in `infra/scripts/browser-plan.ts`
   returns `true`, so every pull request runs them.
