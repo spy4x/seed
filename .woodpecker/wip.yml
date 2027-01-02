@@ -39,6 +39,8 @@ steps:
     when:
       - evaluate: &not_on_github 'CI_REPO != "spy4x/seed"'
     depends_on: []
+    environment:
+      DENO_DIR: "${CI_WORKSPACE}/.deno-cache"
     commands:
       - |
           if [ -f linked.txt ]; then
@@ -57,6 +59,8 @@ steps:
       - name: install
         optional: true
       - secrets
+    environment:
+      DENO_DIR: "${CI_WORKSPACE}/.deno-cache"
     commands:
       # Downloads the modules first and retries twice, as ci.yml's `check` does.
       - timeout 300 deno cache --frozen apps e2e infra/scripts libs tests/*.test.ts tests/integration || { sleep 10; timeout 300 deno cache --frozen apps e2e infra/scripts libs tests/*.test.ts tests/integration; } || { sleep 30; timeout 300 deno cache --frozen apps e2e infra/scripts libs tests/*.test.ts tests/integration; }

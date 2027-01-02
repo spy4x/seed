@@ -8,7 +8,7 @@
  * path with `isSkipped` in a walker of your own. No tracked folder has one of these names.
  */
 export const SKIPPED_PATHS: RegExp[] = [
-  /(^|[\\/])(node_modules|dist|build|\.gradle|\.vite|\.volumes|\.git)([\\/]|$)/,
+  /(^|[\\/])(node_modules|dist|build|\.gradle|\.vite|\.volumes|\.git|\.deno-cache)([\\/]|$)/,
   // Playwright's results and reports; e2e-local.sh also copies its configuration into e2e/results.
   /(^|[\\/])(results|report|playwright-report)([\\/]|$)/,
   // Tests make these under tests/ and remove them, maybe while another run walks the checkout.

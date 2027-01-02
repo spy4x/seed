@@ -96,7 +96,7 @@ Deno.test("an image step beside check builds from an archive without tests/", as
   // on a folder that vanishes, even one .dockerignore leaves out.
   const ci = parse(await Deno.readTextFile(`${DIR}ci.yml`)) as { steps: Record<string, Step> }
   const archive =
-    `tar -czf /kaniko/context.tar.gz --exclude ./tests --exclude ./node_modules --exclude ./.git .`
+    `tar -czf /kaniko/context.tar.gz --exclude ./tests --exclude ./node_modules --exclude ./.git --exclude ./.deno-cache .`
   for (const event of [`cron:nightly`, `tag`, `pull_request`, `pull_request_metadata`]) {
     const beside = stages(ci, event, `main`, [`deno.lock`]).find((names) => names.includes(`check`))
     const images = (beside ?? []).filter((name) =>

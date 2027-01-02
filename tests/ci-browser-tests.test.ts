@@ -674,6 +674,22 @@ Deno.test("wip.yml runs exactly ci.yml's install, check and secrets steps", asyn
   }
 })
 
+Deno.test("ci.yml shares .deno-cache from install to check and seeds integration into /tmp/deno-cache", async () => {
+  const ci = (await workflow()).steps ?? {}
+  const shared = `\${CI_WORKSPACE}/.deno-cache`
+  const seed = `if [ -d .deno-cache ]; then cp -a .deno-cache /tmp/deno-cache; fi`
+  expect(ci.install.environment?.DENO_DIR).toBe(shared)
+  expect(ci.check.environment?.DENO_DIR).toBe(shared)
+  expect(ci.audit.environment?.DENO_DIR).toBeUndefined()
+  expect(ci.integration.environment?.DENO_DIR).toBe(`/tmp/deno-cache`)
+  const lines = (ci.integration.commands ?? [])
+    .flatMap((command) => command.split(`\n`)).map((line) => line.trim())
+  const seedIndex = lines.indexOf(seed)
+  const cacheIndex = lines.findIndex((line) => line.startsWith(`timeout 300 deno cache --frozen`))
+  expect(seedIndex).toBeGreaterThan(-1)
+  expect(cacheIndex).toBe(seedIndex + 1)
+})
+
 Deno.test("check and integration download their modules with two retries before they test", async () => {
   // Their containers start with an empty Deno cache. Deno itself retries a failed download at most
   // once, and not when the connection drops.

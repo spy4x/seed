@@ -12,6 +12,7 @@
 
 # Packages
 node_modules
+.deno-cache
 /vendor/*
 !/vendor/.gitkeep
 

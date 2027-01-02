@@ -22,6 +22,7 @@ jobs:
       image: antonshubin/template-ci:3@sha256:c4d20a24d925f57ef3c28a407722321310e63ce98c64a116014375ab66016250
     env:
       CI_PIPELINE_EVENT: push
+      DENO_DIR: ${{ github.workspace }}/.deno-cache
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -30,6 +31,10 @@ jobs:
           persist-credentials: false
       # The job runs as another user than the checkout's owner, so git would refuse it.
       - run: git config --global --add safe.directory "$PWD"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .deno-cache
+          key: deno-${{ runner.os }}-2.9.7-${{ hashFiles('deno.lock') }}
       - run: |
           if [ -f linked.txt ]; then
             sh infra/scripts/linked.sh install

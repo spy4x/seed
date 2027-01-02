@@ -69,6 +69,21 @@ const SAFE_DIRECTORY = `git config --global --add safe.directory "$PWD"`
 /** `test:runtime` and `test:integration` pick a pull request's test files from these two. */
 const PULL_REQUEST = { CI_PIPELINE_EVENT: `pull_request`, CI_COMMIT_TARGET_BRANCH: `main` }
 
+/** Workspace-local `DENO_DIR` restored from GitHub Actions cache on PRs and saved on `main`. */
+const WORKSPACE_DENO_DIR = `\${{ github.workspace }}/.deno-cache`
+const DENO_CACHE_PATH = `.deno-cache`
+const CACHE_ACTION_RE = /^actions\/cache@[0-9a-f]{40}$/
+const CACHE_RESTORE_ACTION_RE = /^actions\/cache\/restore@[0-9a-f]{40}$/
+const CACHED_PR_JOBS = [`check`, `browser-pages`, `e2e-smoke`, `integration`, `file-store`]
+const WOODPECKER_CACHE_SEED = `cp -a .deno-cache /tmp/deno-cache`
+
+const expectedCacheKey = async () => {
+  const version = (await read(`infra/envs/.env.example`))
+    .match(/^DENO_VERSION=(\d+\.\d+\.\d+)$/m)?.[1] ?? ``
+  expect(version).toMatch(/^\d+\.\d+\.\d+$/)
+  return `deno-\${{ runner.os }}-${version}-\${{ hashFiles('deno.lock') }}`
+}
+
 /** A pull request that changes many specs runs them all here, so this job gets longer. */
 const E2E_SMOKE_MINUTES = 45
 
@@ -106,7 +121,7 @@ const JOBS: Mirror[] = [
     workflow: wip,
     step: `check`,
     minutes: 40,
-    env: PULL_REQUEST,
+    env: { ...PULL_REQUEST, DENO_DIR: WORKSPACE_DENO_DIR },
     first: [SAFE_DIRECTORY, ...ci.steps.install.commands!],
   },
   {
@@ -125,7 +140,7 @@ const JOBS: Mirror[] = [
     step: `browser`,
     valkey: `valkey`,
     output: `pages`,
-    env: { CI_PIPELINE_EVENT: `pull_request` },
+    env: { CI_PIPELINE_EVENT: `pull_request`, DENO_DIR: WORKSPACE_DENO_DIR },
     first: [],
   },
   {
@@ -135,7 +150,10 @@ const JOBS: Mirror[] = [
     valkey: `valkey-smoke`,
     output: `smoke`,
     // Woodpecker sets the list of changed files itself.
-    env: { CI_PIPELINE_FILES: `\${{ needs.changes.outputs.specs }}` },
+    env: {
+      CI_PIPELINE_FILES: `\${{ needs.changes.outputs.specs }}`,
+      DENO_DIR: WORKSPACE_DENO_DIR,
+    },
     first: [],
     minutes: E2E_SMOKE_MINUTES,
   },
@@ -145,7 +163,7 @@ const JOBS: Mirror[] = [
     step: `integration`,
     valkey: `valkey`,
     output: `integration`,
-    env: PULL_REQUEST,
+    env: { ...PULL_REQUEST, DENO_DIR: WORKSPACE_DENO_DIR },
     first: [SAFE_DIRECTORY, ...ci.steps.install.commands!],
   },
   {
@@ -272,7 +290,9 @@ Deno.test(`each GitHub job runs its Woodpecker step's commands in the same image
     // GitHub waits for the services' health checks, so the port wait is left out.
     const commands = [
       ...first,
-      ...theirs.commands!.filter((line) => !line.includes(`Deno.connect`)),
+      ...theirs.commands!.filter((line) =>
+        !line.includes(`Deno.connect`) && !line.includes(WOODPECKER_CACHE_SEED)
+      ),
     ].map((line) => line.replaceAll(`$$`, `$`).trim())
     if (oneShell) commands.push(commands.splice(-oneShell).join(`\n`))
     expect({ job, run: ours.steps.flatMap(({ run }) => run ? [run.trim()] : []) })
@@ -368,17 +388,48 @@ Deno.test(`a push to main of Seed runs the full check on GitHub, and no later pu
   expect(job[`timeout-minutes`]).toBe(40)
   expect(job.container).toEqual({ image: ci.steps.check.image })
   // No target branch and no pull request event, so `deno task test` runs every test.
-  expect(job.env).toEqual({ CI_PIPELINE_EVENT: `push` })
+  expect(job.env).toEqual({ CI_PIPELINE_EVENT: `push`, DENO_DIR: WORKSPACE_DENO_DIR })
   expect(job.steps.flatMap(({ run }) => run ? [run.trim()] : [])).toEqual(
     [SAFE_DIRECTORY, ...ci.steps.install.commands!, ...wip.steps.check.commands!]
       .map((line) => line.replaceAll(`$$`, `$`).trim()),
   )
   expect(job.steps[0].with).toEqual({ "fetch-depth": 0, "persist-credentials": false })
+  const key = await expectedCacheKey()
+  const cacheSteps = job.steps.filter((step) => step.uses?.startsWith(`actions/cache`))
+  expect(cacheSteps).toHaveLength(1)
+  expect(cacheSteps[0].uses).toMatch(CACHE_ACTION_RE)
+  expect(cacheSteps[0].with).toEqual({ path: DENO_CACHE_PATH, key })
   for (const step of job.steps) {
     expect(step.if).toBeUndefined()
     expect(step).not.toHaveProperty(`continue-on-error`)
     if (step.uses) expect(step.uses).toMatch(/@[0-9a-f]{40}$/)
   }
+})
+
+Deno.test(`PR jobs restore DENO_DIR read-only with an exact lockfile key, and lighthouse keeps /opt/deno`, async () => {
+  const key = await expectedCacheKey()
+  for (const name of CACHED_PR_JOBS) {
+    const job = github.jobs[name]
+    expect({ job: name, denoDir: job.env?.DENO_DIR }).toEqual({
+      job: name,
+      denoDir: WORKSPACE_DENO_DIR,
+    })
+    const cacheSteps = job.steps.filter((step) => step.uses?.startsWith(`actions/cache`))
+    expect({ job: name, count: cacheSteps.length }).toEqual({ job: name, count: 1 })
+    expect(cacheSteps[0].uses, `${name}: use read-only actions/cache/restore`).toMatch(
+      CACHE_RESTORE_ACTION_RE,
+    )
+    expect(cacheSteps[0].with).toEqual({ path: DENO_CACHE_PATH, key })
+  }
+  expect(github.jobs.lighthouse.env?.DENO_DIR).toBeUndefined()
+  for (const name of [`changes`, `lighthouse`, `runtimes`, `shell-tests`, `browser`]) {
+    expect(
+      github.jobs[name].steps.filter((step) => step.uses?.startsWith(`actions/cache`)),
+      `${name}: must not restore or save .deno-cache`,
+    ).toEqual([])
+  }
+  const hourly = parse(await read(`.github/workflows/hourly.yml`)) as typeof github
+  expect(hourly.jobs[FILE_STORE].env?.DENO_DIR).toBe(WORKSPACE_DENO_DIR)
 })
 
 Deno.test(`Woodpecker runs only its quick steps on an ordinary pull request of Seed, and the restore test on a migration`, () => {

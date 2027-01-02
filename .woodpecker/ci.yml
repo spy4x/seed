@@ -185,6 +185,8 @@ steps:
     # the run; every attempt keeps `--frozen` and stops after five minutes.
     image: denoland/deno:2.9.7@sha256:fa335acdf6b72106eda2cb6a8cb5f4187e7630e357467489db4b2e7352d5e432
     depends_on: &after_links [fetch-linked]
+    environment:
+      DENO_DIR: "${CI_WORKSPACE}/.deno-cache"
     commands:
       - |
           if [ -f linked.txt ]; then
@@ -211,8 +213,9 @@ steps:
     # Woodpecker has no per-event `depends_on`. A pull request's `deno task test` diffs against the
     # target branch that `secrets` fetches. On push and cron the wait costs nothing: `check` starts
     # only after every first-stage step ends, `secrets` included.
-    # This container starts with an empty Deno cache. The modules `deno task check` needs are
-    # downloaded first and retried twice, so one dropped download does not fail the run.
+    # This container starts with no pre-warmed Deno cache; it shares `.deno-cache` from `install`.
+    # The modules `deno task check` needs are downloaded first and retried twice, so one dropped
+    # download does not fail the run.
     # Seed's own pull requests run it on GitHub (.github/workflows/browser.yml), and so do its
     # pushes to `main` (.github/workflows/main.yml).
     when:
@@ -223,6 +226,8 @@ steps:
       - name: install
         optional: true
       - secrets
+    environment:
+      DENO_DIR: "${CI_WORKSPACE}/.deno-cache"
     commands:
       - |
           if [ "$${CI_PIPELINE_EVENT}" != pull_request_metadata ] ||
@@ -283,6 +288,7 @@ steps:
       KV_HOSTNAME: valkey
       KV_PORT: "6379"
       KV_PASSWORD: ci-throwaway
+      DENO_DIR: /tmp/deno-cache
     commands:
       # Wait over TCP. Postgres first runs a temporary server that listens on a unix socket only,
       # so a successful TCP connection means the real server is up (docs/handoff.md, trap 3).
@@ -304,7 +310,8 @@ steps:
             }
           }
           '
-      # The Deno cache is empty here too: the modules are downloaded first, as in `check`.
+      # Copy `install`'s cache so `integration` does not write to `.deno-cache` beside `check`.
+      - if [ -d .deno-cache ]; then cp -a .deno-cache /tmp/deno-cache; fi
       - timeout 300 deno cache --frozen tests/integration || { sleep 10; timeout 300 deno cache --frozen tests/integration; } || { sleep 30; timeout 300 deno cache --frozen tests/integration; }
       # The test files run four at a time. Each works in a schema, database or key prefix of its
       # own, so they never meet; one after another they took 15 to 18 minutes.
@@ -511,7 +518,7 @@ steps:
     image: woodpeckerci/plugin-kaniko:2.3.3@sha256:d6ecc0f37561503eeacd8f2189068c5a13c531f5629cf2ce2de0ac144824c9f4
     when: *image_when
     commands:
-      - &image_context tar -czf /kaniko/context.tar.gz --exclude ./tests --exclude ./node_modules --exclude ./.git .
+      - &image_context tar -czf /kaniko/context.tar.gz --exclude ./tests --exclude ./node_modules --exclude ./.git --exclude ./.deno-cache .
       - executor --context tar:///kaniko/context.tar.gz --dockerfile apps/api/dockerfile --no-push
         --build-arg BASE_IMAGE=registry:5000/base:ci --insecure-registry registry:5000
         --registry-mirror mirror.gcr.io

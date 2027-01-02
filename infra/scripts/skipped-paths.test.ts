@@ -15,6 +15,8 @@ Deno.test(`skips installed packages, bundles, local data and test output`, () =>
       `apps/mpa/node_modules/x/index.ts`,
       `apps/spa/dist`,
       `apps/spa/.vite/deps/a.js`,
+      `.deno-cache`,
+      `/home/x/seed/.deno-cache/deps/a.ts`,
       `.volumes/db`,
       `.git`,
       `e2e/results/playwright.config.ts`,

@@ -35,6 +35,8 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      DENO_DIR: ${{ github.workspace }}/.deno-cache
     steps:
       # GitHub compares strings without regard to case.
       - run: test "$GITHUB_REF" = refs/heads/main
@@ -44,6 +46,10 @@ jobs:
       - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
         with:
           deno-version: v2.9.7
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .deno-cache
+          key: deno-${{ runner.os }}-2.9.7-${{ hashFiles('deno.lock') }}
       - run: |
           if [ -f linked.txt ]; then
             sh infra/scripts/linked.sh install
