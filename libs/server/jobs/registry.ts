@@ -46,6 +46,10 @@ import {
   duplicateSubscriptionJob,
 } from "../billing/duplicate-subscriptions.ts"
 import { OWNED_PLAN_CANCEL_JOB, ownedPlanCancelJob } from "../billing/owned-plans.ts"
+import {
+  SUBSCRIPTION_REFRESH_JOB,
+  subscriptionRefreshJob,
+} from "../billing/subscription-refresh.ts"
 import type { Notifier } from "../signals/notify.ts"
 import { blogPublishJob, queueDueBlogJobs } from "../blog/blog-publish-job.ts"
 import { blogIndexNowJob } from "../blog/blog-indexnow-job.ts"
@@ -538,6 +542,14 @@ export const JOBS: readonly JobDefinition[] = [
       if (provider) await releaseFoundingPlaces(sql, provider, { log: mail.log })
     },
   }),
+  // Reads stored non-canceled subscriptions and applies changes via webhook rules: a rerun skips unchanged rows.
+  defineJob({
+    kind: SUBSCRIPTION_REFRESH_JOB,
+    label: `Subscription refresh`,
+    repeat: { cron: `15 4 * * *` },
+    handler: ({ sql, provider, plans, products, log }) =>
+      subscriptionRefreshJob({ sql, provider, plans, products, log }),
+  }),
   // Each reward has a row and an idempotency key of its own: a rerun credits nobody twice.
   defineJob({
     kind: REFERRAL_REWARDS_JOB,
@@ -721,6 +733,7 @@ export const BULK_JOB_KINDS: readonly string[] = [
   BLOG_SHARE_READ_JOB,
   BLOG_VIDEO_SEND_JOB,
   REFERRAL_REWARDS_JOB,
+  SUBSCRIPTION_REFRESH_JOB,
   OUTBOX_CLEANUP_JOB,
   BLOG_PUBLISH_JOB,
   BLOG_CROSSPOST_JOB,
