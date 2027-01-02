@@ -193,14 +193,47 @@ if [[ ! -e $state ]]; then
   mv "$state.tmp" "$state"
 fi
 save 'select(.runs|type=="object") | .main=null'
+
+# Read both providers for one record and save the verdict.
+check() {
+  local sha=$1
+  record=$(jq -c --arg sha "$sha" '.runs[$sha]' "$state")
+  number=$(jq -er .number <<< "$record")
+  run=$(jq -er .run <<< "$record")
+  result=$(poll) || result=error
+  if [[ $result == moved ]]; then
+    echo "Dropped $sha: a provider ran another commit, so these runs cannot confirm it."
+    save --arg sha "$sha" 'del(.runs[$sha])'
+    return
+  fi
+  save --arg sha "$sha" --arg result "$result" '.runs[$sha] |= (
+    if ($result=="pending" or $result=="error") and now-.since>86400
+    then .result="failed" else .result=$result end |
+    if .result=="failed" and .report==null then .report="pending" else . end)'
+  jq -c --arg sha "$sha" '{$sha}+.runs[$sha]' "$state"
+}
+
+# Ask about unfinished records before deciding, so a finished pair never costs a tick.
+polled=$(jq -r '.runs|to_entries[]|
+  select(.value.result=="pending" or .value.result=="error")|.key' "$state")
+while read -r sha; do
+  [[ -z $sha ]] || check "$sha"
+done <<< "$polled"
+
 exec 9< "$merge"
 flock -w 60 9
 main=$(gh api "repos/$repo/git/ref/heads/main" | jq -ser '
   select(length==1) | .[0] | select(.ref=="refs/heads/main" and .object.type=="commit") |
   .object.sha | select(test("^[0-9a-f]{40}\\z"))')
 if jq -e --arg sha "$main" '.runs|has($sha)' "$state" >/dev/null; then
-  save --arg sha "$main" '.main=$sha | .runs[$sha] |=
-    if .result=="unknown" then . else .result="error" end'
+  # A recheck that stops halfway must not leave an old pass behind.
+  save --arg sha "$main" --arg polled "$polled" '.main=$sha | .runs[$sha] |=
+    if .result=="unknown" or ($polled|contains($sha)) then . else .result="error" end'
+# One pair at a time. After 3 hours a pending pair no longer holds the next one back.
+elif waiting=$(jq -er 'first(.runs|to_entries[]|
+  select(.value.result=="pending" and now-.value.since<=10800)|.key)' "$state"); then
+  save --arg sha "$main" '.main=$sha'
+  echo "Waiting for the runs of $waiting before dispatching $main."
 else
   cron=$(WOODPECKER_SERVER="$wood_url" "$api" "repos/$repo_id/cron" | jq -ser --argjson repo_id "$repo_id" '
     select(length==1) | .[0] | map(select(.name=="hourly")) | select(length==1) | .[0] |
@@ -223,26 +256,11 @@ else
 fi
 exec 9<&-
 
-outstanding=$(jq -r '.main as $main | .runs|to_entries[] |
-  select(.value.result!="unknown" and (.key==$main or
-    .value.result=="pending" or .value.result=="error")) | .key' "$state")
-while read -r sha; do
-  [[ -n $sha ]] || continue
-  record=$(jq -c --arg sha "$sha" '.runs[$sha]' "$state")
-  number=$(jq -er .number <<< "$record")
-  run=$(jq -er .run <<< "$record")
-  result=$(poll) || result=error
-  if [[ $result == moved ]]; then
-    echo "Dropped $sha: a provider ran another commit, so these runs cannot confirm it."
-    save --arg sha "$sha" 'del(.runs[$sha])'
-    continue
-  fi
-  save --arg sha "$sha" --arg result "$result" '.runs[$sha] |= (
-    if ($result=="pending" or $result=="error") and now-.since>86400
-    then .result="failed" else .result=$result end |
-    if .result=="failed" and .report==null then .report="pending" else . end)'
-  jq -c --arg sha "$sha" '{$sha}+.runs[$sha]' "$state"
-done <<< "$outstanding"
+# The tip's record, unless it was asked about above or has no run IDs.
+if [[ $polled != *"$main"* ]] &&
+  jq -e --arg sha "$main" '.runs[$sha].result | . != null and . != "unknown"' "$state" >/dev/null; then
+  check "$main"
+fi
 
 # Batch outstanding failures under the scheduler lock, even after main moves.
 failures=$(jq -r '.runs | to_entries[] | select(.value.report=="pending") |
