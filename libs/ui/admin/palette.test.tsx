@@ -17,7 +17,7 @@ import appRu from "@i18n/app/ru.ts"
 import admin from "@i18n/admin/en.ts"
 import adminRu from "@i18n/admin/ru.ts"
 import { ADMIN_ENGLISH } from "../shell/i18n-testing.ts"
-import { passTime } from "../shell/clock-testing.ts"
+import { passTime } from "../shell/+lib.ts"
 import {
   type AdminGoTo,
   type AdminSearchChoice,

@@ -28,7 +28,7 @@ import { NewNoteDialog } from "./new-note-dialog.tsx"
 import { SearchPalette } from "../shell/+app.ts"
 import { generalRows, SHORTCUT_GROUPS, ShortcutsList } from "../shell/+lib.ts"
 import { englishLeft, PSEUDO } from "../shell/i18n-testing.ts"
-import { passTime } from "../shell/clock-testing.ts"
+import { passTime } from "../shell/+lib.ts"
 
 const window = new Window({ url: "http://app.localhost/" })
 const own = {

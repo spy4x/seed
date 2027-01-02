@@ -12,7 +12,7 @@ import { type ApiToken, ApiTokenAccess } from "@domain/api-tokens"
 import { I18nContext } from "@spy4x/preact-ui/i18n"
 import { API_TOKEN_MESSAGES } from "./api-tokens.tsx"
 import { ENGLISH, englishLeft, PSEUDO } from "../shell/i18n-testing.ts"
-import { passTime } from "../shell/clock-testing.ts"
+import { passTime } from "../shell/+lib.ts"
 import {
   API_TOKEN_OFFLINE,
   ApiTokenNewScreen,
