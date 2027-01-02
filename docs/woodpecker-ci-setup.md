@@ -782,9 +782,18 @@ follows them, so also:
 
 ## Running the steps locally
 
+In `spy4x/seed`, GitHub's `check` job runs `deno task check`, so run the short checks locally and
+leave the full check to CI ([AGENTS.md](../AGENTS.md#commands)). A product built on Seed without
+that job runs `deno task check` locally instead.
+
 ```bash
-# The checks, the integration tests on a Postgres and Valkey of their own, and the smoke set
-deno task check
+# The short checks in spy4x/seed (or `deno task check` in a product without GitHub's `check` job)
+deno task test <path>
+deno task guards
+deno task fmt:check
+deno task lint:check
+deno task ts:check
+# The integration tests on a Postgres and Valkey of their own, and the smoke set
 deno task test:integration:throwaway
 deno task e2e:local --smoke
 # The secrets scan of your branch
