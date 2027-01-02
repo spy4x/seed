@@ -24,6 +24,8 @@ import {
   billedPriceOf,
   BillingPeriod,
   BillingStatus,
+  cancellationEndsAt,
+  endsWithinPeriod,
   noChargeUntil,
   planEndsIfCancelledAt,
 } from "@domain/billing"
@@ -156,7 +158,7 @@ export function ActionDialog(
     ? billingDate(customer.currentPeriodEnd, format)
     : null
   // A past period only ended access if cancellation was already scheduled.
-  const stalePeriod = !customer.cancelAtPeriodEnd && customer.currentPeriodEnd !== null &&
+  const stalePeriod = !endsWithinPeriod(customer) && customer.currentPeriodEnd !== null &&
     Date.parse(customer.currentPeriodEnd) <= props.now.getTime()
   const keptUntil = planEndsIfCancelledAt(
     stalePeriod ? { ...customer, currentPeriodEnd: null } : customer,
@@ -168,6 +170,7 @@ export function ActionDialog(
   const [length, setLength] = useState<AdminBillingTimeLength>(`1m`)
   const nowAllowed = mayRun(operator.role, `cancel_now`)
   const periodAllowed = adminBillingActionRefusal(`cancel_period_end`, customer) === null
+  const cancelEndsAt = cancellationEndsAt(customer)
   const [when, setWhen] = useState<`period_end` | `now`>(periodAllowed ? `period_end` : `now`)
 
   let copy: DialogCopy
@@ -279,6 +282,11 @@ export function ActionDialog(
                       alreadyFree,
                       format,
                     )
+                    : cancelEndsAt !== null && customer.currentPeriodEnd !== null &&
+                        cancelEndsAt.getTime() < Date.parse(customer.currentPeriodEnd)
+                    ? t.t(`AdminBilling.ends`, {
+                      date: billingDate(cancelEndsAt.toISOString(), format),
+                    })
                     : t.t(`AdminBillingCustomer.alreadySet`)}
                 />
               ),

@@ -43,6 +43,7 @@ const PRO: GroupBilling = {
   status: BillingStatus.Active,
   currentPeriodEnd: new Date("2026-11-04T00:00:00Z"),
   cancelAtPeriodEnd: false,
+  cancelAt: null,
   trialEnd: null,
   notice: null,
   owned: false,

@@ -14,8 +14,10 @@ import {
   type BillingApplyOutcome,
   BillingNoticeKind,
   type BillingRepository,
+  endsWithinPeriod,
   findPlan,
   type GroupPurchase,
+  isEnding,
   ownedCovers,
   ownedPlanId,
   parseGroupReference,
@@ -138,6 +140,7 @@ export class PostgresBillingRepository implements BillingRepository {
           status,
           current_period_end,
           cancel_at_period_end,
+          cancel_at,
           past_due_since,
           trial_end,
           quantity,
@@ -157,6 +160,7 @@ export class PostgresBillingRepository implements BillingRepository {
         status: row.status,
         currentPeriodEnd: row.currentPeriodEnd,
         cancelAtPeriodEnd: row.cancelAtPeriodEnd,
+        cancelAt: row.cancelAt,
         pastDueSince: row.pastDueSince,
         trialEnd: row.trialEnd,
         quantity: row.quantity,
@@ -467,7 +471,11 @@ export class PostgresBillingRepository implements BillingRepository {
       // A subscription still renewing for a plan the group owns, such as one resumed in the portal.
       if (
         covered && subscription.status !== SubscriptionStatus.Canceled &&
-        !subscription.cancelAtPeriodEnd
+        !endsWithinPeriod({
+          cancelAtPeriodEnd: subscription.cancelAtPeriodEnd,
+          cancelAt: subscription.cancelAt ?? null,
+          currentPeriodEnd: subscription.currentPeriodEnd,
+        })
       ) {
         await queueOwnedPlanCancel(transaction, group.id)
       }
@@ -506,7 +514,8 @@ export class PostgresBillingRepository implements BillingRepository {
       // A deleted group still records it so a restore shows the plan the provider reported.
       const changed = before === undefined || before.planId !== planId ||
         before.status !== subscription.status || before.billingPeriod !== period ||
-        before.cancelAtPeriodEnd !== subscription.cancelAtPeriodEnd
+        before.cancelAtPeriodEnd !== subscription.cancelAtPeriodEnd ||
+        (before.cancelAt?.getTime() ?? null) !== (subscription.cancelAt?.getTime() ?? null)
       if (!changed) return applied
       await recordGroupChange(
         transaction,
@@ -542,19 +551,21 @@ async function scheduleNotices(
   if (pastDue && (!same || before.status !== SubscriptionStatus.PastDue)) {
     await scheduleBillingNotice(sql, BillingNoticeKind.PaymentFailed, groupId, occurredAt)
   }
+  const ending = isEnding({ ...after, cancelAt: after.cancelAt ?? null })
+  const beforeEnding = before !== undefined && isEnding(before)
   // Payment failure takes priority. Queue the cancellation only once it can be mailed.
   const recovered = before?.status === SubscriptionStatus.PastDue &&
     (after.status === SubscriptionStatus.Active || after.status === SubscriptionStatus.Trialing)
   if (
-    after.cancelAtPeriodEnd && !pastDue && after.status !== SubscriptionStatus.Canceled &&
-    (!same || !before.cancelAtPeriodEnd || recovered)
+    ending && !pastDue && after.status !== SubscriptionStatus.Canceled &&
+    (!same || !beforeEnding || recovered)
   ) {
     await scheduleBillingNotice(sql, BillingNoticeKind.PlanEnding, groupId, occurredAt)
   }
   if (
     after.status === SubscriptionStatus.Trialing && after.trialEnd !== null &&
     (before?.trialEnd?.getTime() !== after.trialEnd.getTime() ||
-      (before.cancelAtPeriodEnd && !after.cancelAtPeriodEnd))
+      (beforeEnding && !ending))
   ) {
     await scheduleBillingNotice(
       sql,

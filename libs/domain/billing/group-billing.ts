@@ -51,6 +51,8 @@ export interface GroupBilling {
   status: BillingStatus | null
   currentPeriodEnd: Date | null
   cancelAtPeriodEnd: boolean
+  /** The date the subscription ends on by itself, or `null` when none is set. */
+  cancelAt: Date | null
   /** When the trial ends, or `null` when there is none. */
   trialEnd: Date | null
   /**
@@ -160,6 +162,7 @@ export function toGroupBilling(
     status: managed?.status ?? null,
     currentPeriodEnd: managed?.currentPeriodEnd ?? null,
     cancelAtPeriodEnd: managed?.cancelAtPeriodEnd ?? false,
+    cancelAt: managed?.cancelAt ?? null,
     trialEnd: managed?.trialEnd ?? null,
     period: live?.period ?? null,
     notice: canManage && !handedOver && !covered
@@ -345,14 +348,16 @@ function readNotice(value: unknown): BillingNotice | null | undefined {
 
 /**
  * Reads a {@link GroupBilling} back from the API's JSON, its dates included; `null` when any field
- * required by the wire format is missing or of the wrong kind. Missing or invalid usage counts
- * become `null`. Both web apps read the billing through it.
+ * required by the wire format (other than `cancelAt`) is missing or of the wrong kind. Missing or
+ * invalid usage counts become `null`. Both web apps read the billing through it.
  */
 export function readGroupBilling(value: unknown): GroupBilling | null {
   if (typeof value !== "object" || value === null) return null
   const billing = value as Record<string, unknown>
   const { enabled, planId, status, cancelAtPeriodEnd, canManage, subscribed, hasCustomer } = billing
   const currentPeriodEnd = jsonDate(billing.currentPeriodEnd)
+  // A device's older copy leaves the field out.
+  const cancelAt = jsonDate(billing.cancelAt ?? null)
   const trialEnd = jsonDate(billing.trialEnd)
   const notice = readNotice(billing.notice)
   const seatPrice = readSeatPrice(billing.seatPrice)
@@ -365,8 +370,9 @@ export function readGroupBilling(value: unknown): GroupBilling | null {
     typeof cancelAtPeriodEnd !== "boolean" || typeof canManage !== "boolean" ||
     typeof subscribed !== "boolean" || typeof hasCustomer !== "boolean" ||
     !(status === null || (typeof status === "number" && status in BillingStatus)) ||
-    currentPeriodEnd === undefined || trialEnd === undefined || notice === undefined ||
-    seatPrice === undefined || gift === undefined || !(period === null || isBillingPeriod(period))
+    currentPeriodEnd === undefined || cancelAt === undefined || trialEnd === undefined ||
+    notice === undefined || seatPrice === undefined || gift === undefined ||
+    !(period === null || isBillingPeriod(period))
   ) {
     return null
   }
@@ -376,6 +382,7 @@ export function readGroupBilling(value: unknown): GroupBilling | null {
     status: status as BillingStatus | null,
     currentPeriodEnd,
     cancelAtPeriodEnd,
+    cancelAt,
     trialEnd,
     period,
     notice,

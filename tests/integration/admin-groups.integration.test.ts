@@ -194,6 +194,7 @@ Deno.test(`the group list and page show a subscription's plan only while effecti
       status: BillingStatus.Active,
       currentPeriodEnd: null,
       cancelAtPeriodEnd: false,
+      cancelAt: null,
       pastDueSince: null,
       trialEnd: null,
       quantity: null,

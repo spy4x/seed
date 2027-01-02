@@ -14,7 +14,14 @@ import { Notice } from "@spy4x/preact-ui/notice"
 import { PageHeader } from "@spy4x/preact-ui/page-header"
 import { RadioGroup } from "@spy4x/preact-ui/radio"
 import { Tabs } from "@spy4x/preact-ui/tabs"
-import { type AdminBillingGift, BillingStatus, type Plan, PLANS } from "@domain/billing"
+import {
+  type AdminBillingGift,
+  BillingStatus,
+  cancellationEndsAt,
+  endsWithinPeriod,
+  type Plan,
+  PLANS,
+} from "@domain/billing"
 import {
   ADMIN_GROUP_TRANSFER_ROLE,
   type AdminGroupDetail,
@@ -238,8 +245,11 @@ export function AdminGroupScreen(props: AdminGroupScreenProps): JSX.Element {
   }
 
   const { group, counts, billing } = detail
+  const ending = billing !== null && endsWithinPeriod(billing)
+  const endsAt = billing && cancellationEndsAt(billing)
+  const nextDate = ending ? endsAt ?? billing?.currentPeriodEnd : billing?.currentPeriodEnd
   const hidePeriod = billing?.status === BillingStatus.Canceled ||
-    (billing?.cancelAtPeriodEnd && !billing.currentPeriodEnd)
+    (ending && !nextDate)
   const deleted = group.deletedAt !== null
   const owner = detail.members.find((member) => member.role === GroupRole.OWNER)
   const candidates = transferCandidates(operator, detail.members)
@@ -459,13 +469,11 @@ export function AdminGroupScreen(props: AdminGroupScreenProps): JSX.Element {
                   : t.t(`AdminGroup.none`),
               },
               ...(hidePeriod ? [] : [{
-                label: billing?.cancelAtPeriodEnd
+                label: ending
                   // Beside a bought plan the group's plan goes on; only the subscription ends.
                   ? t.t(group.planOwned ? `AdminGroup.subscriptionEnds` : `AdminGroup.ends`)
                   : t.t(`AdminGroup.renews`),
-                value: billing?.currentPeriodEnd
-                  ? format.date(billing.currentPeriodEnd)
-                  : t.t(`AdminGroup.noSubscription`),
+                value: nextDate ? format.date(nextDate) : t.t(`AdminGroup.noSubscription`),
               }]),
               ...(detail.billing
                 ? [{

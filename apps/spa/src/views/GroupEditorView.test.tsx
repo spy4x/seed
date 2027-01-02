@@ -43,6 +43,7 @@ const subscribed: GroupBilling = {
   status: null,
   currentPeriodEnd: null,
   cancelAtPeriodEnd: false,
+  cancelAt: null,
   canManage: true,
   subscribed: true,
   hasCustomer: true,

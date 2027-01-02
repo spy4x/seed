@@ -53,6 +53,7 @@ const OWNER: GroupBilling = {
   status: null,
   currentPeriodEnd: null,
   cancelAtPeriodEnd: false,
+  cancelAt: null,
   trialEnd: null,
   notice: null,
   owned: false,

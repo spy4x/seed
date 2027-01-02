@@ -60,6 +60,7 @@ const subscription = (planId: string, status = BillingStatus.Active): StoredSubs
   status,
   currentPeriodEnd: new Date("2026-11-01T00:00:00Z"),
   cancelAtPeriodEnd: false,
+  cancelAt: null,
   pastDueSince: null,
   trialEnd: null,
   quantity: 1,

@@ -39,6 +39,7 @@ describe("handover trial days in group billing", () => {
     status: BillingStatus.Active,
     currentPeriodEnd: new Date("2026-10-15T10:01Z"),
     cancelAtPeriodEnd: true,
+    cancelAt: null,
     pastDueSince: null,
     trialEnd: null,
     quantity: 1,

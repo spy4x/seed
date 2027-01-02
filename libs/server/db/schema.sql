@@ -622,6 +622,8 @@ CREATE TABLE subscriptions (
     founding BOOLEAN DEFAULT FALSE NOT NULL,
     -- A late failure can correct grace only after the last known non-overdue state.
     grace_after TIMESTAMPTZ,
+    -- The date the provider ends it on, with or without `cancel_at_period_end`; `NULL` without one.
+    cancel_at TIMESTAMPTZ,
     CONSTRAINT subscriptions_status_check CHECK (status BETWEEN 1 AND 6),
     CONSTRAINT subscriptions_provider_event_rank_check CHECK (provider_event_rank BETWEEN 1 AND 3),
     CONSTRAINT subscriptions_past_due_since_check
@@ -669,6 +671,7 @@ CREATE TABLE user_subscriptions (
     active_since TIMESTAMPTZ,
     canceled_at TIMESTAMPTZ,
     grace_after TIMESTAMPTZ,
+    cancel_at TIMESTAMPTZ,
     CONSTRAINT user_subscriptions_status_check CHECK (status BETWEEN 1 AND 6),
     CONSTRAINT user_subscriptions_provider_event_rank_check
         CHECK (provider_event_rank BETWEEN 1 AND 3),

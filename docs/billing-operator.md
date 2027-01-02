@@ -39,6 +39,12 @@ A group's page shows its plan, seats, dates and last payment, and offers five ac
 | Cancel now           | Ends the subscription at once.                       | Supervisor and above |
 | Undo cancellation    | Takes back a cancellation that waits for period end. | Any operator         |
 
+A subscription counts as ending, in the figure and the filter, when it is cancelled at its period's
+end or has an end date in Stripe (`cancel_at`), which is what a cancellation in the portal
+[normally sets](billing-lifecycle.md#cancelling-and-undoing). **Undo cancellation** cannot remove
+such a date: the panel does not offer it, and a request gets 409. Remove the date in the Stripe
+dashboard, or let the owner renew in the portal.
+
 Access to the plan can end sooner if the trial or payment grace period expires first. If the group
 is already on Free, either cancellation leaves it there.
 
@@ -230,7 +236,9 @@ owner's customer, and never charges the old owner's card again without their say
    queues the worker's job `billing.handover-cancel` for every subscription that has not ended,
    which asks Stripe for the cancel and retries with backoff while Stripe fails; Stripe's webhook
    then records it. One the app has as ending already is asked for too, in case the owner turned its
-   renewal back on in the portal just before the transfer. If the worker gives up or logs an error
+   renewal back on in the portal just before the transfer. A subscription with an end date after its
+   current period still renews before that date, so the new owner can check out only once it is
+   cancelled at its period's end. If the worker gives up or logs an error
    saying the subscription was not cancelled, check the payer in Stripe. If the old owner still
    pays, cancel that subscription by hand at its period's end. The Jobs module refuses to cancel a
    waiting run of this job.
