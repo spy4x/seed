@@ -44,6 +44,7 @@ export type GuestLimitedAction =
   | "billing"
   | "telegram"
   | "comment"
+  | "picture"
 
 /** The body of a guest refusal: `forbidden`, with the guest reason and the refused action. */
 export interface GuestRefusal {
