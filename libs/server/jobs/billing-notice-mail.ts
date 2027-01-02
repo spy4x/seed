@@ -10,9 +10,10 @@ import {
   giftIsActive,
   graceEndsAt,
   isEnding,
+  personalPlanId,
   type Plan,
   type Product,
-  type StoredSubscription,
+  type StoredPersonalSubscription,
 } from "@domain/billing"
 import { closeExpiredGifts, queueGiftEndingMails } from "../billing/billing-gifts.ts"
 import { ownsCovering } from "../billing/owned-plans.ts"
@@ -48,6 +49,36 @@ interface OwnerRow extends postgres.Row {
   email: string | null
   userId: number
   handedOver: boolean
+}
+
+/** What a personal billing notice mail job needs. */
+export type PersonalBillingNoticeMailDeps = Omit<BillingNoticeMailDeps, "products">
+
+interface PersonMailRow extends postgres.Row {
+  userId: number
+  email: string | null
+}
+
+interface PersonalSubscriptionRow extends StoredPersonalSubscription {
+  userId: number
+}
+
+/** The person a personal billing mail goes to, with their first proven address, or `null`. */
+async function readMailPerson(
+  sql: postgres.Sql,
+  userId: number,
+): Promise<PersonMailRow | null> {
+  const [person] = await sql<PersonMailRow[]>`
+    SELECT users.id AS "userId", (
+      SELECT auth_keys.proven_email FROM auth_keys
+      WHERE auth_keys.user_id = users.id AND auth_keys.proven_email IS NOT NULL
+      ORDER BY auth_keys.id
+      LIMIT 1
+    ) AS email
+    FROM users
+    WHERE users.id = ${userId} AND users.deleted_at IS NULL
+  `
+  return person ?? null
 }
 
 /**
@@ -154,13 +185,15 @@ export function billingNoticeMailJob(
       kind,
       groupName: owner.name,
       planId: subscription.planId,
-      at: !subscription.cancelAtPeriodEnd && subscription.cancelAt !== null
-        ? subscription.cancelAt
-        : accessEndsAt(subscription) ?? new Date(runAt),
+      at: noticeDate(subscription, runAt),
       link: kind === BillingNoticeKind.PlanEnding && owner.handedOver
         ? null
         : new URL(`/groups/${encodeURIComponent(groupId)}/billing`, brand.webAppUrl).href,
-      planKeptUntil: planKeptUntil(subscription, judgedAt, graceDays, plans),
+      planKeptUntil: planKeptUntil(
+        subscription,
+        graceDays,
+        effectivePlanId(subscription, judgedAt, graceDays, plans) !== FREE_PLAN_ID,
+      ),
       trialHasCard: trialRequiresCard,
       reader: await readMailReader(sql, owner.userId),
       plans,
@@ -168,6 +201,95 @@ export function billingNoticeMailJob(
     if (!result.ok) {
       log("error: a billing notice mail was not sent and will be retried")
       throw new Error("billing notice mail not sent")
+    }
+  }
+}
+
+/**
+ * Mails one personal notice of `kind` to the person holding the subscription `event.aggregateId`,
+ * when that notice is still in force as the job runs. Uses the person's first proven address and
+ * saved mail settings, and links to `/profile`. A skipped trial reminder deletes its pending outbox
+ * row under `FOR UPDATE` so resumption can re-insert that date. A failed send throws for retry.
+ */
+export function personalBillingNoticeMailJob(
+  kind: BillingNoticeKind,
+  {
+    sql,
+    sender,
+    brand,
+    log,
+    now = () => new Date(),
+    graceDays = 0,
+    trialRequiresCard = true,
+    plans,
+  }: PersonalBillingNoticeMailDeps,
+): JobHandler {
+  return async (event) => {
+    if (!sender) return
+    const subscriptionId = event.aggregateId
+    const runAt = Number(event.aggregateVersion)
+    const subscription = await sql.begin(async (tx) => {
+      const [row] = await tx<PersonalSubscriptionRow[]>`
+        SELECT
+          user_id,
+          provider_subscription_id,
+          plan_id,
+          status,
+          current_period_end,
+          cancel_at_period_end,
+          cancel_at,
+          past_due_since,
+          trial_end,
+          quantity,
+          billing_period AS period,
+          ever_active
+        FROM user_subscriptions
+        WHERE id = ${subscriptionId}
+        FOR UPDATE
+      `
+      const current = row ?? null
+      if (kind !== BillingNoticeKind.TrialEnding) {
+        const [pending] = await tx`
+          SELECT 1 FROM outbox_events WHERE id = ${event.id} AND processed_at IS NULL
+        `
+        return pending ? current : null
+      }
+      if (
+        current?.status === BillingStatus.Trialing && isEnding(current) &&
+        current.trialEnd && trialNoticeAt(current.trialEnd).getTime() === runAt
+      ) {
+        await tx`DELETE FROM outbox_events WHERE id = ${event.id} AND processed_at IS NULL`
+        return null
+      }
+      return current
+    })
+    const judgedAt = new Date(Math.max(now().getTime(), runAt))
+    if (!inForce(kind, subscription, judgedAt, runAt)) return
+    const person = await readMailPerson(sql, subscription.userId)
+    if (!person) return
+    if (!person.email) {
+      log("warn: a personal billing notice was not sent: the person has no proven address")
+      return
+    }
+    const result = await sender.send(billingNoticeMail(brand, {
+      to: person.email,
+      kind,
+      groupName: null,
+      planId: subscription.planId,
+      at: noticeDate(subscription, runAt),
+      link: new URL(`/profile`, brand.webAppUrl).href,
+      planKeptUntil: planKeptUntil(
+        subscription,
+        graceDays,
+        personalPlanId(subscription, judgedAt, graceDays, plans) !== null,
+      ),
+      trialHasCard: trialRequiresCard,
+      reader: await readMailReader(sql, person.userId),
+      plans,
+    }))
+    if (!result.ok) {
+      log("error: a personal billing notice mail was not sent and will be retried")
+      throw new Error("personal billing notice mail not sent")
     }
   }
 }
@@ -233,28 +355,33 @@ export function giftEndingsJob(
   }
 }
 
+function noticeDate(subscription: StoredPersonalSubscription, runAt: number): Date {
+  return !subscription.cancelAtPeriodEnd && subscription.cancelAt !== null
+    ? subscription.cancelAt
+    : accessEndsAt(subscription) ?? new Date(runAt)
+}
+
 /**
  * Until when a past-due subscription keeps its plan: the end of its grace, or the end of a
- * cancelled period when that comes first. `null` when the group is on the free plan at `at`.
+ * cancelled period when that comes first. `null` when the subscription is not on a paid plan.
  */
 function planKeptUntil(
-  subscription: StoredSubscription,
-  at: Date,
+  subscription: StoredPersonalSubscription,
   graceDays: number,
-  plans: readonly Plan[] | undefined,
+  isPaid: boolean,
 ): Date | null {
-  if (effectivePlanId(subscription, at, graceDays, plans) === FREE_PLAN_ID) return null
+  if (!isPaid) return null
   const ends = [graceEndsAt(subscription, graceDays), accessEndsAt(subscription)]
     .filter((date): date is Date => date !== null)
   return ends.length === 0 ? null : new Date(Math.min(...ends.map((date) => date.getTime())))
 }
 
-function inForce(
+function inForce<S extends StoredPersonalSubscription>(
   kind: BillingNoticeKind,
-  subscription: StoredSubscription | null,
+  subscription: S | null,
   at: Date,
   runAt: number,
-): subscription is StoredSubscription {
+): subscription is S {
   if (billingNoticeKindOf(subscription, at) !== kind) return false
   if (kind !== BillingNoticeKind.TrialEnding) return true
   const trialEnd = subscription?.trialEnd ?? null

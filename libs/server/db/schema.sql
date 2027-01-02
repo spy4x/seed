@@ -672,6 +672,7 @@ CREATE TABLE user_subscriptions (
     canceled_at TIMESTAMPTZ,
     grace_after TIMESTAMPTZ,
     cancel_at TIMESTAMPTZ,
+    id UUID NOT NULL DEFAULT uuidv7() UNIQUE,
     CONSTRAINT user_subscriptions_status_check CHECK (status BETWEEN 1 AND 6),
     CONSTRAINT user_subscriptions_provider_event_rank_check
         CHECK (provider_event_rank BETWEEN 1 AND 3),

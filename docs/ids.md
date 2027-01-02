@@ -37,8 +37,8 @@ The browser makes the id of a note, a tag and a group, online and offline. A ret
 change then names the same record.
 
 SQL never makes an id: the application passes it in, and no `uuid` column has a default. Postgres
-18 has `uuidv7()`, so SQL may make one where no caller needs to know it first. Nothing here does
-yet.
+18 has `uuidv7()`, so SQL may make one where no caller needs to know it first;
+`user_subscriptions.id` does so.
 
 ## Sign-in tables keep integer ids
 

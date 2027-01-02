@@ -34,7 +34,7 @@ import {
   type BlogChannelKind,
   type BlogPostJobKind,
 } from "@domain/blog"
-import { BILLING_NOTICE_JOBS } from "../billing/billing-notices.ts"
+import { BILLING_NOTICE_JOBS, PERSONAL_BILLING_NOTICE_JOBS } from "../billing/billing-notices.ts"
 import { DISPUTE_ALERT_JOB, disputeAlertJob } from "../billing/dispute-alerts.ts"
 import { GIFT_ENDING_MAIL_JOB, GIFT_ENDINGS_JOB } from "../billing/billing-gifts.ts"
 import { REFERRAL_REWARDS_JOB, referralRewardsJob } from "../billing/referral-rewards.ts"
@@ -87,7 +87,12 @@ import {
   dataExportExpireJob,
   dataExportMailJob,
 } from "./data-export.ts"
-import { billingNoticeMailJob, giftEndingMailJob, giftEndingsJob } from "./billing-notice-mail.ts"
+import {
+  billingNoticeMailJob,
+  giftEndingMailJob,
+  giftEndingsJob,
+  personalBillingNoticeMailJob,
+} from "./billing-notice-mail.ts"
 import { cleanupSteps } from "./cleanup.ts"
 import { EMAIL_CHANGED_MAIL_JOB, emailChangedMailJob } from "./email-changed-mail.ts"
 import { EMAIL_CODE_MAIL_JOB, emailCodeMailJob } from "./email-code-mail.ts"
@@ -293,6 +298,12 @@ const BILLING_NOTICE_LABELS: Record<BillingNoticeKind, string> = {
   [BillingNoticeKind.TrialEnding]: `Trial ending email`,
   [BillingNoticeKind.PaymentFailed]: `Payment failed email`,
   [BillingNoticeKind.PlanEnding]: `Plan ending email`,
+}
+
+const PERSONAL_BILLING_NOTICE_LABELS: Record<BillingNoticeKind, string> = {
+  [BillingNoticeKind.TrialEnding]: `Personal trial ending email`,
+  [BillingNoticeKind.PaymentFailed]: `Personal payment failed email`,
+  [BillingNoticeKind.PlanEnding]: `Personal plan ending email`,
 }
 
 /** What the admin's Jobs module calls each automatic post job. */
@@ -523,6 +534,23 @@ export const JOBS: readonly JobDefinition[] = [
             trialRequiresCard,
             plans,
             products,
+          }),
+      })
+    ),
+  ...[BillingNoticeKind.TrialEnding, BillingNoticeKind.PaymentFailed, BillingNoticeKind.PlanEnding]
+    .map((notice) =>
+      defineJob({
+        kind: PERSONAL_BILLING_NOTICE_JOBS[notice],
+        label: PERSONAL_BILLING_NOTICE_LABELS[notice],
+        sendsMail: true,
+        about: { userIn: `user_subscriptions` },
+        handler: ({ sql, mail, graceDays, trialRequiresCard, plans }) =>
+          personalBillingNoticeMailJob(notice, {
+            sql,
+            ...mail,
+            graceDays,
+            trialRequiresCard,
+            plans,
           }),
       })
     ),
