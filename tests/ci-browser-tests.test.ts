@@ -300,7 +300,7 @@ Deno.test("only scheduled runs run the whole suite, and they skip the smoke set"
   expect(blockingSteps(ci, SMOKE, "tag", "main")).toEqual(["e2e-smoke"])
 })
 
-Deno.test("a push to main runs only fetch-linked, install, audit, check and secrets, whatever it changes", async () => {
+Deno.test("a product's push to main runs only fetch-linked, install, audit, check and secrets, whatever it changes", async () => {
   // Its pull request already ran the rest; the slow steps would be cancelled by the next merge.
   expect(runsFor(await workflow(), `push`, `main`)).toBe(true)
   for (const changed of [[], [`apps/api/x.ts`], [`apps/android/x.json`, `deno.lock`, CI]]) {

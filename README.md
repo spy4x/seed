@@ -8,6 +8,7 @@ billing, realtime, an offline app and an admin area, on Postgres and Docker Comp
 usable today, built in public.
 
 [![CI](https://ci.antonshubin.com/api/badges/15/status.svg?events=push,cron)](https://ci.antonshubin.com/repos/15)
+[![main tests](https://github.com/spy4x/seed/actions/workflows/main.yml/badge.svg?branch=main)](https://github.com/spy4x/seed/actions/workflows/main.yml)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 <!-- Seed's own site: see docs/start-a-product.md -->
