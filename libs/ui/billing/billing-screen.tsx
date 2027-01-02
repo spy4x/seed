@@ -326,7 +326,13 @@ function PlanSummary(props: GroupBillingPanelProps & { billing: GroupBilling }):
     ? price(seats.amount * seats.seats, seats.currency, format.locale)
     : flatAmount !== null && money(flatAmount)
   /** When the plan renews, or ends when it is cancelled. */
-  const nextDate = cancellationEndsAt(billing) ?? billing.currentPeriodEnd
+  const cancelEnd = cancellationEndsAt(billing)
+  const nextDate = billing.status === BillingStatus.Trialing && !billing.cancelAtPeriodEnd &&
+      billing.trialEnd !== null
+    ? (cancelEnd !== null && cancelEnd.getTime() < billing.trialEnd.getTime()
+      ? cancelEnd
+      : billing.trialEnd)
+    : cancelEnd ?? billing.currentPeriodEnd
   const periodEnd = nextDate && day(format, nextDate)
   /** The group's name inside a sentence: the person's data, isolated and never translated. */
   const group = (key: string, values: Record<string, string | number>) => (

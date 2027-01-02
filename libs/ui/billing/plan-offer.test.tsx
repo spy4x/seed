@@ -191,7 +191,7 @@ describe("a plan sold for one payment on the billing tab", () => {
       await outlined({ ...PRO_OWNER, cancelAt: new Date("2026-11-04T00:00:00Z") }),
       await outlined({ ...PRO_OWNER, cancelAt: new Date("2027-02-24T00:00:00Z") }),
       await outlined({ ...PRO_OWNER, status: BillingStatus.PastDue }),
-    ]).toEqual([true, false, true, true, false, true])
+    ]).toEqual([true, false, true, true, true, true])
   })
 
   it("promises the granted plan's refund, and none for a plan without one", async () => {

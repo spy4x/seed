@@ -17,6 +17,7 @@ import {
   endsWithinPeriod,
   findPlan,
   type GroupBilling,
+  isEnding,
   type Plan,
   planRank,
   PLANS,
@@ -86,7 +87,7 @@ export function PlanOffers(
     : t.t(`PlanOffer.subscribedUntil`, { date: end })
   // One filled button per view: no subscription leaves it to Subscribe, a cancelled or past-due
   // one to the action that keeps the subscription.
-  const primary = billing.subscribed && !ending && !pastDue
+  const primary = billing.subscribed && !isEnding(billing) && !pastDue
   return (
     <>
       {billing.products.filter((product) => product.grantsPlan).map((product) => {

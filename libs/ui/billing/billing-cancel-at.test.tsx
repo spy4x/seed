@@ -68,8 +68,12 @@ describe("GroupBillingPanel, ending on a date", () => {
       "Pro ends on 24 December 2026. Then the group moves to the free plan.",
     ])
     expect(await ending({ ...TRIAL_OWNER, cancelAt })).toEqual([
-      "· Ends on 24 December 2026",
-      "Pro ends on 24 December 2026. Then the group moves to the free plan.",
+      "· Ends on 31 October 2026",
+      "Pro ends on 31 October 2026. Then the group moves to the free plan.",
+    ])
+    expect(await ending({ ...TRIAL_OWNER, cancelAt: new Date("2026-10-25T00:00:00Z") })).toEqual([
+      "· Ends on 25 October 2026",
+      "Pro ends on 25 October 2026. Then the group moves to the free plan.",
     ])
   })
 
