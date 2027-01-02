@@ -147,6 +147,7 @@ describe("billing configuration", () => {
           purchasedProductsOf: () => Promise.resolve([]),
           subscriptionPaidAtOf: () => Promise.resolve(null),
           withdrawalsOf: () => Promise.resolve([]),
+          withdrawnContractsOf: () => Promise.resolve([]),
           recordWithdrawal: () => Promise.reject(new Error("not used")),
         },
         groups: { roleOf: () => Promise.resolve(GroupRole.OWNER) },

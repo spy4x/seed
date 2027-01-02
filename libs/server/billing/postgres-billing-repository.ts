@@ -45,7 +45,12 @@ import { recordFoundingSubscription } from "./founding-places.ts"
 import { recordDuplicateSubscription } from "./duplicate-subscriptions.ts"
 import { purchasedProductsOf, queueOwnedPlanCancel, recordPurchaseRefund } from "./owned-plans.ts"
 import { readPurchasesOf } from "./purchases.ts"
-import { readSubscriptionPaidAt, readWithdrawalsOf, recordWithdrawal } from "./withdrawals.ts"
+import {
+  readSubscriptionPaidAt,
+  readWithdrawalsOf,
+  readWithdrawnContractsOf,
+  recordWithdrawal,
+} from "./withdrawals.ts"
 import {
   applyPersonalEvent,
   lockPersonNamed,
@@ -292,11 +297,17 @@ export class PostgresBillingRepository implements BillingRepository {
     return readSubscriptionPaidAt(this.sql, groupId)
   }
 
-  withdrawalsOf(groupId: string): Promise<RecordedWithdrawal[]> {
-    return readWithdrawalsOf(this.sql, groupId)
+  withdrawalsOf(groupId: string, userId: number): Promise<RecordedWithdrawal[]> {
+    return readWithdrawalsOf(this.sql, groupId, userId)
   }
 
-  recordWithdrawal(input: RecordWithdrawalInput): Promise<RecordedWithdrawal> {
+  withdrawnContractsOf(
+    groupId: string,
+  ): Promise<Pick<RecordedWithdrawal, "contractKind" | "contractId">[]> {
+    return readWithdrawnContractsOf(this.sql, groupId)
+  }
+
+  recordWithdrawal(input: RecordWithdrawalInput): Promise<RecordedWithdrawal | null> {
     return recordWithdrawal(this.sql, input)
   }
 

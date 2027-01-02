@@ -111,6 +111,7 @@ function stack(
     purchasedProductsOf: () => Promise.resolve(bought),
     subscriptionPaidAtOf: () => Promise.resolve(null),
     withdrawalsOf: () => Promise.resolve([]),
+    withdrawnContractsOf: () => Promise.resolve([]),
     ownerSubscriptionOf: () => Promise.resolve(null),
   }
   const provider = {

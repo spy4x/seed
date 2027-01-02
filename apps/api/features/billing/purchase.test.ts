@@ -131,6 +131,7 @@ function stack(
       purchasedProductsOf: () => Promise.resolve([]),
       subscriptionPaidAtOf: () => Promise.resolve(null),
       withdrawalsOf: () => Promise.resolve([]),
+      withdrawnContractsOf: () => Promise.resolve([]),
       recordWithdrawal: () => Promise.reject(new Error("a purchase records no withdrawal")),
       purchasesOf: (id: string) => {
         reads.push(id)

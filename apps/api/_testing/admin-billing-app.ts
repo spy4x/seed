@@ -97,7 +97,7 @@ interface Setup {
   failure?: BillingError
   /** How Stripe says the refund went; `Succeeded` by default. */
   refundStatus?: RefundStatus
-  stored?: AdminBillingRecord
+  stored?: AdminBillingRecord | null
   gift?: AdminBillingGift
   giftOutcome?: BillingGiftOutcome
   purchases?: GroupPurchase[]
@@ -125,7 +125,10 @@ export function buildApp(setup: Setup = {}, auth?: APIContext["Variables"]["auth
     neverPaid: (page, pageSize) => (
       calls.push([`neverPaid`, page, pageSize]), Promise.resolve({ groups: [], total: 0 })
     ),
-    record: (groupId) => Promise.resolve(groupId === GROUP ? setup.stored ?? record : null),
+    record: (groupId) =>
+      Promise.resolve(
+        groupId === GROUP ? (setup.stored === undefined ? record : setup.stored) : null,
+      ),
     isOwnerOrMember: () => Promise.resolve(setup.member ?? false),
     claim: (claim) => {
       claims.push(claim)

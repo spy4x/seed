@@ -25,8 +25,10 @@ import { createBillingGetHandler, createBillingWithdrawHandler } from "./handler
 import { TEST_PLANS } from "../../../../libs/domain/billing/test-plans.ts"
 
 const GROUP = "7b6d8d6c-1af5-4f04-8ae4-b1ee5d111002"
+const OTHER_GROUP = "0199c3a0-0000-7000-8000-0000000000b2"
 const OWNER = 1
 const MEMBER = 2
+const NEW_OWNER = 3
 const NOW = new Date("2027-01-15T12:00:00.000Z")
 const DAYS_AGO = (days: number) => new Date(NOW.getTime() - days * ONE_DAY_IN_MILLISECONDS)
 
@@ -57,42 +59,81 @@ const purchase = (over: Partial<GroupPurchase> = {}): GroupPurchase => ({
   ...over,
 })
 
+interface StoredWithdrawalRow extends RecordedWithdrawal {
+  groupId: string
+  userId: number
+}
+
 function stack({
   subscription = null,
+  otherSubscription = null,
   paidAt = null,
+  otherPaidAt = null,
   handedOver = false,
   purchases = [],
+  otherPurchases = [],
   withdrawals = [],
   enabled = true,
   now = NOW,
-}: {
-  subscription?: StoredSubscription | null
-  paidAt?: Date | null
-  handedOver?: boolean
-  purchases?: GroupPurchase[]
-  withdrawals?: RecordedWithdrawal[]
-  enabled?: boolean
-  now?: Date
-} = {}) {
-  const stored = [...withdrawals]
-  const recordedInputs: RecordWithdrawalInput[] = []
-  const groups = roles({
+  groupRoles = {
     [`${GROUP}:${OWNER}`]: GroupRole.OWNER,
     [`${GROUP}:${MEMBER}`]: GroupRole.EDITOR,
-  })
+    [`${OTHER_GROUP}:${NEW_OWNER}`]: GroupRole.OWNER,
+  },
+  raceConflict = false,
+}: {
+  subscription?: StoredSubscription | null
+  otherSubscription?: StoredSubscription | null
+  paidAt?: Date | null
+  otherPaidAt?: Date | null
+  handedOver?: boolean
+  purchases?: GroupPurchase[]
+  otherPurchases?: GroupPurchase[]
+  withdrawals?: (RecordedWithdrawal & { groupId?: string; userId?: number })[]
+  enabled?: boolean
+  now?: Date
+  groupRoles?: Record<string, GroupRole>
+  raceConflict?: boolean
+} = {}) {
+  const stored: StoredWithdrawalRow[] = withdrawals.map((item) => ({
+    ...item,
+    groupId: item.groupId ?? GROUP,
+    userId: item.userId ?? OWNER,
+  }))
+  const recordedInputs: RecordWithdrawalInput[] = []
+  const groups = roles(groupRoles)
   const dependencies = {
     billing: {
-      get: () => Promise.resolve(subscription),
-      subscriptionPaidAtOf: () => Promise.resolve(paidAt),
-      withdrawalsOf: () => Promise.resolve([...stored]),
+      get: (id: string) => Promise.resolve(id === GROUP ? subscription : otherSubscription),
+      subscriptionPaidAtOf: (id: string) => Promise.resolve(id === GROUP ? paidAt : otherPaidAt),
+      withdrawalsOf: (id: string, userId: number) =>
+        Promise.resolve(
+          stored
+            .filter((item) => item.groupId === id && item.userId === userId)
+            .map(({ groupId: _g, userId: _u, ...row }) => row),
+        ),
+      withdrawnContractsOf: (id: string) =>
+        Promise.resolve(
+          raceConflict ? [] : stored
+            .filter((item) => item.groupId === id)
+            .map(({ contractKind, contractId }) => ({ contractKind, contractId })),
+        ),
       recordWithdrawal: (input: RecordWithdrawalInput) => {
         recordedInputs.push(input)
         const existing = stored.find((item) =>
-          item.contractKind === input.contractKind && item.contractId === input.contractId
+          item.groupId === input.groupId &&
+          item.contractKind === input.contractKind &&
+          item.contractId === input.contractId
         )
-        if (existing) return Promise.resolve(existing)
-        const created: RecordedWithdrawal = {
+        if (existing) {
+          if (existing.userId !== input.userId) return Promise.resolve(null)
+          const { groupId: _g, userId: _u, ...row } = existing
+          return Promise.resolve(row)
+        }
+        const created: StoredWithdrawalRow = {
           id: input.id,
+          groupId: input.groupId,
+          userId: input.userId,
           contractKind: input.contractKind,
           contractId: input.contractId,
           buyerName: input.buyerName,
@@ -102,16 +143,17 @@ function stack({
           submittedAt: input.submittedAt,
         }
         stored.push(created)
-        return Promise.resolve(created)
+        const { groupId: _g, userId: _u, ...row } = created
+        return Promise.resolve(row)
       },
       lockedRoleOf: (id: string, userId: number) => groups.roleOf(id, userId),
       customerOf: () => Promise.resolve("cus_1"),
       membersOf: () => Promise.resolve(1),
-      handedOver: () => Promise.resolve(handedOver),
+      handedOver: (id: string) => Promise.resolve(id === GROUP ? handedOver : false),
       ownerSubscriptionOf: () => Promise.resolve(null),
       giftOf: () => Promise.resolve(null),
       referralCodeOf: () => Promise.resolve("code"),
-      purchasesOf: () => Promise.resolve(purchases),
+      purchasesOf: (id: string) => Promise.resolve(id === GROUP ? purchases : otherPurchases),
       purchasedProductsOf: () => Promise.resolve([]),
       claimTrial: () => Promise.resolve(true),
       trialOf: () => Promise.resolve(null),
@@ -149,6 +191,7 @@ function stack({
     path: string,
     body?: unknown,
     origin = "http://local",
+    targetGroup = GROUP,
   ) => {
     const app = new Hono<APIContext>()
     app.use("*", async (c, next) => {
@@ -157,7 +200,7 @@ function stack({
       await next()
     })
     app.route("/groups/:groupId/billing", route)
-    return app.request(`http://local/groups/${GROUP}/billing${path}`, {
+    return app.request(`http://local/groups/${targetGroup}/billing${path}`, {
       method,
       headers: {
         "content-type": "application/json",
@@ -168,7 +211,7 @@ function stack({
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     })
   }
-  return { call, recordedInputs, stored }
+  return { call, recordedInputs, stored, groupRoles }
 }
 
 const VALID_SUB = {
@@ -355,5 +398,103 @@ describe("POST /billing/withdraw", () => {
     const off = await stack({ subscription: sub(), paidAt: DAYS_AGO(2), enabled: false })
       .call(OWNER, "POST", "/withdraw", VALID_SUB)
     expect([off.status, (await apiError(off)).reason]).toEqual([404, "BILLING_DISABLED"])
+  })
+
+  it("hides a previous owner's withdrawal PII after handover and rejects repeat submit with 409", async () => {
+    const purchaseItem = purchase()
+    const env = stack({
+      purchases: [purchaseItem],
+      groupRoles: {
+        [`${GROUP}:${OWNER}`]: GroupRole.OWNER,
+        [`${GROUP}:${NEW_OWNER}`]: GroupRole.ADMIN,
+      },
+    })
+    const firstRes = await env.call(OWNER, "POST", "/withdraw", {
+      contractKind: "purchase",
+      contractId: purchaseItem.id,
+      buyerName: "Ada Lovelace",
+      buyerEmail: "ada@example.com",
+    })
+    expect(firstRes.status).toBe(200)
+    const { withdrawal } = await firstRes.json()
+
+    env.groupRoles[`${GROUP}:${OWNER}`] = GroupRole.ADMIN
+    env.groupRoles[`${GROUP}:${NEW_OWNER}`] = GroupRole.OWNER
+
+    const getText = await (await env.call(NEW_OWNER, "GET", "")).text()
+    const getBody = JSON.parse(getText)
+    expect(getBody.billing.withdrawals).toEqual([])
+    expect(getBody.billing.withdrawableContracts).toEqual([])
+    expect(getText).not.toContain("Ada Lovelace")
+    expect(getText).not.toContain("ada@example.com")
+    expect(getText).not.toContain(withdrawal.statement)
+
+    const repeatRes = await env.call(NEW_OWNER, "POST", "/withdraw", {
+      contractKind: "purchase",
+      contractId: purchaseItem.id,
+      buyerName: "New Owner",
+      buyerEmail: "new@example.com",
+    })
+    const repeatText = await repeatRes.text()
+    expect(repeatRes.status).toBe(409)
+    expect(JSON.parse(repeatText).error.reason).toBe("WITHDRAWAL_NOT_ELIGIBLE")
+    expect(repeatText).not.toContain("Ada Lovelace")
+    expect(repeatText).not.toContain("ada@example.com")
+    expect(repeatText).not.toContain(withdrawal.statement)
+
+    const racing = stack({
+      purchases: [purchaseItem],
+      withdrawals: [{
+        ...withdrawal,
+        submittedAt: new Date(withdrawal.submittedAt),
+        userId: OWNER,
+      }],
+      groupRoles: { [`${GROUP}:${NEW_OWNER}`]: GroupRole.OWNER },
+      raceConflict: true,
+    })
+    const raceRes = await racing.call(NEW_OWNER, "POST", "/withdraw", {
+      contractKind: "purchase",
+      contractId: purchaseItem.id,
+      buyerName: "New Owner",
+      buyerEmail: "new@example.com",
+    })
+    expect([raceRes.status, (await apiError(raceRes)).reason])
+      .toEqual([409, "WITHDRAWAL_NOT_ELIGIBLE"])
+  })
+
+  it("isolates withdrawals and contract eligibility across groups", async () => {
+    const otherPurchase = purchase({ id: "0199c3a0-0000-7000-8000-000000000099" })
+    const env = stack({
+      subscription: sub(),
+      paidAt: DAYS_AGO(2),
+      otherSubscription: sub({ groupId: OTHER_GROUP, providerSubscriptionId: "sub_other" }),
+      otherPaidAt: DAYS_AGO(2),
+      otherPurchases: [otherPurchase],
+      withdrawals: [{
+        id: "0199c3a0-0000-7000-8000-0000000000bb",
+        groupId: OTHER_GROUP,
+        userId: OWNER,
+        contractKind: "subscription",
+        contractId: "sub_other",
+        buyerName: "Other Owner",
+        buyerEmail: "other@example.com",
+        statement: "other statement",
+        submittedAt: DAYS_AGO(1),
+      }],
+    })
+    const getText = await (await env.call(OWNER, "GET", "")).text()
+    expect(JSON.parse(getText).billing.withdrawals).toEqual([])
+    expect(getText).not.toContain("Other Owner")
+
+    for (
+      const body of [
+        { ...VALID_SUB, contractId: "sub_other" },
+        { ...VALID_SUB, contractKind: "purchase", contractId: otherPurchase.id },
+      ]
+    ) {
+      const res = await env.call(OWNER, "POST", "/withdraw", body)
+      expect([res.status, (await apiError(res)).reason]).toEqual([409, "WITHDRAWAL_NOT_ELIGIBLE"])
+    }
+    expect(env.recordedInputs).toEqual([])
   })
 })

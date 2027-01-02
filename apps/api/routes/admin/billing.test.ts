@@ -756,20 +756,29 @@ describe(`operator billing gift routes`, () => {
     expect((await (await read(app, ``)).json()).gift).toEqual(gift)
   })
 
-  it(`returns recorded withdrawals on GET /api/admin/billing/:groupId`, async () => {
+  it(`returns recorded withdrawals on GET /api/admin/billing/:groupId and /withdrawals`, async () => {
     const withdrawal = {
       id: uuidV7(),
-      contractKind: `subscription` as const,
-      contractId: `sub_acme`,
+      contractKind: `purchase` as const,
+      contractId: `p_1`,
       buyerName: `Ann Example`,
       buyerEmail: `ann@example.com`,
-      statement: `I withdraw from Pro (subscription sub_acme) for "Acme".`,
+      statement: `I withdraw from credits (purchase p_1) for "Acme".`,
       submittedAt: new Date(`2026-10-13T09:00:00.000Z`),
     }
-    const { app } = buildApp({ withdrawals: [withdrawal] })
-    const body = await (await read(app, ``)).json()
-    expect(body.withdrawals).toEqual([
-      { ...withdrawal, submittedAt: withdrawal.submittedAt.toISOString() },
-    ])
+    const expected = [{ ...withdrawal, submittedAt: withdrawal.submittedAt.toISOString() }]
+    expect((await (await read(buildApp({ withdrawals: [withdrawal] }).app, ``)).json()).withdrawals)
+      .toEqual(expected)
+    const purchaseOnly = buildApp({ stored: null, withdrawals: [withdrawal] }).app
+    expect((await read(purchaseOnly, ``)).status).toBe(404)
+    expect(await (await read(purchaseOnly, `/withdrawals`)).json()).toEqual({
+      withdrawals: expected,
+    })
+    const offRes = await read(buildApp({ billingOn: false }).app, `/withdrawals`)
+    expect([offRes.status, (await apiError(offRes)).message]).toEqual([404, ADMIN_BILLING_OFF])
+    const bad = await purchaseOnly.request(`${API_URL}/admin/billing/not-a-uuid/withdrawals`, {
+      headers: { ...sameOriginHeaders },
+    })
+    expect([bad.status, (await apiError(bad)).message]).toEqual([404, ADMIN_BILLING_NO_GROUP])
   })
 })

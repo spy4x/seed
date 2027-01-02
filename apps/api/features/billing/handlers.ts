@@ -140,12 +140,13 @@ export function createBillingGetHandler(
     // Only someone who manages the billing gets the link, and only when a referral can pay off.
     const owner = provider !== null && canManageBilling(role)
     const referralCode = owner && referrals ? await billing.referralCodeOf(data.groupId) : null
-    const [paidAt, withdrawals] = owner
+    const [paidAt, withdrawals, withdrawnContracts] = owner
       ? await Promise.all([
         billing.subscriptionPaidAtOf(data.groupId),
-        billing.withdrawalsOf(data.groupId),
+        billing.withdrawalsOf(data.groupId, data.actor.userId),
+        billing.withdrawnContractsOf(data.groupId),
       ])
-      : [null, []]
+      : [null, [], []]
     const owned = ownedPlanId(bought, plans, catalog)
     const at = now()
     const view = toGroupBilling(
@@ -201,7 +202,7 @@ export function createBillingGetHandler(
               }
               : null,
             purchases,
-            withdrawals,
+            withdrawals: withdrawnContracts,
             now: at,
             plans,
             products: catalog,
@@ -529,16 +530,20 @@ export function createBillingWithdrawHandler(
 ): CommandHandler<BillingWithdrawCommand> {
   return async ({ data }) => {
     await authorize(dependencies, data.groupId, data.actor.userId)
-    const withdrawals = await dependencies.billing.withdrawalsOf(data.groupId)
-    const existing = withdrawals.find(
+    const ownWithdrawals = await dependencies.billing.withdrawalsOf(
+      data.groupId,
+      data.actor.userId,
+    )
+    const existing = ownWithdrawals.find(
       (item) => item.contractKind === data.contractKind && item.contractId === data.contractId,
     )
     if (existing) return { withdrawal: existing }
-    const [subscription, paidAt, handedOver, purchases] = await Promise.all([
+    const [subscription, paidAt, handedOver, purchases, withdrawnContracts] = await Promise.all([
       dependencies.billing.get(data.groupId),
       dependencies.billing.subscriptionPaidAtOf(data.groupId),
       dependencies.billing.handedOver(data.groupId),
       dependencies.billing.purchasesOf(data.groupId),
+      dependencies.billing.withdrawnContractsOf(data.groupId),
     ])
     const match = withdrawableContractsOf({
       subscription: subscription
@@ -550,7 +555,7 @@ export function createBillingWithdrawHandler(
         }
         : null,
       purchases,
-      withdrawals,
+      withdrawals: withdrawnContracts,
       now: dependencies.now(),
       plans: dependencies.plans,
       products: dependencies.catalog,
@@ -572,6 +577,12 @@ export function createBillingWithdrawHandler(
       buyerEmail: data.buyerEmail,
       submittedAt: dependencies.now(),
     })
+    if (!withdrawal) {
+      throw new BillingError(
+        "WITHDRAWAL_NOT_ELIGIBLE",
+        "This contract is not eligible for withdrawal",
+      )
+    }
     return { withdrawal }
   }
 }

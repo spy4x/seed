@@ -226,10 +226,17 @@ export interface BillingRepository {
   purchasesOf(groupId: string): Promise<GroupPurchase[]>
   /** Earliest positive payment time for the group's subscription, falling back to `active_since`. */
   subscriptionPaidAtOf(groupId: string): Promise<Date | null>
-  /** Recorded 14-day contract withdrawals for the group, newest first. */
-  withdrawalsOf(groupId: string): Promise<RecordedWithdrawal[]>
-  /** Records a withdrawal and queues its receipt email and operator alert in one transaction. */
-  recordWithdrawal(input: RecordWithdrawalInput): Promise<RecordedWithdrawal>
+  /** Recorded 14-day contract withdrawals submitted by `userId` for the group, newest first. */
+  withdrawalsOf(groupId: string, userId: number): Promise<RecordedWithdrawal[]>
+  /** Contract identifiers already withdrawn for the group, without buyer details. */
+  withdrawnContractsOf(
+    groupId: string,
+  ): Promise<Pick<RecordedWithdrawal, "contractKind" | "contractId">[]>
+  /**
+   * Records a withdrawal and queues its receipt email and operator alert in one transaction.
+   * Returns `null` when another user already withdrew the same contract.
+   */
+  recordWithdrawal(input: RecordWithdrawalInput): Promise<RecordedWithdrawal | null>
 }
 
 /** The actor's role in a group, or `null` when they are not an active member of an active group. */

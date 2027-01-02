@@ -71,6 +71,7 @@ async function read(
       purchasedProductsOf: () => Promise.resolve([]),
       subscriptionPaidAtOf: () => Promise.resolve(null),
       withdrawalsOf: () => Promise.resolve([]),
+      withdrawnContractsOf: () => Promise.resolve([]),
       recordWithdrawal: unused,
     },
     groups: { roleOf: () => Promise.resolve(role) },

@@ -266,7 +266,9 @@ function providerKey(action: AdminBillingActionKind, groupId: string, key: strin
  *   refund and the immediate cancellation need a supervisor. Nobody acts on a group they own or
  *   belong to. The subscription itself changes when the provider's webhook lands.
  * - `GET /billing/:groupId/gift` is the group's active gift of a paid plan, any group, with or
- *   without a subscription. `POST /billing/:groupId/gift` gives one (a supervisor or above) and
+ *   without a subscription. `GET /billing/:groupId/withdrawals` is every recorded withdrawal of
+ *   the group, with or without a subscription. `POST /billing/:groupId/gift` gives one (a
+ *   supervisor or above) and
  *   `POST /billing/:groupId/end-gift` ends it (an operator or above). Neither calls the provider;
  *   each writes its gift and audit row once per idempotency key.
  * - `POST /billing/:groupId/referrals/:referralId/refuse` refuses a pending referral of the group and
@@ -581,6 +583,14 @@ export function createAdminBillingRoutes(
         return errorResponse(c, `not_found`, { message: ADMIN_BILLING_NO_GROUP })
       }
       return c.json({ gift: await store.gift(groupId, now()) })
+    })
+    .get(`/billing/:groupId/withdrawals`, limit, async (c) => {
+      const groupId = c.req.param(`groupId`)
+      if (billing === null) return errorResponse(c, `not_found`, { message: ADMIN_BILLING_OFF })
+      if (!isUuid(groupId)) {
+        return errorResponse(c, `not_found`, { message: ADMIN_BILLING_NO_GROUP })
+      }
+      return c.json({ withdrawals: await store.withdrawals(groupId) })
     })
     .post(`/billing/:groupId/gift`, limit, (c) =>
       runWrite(

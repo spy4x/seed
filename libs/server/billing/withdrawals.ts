@@ -60,29 +60,48 @@ export async function readSubscriptionPaidAt(
   return row?.paidAt ?? null
 }
 
-/** Reads every recorded withdrawal for `groupId`, newest first. */
+/**
+ * Reads recorded withdrawals for `groupId`, newest first. Pass `userId` for group-facing reads so
+ * one owner never sees another user's buyer details; omit it only for operator views.
+ */
 export async function readWithdrawalsOf(
   sql: postgres.Sql,
   groupId: string,
+  userId?: number,
 ): Promise<RecordedWithdrawal[]> {
   const rows = await sql<WithdrawalRow[]>`
     SELECT id, contract_kind, contract_id, buyer_name, buyer_email, statement, submitted_at
     FROM billing_withdrawals
     WHERE group_id = ${groupId}
+    ${userId === undefined ? sql`` : sql`AND user_id = ${userId}`}
     ORDER BY submitted_at DESC, id DESC
   `
   return rows.map(toRecordedWithdrawal)
 }
 
+/** Reads only the `(contract_kind, contract_id)` pairs already withdrawn for `groupId`. */
+export async function readWithdrawnContractsOf(
+  sql: postgres.Sql,
+  groupId: string,
+): Promise<Pick<RecordedWithdrawal, "contractKind" | "contractId">[]> {
+  const rows = await sql<{ contractKind: WithdrawalContractKind; contractId: string }[]>`
+    SELECT contract_kind, contract_id
+    FROM billing_withdrawals
+    WHERE group_id = ${groupId}
+    ORDER BY contract_kind, contract_id
+  `
+  return rows.map((row) => ({ contractKind: row.contractKind, contractId: row.contractId }))
+}
+
 /**
  * Records a withdrawal and queues its receipt email and operator alert in one transaction. On
  * conflict for `(group_id, contract_kind, contract_id)`, returns the existing row without queueing
- * duplicate jobs.
+ * duplicate jobs when submitted by the same user, or `null` when submitted by someone else.
  */
 export function recordWithdrawal(
   sql: postgres.Sql,
   input: RecordWithdrawalInput,
-): Promise<RecordedWithdrawal> {
+): Promise<RecordedWithdrawal | null> {
   return sql.begin(async (tx) => {
     const [group] = await tx<{ name: string }[]>`
       SELECT name FROM groups WHERE id = ${input.groupId}
@@ -111,13 +130,15 @@ export function recordWithdrawal(
       await enqueueJob(tx, WITHDRAWAL_ALERT_JOB, inserted.id, { inMs: 0 })
       return toRecordedWithdrawal(inserted)
     }
-    const [existing] = await tx<WithdrawalRow[]>`
-      SELECT id, contract_kind, contract_id, buyer_name, buyer_email, statement, submitted_at
+    const [existing] = await tx<(WithdrawalRow & { userId: number | null })[]>`
+      SELECT id, user_id, contract_kind, contract_id, buyer_name, buyer_email, statement,
+        submitted_at
       FROM billing_withdrawals
       WHERE group_id = ${input.groupId}
         AND contract_kind = ${input.contractKind}
         AND contract_id = ${input.contractId}
     `
+    if (existing.userId !== input.userId) return null
     return toRecordedWithdrawal(existing)
   })
 }

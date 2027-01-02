@@ -30,11 +30,7 @@ import {
 import { apiError } from "../../_testing/api-error.ts"
 import { TEST_PLANS, TEST_USER_PLAN } from "../../../../libs/domain/billing/test-plans.ts"
 
-/**
- * The billing route over the real handlers on buses with the session gate, as the API wires them.
- * Only the repository and the provider are stand-ins, so a route that skipped the buses, or a
- * handler that skipped the owner check, fails here.
- */
+/** Billing route over real handlers and session gate; repository and provider are fakes. */
 
 const groupId = "7b6d8d6c-1af5-4f04-8ae4-b1ee5d111002"
 const OTHER_GROUP = "0199f0c4-6a1e-7c2d-9b3a-4d5e6f708192"
@@ -137,6 +133,7 @@ function stack(
       purchasedProductsOf: () => Promise.resolve([]),
       subscriptionPaidAtOf: () => Promise.resolve(null),
       withdrawalsOf: () => Promise.resolve([]),
+      withdrawnContractsOf: () => Promise.resolve([]),
       recordWithdrawal: () => Promise.reject(new Error("not used")),
     },
     groups,
