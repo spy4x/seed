@@ -11,27 +11,28 @@ export const BILLING_NOTICE_JOBS: Readonly<Record<BillingNoticeKind, string>> = 
   [BillingNoticeKind.PlanEnding]: "billing.plan-ending-mail",
 }
 
+/** The worker's job that mails each personal billing notice to the person paying. */
+export const PERSONAL_BILLING_NOTICE_JOBS: Readonly<Record<BillingNoticeKind, string>> = {
+  [BillingNoticeKind.TrialEnding]: "billing.personal-trial-ending-mail",
+  [BillingNoticeKind.PaymentFailed]: "billing.personal-payment-failed-mail",
+  [BillingNoticeKind.PlanEnding]: "billing.personal-plan-ending-mail",
+}
+
 /** When the mail that a trial ends soon goes out: {@link TRIAL_NOTICE_DAYS} days before its end. */
 export function trialNoticeAt(trialEnd: Date): Date {
   return new Date(trialEnd.getTime() - TRIAL_NOTICE_DAYS * ONE_DAY_IN_MILLISECONDS)
 }
 
-/**
- * Queues the mail of one notice for the group, to run at `at`, in the caller's transaction, so the
- * mail is queued exactly when the change that calls for it commits. Trial reminders are keyed by
- * date. Each new payment failure or cancellation supersedes earlier jobs of its kind, even when
- * two distinct changes have the same provider timestamp.
- */
-export async function scheduleBillingNotice(
+async function scheduleNotice(
   sql: postgres.Sql | postgres.TransactionSql,
+  job: string,
   kind: BillingNoticeKind,
-  groupId: string,
+  aggregateId: string,
   at: Date,
 ): Promise<void> {
-  const job = BILLING_NOTICE_JOBS[kind]
   let version = at.getTime()
   if (kind !== BillingNoticeKind.TrialEnding) {
-    const scope = sql`aggregate_type = ${JOB_AGGREGATE} AND aggregate_id = ${groupId}
+    const scope = sql`aggregate_type = ${JOB_AGGREGATE} AND aggregate_id = ${aggregateId}
       AND event_kind = ${job}`
     await sql`
       UPDATE outbox_events SET processed_at = now(), cancelled_at = now()
@@ -48,9 +49,37 @@ export async function scheduleBillingNotice(
     INSERT INTO outbox_events (
       id, event_kind, aggregate_type, aggregate_id, aggregate_version, available_at, request_id
     ) VALUES (
-      ${uuidV7()}, ${job}, ${JOB_AGGREGATE}, ${groupId},
+      ${uuidV7()}, ${job}, ${JOB_AGGREGATE}, ${aggregateId},
       ${version}, ${at}, ${currentRequestId() ?? null}
     )
     ON CONFLICT (aggregate_type, aggregate_id, aggregate_version, event_kind) DO NOTHING
   `
+}
+
+/**
+ * Queues the mail of one notice for the group, to run at `at`, in the caller's transaction, so the
+ * mail is queued exactly when the change that calls for it commits. Trial reminders are keyed by
+ * date. Each new payment failure or cancellation supersedes earlier jobs of its kind, even when
+ * two distinct changes have the same provider timestamp.
+ */
+export function scheduleBillingNotice(
+  sql: postgres.Sql | postgres.TransactionSql,
+  kind: BillingNoticeKind,
+  groupId: string,
+  at: Date,
+): Promise<void> {
+  return scheduleNotice(sql, BILLING_NOTICE_JOBS[kind], kind, groupId, at)
+}
+
+/**
+ * Queues the mail of one personal notice for the subscription `subscriptionId`, to run at `at`,
+ * with the same trial-date deduplication and superseding rules as {@link scheduleBillingNotice}.
+ */
+export function schedulePersonalBillingNotice(
+  sql: postgres.Sql | postgres.TransactionSql,
+  kind: BillingNoticeKind,
+  subscriptionId: string,
+  at: Date,
+): Promise<void> {
+  return scheduleNotice(sql, PERSONAL_BILLING_NOTICE_JOBS[kind], kind, subscriptionId, at)
 }

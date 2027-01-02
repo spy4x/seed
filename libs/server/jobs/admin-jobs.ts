@@ -36,7 +36,10 @@ import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { type CatalogText, catalogText } from "@domain/catalog"
 import { BillingNoticeKind } from "@domain/billing"
 import { GIFT_ENDING_MAIL_JOB } from "@server/billing/billing-gifts.ts"
-import { BILLING_NOTICE_JOBS } from "@server/billing/billing-notices.ts"
+import {
+  BILLING_NOTICE_JOBS,
+  PERSONAL_BILLING_NOTICE_JOBS,
+} from "@server/billing/billing-notices.ts"
 import { IMAGE_PROCESS_JOB, IMAGE_WIDTHS_JOB } from "../files/images.ts"
 import { JOB_RETRY } from "./job-failures.ts"
 import { JOB_AGGREGATE, JOB_AGGREGATE_ID, LEGACY_JOB_AGGREGATE_ID } from "./jobs.ts"
@@ -396,6 +399,7 @@ export async function runJobNow(
     SET available_at = now(), aggregate_version = CASE
       WHEN event_kind IN (
         ${BILLING_NOTICE_JOBS[BillingNoticeKind.TrialEnding]},
+        ${PERSONAL_BILLING_NOTICE_JOBS[BillingNoticeKind.TrialEnding]},
         ${GIFT_ENDING_MAIL_JOB}
       ) THEN aggregate_version
       ELSE ${versionNow(sql)}

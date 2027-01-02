@@ -13,7 +13,7 @@ import {
   BLOG_VIDEO_SEND_JOB,
 } from "@domain/blog"
 import { CATALOG_INDEXNOW_JOB } from "@domain/catalog"
-import { BILLING_NOTICE_JOBS } from "../billing/billing-notices.ts"
+import { BILLING_NOTICE_JOBS, PERSONAL_BILLING_NOTICE_JOBS } from "../billing/billing-notices.ts"
 import { GIFT_ENDING_MAIL_JOB, GIFT_ENDINGS_JOB } from "../billing/billing-gifts.ts"
 import { FOUNDING_RELEASES_JOB } from "../billing/founding-releases.ts"
 import { REFERRAL_REWARDS_JOB } from "../billing/referral-rewards.ts"
@@ -86,6 +86,7 @@ const QUEUED_KINDS = [
   WEEKLY_DIGEST_SCHEDULE_JOB,
   WEEKLY_DIGEST_MAIL_JOB,
   ...Object.values(BILLING_NOTICE_JOBS),
+  ...Object.values(PERSONAL_BILLING_NOTICE_JOBS),
   GIFT_ENDINGS_JOB,
   FOUNDING_RELEASES_JOB,
   GIFT_ENDING_MAIL_JOB,

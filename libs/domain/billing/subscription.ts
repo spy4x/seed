@@ -199,6 +199,19 @@ export function effectivePlanId(
   )
 }
 
+/**
+ * The personal plan a person's subscription gives at `now`, or `null` when it gives none. Uses
+ * {@link isUserPlan} rather than {@link isGroupPlan} so a live or in-grace personal plan is kept.
+ */
+export function personalPlanId(
+  subscription: StoredPersonalSubscription | null,
+  now: Date,
+  graceDays: number,
+  plans: readonly Plan[] = PLANS,
+): string | null {
+  return subscribedPlanId(subscription, now, graceDays, plans, isUserPlan)
+}
+
 /** The plan the subscription alone gives at `now` when `canHold` it, or `null` for none. */
 function subscribedPlanId(
   subscription: StoredPersonalSubscription | null,
@@ -289,7 +302,7 @@ export enum BillingNoticeKind {
  * plan that ends, then a trial that ends soon; a trial cancelled at its end is a plan that ends.
  */
 export function billingNoticeKindOf(
-  subscription: StoredSubscription | null,
+  subscription: StoredPersonalSubscription | null,
   now: Date,
 ): BillingNoticeKind | null {
   if (subscription === null) return null
