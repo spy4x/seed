@@ -1,9 +1,9 @@
 /// <reference lib="deno.ns" />
 /**
- * Holds `.github/workflows/browser.yml`, which runs Seed's pull-request `check`, `lighthouse`,
- * `browser`, `e2e-smoke`, `integration` and `runtimes`, to the steps of those names in
- * `.woodpecker/`, those steps to skipping Seed's own pull requests only, its `file-store` job to
- * running the file store suite, and the `browser` job, the check branch protection requires, to
+ * Holds `.github/workflows/browser.yml`, which runs everything Seed's pull requests are checked
+ * by, to the steps of `.woodpecker/` that a product's pull request runs, every Woodpecker workflow
+ * to running nothing for Seed's own pull requests, its `file-store` job to running the file store
+ * suite, and the `browser` job, the check branch protection requires, to
  * failing whenever a job that had to run did not pass. It also holds `main.yml`, which runs the
  * `check` of a push to `main`, except in a product that deploys every such push: there Woodpecker
  * runs it and `main.yml` is gone (docs/products.md, "GitHub too").
@@ -11,7 +11,7 @@
 import { expect } from "@std/expect"
 import { fromFileUrl } from "@std/path"
 import { parse } from "@std/yaml"
-import { SLOW_OUTPUTS } from "../infra/scripts/browser-plan.ts"
+import { PATH_OUTPUTS, SLOW_OUTPUTS } from "../infra/scripts/browser-plan.ts"
 import { GITHUB_BROWSER_REPO, runsFor, stages, type Step } from "./woodpecker-when.ts"
 
 const read = (path: string) =>
@@ -82,8 +82,10 @@ interface Mirror {
   job: string
   workflow: Workflow
   step: string
-  /** The step's Valkey service. A job without one has no services. */
+  /** The step's Valkey service. A job without one has no Valkey. */
   valkey?: string
+  /** Set on a job whose one service is the step's Postgres. */
+  postgres?: boolean
   /** The plan output that says whether the job runs. A job without one always runs. */
   output?: string
   env: Record<string, string>
@@ -157,10 +159,63 @@ const JOBS: Mirror[] = [
     env: {},
     first: [],
   },
+  {
+    job: `backup-restore`,
+    workflow: ci,
+    step: `backup-restore`,
+    postgres: true,
+    output: `restore`,
+    env: {},
+    first: [],
+    minutes: 15,
+  },
+  {
+    job: `alert-rules`,
+    workflow: ci,
+    step: `alert-rules`,
+    output: `alerts`,
+    env: {},
+    first: [],
+    minutes: 5,
+  },
+  { job: `android`, workflow: ci, step: `android`, output: `android`, env: {}, first: [] },
+  {
+    job: `video`,
+    workflow: ci,
+    step: `video`,
+    output: `video`,
+    env: {},
+    first: ci.steps.install.commands!,
+    minutes: 15,
+  },
+]
+
+/** The jobs that build images, and the plan output of each. */
+const IMAGE_JOBS = [
+  { job: `images`, output: `images` },
+  { job: `runtime-images`, output: `images` },
+  { job: `data-images`, output: `data` },
+]
+
+/** The job that holds what every pull request runs besides `check`: it is never skipped. */
+const SCAN = `scan`
+
+/** Every job between `changes` and `browser`, in the workflow's order. */
+const ORDER = [
+  ...JOBS.slice(0, 6).map(({ job }) => job),
+  SCAN,
+  `backup-restore`,
+  `alert-rules`,
+  ...IMAGE_JOBS.map(({ job }) => job),
+  `android`,
+  `video`,
+  SHELL_TESTS,
+  FILE_STORE,
 ]
 
 const PLANNED = [
   ...JOBS.flatMap(({ job, output }) => output ? [{ job, output }] : []),
+  ...IMAGE_JOBS,
   { job: FILE_STORE, output: `files` },
 ]
 
@@ -222,7 +277,7 @@ Deno.test(`hourly dispatch runs both suites on the main event commit and propaga
 
 Deno.test(`browser needs every other job, runs always, and only the planned jobs can be skipped`, () => {
   const names = Object.keys(github.jobs)
-  const jobs = [...JOBS.map(({ job }) => job), SHELL_TESTS, FILE_STORE]
+  const jobs = ORDER
   expect(names).toEqual([`changes`, ...jobs, `browser`])
   expect(github.jobs.browser.needs).toEqual(names.slice(0, -1))
   const output = (job: string) => PLANNED.find((entry) => entry.job === job)?.output
@@ -251,24 +306,25 @@ Deno.test(`the file-store job runs deno task test:files outside a container`, ()
 
 Deno.test(`the changes job plans from the merge commit and passes every answer on`, () => {
   const { outputs, steps } = github.jobs.changes
+  const planned = [...new Set(PLANNED.map(({ output }) => output))]
   expect(outputs).toEqual(Object.fromEntries(
-    [...PLANNED.map(({ output }) => output), `specs`]
-      .map((output) => [output, `\${{ steps.plan.outputs.${output} }}`]),
+    [...planned, `specs`].map((output) => [output, `\${{ steps.plan.outputs.${output} }}`]),
   ))
   // An output the plan does not write is empty, and `browser` then refuses the skipped job.
-  expect(PLANNED.map(({ output }) => output).sort()).toEqual([...SLOW_OUTPUTS].sort())
+  expect(planned.sort()).toEqual([...SLOW_OUTPUTS, ...Object.keys(PATH_OUTPUTS)].sort())
   expect(steps[0].with?.[`fetch-depth`]).toBe(2)
   expect(steps.find(({ id }) => id === `plan`)?.run).toMatch(/ infra\/scripts\/browser-plan\.ts$/)
 })
 
 Deno.test(`each GitHub job runs its Woodpecker step's commands in the same image, with the same env and services`, () => {
-  for (const { job, workflow, step, valkey, env, first, oneShell, minutes = 30 } of JOBS) {
+  for (const mirror of JOBS) {
+    const { job, workflow, step, valkey, postgres, env, first, oneShell, minutes = 30 } = mirror
     const ours = github.jobs[job]
     const theirs = workflow.steps[step]
     expect(ours[`runs-on`]).toBe(`ubuntu-latest`)
     expect({ job, minutes: ours[`timeout-minutes`] }).toEqual({ job, minutes })
     expect({ job, container: ours.container }).toEqual({ job, container: { image: theirs.image } })
-    expect({ job, env: ours.env }).toEqual({ job, env: { ...theirs.environment, ...env } })
+    expect({ job, env: ours.env ?? {} }).toEqual({ job, env: { ...theirs.environment, ...env } })
     // GitHub waits for the services' health checks, so the port wait is left out.
     const commands = [
       ...first,
@@ -278,17 +334,19 @@ Deno.test(`each GitHub job runs its Woodpecker step's commands in the same image
     expect({ job, run: ours.steps.flatMap(({ run }) => run ? [run.trim()] : []) })
       .toEqual({ job, run: commands })
     expect(ours.steps.some(({ env }) => env)).toBe(false)
-    if (!valkey) {
+    if (!valkey && !postgres) {
       expect({ job, services: ours.services }).toEqual({ job, services: undefined })
       continue
     }
-    expect(Object.keys(ours.services!)).toEqual([`postgres`, valkey])
+    expect(Object.keys(ours.services!)).toEqual(valkey ? [`postgres`, valkey] : [`postgres`])
     expect(ours.services!.postgres.image).toBe(workflow.services.postgres.image)
     expect(ours.services!.postgres.env).toEqual(workflow.services.postgres.environment)
-    expect(ours.services![valkey].image).toBe(workflow.services[valkey].image)
-    expect(ours.services![valkey].env).toEqual({
-      VALKEY_EXTRA_FLAGS: `--requirepass ${theirs.environment!.KV_PASSWORD}`,
-    })
+    if (valkey) {
+      expect(ours.services![valkey].image).toBe(workflow.services[valkey].image)
+      expect(ours.services![valkey].env).toEqual({
+        VALKEY_EXTRA_FLAGS: `--requirepass ${theirs.environment!.KV_PASSWORD}`,
+      })
+    }
     for (const service of Object.values(ours.services!)) {
       expect({ job, options: service.options }).toEqual({
         job,
@@ -381,21 +439,196 @@ Deno.test(`a push to main of Seed runs the full check on GitHub, and no later pu
   }
 })
 
-Deno.test(`Woodpecker runs only its quick steps on an ordinary pull request of Seed, and the restore test on a migration`, () => {
-  const ran = (workflow: Workflow, file: string) =>
-    stages(workflow, `pull_request`, `main`, [file], GITHUB_BROWSER_REPO).flat().sort()
-  const quick = [`audit`, `fetch-linked`, `install`, `secrets`]
-  for (const file of [`apps/api/features/notes/list.ts`, `libs/ui/notes/a.tsx`, `e2e/a.e2e.ts`]) {
-    expect({ file, ci: ran(ci, file), browser: ran(browser, file) })
-      .toEqual({ file, ci: quick, browser: [`linked-libraries`, `ready`] })
+Deno.test(`no Woodpecker workflow runs for a pull request of Seed, whatever it changes or its title`, () => {
+  const files = [`apps/api/x.ts`, `libs/server/db/migrations/a.sql`, `apps/android/a`, `README.md`]
+  for (
+    const [path, workflow] of [[`ci.yml`, ci], [`ci-browser.yml`, browser], [
+      `wip.yml`,
+      wip,
+    ]] as const
+  ) {
+    const events = path === `wip.yml` ? [`pull_request`] : [`pull_request`, `pull_request_metadata`]
+    for (const event of events) {
+      for (const file of files) {
+        const ran = (repo?: string) => stages(workflow, event, `main`, [file], repo).flat()
+        expect({ path, event, file, seed: ran(GITHUB_BROWSER_REPO) })
+          .toEqual({ path, event, file, seed: [] })
+        expect({ path, event, file, product: ran().length > 0 })
+          .toEqual({ path, event, file, product: true })
+      }
+    }
   }
-  expect(ran(ci, `libs/server/db/migrations/a.sql`)).toEqual([...quick, `backup-restore`].sort())
 })
 
-Deno.test(`a [WIP] pull request of Seed keeps only the secret scan on Woodpecker`, () => {
-  const ran = (repo?: string) => stages(wip, `pull_request`, `main`, [`apps/api/x.ts`], repo).flat()
-  expect(ran(GITHUB_BROWSER_REPO)).toEqual([`secrets`])
-  expect(ran()).toEqual([`install`, `secrets`, `check`])
+/** Steps that only prepare the ones beside them. */
+const SETUP = [`fetch-linked`, `install`, `ready`]
+
+/** The GitHub job that does, for Seed, what a Woodpecker step does for a product's pull request. */
+const COUNTERPARTS: Record<string, string> = {
+  audit: SCAN,
+  secrets: SCAN,
+  "linked-libraries": SCAN,
+  check: `check`,
+  integration: `integration`,
+  runtimes: `runtimes`,
+  lighthouse: `lighthouse`,
+  browser: `browser-pages`,
+  "e2e-smoke": `e2e-smoke`,
+  "backup-restore": `backup-restore`,
+  "alert-rules": `alert-rules`,
+  "image-node": `runtime-images`,
+  "image-bun": `runtime-images`,
+  "image-mpa-node": `runtime-images`,
+  "image-mpa-bun": `runtime-images`,
+  "image-base": `images`,
+  "image-api": `images`,
+  "image-spa": `images`,
+  "image-mpa": `images`,
+  "image-admin": `images`,
+  "image-backup": `data-images`,
+  "image-db": `data-images`,
+  android: `android`,
+  video: `video`,
+}
+
+const pullRequestSteps = (workflow: Workflow) =>
+  Object.entries(workflow.steps).filter(([, step]) => {
+    const conditions = [step.when ?? []].flat()
+    return conditions.length === 0 ||
+      conditions.some(({ event }) =>
+        event === undefined || [event].flat().some((name) => name.startsWith(`pull_request`))
+      )
+  })
+
+Deno.test(`every Woodpecker step a product's pull request runs has a GitHub job for Seed's`, () => {
+  for (const workflow of [ci, browser, wip]) {
+    for (const [name] of pullRequestSteps(workflow)) {
+      if (SETUP.includes(name)) continue
+      expect(
+        github.jobs[COUNTERPARTS[name]],
+        `Seed runs nothing on Woodpecker for a pull request: add what step ${name} checks to a job of .github/workflows/browser.yml and name it in COUNTERPARTS (tests/github-browser-workflow.test.ts).`,
+      ).toBeDefined()
+    }
+  }
+})
+
+const runLines = (job: string) =>
+  github.jobs[job].steps.flatMap(({ run }) => run ? [run.trim()] : [])
+
+/** The `docker build` that builds what a kaniko step builds, without pushing it. */
+function dockerBuild(name: string): string {
+  const command = ci.steps[name].commands!.find((line) => line.startsWith(`executor`))!
+  const [, context, dockerfile] = /--context (\S+) --dockerfile (\S+)/.exec(command)!
+  const folder = context.startsWith(`tar://`) ? `.` : context.replaceAll(`"`, ``)
+    .replace(`$$PWD/`, ``).replace(`$$PWD`, `.`)
+  const tag = command.includes(`--destination`) ? ` -t seed-base:ci` : ``
+  const base = command.includes(`--build-arg BASE_IMAGE=`)
+    ? ` --build-arg BASE_IMAGE=seed-base:ci`
+    : ``
+  return `docker build -f ${dockerfile}${tag}${base} ${folder}`
+}
+
+Deno.test(`the GitHub image jobs build every image Woodpecker's image steps build, and push none`, () => {
+  for (const { job } of IMAGE_JOBS) {
+    const steps = Object.keys(ci.steps).filter((name) => COUNTERPARTS[name] === job)
+    expect({ job, builds: runLines(job).filter((line) => line.startsWith(`docker `)) })
+      .toEqual({ job, builds: steps.map(dockerBuild) })
+  }
+  expect(source).not.toMatch(/docker (push|login)|--push\b/)
+})
+
+Deno.test(`the steps behind one plan output share one path list`, () => {
+  // The plan reads the first step of each output (infra/scripts/browser-plan.ts).
+  for (const { job, output } of IMAGE_JOBS) {
+    const first = PATH_OUTPUTS[output as keyof typeof PATH_OUTPUTS]
+    for (const name of Object.keys(ci.steps).filter((step) => COUNTERPARTS[step] === job)) {
+      expect({ name, when: ci.steps[name].when }).toEqual({ name, when: ci.steps[first].when })
+    }
+  }
+})
+
+Deno.test(`the scan job audits and checks the linked libraries as Woodpecker does`, () => {
+  expect(github.jobs[SCAN].steps[0].with).toEqual({
+    "fetch-depth": 0,
+    "persist-credentials": false,
+  })
+  expect(runLines(SCAN).slice(1)).toEqual([
+    ...ci.steps[`fetch-linked`].commands!,
+    ...ci.steps.audit.commands!,
+    ...browser.steps[`linked-libraries`].commands!,
+  ].map((line) => line.replaceAll(`$$`, `$`).trim()))
+})
+
+/**
+ * Runs the scan job's first command in the repository `dir` with a fake `docker` and `gitleaks`,
+ * and returns the subjects of the commits `gitleaks` was told to scan.
+ */
+async function scanned(dir: string) {
+  const [command] = runLines(SCAN)
+  expect(command).toContain(ci.steps.secrets.image)
+  const bin = `${dir}/.git/fake-bin`
+  await Deno.mkdir(bin, { recursive: true })
+  // `docker run … --entrypoint sh <image> -euc <script>` runs the script here instead.
+  await Deno.writeTextFile(
+    `${bin}/docker`,
+    `#!/bin/bash\nwhile [ "$1" != -euc ]; do shift; done\nHOME="${bin}" exec sh -euc "$2"\n`,
+  )
+  await Deno.writeTextFile(
+    `${bin}/gitleaks`,
+    `#!/bin/bash\n[ "$1 $2 $3 $4" = "git --redact --verbose --no-banner" ] || exit 9\n` +
+      `git log --format=%s "\${5#--log-opts=}" > "${bin}/commits"\n`,
+  )
+  for (const name of [`docker`, `gitleaks`]) await Deno.chmod(`${bin}/${name}`, 0o755)
+  const { success } = await new Deno.Command(`bash`, {
+    args: [`-e`, `-c`, `PATH="${bin}:$PATH"\n${command}`],
+    cwd: dir,
+    stdout: `null`,
+    stderr: `null`,
+  }).output()
+  return success
+    ? (await Deno.readTextFile(`${bin}/commits`)).split(`\n`).filter(Boolean).sort()
+    : `failed`
+}
+
+async function repository(
+  run: (dir: string, git: (...args: string[]) => Promise<void>) => unknown,
+) {
+  const dir = await Deno.makeTempDir()
+  const git = async (...args: string[]) => {
+    const { success, stderr } = await new Deno.Command(`git`, {
+      args: [`-c`, `user.name=t`, `-c`, `user.email=t@example.com`, ...args],
+      cwd: dir,
+    }).output()
+    if (!success) throw new Error(new TextDecoder().decode(stderr))
+  }
+  try {
+    await git(`init`, `-q`, `-b`, `main`)
+    await git(`commit`, `-q`, `--allow-empty`, `-m`, `base`)
+    await run(dir, git)
+  } finally {
+    await Deno.remove(dir, { recursive: true })
+  }
+}
+
+Deno.test(`the secret scan covers every commit of the pull request and none of main's`, async () => {
+  await repository(async (dir, git) => {
+    const commit = (subject: string) => git(`commit`, `-q`, `--allow-empty`, `-m`, subject)
+    await git(`checkout`, `-qb`, `topic`)
+    await commit(`first`)
+    await commit(`second`)
+    await git(`checkout`, `-q`, `main`)
+    await commit(`later on main`)
+    // GitHub checks out a merge of the pull request's head into its base.
+    await git(`merge`, `-q`, `--no-ff`, `-m`, `merge`, `topic`)
+    expect(await scanned(dir)).toEqual([`first`, `second`])
+  })
+})
+
+Deno.test(`the secret scan fails on a checkout that is no merge, rather than scan nothing`, async () => {
+  // gitleaks passes a range git cannot read, so the script has to resolve it first.
+  await repository(async (dir) => {
+    expect(await scanned(dir)).toBe(`failed`)
+  })
 })
 
 const shell = github.jobs[SHELL_TESTS]
@@ -466,10 +699,15 @@ Deno.test(`browser fails unless the plan succeeded and each job passed or was no
   const [step] = github.jobs.browser.steps
   const results = [`success`, `failure`, `cancelled`, `skipped`]
   const needed = [`true`, `false`, ``]
-  const jobs = [...JOBS.map(({ job }) => job), SHELL_TESTS, FILE_STORE]
+  const jobs = ORDER
   const all = <T>(value: T) => Object.fromEntries(jobs.map((job) => [job, value]))
-  /** `check` and `shell-tests` have no plan output, so no answer lets them be skipped. */
+  /** A job with no plan output, such as `check`, no answer lets be skipped. */
   const planned = (job: string) => PLANNED.some((entry) => entry.job === job)
+  /** The jobs that read the same plan answer as `job`: one output may gate two. */
+  const sharing = (job: string) => {
+    const output = PLANNED.find((entry) => entry.job === job)?.output
+    return [job, ...PLANNED.filter((entry) => entry.output === output).map((entry) => entry.job)]
+  }
   // One job at a time takes every result and plan answer while the others pass.
   const cases = [
     ...results.map((changes) => ({ changes, result: all(`success`), need: all(`true`) })),
@@ -479,7 +717,7 @@ Deno.test(`browser fails unless the plan succeeded and each job passed or was no
         needed.map((need) => ({
           changes: `success`,
           result: { ...all(`success`), [job]: result },
-          need: { ...all(`true`), [job]: need },
+          need: { ...all(`true`), ...Object.fromEntries(sharing(job).map((name) => [name, need])) },
         }))
       )
     ),

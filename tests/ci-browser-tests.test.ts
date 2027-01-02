@@ -2,7 +2,9 @@
 /**
  * Holds which browser tests CI runs. A pull request's CI is two workflows that run at the same
  * time: `.woodpecker/ci.yml` (`audit`, `check`, `secrets`, the stack's steps and the images) and
- * `.woodpecker/ci-browser.yml` (`browser`, `lighthouse`, `e2e-smoke`). A scheduled run adds
+ * `.woodpecker/ci-browser.yml` (`browser`, `lighthouse`, `e2e-smoke`). Seed's own pull requests
+ * run neither: GitHub checks them (`github-browser-workflow.test.ts`), and what this file says
+ * of a pull request holds for a product built on Seed. A scheduled run adds
  * `.woodpecker/e2e-shards.yml`, the whole suite in four parts, after ci-browser. A merge is
  * allowed on their pull-request checks alone, so ci-browser must run the smoke set (`SMOKE_SPECS` of `infra/scripts/e2e-local-plan.ts`), and the set
  * must keep the sign-in and the notes specs: without either, a pull request that breaks that
@@ -10,7 +12,7 @@
  * outside the product (`markdown_only` in ci.yml): it skips the steps that start the stack. A
  * pull request that changes no file the browser steps read (`browser_paths`, `smoke_paths` in
  * ci-browser.yml, held by `ci-browser-paths.test.ts`) skips `browser` and `e2e-smoke`, and
- * ci-browser still runs its `ready` step, so its required status arrives. A push to `main` runs
+ * ci-browser still runs its `ready` step, so the status a product requires arrives. A push to `main` runs
  * only the steps its test below names, and no ci-browser. A pull request builds the Android app
  * only when it changes `apps/android`, `deno.jsonc` or ci.yml, and runs the video cut's ffmpeg
  * flow (`video`) only when it changes `infra/scripts/video-cut*`, `deno.jsonc` or ci.yml. The
@@ -552,7 +554,7 @@ Deno.test("a pull request that changes only Markdown no app loads runs check and
 })
 
 Deno.test("ci-browser runs its ready step on every event it runs on, whatever changed, so its status always arrives", async () => {
-  // A workflow left with no step posts no status, and branch protection requires
+  // A workflow left with no step posts no status, and a product's branch protection requires
   // ci/woodpecker/pr/ci-browser: a pull request that changes only Markdown could never merge.
   const ci = await browserWorkflow()
   expect(ci.steps?.ready?.when).toBeUndefined()
@@ -597,10 +599,12 @@ Deno.test("a pull request that changes only a published guide runs the browser t
 
 const WIP = `.woodpecker/wip.yml`
 const WIP_TITLE = `CI_COMMIT_MESSAGE startsWith "[WIP]"`
+/** Seed's own pull requests run nothing on Woodpecker: GitHub checks them. */
+const NOT_SEED = `CI_REPO != "${GITHUB_BROWSER_REPO}"`
 
 Deno.test("a title edit that drops [WIP] runs the same steps as a pull request in both workflows, whatever it changes", async () => {
   // A step without the `pull_request_metadata` twin would be skipped, and the short run would
-  // still report the required `ci/woodpecker/pr/ci` or `ci/woodpecker/pr/ci-browser` check green.
+  // still report a product's required `ci/woodpecker/pr/ci` or `ci/woodpecker/pr/ci-browser` check green.
   const cases = [
     [],
     [`apps/api/x.ts`],
@@ -623,7 +627,7 @@ Deno.test("a title edit that drops [WIP] runs the same steps as a pull request i
   }
 })
 
-Deno.test("ci.yml and ci-browser.yml run on a pull request or a title edit only without [WIP], and wip.yml only with it", async () => {
+Deno.test("ci.yml and ci-browser.yml run on a product's pull request or title edit only without [WIP], and wip.yml only with it", async () => {
   const conditions = (workflow: Step) =>
     list(workflow.when).map(({ event, evaluate }) => ({ event, evaluate }))
   const pullRequest = (workflow: Step) =>
@@ -632,10 +636,11 @@ Deno.test("ci.yml and ci-browser.yml run on a pull request or a title edit only 
     expect({ path, conditions: pullRequest(await workflow(path)) }).toEqual({
       path,
       conditions: [
-        { event: `pull_request`, evaluate: `not (${WIP_TITLE})` },
+        { event: `pull_request`, evaluate: `${NOT_SEED} && not (${WIP_TITLE})` },
         {
           event: `pull_request_metadata`,
           evaluate: [
+            `${NOT_SEED} &&`,
             `CI_PIPELINE_EVENT_REASON contains "edited" && not (CI_COMMIT_MESSAGE startsWith "[WIP]") &&`,
             `not (CI_PREV_COMMIT_SHA == CI_COMMIT_SHA && CI_PREV_COMMIT_REF == CI_COMMIT_REF &&`,
             `CI_PREV_COMMIT_REFSPEC == CI_COMMIT_REFSPEC &&`,
@@ -648,7 +653,7 @@ Deno.test("ci.yml and ci-browser.yml run on a pull request or a title edit only 
     })
   }
   expect(conditions(parse(await read(WIP)) as Step)).toEqual([
-    { event: `pull_request`, evaluate: WIP_TITLE },
+    { event: `pull_request`, evaluate: `${NOT_SEED} && ${WIP_TITLE}` },
   ])
 })
 
