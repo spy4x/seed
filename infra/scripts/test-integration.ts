@@ -4,7 +4,8 @@
  * `ENV=test` and the read grants they need.
  *
  * - No paths: runs every file in `tests/integration`. On a pull request or with `--changed`, only those
- *   whose imports reach a change (`relatedFlags` in `test.ts`), and says how many it skipped.
+ *   whose imports reach a change or that `READERS` lists for it (`relatedFlags` in `test.ts`), and
+ *   says how many it skipped. A change to the migrations or `schema.sql` runs every file.
  * - File or folder paths (`deno task test:integration tests/integration/notes.integration.test.ts`):
  *   runs only those.
  * - Arguments that start with `-` (`--parallel`, `--filter=…`) go to `deno test`.
@@ -14,10 +15,12 @@
 import { filesLine, filesRun, relatedFlags, testFiles } from "./test.ts"
 import { LOCALE_ENV } from "./test-capture.ts"
 
-/** What the tests read from disk; each is in `RUN_ALL`, so a change to it runs every test. */
+/** Paths whose change runs every integration test: nearly all build their database from them. */
+export const RUNS_ALL = [`libs/server/db/migrations`, `libs/server/db/schema.sql`]
+
+/** What the tests read from disk: a path in `RUNS_ALL`, or one with `integration` tests in `READERS`. */
 export const READS = [
-  `libs/server/db/migrations`,
-  `libs/server/db/schema.sql`,
+  ...RUNS_ALL,
   `libs/server/blog/seed-posts`,
 ]
 
@@ -92,7 +95,7 @@ if (import.meta.main) {
   const { paths, changed } = splitArgs(Deno.args)
   const { flags: related, note } = paths.length
     ? { flags: [], note: `` }
-    : await relatedFlags(changed)
+    : await relatedFlags(changed, undefined, undefined, RUNS_ALL)
   if (note) console.log(`test:integration: ${note}`)
   const child = new Deno.Command(`deno`, {
     args: integrationArgs(Deno.args, related),

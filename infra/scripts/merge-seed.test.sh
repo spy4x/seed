@@ -29,7 +29,12 @@ cat > "$HOME/deno" <<'EOF'
 #!/usr/bin/env bash
 [[ "$*" == "task test tests/migration-names.test.ts" && -e $HOME/fetched && -z ${stale:-} ]]
 EOF
-chmod +x "$HOME/git" "$HOME/deno"
+cat > "$HOME/sleep" <<'EOF'
+#!/usr/bin/env bash
+echo "$*" >> "$HOME/slept"
+EOF
+chmod +x "$HOME/git" "$HOME/deno" "$HOME/sleep"
+touch "$HOME/slept"
 export PATH="$HOME:$PATH"
 export PR_IS_MINE_STATE="$HOME/old"
 mkdir "$PR_IS_MINE_STATE"
@@ -59,7 +64,15 @@ case "$*" in
     echo "{\"check_runs\":${runs-[$old,$passed]}}"
     [[ -z ${offline_runs:-} ]] ;;
   "api repos/spy4x/seed/pulls/1")
-    echo "{\"merged\":${merged:-true},\"merge_commit_sha\":\"$next\"}" ;;
+    # GitHub computes no mergeability for a merged pull request.
+    jq -n --argjson merged "${merged:-true}" --arg sha "$next" '{merged: $merged, merge_commit_sha: $sha} +
+      if $merged then {mergeable: null, mergeable_state: "unknown"}
+      else {mergeable: true, mergeable_state: "clean"} end' ;;
+  "api repos/spy4x/seed/pulls/$pr")
+    # Not computed until the script has waited `uncomputed` times.
+    if (($(wc -l < "$HOME/slept") < ${uncomputed:-0})); then mergeable=null state=unknown; fi
+    echo "{\"merged\":false,\"mergeable\":${mergeable:-true},\"mergeable_state\":\"${state:-clean}\"}"
+    [[ -z ${offline_pull:-} ]] ;;
   "api repos/spy4x/seed/compare/$next...$main")
     echo "{\"status\":\"${relation:-behind}\"}" ;;
   "pr merge $pr --repo spy4x/seed $method --delete-branch --match-head-commit $head")
@@ -77,8 +90,15 @@ export old='{"id":1,"conclusion":"failure","app":{"slug":"github-actions"}}'
 export passed='{"id":2,"conclusion":"success","app":{"slug":"github-actions"}}'
 export pr=1 method=--squash
 merge() { bash infra/scripts/merge-seed.sh "$pr" "$method"; }
+# With an argument, the refusal must say it.
 blocked() {
-  if merge; then echo "Unexpected merge of #$pr" >&2; exit 1; fi
+  if merge 2> "$HOME/error"; then echo "Unexpected merge of #$pr" >&2; exit 1; fi
+  cat "$HOME/error" >&2
+  [[ $(cat "$HOME/error") == *"${1:-}"* ]] || { echo "Expected the refusal to say: ${1:-}" >&2; exit 1; }
+}
+recorded() {
+  [[ $(cat "$HOME/.local/state/seed-merge/last") == "$1" ]] ||
+    { echo "Expected #$1 to be the recorded attempt" >&2; exit 1; }
 }
 unfetched=yes blocked
 uncommitted=" D libs/server/db/migrations/a.sql" blocked
@@ -95,7 +115,9 @@ offline=yes blocked
 offline_runs=yes blocked
 stale=yes blocked # A migration merged since CI now sorts after one of this pull request's.
 [[ ! -e $HOME/merged && ! -e $HOME/.local/state/seed-merge/last ]]
-interrupted=yes blocked
+merged=false interrupted=yes blocked
+recorded 1
+pr=2 merged=false blocked "Verify the outcome of #1" # GitHub may have merged #1 without answering.
 moved=yes merged=false blocked
 [[ $(cat "$HOME/merged") == 1 ]]
 merged=false merge
@@ -103,13 +125,31 @@ export pr=2 method=--rebase
 blocked # GitHub still returns the previous green main.
 merged=false blocked
 main=$next
+pr=1 method=--squash merge # A retry after a lost answer finds #1 merged and finishes its cleanup.
 (
   flock -n 8
   blocked 8<&-
 ) 8< "$HOME/.local/state/seed-merge"
 deny=yes blocked
-[[ $(cat "$HOME/merged") == $'1\n1' ]]
+[[ $(cat "$HOME/merged") == $'1\n1\n1' ]]
+# A merge that gh would refuse by itself stops before the record, so it holds up nobody else.
+export pr=3
+mergeable=false state=dirty blocked "#3 conflicts with main"
+recorded 1
+state=blocked blocked "Branch protection blocks #3"
+recorded 1
+state=behind blocked "#3 is behind main"
+recorded 1
+offline_pull=yes blocked "Could not read #3"
+recorded 1
+[[ ! -s $HOME/slept ]]
+uncomputed=99 blocked "GitHub has not computed whether #3 can merge. Retry later."
+recorded 1
+[[ $(cat "$HOME/slept") == $'2\n2\n2\n2' ]]
+: > "$HOME/slept"
+export pr=2
 main=cccccccccccccccccccccccccccccccccccccccc
-relation=ahead merge
-[[ $(cat "$HOME/merged") == $'1\n1\n2' ]]
+uncomputed=2 relation=ahead merge
+[[ $(cat "$HOME/merged") == $'1\n1\n1\n2' ]]
+recorded 2
 echo "Seed merges need the pull request's own checks, whatever main's runs say."
