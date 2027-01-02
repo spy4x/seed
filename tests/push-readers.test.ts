@@ -30,6 +30,7 @@ const TOPICS: { named: RegExp; sample: string; others: Record<string, string> }[
       "libs/server/blog/seed-posts/covers/blog-cover.test.ts": `reads only the covers`,
       "tests/ci-browser-tests.test.ts": `passes a post's path as an example of a change`,
       "tests/ci-lighthouse-paths.test.ts": `lists every path and opens no post`,
+      "tests/deno-calls.test.ts": `reads only TypeScript files under infra/scripts/ and tests/`,
       "tests/deno-version.test.ts": `searches every file outside the blog folder`,
       "tests/dockerfile-served.test.ts": `reads only the covers and sharing pictures`,
       "tests/file-size.test.ts": `reads only TypeScript files`,
@@ -46,6 +47,7 @@ const TOPICS: { named: RegExp; sample: string; others: Record<string, string> }[
     others: {
       "infra/scripts/test.test.ts": `passes paths as examples to the change selection`,
       "tests/ci-stage-install.test.ts": `names the pipeline in a message it expects`,
+      "tests/deno-calls.test.ts": `reads only TypeScript files under infra/scripts/ and tests/`,
       "tests/file-size.test.ts": `reads only TypeScript files`,
       "tests/no-lib-back-imports.test.ts": `reads only TypeScript files`,
       "tests/pre-push-hook-readers.test.ts": `makes CI files in a repository of its own`,

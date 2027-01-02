@@ -302,6 +302,12 @@ export const GROUPS: TestGroup[] = [
       `tests/push-readers.test.ts`,
     ],
   },
+  // Uses `node:child_process` so it runs unchanged under Bun; Deno's compat layer checks
+  // NODE_V8_COVERAGE inside `execFile` even when `env` is empty.
+  {
+    flags: [`--allow-read=.`, `--allow-run=git`, `--allow-env=NODE_V8_COVERAGE`],
+    paths: [`tests/deno-calls.test.ts`],
+  },
   {
     flags: [
       `--allow-read=.woodpecker,infra/backup,infra/compose/compose.shared.yml,infra/scripts/e2e-local.sh,` +

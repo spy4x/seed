@@ -63,7 +63,10 @@ product's first pull request:
    README. List `tests/large-files.txt` there too and keep your own list in it (your files over 800
    lines, one path per line, sorted), because your large files differ from Seed's. A product started
    before Seed had this list does both on its main branch before the sync that brings it, or that
-   sync adds Seed's list and its check fails.
+   sync adds Seed's list and its check fails. Do the same for `tests/deno-calls.txt`, which lists
+   your remaining `Deno.` files under `infra/scripts/` and `tests/` (sorted, one path per line).
+   On the first sync before `.seed/skip` names `tests/deno-calls.txt`, the guard passes and prints
+   your offending paths ready to paste into `tests/deno-calls.txt`.
 3. Delete `AGENTS.seed.md`, which holds the rules of Seed's own repository, and the lines in
    `AGENTS.md` and `CLAUDE.md` that name it. List `AGENTS.seed.md` and `CLAUDE.md` in
    `.seed/skip`, so Seed's later edits to `CLAUDE.md` never conflict with the deleted line. Write
