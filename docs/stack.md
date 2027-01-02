@@ -733,9 +733,9 @@ time, on all of them but a push to `main`. Their steps are listed once, in
 (`.woodpecker/release.yml`), then GitHub Actions creates the GitHub release
 (`.github/workflows/release.yml`). A product can deploy every push to `main`
 (`.woodpecker/deploy.yml.example`). A weekly cron scans the images for CVEs
-(`.woodpecker/image-scan.yml`). In Seed's own repository, a pull request's `browser` and
-`e2e-smoke` run in GitHub Actions instead (`.github/workflows/browser.yml`), and so does the
-`check` of a push to `main` (`.github/workflows/main.yml`).
+(`.woodpecker/image-scan.yml`). Seed's own repository checks a pull request in GitHub Actions
+alone (`.github/workflows/browser.yml`), and runs the `check` of a push to `main` there too
+(`.github/workflows/main.yml`).
 
 ## Conventions worth keeping
 
