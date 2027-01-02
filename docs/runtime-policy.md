@@ -13,8 +13,10 @@ This policy replaces the "Deno only" rule of
   `@spy4x/platform` ([ts-libs](https://github.com/spy4x/ts-libs)), never in application code. The
   `Deno.*` calls that remain move when a change touches them anyway.
 - **Deno stays the toolchain for now.** Development, checks, builds, tests and the scripts in
-  `infra/scripts` use `deno` and `deno task`. Tests stay on `Deno.test`. The runtime review due
-  2027-01-10 decides whether that changes.
+  `infra/scripts` use `deno` and `deno task`. Tests in `apps/`, `libs/` and `i18n/` import their
+  test API from `"vitest"`, mapped to `libs/platform/vitest.ts` on Deno and resolved natively on
+  Bun; `tests/`, `infra/scripts/`, `bench/`, `docs/screenshots/` and `e2e/` stay on `Deno.test`.
+  The runtime review due 2027-01-10 decides whether that changes.
 - **Node and Bun may be used to test code that already runs on them**, and for the per-runtime
   smoke test in CI (`tests/runtimes/smoke.sh`, which a pull request runs only when it changes
   what they read). The API, the worker and the website start on Node

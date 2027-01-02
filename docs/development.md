@@ -116,7 +116,10 @@ that needs a package the lock lacks fails with "The lockfile is out of date". So
 change the lock on purpose, run `deno task deps:update`, or `deno install --frozen=false` after
 editing a manifest by hand, and commit `deno.lock`.
 
-`deno task test` prints the failures and one summary line. Give it files or folders to run only
+`deno task test` prints the failures and one summary line. Tests in `apps/`, `libs/` and `i18n/`
+import their test API from `"vitest"` (`import { describe, expect, it, test } from "vitest"`),
+which `deno.jsonc` maps to `libs/platform/vitest.ts` on Deno and Bun resolves natively. Give it
+files or folders to run only
 those, with their permissions and all their output: `deno task test apps/api/routes/auth.test.ts
 --filter=429`. `--verbose`, or `CI=true` as in CI, prints the whole output of every run. The test
 groups and their permissions are in `infra/scripts/test.ts`. A new test file gets the permissions of

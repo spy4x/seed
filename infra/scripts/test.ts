@@ -296,6 +296,7 @@ export const GROUPS: TestGroup[] = [
   {
     flags: [`--allow-read=.`, `--allow-run=git`],
     paths: [
+      `tests/deno-test-api.test.ts`,
       `tests/file-size.test.ts`,
       `tests/no-lib-back-imports.test.ts`,
       `tests/deno-version.test.ts`,
