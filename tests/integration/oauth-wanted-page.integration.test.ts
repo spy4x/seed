@@ -35,7 +35,12 @@ async function fakeProviders(request: Request): Promise<Response> {
       : Response.json({ error: "invalid_grant" }, { status: 400 })
   }
   if (url === GOOGLE_USERINFO_ENDPOINT) {
-    return Response.json({ sub: "1001", email: "ada@example.com", email_verified: true })
+    return Response.json({
+      sub: "1001",
+      email: "ada@example.com",
+      email_verified: true,
+      hd: "example.com",
+    })
   }
   if (url === GITHUB_USER_ENDPOINT) return Response.json({ id: 1001 })
   if (url === GITHUB_EMAILS_ENDPOINT) {

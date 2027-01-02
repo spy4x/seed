@@ -702,6 +702,13 @@ describe("auth routes lock a sign-in name after repeated wrong passwords", () =>
     expect((await signIn(7, "bob@example.com", RIGHT)).status).toBe(200)
   })
 
+  for (const [label, login] of [["empty", ""], ["320-char", "a".repeat(320)]] as const) {
+    it(`hashes a ${label} login into a valid lockout subject`, async () => {
+      const { signIn } = lockedApp()
+      expect((await signIn(0, login, "wrong-horse")).status).toBe(401)
+    })
+  }
+
   it("doubles the lock with each wrong password after it, up to 15 minutes", async () => {
     const { signIn, clock } = lockedApp()
     for (let attempt = 0; attempt < 5; attempt++) {
