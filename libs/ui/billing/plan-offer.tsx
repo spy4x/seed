@@ -14,9 +14,9 @@ import { useFormat } from "@spy4x/preact-ui/format"
 import {
   BillingStatus,
   cancellationEndsAt,
+  endsWithinPeriod,
   findPlan,
   type GroupBilling,
-  isEnding,
   type Plan,
   planRank,
   PLANS,
@@ -72,7 +72,7 @@ export function PlanOffers(
   const format = useFormat()
   const money = (amount: number, currency: string) => price(amount, currency, format.locale)
   const pastDue = billing.status === BillingStatus.PastDue
-  const ending = isEnding(billing)
+  const ending = endsWithinPeriod(billing)
   const endDate = ending
     ? cancellationEndsAt(billing) ?? billing.currentPeriodEnd
     : billing.currentPeriodEnd
@@ -160,7 +160,7 @@ export function OwnedPlanText({ billing }: { billing: GroupBilling }): JSX.Eleme
   return (
     <>
       <p data-e2e="billing-owned">{t.t(`OwnedPlan.text`)}</p>
-      {billing.canManage && billing.subscribed && isEnding(billing) && end && (
+      {billing.canManage && billing.subscribed && endsWithinPeriod(billing) && end && (
         <p data-e2e="billing-owned-subscription">
           {t.t(
             billing.status === BillingStatus.PastDue ? `OwnedPlan.pastDue` : `OwnedPlan.ending`,

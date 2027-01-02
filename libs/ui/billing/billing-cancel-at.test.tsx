@@ -82,4 +82,13 @@ describe("GroupBillingPanel, ending on a date", () => {
 
     expect((await ending(billing))[0]).toBe("· Ends on 4 November 2026")
   })
+
+  it("keeps cancel plan available only while cancel_at is after the current period", async () => {
+    await ending({ ...PRO_OWNER, cancelAt: new Date("2026-12-24T00:00:00Z") })
+    expect(root!.querySelector("[data-e2e=billing-row-cancel]") !== null).toBe(true)
+
+    await act(() => render(null, root!))
+    await ending({ ...PRO_OWNER, cancelAt: new Date("2026-11-04T00:00:00Z") })
+    expect(root!.querySelector("[data-e2e=billing-row-cancel]") === null).toBe(true)
+  })
 })

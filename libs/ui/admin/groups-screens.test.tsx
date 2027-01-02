@@ -775,7 +775,9 @@ describe(`one group in the admin app`, () => {
         .find((each) => /^(Renews|Ends|Subscription ends)$/.test(each.textContent ?? ``))
       expect(term?.textContent ?? null).toBe(groupLabel)
       if (groupLabel) {
-        const end = cancellationEndsAt(billing) ?? billing.currentPeriodEnd
+        const end = groupLabel === `Renews`
+          ? billing.currentPeriodEnd
+          : cancellationEndsAt(billing) ?? billing.currentPeriodEnd
         const value = end ? FORMAT.date(end) : `No subscription`
         expect(term?.nextElementSibling?.textContent).toBe(value)
       }

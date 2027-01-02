@@ -206,7 +206,7 @@ describe("a customer in the admin panel whose subscription has an end date", () 
       kind: "trial_ends",
       at: SOONER.toISOString(),
     })
-    expect(dateOf({ ...trial, cancelAt: LATER.toISOString() })?.at).toBe(LATER.toISOString())
+    expect(dateOf({ ...trial, cancelAt: LATER.toISOString() })?.at).toBe(PERIOD_END.toISOString())
   })
 
   it("shows a past-due plan kept until the date when that comes before its grace ends", () => {

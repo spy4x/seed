@@ -505,7 +505,9 @@ export function adminBillingStatus(
 ): AdminBillingStatusView {
   switch (customer.status) {
     case BillingStatus.Trialing: {
-      const end = cancellationEndsAt(customer)?.toISOString() ?? customer.trialEnd
+      const end = customer.cancelAtPeriodEnd
+        ? cancellationEndsAt(customer)?.toISOString() ?? customer.trialEnd
+        : accessEndsAt(storedOf(customer))?.toISOString() ?? customer.trialEnd
       return {
         state: AdminBillingState.Trial,
         date: end === null ? null : { kind: `trial_ends`, at: end },

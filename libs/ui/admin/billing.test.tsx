@@ -737,6 +737,20 @@ describe(`one customer in the admin app`, () => {
     expect(item(`cancel`).disabled).toBe(true)
   })
 
+  it(`shows the earlier cancel_at date in the cancel dialog instead of already set to end then`, async () => {
+    const cancelAt = `2026-11-12T12:00:00.000Z`
+    const currentPeriodEnd = `2026-11-20T12:00:00.000Z`
+    const dated = detail({ customer: customer({ currentPeriodEnd, cancelAt }) })
+    await mount(
+      <AdminBillingCustomerScreen
+        {...customerProps([], { dialog: `cancel`, operator: supervisor, detail: dated })}
+      />,
+    )
+    const dialog = find(`[data-e2e=admin-billing-dialog]`).textContent
+    expect(dialog).toContain(`Ends ${day(cancelAt)}`)
+    expect(dialog).not.toContain(`Already set to end then.`)
+  })
+
   // https://github.com/spy4x/seed/issues/1791
   it(`says a handed-over subscription is the previous owner's, and offers no undo for it`, async () => {
     const handedOver = detail({ customer: customer({ cancelAtPeriodEnd: true, handedOver: true }) })
@@ -929,6 +943,21 @@ describe(`one customer in the admin app`, () => {
       expect(dialog).toContain(`moves to Free right away`)
     })
   }
+
+  it(`does not say a past period is already on Free when cancel_at is still in the future`, async () => {
+    const cancelAt = `2026-12-24T12:00:00.000Z`
+    const props = customerProps([], {
+      dialog: `cancel`,
+      operator: supervisor,
+      detail: detail({
+        customer: customer({ currentPeriodEnd: `2026-10-16T12:00:00.000Z`, cancelAt }),
+      }),
+    })
+    await mount(<AdminBillingCustomerScreen {...props} />)
+    const dialog = find(`[data-e2e=admin-billing-dialog]`).textContent
+    expect(dialog).not.toContain(`is already on Free`)
+    expect(dialog).toContain(`keeps Pro until ${day(cancelAt)}`)
+  })
 
   it(`shows Free when a scheduled cancellation cut grace short`, async () => {
     for (

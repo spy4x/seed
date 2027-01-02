@@ -21,6 +21,7 @@ import {
   BillingPeriod,
   BillingStatus,
   cancellationEndsAt,
+  endsWithinPeriod,
   findPlan,
   FREE_PLAN_ID,
   freePlanAllowsNothing,
@@ -261,7 +262,11 @@ export function GroupBillingPanel(props: GroupBillingPanelProps): JSX.Element {
                 paid={offeredPlan(props)}
                 // A gift leaves the subscription as it is: its owner may still cancel what they pay.
                 trial={subscriptionState(billing) === BillingState.TRIAL}
-                renews={[BillingState.TRIAL, BillingState.PRO].includes(subscriptionState(billing))}
+                renews={[BillingState.TRIAL, BillingState.PRO].includes(
+                  subscriptionState(billing),
+                ) ||
+                  (subscriptionState(billing) === BillingState.ENDING &&
+                    !endsWithinPeriod(billing))}
                 pending={props.pending}
                 onPortal={props.onPortal}
               />

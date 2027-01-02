@@ -138,8 +138,11 @@ describe("a plan sold for one payment on the billing tab", () => {
     expect(await said({ cancelAtPeriodEnd: true })).toBe(
       "Your subscription is already cancelled and ends on 20 January 2027. It is not charged again.",
     )
+    expect(await said({ cancelAt: new Date("2027-01-20T00:00:00Z") })).toBe(
+      "Your subscription is already cancelled and ends on 20 January 2027. It is not charged again.",
+    )
     expect(await said({ cancelAt: new Date("2027-02-24T00:00:00Z") })).toBe(
-      "Your subscription is already cancelled and ends on 24 February 2027. It is not charged again.",
+      "If you buy this, your subscription ends on 20 January 2027 and is not charged again.",
     )
   })
 
@@ -185,9 +188,10 @@ describe("a plan sold for one payment on the billing tab", () => {
       await outlined(FREE_OWNER),
       await outlined(PRO_OWNER),
       await outlined({ ...PRO_OWNER, cancelAtPeriodEnd: true }),
+      await outlined({ ...PRO_OWNER, cancelAt: new Date("2026-11-04T00:00:00Z") }),
       await outlined({ ...PRO_OWNER, cancelAt: new Date("2027-02-24T00:00:00Z") }),
       await outlined({ ...PRO_OWNER, status: BillingStatus.PastDue }),
-    ]).toEqual([true, false, true, true, true])
+    ]).toEqual([true, false, true, true, false, true])
   })
 
   it("promises the granted plan's refund, and none for a plan without one", async () => {
@@ -284,7 +288,25 @@ describe("a plan sold for one payment on the billing tab", () => {
     expect(find("billing-row-invoices")).not.toBeNull()
   })
 
-  it("treats a replaced subscription ending on a cancel_at date as ending", async () => {
+  it("treats a replaced subscription ending on a cancel_at date within its period as ending", async () => {
+    await panel({
+      billing: {
+        ...PRO_OWNER,
+        owned: true,
+        seatPrice: null,
+        cancelAt: new Date("2026-11-04T00:00:00Z"),
+      },
+    })
+
+    expect(find("billing-owned-subscription")!.textContent).toBe(
+      "Your subscription ends on 4 November 2026 and is not charged again.",
+    )
+    expect(find("billing-row-card") === null).toBe(true)
+    expect(find("billing-row-cancel") === null).toBe(true)
+    expect(find("billing-row-invoices") !== null).toBe(true)
+  })
+
+  it("keeps card and cancel controls when a replaced subscription ends after its period", async () => {
     await panel({
       billing: {
         ...PRO_OWNER,
@@ -294,11 +316,9 @@ describe("a plan sold for one payment on the billing tab", () => {
       },
     })
 
-    expect(find("billing-owned-subscription")!.textContent).toBe(
-      "Your subscription ends on 24 December 2026 and is not charged again.",
-    )
-    expect(find("billing-row-card") === null).toBe(true)
-    expect(find("billing-row-cancel") === null).toBe(true)
+    expect(find("billing-owned-subscription") === null).toBe(true)
+    expect(find("billing-row-card") !== null).toBe(true)
+    expect(find("billing-row-cancel") !== null).toBe(true)
     expect(find("billing-row-invoices") !== null).toBe(true)
   })
 

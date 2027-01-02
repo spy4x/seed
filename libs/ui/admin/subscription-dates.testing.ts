@@ -1,6 +1,7 @@
 import { BillingStatus } from "@domain/billing"
 
 const past = `2026-10-10T12:00:00.000Z`
+const sooner = `2026-10-25T12:00:00.000Z`
 const end = `2026-11-12T12:00:00.000Z`
 const later = `2026-12-24T12:00:00.000Z`
 const trialEnd = `2026-10-30T12:00:00.000Z`
@@ -37,9 +38,17 @@ export const subscriptionDates = [
   {
     name: `trial ending on a cancel_at date`,
     billing: { ...trial, cancelAtPeriodEnd: false, cancelAt: later },
+    groupLabel: `Renews`,
+    status: `TrialEnds`,
+    date: trialEnd,
+    charge: trialEnd,
+  },
+  {
+    name: `trial ending on a cancel_at date within the period`,
+    billing: { ...trial, cancelAtPeriodEnd: false, cancelAt: sooner },
     groupLabel: `Ends`,
     status: `TrialEnds`,
-    date: later,
+    date: sooner,
     charge: null,
   },
   {
@@ -69,9 +78,17 @@ export const subscriptionDates = [
   {
     name: `active and ending on a cancel_at date`,
     billing: { ...active, cancelAtPeriodEnd: false, cancelAt: later },
-    groupLabel: `Ends`,
+    groupLabel: `Renews`,
     status: `ActiveEnds`,
     date: later,
+    charge: end,
+  },
+  {
+    name: `active and ending on a cancel_at date within the period`,
+    billing: { ...active, cancelAtPeriodEnd: false, cancelAt: end },
+    groupLabel: `Ends`,
+    status: `ActiveEnds`,
+    date: end,
     charge: null,
   },
   {
@@ -87,10 +104,10 @@ export const subscriptionDates = [
     name: `a cancel_at subscription beside a bought plan`,
     billing: { ...active, cancelAtPeriodEnd: false, cancelAt: later },
     planOwned: true,
-    groupLabel: `Subscription ends`,
+    groupLabel: `Renews`,
     status: `ActiveEnds`,
     date: later,
-    charge: null,
+    charge: end,
   },
   {
     name: `active and renewing`,

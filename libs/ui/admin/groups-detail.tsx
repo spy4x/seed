@@ -18,7 +18,7 @@ import {
   type AdminBillingGift,
   BillingStatus,
   cancellationEndsAt,
-  isEnding,
+  endsWithinPeriod,
   type Plan,
   PLANS,
 } from "@domain/billing"
@@ -245,9 +245,9 @@ export function AdminGroupScreen(props: AdminGroupScreenProps): JSX.Element {
   }
 
   const { group, counts, billing } = detail
-  const ending = billing !== null && isEnding(billing)
+  const ending = billing !== null && endsWithinPeriod(billing)
   const endsAt = billing && cancellationEndsAt(billing)
-  const nextDate = endsAt ?? billing?.currentPeriodEnd
+  const nextDate = ending ? endsAt ?? billing?.currentPeriodEnd : billing?.currentPeriodEnd
   const hidePeriod = billing?.status === BillingStatus.Canceled ||
     (ending && !nextDate)
   const deleted = group.deletedAt !== null

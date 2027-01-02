@@ -29,8 +29,8 @@ import {
   type BillingAuditEvent,
   BillingPeriod,
   BillingStatus,
+  endsWithinPeriod,
   findPlan,
-  isEnding,
   listPriceOf,
   type Money,
   monthlyRevenueOf,
@@ -654,11 +654,15 @@ function customerColumns(
       header: t.t(`AdminBilling.nextCharge`),
       render: ({ customer }) => {
         const { date } = adminBillingStatus(customer, now, graceDays)
-        const charge = date?.kind === `renews` ||
-          (date?.kind === `trial_ends` && !isEnding(customer))
+        const chargeAt = date?.kind === `renews` ||
+            (date?.kind === `trial_ends` && !endsWithinPeriod(customer))
+          ? date.at
+          : date?.kind === `ends` && !endsWithinPeriod(customer)
+          ? customer.currentPeriodEnd
+          : null
         return (
           <span class="whitespace-nowrap text-sm">
-            {charge ? billingDate(date.at, format) : t.t(`AdminBilling.none`)}
+            {chargeAt ? billingDate(chargeAt, format) : t.t(`AdminBilling.none`)}
           </span>
         )
       },
