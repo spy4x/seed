@@ -72,7 +72,11 @@ export interface GroupBilling {
   subscribed: boolean
   /** The group has a provider customer, so its portal (invoices, card, plan) can be opened. */
   hasCustomer: boolean
-  /** After a handover, the manager's checkout trial length. Zero means no trial. */
+  /**
+   * After a handover, the manager's checkout trial length. Zero means no trial, and while the
+   * previous owner's subscription still renews (a live status not ending within its period),
+   * checkout returns 409 until it is marked as ending or ended.
+   */
   handoverTrialDays?: number
   /** The per-member price for owners and admins to confirm when inviting a member. */
   seatPrice: SeatPrice | null
