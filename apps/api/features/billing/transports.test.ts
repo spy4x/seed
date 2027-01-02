@@ -742,6 +742,7 @@ describe("billing over REST", () => {
     expect(read.billing).toEqual({
       enabled: false,
       planId: "free",
+      ownerPlanId: null,
       status: null,
       currentPeriodEnd: null,
       cancelAtPeriodEnd: false,

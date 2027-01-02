@@ -6,11 +6,13 @@ import { createEnvReader } from "@spy4x/server/config"
 import {
   BillingEventType,
   BillingPeriod,
+  type BillingProvider,
   type SubscriptionEvent,
   SubscriptionStatus,
 } from "@spy4x/billing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import {
+  BillingGetQuery,
   DEFAULT_GRACE_DAYS,
   FREE_PLAN_ID,
   groupPlans,
@@ -36,6 +38,7 @@ import {
   createPlanOf,
   createSeatPriced,
 } from "../../apps/api/features/billing/config.ts"
+import { createBillingGetHandler } from "../../apps/api/features/billing/handlers.ts"
 import { createFreeGroupCap } from "../../apps/api/features/groups/free-group-cap.ts"
 import {
   TEST_FREE_PLAN,
@@ -441,5 +444,94 @@ Deno.test("a member's personal plan gives no API check anything, and transfer sw
       rules: { maxFileBytes: 500, maxPerRecord: 10 },
     })
     expect(await fileCapsOf(groupId)).toEqual({ maxFiles: 50, maxBytes: 1000 })
+  })
+})
+
+Deno.test("group billing read exposes lifting ownerPlanId on Postgres without leaking personal payment fields and tracks transfers", async () => {
+  await withSchema(async (sql) => {
+    const { repository, groupId, owner, admin, editor, viewer, billing, pay, payPersonal } =
+      await setup(sql, MIXED_CATALOG)
+    const roleOf = async (id: string, userId: number) =>
+      (await repository.getForMember(id, userId))?.role ?? null
+    const read = (userId: number, daysLater = 1, notes = 10) => {
+      const handler = createBillingGetHandler({
+        billing,
+        groups: { roleOf },
+        provider: {} as BillingProvider,
+        webAppUrl: "https://app.example.com",
+        log: () => {},
+        graceDays: DEFAULT_GRACE_DAYS,
+        trialRequiresCard: true,
+        promotionCodes: false,
+        tax: false,
+        referrals: false,
+        countNotes: () => Promise.resolve(notes),
+        now: () => new Date(T0.getTime() + daysLater * DAY),
+        plans: MIXED_CATALOG,
+      })
+      return handler(new BillingGetQuery({ actor: actorOf(userId) as never, groupId }))
+    }
+
+    // Non-owner members' personal plans are ignored.
+    for (const member of [admin, editor, viewer]) {
+      await payPersonal(member, { planId: "owner-members" })
+    }
+    expect((await read(owner)).billing).toMatchObject({
+      planId: FREE_PLAN_ID,
+      ownerPlanId: null,
+      notesUsed: 10,
+      membersUsed: 5,
+    })
+
+    // Owner pays for a lifting personal plan: visible to every member without payment fields.
+    await payPersonal(owner, { planId: "owner-members", cancelAtPeriodEnd: true })
+    for (const member of [owner, admin, editor, viewer]) {
+      expect((await read(member)).billing).toMatchObject({
+        planId: FREE_PLAN_ID,
+        ownerPlanId: "owner-members",
+        notesUsed: 10,
+        membersUsed: 5,
+        status: null,
+        period: null,
+        currentPeriodEnd: null,
+        cancelAtPeriodEnd: false,
+        cancelAt: null,
+        trialEnd: null,
+        notice: null,
+        subscribed: false,
+        hasCustomer: false,
+        seatPrice: null,
+        founding: false,
+      })
+    }
+
+    // Paid group with an equal/lower owner plan hides ownerPlanId.
+    await pay(groupId, { planId: "group-members" })
+    expect((await read(owner)).billing).toMatchObject({
+      planId: "group-members",
+      ownerPlanId: null,
+    })
+
+    // Paid group where owner's personal plan lifts maxNotes/maxAttachments/maxFileBytes shows it.
+    await payPersonal(owner, { planId: "owner-notes", cancelAtPeriodEnd: false })
+    expect((await read(owner)).billing).toMatchObject({
+      planId: "group-members",
+      ownerPlanId: "owner-notes",
+      notesUsed: 10,
+      membersUsed: 5,
+    })
+
+    // Inactive owner plan is hidden.
+    await payPersonal(owner, { planId: "owner-notes", status: Canceled })
+    expect((await read(owner)).billing.ownerPlanId).toBeNull()
+
+    // Transfer swaps ownerPlanId immediately (paying -> non-paying -> paying).
+    await payPersonal(owner, { planId: "owner-notes", status: Active })
+    await payPersonal(admin, { status: Canceled })
+    expect((await read(owner)).billing.ownerPlanId).toBe("owner-notes")
+    expect(await repository.transferOwnership(groupId, admin, owner)).toBe(true)
+    expect((await read(admin)).billing.ownerPlanId).toBeNull()
+    await payPersonal(admin, { planId: "owner-notes", status: Active })
+    expect((await read(admin)).billing.ownerPlanId).toBe("owner-notes")
   })
 })

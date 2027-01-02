@@ -40,6 +40,7 @@ const GROUP = "0199f1a2-0000-7000-8000-00000000e2e0"
 const PRO: GroupBilling = {
   enabled: true,
   planId: PRO_PLAN_ID,
+  ownerPlanId: null,
   status: BillingStatus.Active,
   currentPeriodEnd: new Date("2026-11-04T00:00:00Z"),
   cancelAtPeriodEnd: false,
