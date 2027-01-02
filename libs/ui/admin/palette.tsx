@@ -14,14 +14,16 @@ import {
   type AdminPaletteOption,
   type AdminSearchChoice,
 } from "./palette-commands.ts"
-import { matchCommands, themeRows, withRun } from "../shell/palette-commands.ts"
 import {
+  matchCommands,
   type PageCommand,
   paletteLabels,
   recentExtras,
   storedRecent,
-} from "../shell/search-palette.tsx"
-import { useAdminText } from "../shell/i18n.ts"
+  themeRows,
+  withRun,
+} from "../shell/+app.ts"
+import { useAdminText } from "../shell/+lib.ts"
 
 export type {
   AdminGoTo,

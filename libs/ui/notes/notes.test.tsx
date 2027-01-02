@@ -15,7 +15,7 @@ import { NoteEditorScreen, type NoteEditorScreenProps } from "./note-editor-scre
 import { type NoteRow, NotesScreen, type NotesScreenProps } from "./notes-screen.tsx"
 import { LIST_GLOBALS } from "../shell/list-testing.ts"
 import { NO_NOTE_FILTERS, type NoteFilters } from "./notes-filter.ts"
-import { GROUP_PATHS, NOTE_PATHS, SCREEN_PATHS } from "../shell/progressive.tsx"
+import { GROUP_PATHS, NOTE_PATHS, SCREEN_PATHS } from "../shell/+lib.ts"
 import { FormatContext } from "@spy4x/preact-ui/format"
 import { createFormatters } from "@spy4x/time/format"
 

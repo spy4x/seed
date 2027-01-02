@@ -83,7 +83,7 @@ function stack(
   commands.use(createEntitlementGate({
     billingEnabled,
     plans: catalog,
-    planOf: (groupId) => Promise.resolve(plans[groupId]),
+    planOf: (groupId) => Promise.resolve({ planId: plans[groupId], ownerPlanId: null }),
     roleOf: (groupId, userId) => Promise.resolve(ROLES[groupId]?.[userId] ?? null),
     usage: testUsage({
       maxNotes: () => Promise.reject(new Error("the move counts in its own transaction")),

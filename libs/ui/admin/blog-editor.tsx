@@ -52,8 +52,7 @@ import {
 } from "./blog-problems.tsx"
 import { BlogEditorSettings } from "./blog-settings.tsx"
 import { AdminBlogImage, type AdminBlogImageProps } from "./blog-image.tsx"
-import { useAdminText } from "../shell/i18n.ts"
-import { type Navigate, ScreenForm } from "../shell/progressive.tsx"
+import { type Navigate, ScreenForm, useAdminText } from "../shell/+lib.ts"
 
 export {
   BLOG_DESCRIPTION_SHOWN,

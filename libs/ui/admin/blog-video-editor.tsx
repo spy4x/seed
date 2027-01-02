@@ -22,7 +22,7 @@ import {
 } from "@domain/blog"
 import { clock, moveInList, REASONS, ROW } from "./blog-video-transcript.tsx"
 import type { AdminBlogVideoAction } from "./blog-video.tsx"
-import { useAdminText } from "../shell/i18n.ts"
+import { useAdminText } from "../shell/+lib.ts"
 
 /** How long the Short is, in words, and whether that is outside what is allowed. */
 function useShortLine(transcript: PostVideoTranscript) {

@@ -13,9 +13,14 @@ import { Modal } from "@spy4x/preact-ui/modal"
 import { Notice } from "@spy4x/preact-ui/notice"
 import { TOUCH_TARGET } from "@spy4x/preact-ui/page-header"
 import type { SignInReview, SignInReviewAnswer } from "@domain/identity"
-import { useAppText } from "../shell/i18n.ts"
-import { type Message, messageText } from "../shell/message.ts"
-import { type Navigate, profilePath, ScreenForm } from "../shell/progressive.tsx"
+import {
+  type Message,
+  messageText,
+  type Navigate,
+  profilePath,
+  ScreenForm,
+  useAppText,
+} from "../shell/+lib.ts"
 import { focusPageHeading } from "./guest-screens.tsx"
 import {
   isWrongPassword,

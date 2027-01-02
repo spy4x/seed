@@ -35,7 +35,10 @@ const HIGH_RISK_NAMES = new RegExp(
   })s?(?![a-z])`,
 )
 
-/** Files with other names that sign-in, payments and migrations run on, or that decide what runs. */
+/**
+ * Files with other names that sign-in, payments and migrations run on, that only a slow job tests
+ * in full, or that decide what runs.
+ */
 const HIGH_RISK_PATHS = [
   // The API, worker and app code every request or job passes through.
   `apps/api/*`,
@@ -64,6 +67,9 @@ const HIGH_RISK_PATHS = [
   `libs/ui/admin/{frame,groups-detail}.tsx`,
   `libs/ui/groups/group-transfer.tsx`,
   `libs/ui/profile/{profile-screen,profile-telegram}.tsx`,
+  // The file store: only `file-store` checks the signed upload addresses against a real one.
+  `libs/server/files/**`,
+  `tests/files/**`,
   // Dependencies, images and the server's setup.
   `apps/*/nginx.conf`,
   `**/deno.json`,

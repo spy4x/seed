@@ -6,8 +6,7 @@ import { ErrorState } from "@spy4x/preact-ui/error-state"
 import { OAUTH_PROVIDER_NAMES, type PendingSignUp } from "@domain/identity"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import { AuthCard } from "./auth-screen.tsx"
-import { useAppText } from "../shell/i18n.ts"
-import { type Navigate, SCREEN_PATHS, ScreenForm, withNext } from "../shell/progressive.tsx"
+import { type Navigate, SCREEN_PATHS, ScreenForm, useAppText, withNext } from "../shell/+lib.ts"
 
 /** The message shown when creating the account failed without one of its own, by its key. */
 export const CONFIRM_SIGN_UP_FAILURE = `ConfirmSignUpScreen.failed`

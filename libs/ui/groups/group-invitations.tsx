@@ -24,14 +24,20 @@ import {
 } from "@domain/groups"
 import { roleName } from "./groups-screen.tsx"
 import { Rich } from "@spy4x/preact-ui/i18n"
-import { useAppText } from "../shell/i18n.ts"
-import { type Message, messageText } from "../shell/message.ts"
+import {
+  GROUP_PATHS,
+  type Message,
+  messageText,
+  type Navigate,
+  SCREEN_PATHS,
+  ScreenForm,
+  useAppText,
+  useNextRowFocus,
+} from "../shell/+lib.ts"
 import { PlanRefusalNotice, useSelling } from "../billing/+lib.ts"
 import { useSucceeded } from "@spy4x/preact-ui/use-succeeded"
 import { useFreshError } from "@spy4x/preact-ui/use-fresh-error"
 import { MoreMenu } from "@spy4x/preact-ui/page-header"
-import { GROUP_PATHS, type Navigate, SCREEN_PATHS, ScreenForm } from "../shell/progressive.tsx"
-import { useNextRowFocus } from "../shell/row-removals.tsx"
 
 export {
   type InvitationPreviewRow,

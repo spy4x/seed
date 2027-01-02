@@ -13,8 +13,7 @@ import {
   type AdminTokenListScreenProps,
   AdminTokenNewScreen,
 } from "./token-screen.tsx"
-import { useAdminText } from "../shell/i18n.ts"
-import type { Navigate } from "../shell/progressive.tsx"
+import { type Navigate, useAdminText } from "../shell/+lib.ts"
 
 export { CreatedSecret, Creator, RevokeDialog } from "./token-screen.tsx"
 

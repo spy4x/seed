@@ -15,8 +15,7 @@ import {
   type BlogShareResultField,
   type BlogShareResultsRequest,
 } from "@domain/blog"
-import { ScreenForm } from "../shell/progressive.tsx"
-import { useAdminText } from "../shell/i18n.ts"
+import { ScreenForm, useAdminText } from "../shell/+lib.ts"
 
 /** The dialog open on the sharing checklist, if any. */
 export type SharingDialog =

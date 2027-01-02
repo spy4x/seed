@@ -20,8 +20,7 @@ import {
   useFocusAfterPage,
 } from "./api-tokens-screen.tsx"
 import { adminUserName } from "./users-screen.tsx"
-import { useAdminText } from "../shell/i18n.ts"
-import type { Navigate } from "../shell/progressive.tsx"
+import { type Navigate, useAdminText } from "../shell/+lib.ts"
 
 /** The delete dialog: the credentials it names, why the API refused, and whether it is sending. */
 export interface AdminAppCredentialsConfirmState {

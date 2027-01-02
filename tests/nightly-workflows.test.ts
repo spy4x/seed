@@ -414,7 +414,7 @@ Deno.test(`seed-hourly.sh lists the exact steps each suite workflow runs on hour
     `seed-hourly.sh checks the exact hourly step names for every suite workflow. Update def steps: in infra/scripts/seed-hourly.sh to match .woodpecker/*.yml.`,
   ).toEqual(expectedSorted)
   expect(
-    Number(script.match(/def shards: (\d+);/)?.[1]),
-    `In infra/scripts/seed-hourly.sh, set def shards: to the rows of the matrix in .woodpecker/e2e-shards.yml.`,
-  ).toBe((await workflow(`e2e-shards`)).matrix!.SHARD.length)
+    JSON.parse(script.match(/shards='(\{"e2e-shards".*\})'/)?.[1] ?? `null`),
+    `In infra/scripts/seed-hourly.sh, set the default shards to the matrix in .woodpecker/e2e-shards.yml.`,
+  ).toEqual({ "e2e-shards": (await workflow(`e2e-shards`)).matrix!.SHARD })
 })

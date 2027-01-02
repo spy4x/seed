@@ -122,11 +122,10 @@ the host with it.
 - `check` runs `deno task check`: format, lint, type check and unit tests. On a pull request or
   its title edit, the unit tests and `integration` run only the test files whose imports reach a
   file the pull request changes, since the merge base with its target branch, and the log says how
-  many ran and how many were skipped. A change the imports cannot show (`deno.lock`, a `deno.json`,
-  `.woodpecker/`, the migrations, `db-migrate.ts`, `schema.sql`, fixtures, the test scripts:
-  `RUN_ALL` in `infra/scripts/test.ts`) runs them all; the pre-push hook reads the same list, and
-  runs only the reading tests for the paths in `READERS`
-  (`infra/scripts/test-readers.ts`) ([development.md](development.md)).
+  many ran and how many were skipped. A blog post or a `.woodpecker/` file runs the tests that read
+  it, and a migration or `schema.sql` runs every integration test. `.woodpecker/ci.yml`,
+  `deno.lock`, a `deno.json`, `package.json`, the test scripts and any deleted file of these kinds
+  run them all ([the full list](development.md#which-tests-a-pull-request-runs)).
   A git failure fails the step, so a broken selection shows instead of silently costing a full run.
   Test groups that read the source tree from disk or run a program always run whole. A push to
   `main`, a tag and the nightly run test everything.
@@ -374,6 +373,48 @@ finishes. Keep `runs.json` to preserve dispatch claims and pending reports.
 To roll back the timer, run `systemctl --user disable --now seed-hourly.timer`, let any active
 service finish and remove only the disabled `hourly` cron. Leave `nightly` in place.
 
+### Products built on Seed
+
+A product uses the same script with its own environment file and systemd template instance. The
+defaults target `spy4x/seed`, so Seed's own timer needs no environment file.
+
+Create `~/.config/seed-hourly/<product>.env` (mode `0600`) with the product's values:
+
+```sh
+HOURLY_GITHUB_REPO=<owner>/<repo>
+HOURLY_WOODPECKER_REPO_ID=<repo-id>
+HOURLY_WOODPECKER_URL=https://ci.example.com
+HOURLY_STATE_DIR=/home/<user>/.local/state/<product>-hourly
+HOURLY_MERGE_LOCK_DIR=/home/<user>/.local/state/<product>-merge
+HOURLY_WORKFLOW_SHARDS='{"e2e-full":["1/4","2/4","3/4","4/4"]}'
+```
+
+Use absolute paths because systemd `EnvironmentFile=` does not expand `%h` or `$HOME`.
+`HOURLY_WORKFLOW_SHARDS` is optional. Its default is Seed's layout, the matrix of four in
+`e2e-shards.yml` and one `e2e-full`, so leave it out once the product has those files. The value
+above is for a product whose own `e2e-full.yml` is the matrix. List only workflows that use a Woodpecker
+`SHARD` matrix; every listed workflow must match those exact `environ.SHARD` values, and every
+other workflow must appear once. Invalid values fail before state or API access. Issue
+deduplication filters by `creator=<owner>` derived from `HOURLY_GITHUB_REPO`, and if a product uses
+a separate Woodpecker server, `woodpecker-api.sh` sends `WOODPECKER_CI_TOKEN` to
+`HOURLY_WOODPECKER_URL`.
+
+Install the script and template units, create the disabled `hourly` cron for `<repo-id>`, and
+start the product's timer:
+
+```sh
+install -Dm700 infra/scripts/seed-hourly.sh ~/.local/lib/seed-hourly.sh
+install -Dm644 -t ~/.config/systemd/user infra/ci/seed-hourly@.service infra/ci/seed-hourly@.timer
+systemctl --user daemon-reload
+systemctl --user enable --now seed-hourly@<product>.timer
+systemctl --user list-timers 'seed-hourly@*'
+```
+
+Inspect `journalctl --user -u seed-hourly@<product>.service`. Pass the same `HOURLY_*` variables
+when calling `--latest`, `--verify`, or `--release`. To roll back, run
+`systemctl --user disable --now seed-hourly@<product>.timer`, let any active service finish, and
+remove only the disabled `hourly` cron.
+
 ### Going back to waiting for main
 
 `infra/scripts/merge-seed.sh` merges on the pull request's own checks while a run on main is red or
@@ -395,7 +436,7 @@ The pull request checks and Woodpecker runs are independent.
 
 ## The nightly run
 
-Seed runs the full suite on `main` at 02:00 UTC with the `nightly` schedule. The same four test
+Seed runs the full suite on `main` at 02:00 UTC with the `nightly` schedule. The same five test
 workflows also accept a cron named `hourly` on `main` only. Only `nightly` starts the notice.
 Neither `nightly-deploy` nor `image-scan` starts the suite. The demo deploy is paused and accepts
 only manual runs on `main`.
@@ -583,6 +624,7 @@ one, belongs to:
 - payments,
 - sign-in, accounts and permissions,
 - the shared API, worker and app code these run on,
+- the file store (`libs/server/files/` and `tests/files/`),
 - dependencies, images, the server's setup or CI itself.
 
 `HIGH_RISK_NAMES` finds such files by the words in their path, and `HIGH_RISK_PATHS` lists the rest.
@@ -628,9 +670,12 @@ pushed. Setup:
 4. Keep GitHub Actions enabled for the GitHub release. It needs no GitHub secret. Restrict who can
    push release tags.
 
-For `spy4x/seed` only, install the hourly scheduler above and follow the
-[annotated tag instructions](releases.md). Allow the guard outbound access to
-Alpine packages, `ci.antonshubin.com` and `api.github.com`. It installs Bash, curl and jq
+For `spy4x/seed` (or a product using the hourly scheduler), install the hourly scheduler above
+and follow the [annotated tag instructions](releases.md). Products enabling the release guard also
+pass the same `HOURLY_*` variables and update `spy4x/seed` in `.woodpecker/release.yml` (separate
+follow-up). Allow the guard outbound access to
+Alpine packages, the configured Woodpecker host (`ci.antonshubin.com` by default) and
+`api.github.com`. It installs Bash, curl and jq
 and reads the public runs without a token. A missing or incomplete pass stops publication.
 
 Steps: `guard` (the tagged commit must be an ancestor of `main`), then one `build-*` per

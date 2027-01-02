@@ -101,6 +101,10 @@ const HIGH_RISK: Record<string, string[]> = {
     `libs/server/http/client-ip.ts`,
     `libs/server/jobs/wiring.ts`,
   ],
+  "the file store": [
+    `libs/server/files/files.ts`,
+    `tests/files/garage.test.ts`,
+  ],
   "dependencies and setup": [
     `deno.jsonc`,
     `deno.lock`,
