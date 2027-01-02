@@ -1,3 +1,4 @@
+import { ACTIVATION_STEPS } from "@domain/identity"
 import { syncUmamiReports, type UmamiStep } from "@spy4x/integrations/umami"
 import type { WebSetup } from "./web.ts"
 
@@ -27,7 +28,7 @@ export async function runReports(
   if (!setup) return refuse(`Set UMAMI_API_URL, UMAMI_API_TOKEN and MPA_UMAMI_WEBSITE_ID.`)
   const { goal, ...connection } = setup
   if (!goal) return refuse(`Set SIGNALS_GOAL_EVENT to a website event.`)
-  if ([`signed-up`, `first-note`, `invited-member`, `upgraded`].includes(goal)) {
+  if ((ACTIVATION_STEPS as readonly string[]).includes(goal)) {
     return refuse(`That event belongs to the app. Choose a website event instead.`)
   }
   if (!links.some((link) => link.event === goal)) {
