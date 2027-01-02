@@ -324,8 +324,9 @@ export function billingNoticeOf(
   if (subscription === null || kind === null) return null
   const at = kind === BillingNoticeKind.PaymentFailed
     ? graceEndsAt(subscription, graceDays)
-    : cancellationEndsAt(subscription) ?? accessEndsAt(subscription) ??
-      subscription.currentPeriodEnd
+    : !subscription.cancelAtPeriodEnd && subscription.cancelAt !== null
+    ? subscription.cancelAt
+    : accessEndsAt(subscription) ?? subscription.currentPeriodEnd
   if (at === null) return null
   const daysLeft = Math.max(0, Math.ceil((at.getTime() - now.getTime()) / ONE_DAY_IN_MILLISECONDS))
   return { kind, at, daysLeft }

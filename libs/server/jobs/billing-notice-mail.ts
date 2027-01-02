@@ -5,7 +5,6 @@ import {
   BillingNoticeKind,
   billingNoticeKindOf,
   BillingStatus,
-  cancellationEndsAt,
   effectivePlanId,
   FREE_PLAN_ID,
   giftIsActive,
@@ -155,7 +154,9 @@ export function billingNoticeMailJob(
       kind,
       groupName: owner.name,
       planId: subscription.planId,
-      at: cancellationEndsAt(subscription) ?? accessEndsAt(subscription) ?? new Date(runAt),
+      at: !subscription.cancelAtPeriodEnd && subscription.cancelAt !== null
+        ? subscription.cancelAt
+        : accessEndsAt(subscription) ?? new Date(runAt),
       link: kind === BillingNoticeKind.PlanEnding && owner.handedOver
         ? null
         : new URL(`/groups/${encodeURIComponent(groupId)}/billing`, brand.webAppUrl).href,

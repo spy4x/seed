@@ -79,10 +79,30 @@ describe("a subscription that ends on a date set in Stripe", () => {
       at: SOONER,
       daysLeft: 4,
     })
-    const trial = { status: BillingStatus.Trialing, trialEnd: PERIOD_END, cancelAt: LATER }
-    expect(billingNoticeOf(dated(trial), NOW, 7)).toMatchObject({
+    expect(billingNoticeOf(dated({ cancelAt: LATER }), NOW, 7)?.at).toEqual(LATER)
+    const trial = { status: BillingStatus.Trialing, trialEnd: PERIOD_END }
+    expect(billingNoticeOf(dated({ ...trial, cancelAt: LATER }), NOW, 7)).toMatchObject({
       kind: BillingNoticeKind.PlanEnding,
       at: LATER,
+    })
+    expect(billingNoticeOf(dated({ ...trial, cancelAt: SOONER }), NOW, 7)?.at).toEqual(SOONER)
+    expect(
+      billingNoticeOf(dated({ ...trial, cancelAtPeriodEnd: true, cancelAt: SOONER }), NOW, 7)
+        ?.at,
+    ).toEqual(SOONER)
+  })
+
+  it("tells a trial cancelled at its period's end that the plan ends with the trial", () => {
+    const trial = {
+      status: BillingStatus.Trialing,
+      trialEnd: SOONER,
+      cancelAtPeriodEnd: true,
+      cancelAt: null,
+    }
+    expect(billingNoticeOf(dated(trial), NOW, 7)).toEqual({
+      kind: BillingNoticeKind.PlanEnding,
+      at: SOONER,
+      daysLeft: 4,
     })
   })
 
