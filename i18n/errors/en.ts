@@ -258,6 +258,7 @@ export default {
   "Reason.UNKNOWN_PLAN": "This plan doesn't exist.",
   "Reason.UNKNOWN_PRODUCT":
     "This product is no longer for sale. Reload the page to see what you can buy.",
+  "Reason.WITHDRAWAL_NOT_ELIGIBLE": "This contract is not eligible for withdrawal.",
   "Reason.UPLOADS_PENDING": "Wait for the current uploads to finish first.",
   "Reason.UPLOAD_BUDGET": "You've reached the hourly upload limit. Try again later.",
   "Reason.UPLOAD_NOT_FOUND": "This upload no longer exists.",

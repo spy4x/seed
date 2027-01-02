@@ -22,6 +22,12 @@ import type { ProductOffer } from "./products.ts"
 import { ownedCovers, planRank } from "./plan-purchases.ts"
 import { type GroupPurchase, readProducts, readPurchases } from "./purchases.ts"
 import {
+  readRecordedWithdrawals,
+  readWithdrawableContracts,
+  type RecordedWithdrawal,
+  type WithdrawableContract,
+} from "./withdrawals.ts"
+import {
   type BillingNotice,
   BillingNoticeKind,
   billingNoticeOf,
@@ -106,6 +112,10 @@ export interface GroupBilling {
   products: readonly ProductOffer[]
   /** The newest `PURCHASE_LIST_LIMIT` purchases, newest first. Every member reads them. */
   purchases: readonly GroupPurchase[]
+  /** Paid contracts within the 14-day withdrawal window; empty for non-owners or billing off. */
+  withdrawableContracts?: readonly WithdrawableContract[]
+  /** Recorded withdrawals for the group, newest first; empty for non-owners or billing off. */
+  withdrawals?: readonly RecordedWithdrawal[]
   /**
    * How many live notes the group holds, or `null` when its plan has no note cap or billing is off:
    * they are counted only where there is a cap to compare them with.
@@ -233,6 +243,8 @@ export function toGroupBilling(
     owned,
     products: [],
     purchases: [],
+    withdrawableContracts: [],
+    withdrawals: [],
     notesUsed: null,
     membersUsed: entitlementsOf(planId, enabled, plans, ownerPlanId).limits.maxMembers === null
       ? null
@@ -461,6 +473,8 @@ export function readGroupBilling(value: unknown): GroupBilling | null {
     owned: billing.owned === true,
     products: readProducts(billing.products),
     purchases: readPurchases(billing.purchases),
+    withdrawableContracts: readWithdrawableContracts(billing.withdrawableContracts),
+    withdrawals: readRecordedWithdrawals(billing.withdrawals),
     notesUsed: whole(billing.notesUsed) ? billing.notesUsed : null,
     membersUsed: whole(billing.membersUsed) ? billing.membersUsed : null,
   }

@@ -119,6 +119,7 @@ export function mountWorkspaceRoutes(app: Hono<APIContext>, options: WorkspaceRo
       checkout: (command) => commandBus.execute(command),
       portal: (command) => commandBus.execute(command),
       purchase: (command) => commandBus.execute(command),
+      withdraw: (command) => commandBus.execute(command),
       expectedOrigin,
     }),
   )

@@ -47,7 +47,9 @@ describe("one-time purchases in a group's billing", () => {
   it("reads a device's copy made before purchases existed, with empty lists", () => {
     const { products: _, purchases: __, ...old } = billing()
 
-    expect(read(old)).toEqual(billing({ products: [], purchases: [] }))
+    expect(read(old)).toEqual(
+      billing({ products: [], purchases: [], withdrawableContracts: [], withdrawals: [] }),
+    )
     expect(read({ ...old, products: "x", purchases: { id: OLDER } })).toEqual(billing())
   })
 

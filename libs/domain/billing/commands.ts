@@ -7,6 +7,11 @@ import type { GroupBilling, PersonTrial } from "./group-billing.ts"
 import type { StoredPersonalSubscription } from "./personal.ts"
 import type { GroupPurchase } from "./purchases.ts"
 import type { StoredGift, StoredSubscription } from "./subscription.ts"
+import type {
+  RecordedWithdrawal,
+  RecordWithdrawalInput,
+  WithdrawalContractKind,
+} from "./withdrawals.ts"
 
 /**
  * Billing request schemas, CQRS commands and queries, and repository ports.
@@ -103,6 +108,21 @@ export interface BillingTrialPayload {
 export class BillingTrialQuery implements Query<BillingTrialPayload, { trial: PersonTrial }> {
   __resultType?: { trial: PersonTrial }
   constructor(public data: BillingTrialPayload) {}
+}
+
+export interface BillingWithdrawPayload {
+  actor: Actor
+  groupId: string
+  contractKind: WithdrawalContractKind
+  contractId: string
+  buyerName: string
+  buyerEmail: string
+}
+
+export class BillingWithdrawCommand
+  implements Command<BillingWithdrawPayload, { withdrawal: RecordedWithdrawal }> {
+  __resultType?: { withdrawal: RecordedWithdrawal }
+  constructor(public data: BillingWithdrawPayload) {}
 }
 // #endregion Commands and queries
 
@@ -204,6 +224,12 @@ export interface BillingRepository {
   referralCodeOf(groupId: string): Promise<string>
   /** The group's newest `PURCHASE_LIST_LIMIT` purchases, the last recorded first. */
   purchasesOf(groupId: string): Promise<GroupPurchase[]>
+  /** Earliest positive payment time for the group's subscription, falling back to `active_since`. */
+  subscriptionPaidAtOf(groupId: string): Promise<Date | null>
+  /** Recorded 14-day contract withdrawals for the group, newest first. */
+  withdrawalsOf(groupId: string): Promise<RecordedWithdrawal[]>
+  /** Records a withdrawal and queues its receipt email and operator alert in one transaction. */
+  recordWithdrawal(input: RecordWithdrawalInput): Promise<RecordedWithdrawal>
 }
 
 /** The actor's role in a group, or `null` when they are not an active member of an active group. */

@@ -189,6 +189,7 @@ const REASONS: Record<ErrorReason, true> = {
   VIDEO_NOT_DRAFT: true,
   VIDEO_NOT_FOUND: true,
   VIEW_ONLY: true,
+  WITHDRAWAL_NOT_ELIGIBLE: true,
 }
 
 describe(`errors`, () => {

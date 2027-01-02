@@ -10,6 +10,7 @@ import {
   BillingStatus,
   type GroupPurchase,
   PRO_PLAN_ID,
+  type RecordedWithdrawal,
 } from "@domain/billing"
 import { UserRole } from "@domain/identity"
 import {
@@ -100,6 +101,7 @@ interface Setup {
   gift?: AdminBillingGift
   giftOutcome?: BillingGiftOutcome
   purchases?: GroupPurchase[]
+  withdrawals?: RecordedWithdrawal[]
   referrals?: AdminReferrals
   referralOutcome?: ReferralActionOutcome
   /** The claim's token; by default the fake hands `CLAIM_TOKEN` to `Claimed` and `Retry`. */
@@ -144,6 +146,7 @@ export function buildApp(setup: Setup = {}, auth?: APIContext["Variables"]["auth
         : (audits.push(row), Promise.resolve(true)),
     gift: () => Promise.resolve(setup.gift ?? null),
     purchases: (groupId) => Promise.resolve(groupId === GROUP ? setup.purchases ?? [] : []),
+    withdrawals: (groupId) => Promise.resolve(groupId === GROUP ? setup.withdrawals ?? [] : []),
     referrals: (groupId) =>
       Promise.resolve(
         groupId === GROUP && setup.referrals

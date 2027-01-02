@@ -25,6 +25,7 @@ export type BillingErrorCode =
   | "SINGLE_PURCHASE"
   | "UNKNOWN_PLAN"
   | "UNKNOWN_PRODUCT"
+  | "WITHDRAWAL_NOT_ELIGIBLE"
 
 export class BillingError extends Error {
   constructor(

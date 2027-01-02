@@ -14,6 +14,7 @@ import {
 import type { AdminBillingGift } from "./gift.ts"
 import type { GroupPurchase } from "./purchases.ts"
 import type { AdminReferrals } from "./referral.ts"
+import type { RecordedWithdrawal } from "./withdrawals.ts"
 import { ADMIN_BILLING_NOTE_MAX_LENGTH, adminBillingIdempotencyKey } from "./admin-fields.ts"
 
 export { ADMIN_BILLING_NOTE_MAX_LENGTH, adminBillingIdempotencyKey }
@@ -286,6 +287,8 @@ export interface AdminBillingDetail {
   gift: AdminBillingGift | null
   /** The newest `PURCHASE_LIST_LIMIT` one-time purchases, newest first. */
   purchases: GroupPurchase[]
+  /** Recorded 14-day contract withdrawals for the group, newest first. */
+  withdrawals?: RecordedWithdrawal[]
   referrals: AdminReferrals
 }
 

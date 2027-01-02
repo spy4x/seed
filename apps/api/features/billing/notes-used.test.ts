@@ -69,6 +69,9 @@ async function read(
       referralCodeOf: unused,
       purchasesOf: () => Promise.resolve([]),
       purchasedProductsOf: () => Promise.resolve([]),
+      subscriptionPaidAtOf: () => Promise.resolve(null),
+      withdrawalsOf: () => Promise.resolve([]),
+      recordWithdrawal: unused,
     },
     groups: { roleOf: () => Promise.resolve(role) },
     // The read only asks whether there is a provider.

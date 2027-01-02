@@ -755,4 +755,21 @@ describe(`operator billing gift routes`, () => {
     expect(await (await read(app, `/gift`)).json()).toEqual({ gift })
     expect((await (await read(app, ``)).json()).gift).toEqual(gift)
   })
+
+  it(`returns recorded withdrawals on GET /api/admin/billing/:groupId`, async () => {
+    const withdrawal = {
+      id: uuidV7(),
+      contractKind: `subscription` as const,
+      contractId: `sub_acme`,
+      buyerName: `Ann Example`,
+      buyerEmail: `ann@example.com`,
+      statement: `I withdraw from Pro (subscription sub_acme) for "Acme".`,
+      submittedAt: new Date(`2026-10-13T09:00:00.000Z`),
+    }
+    const { app } = buildApp({ withdrawals: [withdrawal] })
+    const body = await (await read(app, ``)).json()
+    expect(body.withdrawals).toEqual([
+      { ...withdrawal, submittedAt: withdrawal.submittedAt.toISOString() },
+    ])
+  })
 })

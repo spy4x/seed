@@ -23,7 +23,7 @@ const GIVES_NO_ACCESS = new Set(
   billing_events
   billing_founding_places billing_gifts billing_handed_over_customers billing_invoices
   billing_purchases billing_refunds
-  billing_replaced_subscriptions blog_channels blog_comments blog_images blog_mailed_slugs
+  billing_replaced_subscriptions billing_withdrawals blog_channels blog_comments blog_images blog_mailed_slugs
   blog_post_revisions blog_post_shares blog_posts blog_share_results blog_slug_redirects catalog_ai_quota
   catalog_categories catalog_item_colours catalog_item_sizes catalog_items catalog_link_sources
   catalog_photos catalog_sold_out catalog_tracking_links contact_links data_exports demo_seeds

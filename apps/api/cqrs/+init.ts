@@ -215,6 +215,7 @@ import {
   createBillingPortalHandler,
   createBillingPurchaseHandler,
   createBillingTrialHandler,
+  createBillingWithdrawHandler,
 } from "../features/billing/handlers.ts"
 import {
   createPersonalBillingCheckoutHandler,
@@ -269,6 +270,7 @@ import {
   BillingPortalCommand,
   BillingPurchaseCommand,
   BillingTrialQuery,
+  BillingWithdrawCommand,
   PersonalBillingCheckoutCommand,
   PersonalBillingPortalCommand,
 } from "@domain/billing"
@@ -437,6 +439,7 @@ queryBus.register(ImportCheckQuery, createImportCheckHandler(importDependencies)
 commandBus.register(BillingCheckoutCommand, createBillingCheckoutHandler(billingDependencies))
 commandBus.register(BillingPortalCommand, createBillingPortalHandler(billingDependencies))
 commandBus.register(BillingPurchaseCommand, createBillingPurchaseHandler(billingDependencies))
+commandBus.register(BillingWithdrawCommand, createBillingWithdrawHandler(billingDependencies))
 commandBus.register(
   PersonalBillingCheckoutCommand,
   createPersonalBillingCheckoutHandler(personalBillingDependencies),
